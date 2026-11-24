@@ -254,17 +254,17 @@ class Feedback(BaseModel):
     project: str | None = None
 
 
-@router.post('/feedback')
-def feedback(b: Feedback):
-    text = b.text.strip()
+def create_request_card(text, project=None, source='formulaire Pilotage', idempotency_key=None) -> str:
+    text = text.strip()
     if not text:
         raise HTTPException(400, 'Écris ta demande.')
+    project_slug = project
     project = None
-    if b.project:
+    if project_slug:
         path = projects_db.projects_db_path()
         if path.exists():
             with closing(ro(path)) as conn:
-                project = projects_db.get_project(conn, b.project)
+                project = projects_db.get_project(conn, project_slug)
         if not project:
             raise HTTPException(400, 'Projet inconnu.')
     # The card works in the project's own repo when it has one under ~/repos, else in this one.
@@ -275,11 +275,17 @@ def feedback(b: Feedback):
     slug = norm(first).replace(' ', '-')[:40].strip('-') or 'demande'
     quote = '\n'.join('> ' + s for s in text.splitlines())
     body = (f"**Next action:** {FEEDBACK_RULE}\n\n**Outcome:** {readable(first)}\n\n"
-            f"**Demande de Zacaria (formulaire Pilotage{', projet ' + project.name if project else ''}) :**\n\n{quote}\n")
+            f"**Demande de Zacaria ({source}{', projet ' + project.name if project else ''}) :**\n\n{quote}\n")
     with kbc.connect_closing(board=FEEDBACK_BOARD) as conn:
         tid = kb.create_task(conn, title=f'Demande : {short}', body=body, assignee='builder', created_by='Zacaria',
                              workspace_kind='worktree', workspace_path=str(WORKSPACES / repo / f'{slug}-{secrets.token_hex(3)}'),
-                             board=FEEDBACK_BOARD, project_id=project.id if project else '')
+                             board=FEEDBACK_BOARD, project_id=project.id if project else '', idempotency_key=idempotency_key)
+    return tid
+
+
+@router.post('/feedback')
+def feedback(b: Feedback):
+    tid = create_request_card(b.text, project=b.project)
     return {'ok': True, 'board': FEEDBACK_BOARD, 'task_id': tid}
 
 

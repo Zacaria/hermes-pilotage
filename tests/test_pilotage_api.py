@@ -186,3 +186,16 @@ def test_feedback_creates_builder_card_with_rule(env):
     assert client.post('/feedback', json={'text': '  '}).status_code == 400
     assert client.post('/feedback', json={'text': 'x', 'project': 'absent'}).status_code == 400
     assert {'slug': 'bebe-bonjour', 'name': 'Bébé Bonjour'} in client.get('/overview').json()['projects']
+
+
+def test_shared_request_card_idempotence_and_source(env):
+    from hermes_cli.kanban_db_boards import create_board
+    create_board('personal-projects')
+    api = sys.modules['pilotage_test_api']
+    kwargs = dict(project='bebe-bonjour', source='formulaire CRM canal B', idempotency_key='canal-b-request:synthetic')
+    tid = api.create_request_card('Une demande fictive', **kwargs)
+    assert api.create_request_card('Une demande fictive', **kwargs) == tid
+    with kbc.connect_closing(board='personal-projects') as conn:
+        task = kb.get_task(conn, tid)
+        assert 'formulaire CRM canal B' in task.body
+        assert task.project_id == env[1]
