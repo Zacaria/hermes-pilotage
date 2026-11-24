@@ -166,3 +166,23 @@ def test_readable_drops_ids_and_hash_residue(env):
     text = api.readable("GO — payments review PASS for `origin/wt/t_d4384d69` (d0bb3b8, 66676cb, c8d6285). Next sentence.")
     assert text == 'GO — payments review PASS for.'
     assert api.readable('Aremon main @ 1a2b3c4 is pushed') == 'Aremon main is pushed'
+
+
+def test_feedback_creates_builder_card_with_rule(env):
+    client, pid = env
+    from hermes_cli.kanban_db_boards import create_board
+    create_board('personal-projects')
+    text = "Ajoute un export CSV\nsur la page Pilotage"
+    r = client.post('/feedback', json={'text': text, 'project': 'bebe-bonjour'})
+    assert r.status_code == 200, r.text
+    tid = r.json()['task_id']
+    with kbc.connect_closing(board='personal-projects') as conn:
+        t = kb.get_task(conn, tid)
+    assert t.assignee == 'builder' and t.status in ('ready', 'todo')
+    assert t.project_id == pid and t.workspace_kind == 'worktree'
+    assert t.workspace_path.startswith('/srv/workspaces/havesome-hermes/ajoute-un-export-csv-')
+    assert "Si la demande est ambiguë, bloquer (`needs_input`) avec une seule question ; sinon l'implémenter." in t.body
+    assert '> Ajoute un export CSV\n> sur la page Pilotage' in t.body
+    assert client.post('/feedback', json={'text': '  '}).status_code == 400
+    assert client.post('/feedback', json={'text': 'x', 'project': 'absent'}).status_code == 400
+    assert {'slug': 'bebe-bonjour', 'name': 'Bébé Bonjour'} in client.get('/overview').json()['projects']

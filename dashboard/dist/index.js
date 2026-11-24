@@ -74,6 +74,31 @@
         field('En cours',lines(p.en_cours,'Rien en cours')),field('Ensuite',lines(p.ensuite,'Rien de prévu')),field('Attend',lines(p.attend,'Rien'))),
       toggle('mobile'),h('div',{className:'frise'},...p.frise.map(d=>{const [label,date]=dayLabel(d.day); return h('div',{className:'day',key:d.day},h('div',{className:'day-label'},label,h('small',null,date)),h('div',null,h('ul',null,...d.items.map((i,n)=>h('li',{key:n},text(i.text),' ',link(i.board))),d.more > 0 && h('li',null,'Et ',d.more,' de plus.')),h('div',{className:'who'},...d.who.map(w=>h('span',{className:'chip',key:w},text(w))))));}),h('div',{className:'frise-foot'},'Jours plus anciens dans le Kanban.')));
   }
+  function Ask({projects, reload}) {
+    const [open,setOpen] = useState(false), [value,setValue] = useState(''), [project,setProject] = useState(''), [pending,setPending] = useState(false), [message,setMessage] = useState(''), [sent,setSent] = useState(null);
+    useEffect(()=>{ if (!open) return; const esc=e=>{if (e.key === 'Escape') setOpen(false);}; window.addEventListener('keydown',esc); return ()=>window.removeEventListener('keydown',esc); },[open]);
+    async function send() {
+      setPending(true); setMessage('');
+      try {
+        const r = await SDK.fetchJSON(API + 'feedback', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:value,project:project || null})});
+        setSent(r); setValue(''); setProject('');
+        await reload();
+      } catch (e) { setMessage(e.message || 'Envoi impossible.'); }
+      finally { setPending(false); }
+    }
+    const close = () => { setOpen(false); setSent(null); setMessage(''); };
+    return h('div',{className:'ask-fab'},
+      open && h('div',{className:'ask-panel',role:'dialog','aria-label':'Une demande'},
+        h('div',{className:'ask-head'},h('h3',null,'Une demande\u00a0?'),h('button',{type:'button',className:'ask-x','aria-label':'Fermer',onClick:close},'×')),
+        sent ? h('div',{className:'ask-sent',role:'status'},h('p',{className:'ok'},'Demande envoyée.'),h('p',null,text('Elle part chez builder. Si elle n’est pas claire, sa question arrivera dans « À toi ».')),
+            h('div',{className:'ask-row'},link(sent.board,'Voir dans le Kanban'),button('Une autre',()=>setSent(null),'btn'))) :
+        h('div',{className:'ask-form'},
+          h('textarea',{value,autoFocus:true,disabled:pending,placeholder:'Ce que tu veux voir changer, avec tes mots',onChange:e=>setValue(e.target.value),onKeyDown:e=>{if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && value.trim()) send();}}),
+          h('select',{value:project,disabled:pending,onChange:e=>setProject(e.target.value),'aria-label':'Projet'},h('option',{value:''},'Sans projet'),...projects.map(p=>h('option',{key:p.slug,value:p.slug},text(p.name)))),
+          message && h('p',{className:'ask-err',role:'alert'},text(message)),
+          button(pending ? 'Envoi…' : 'Envoyer',send,'btn primary',pending || !value.trim()))),
+      h('button',{type:'button',className:'ask-open','aria-expanded':open,onClick:()=>open ? close() : setOpen(true)},open ? 'Fermer' : text('Une demande ?')));
+  }
   function Page() {
     const [data,setData] = useState(null), [error,setError] = useState('');
     const reload = useCallback(async()=>{try {const result=await SDK.fetchJSON(API+'overview');setData(result);setError('');} catch(e){setError(e.message || 'Lecture impossible.');}},[]);
@@ -88,7 +113,8 @@
         h('div',{className:'subhead'},h('h3',null,'À trier'),data.a_trier.length>0 && h('span',{className:'count',style:{background:'var(--ink-2)'}},data.a_trier.length)),data.a_trier.length ? h('div',{className:'panel'},...data.a_trier.map(i=>h(Row,{key:i.board+':'+i.task_id,item:i,triage:true,profiles:data.profiles,reload}))) : h('p',{className:'empty small'},'Rien à trier.')),
       h('section',{className:'section'},h('div',{className:'section-head'},h('h2',null,'Projets')),...data.projets.map(p=>h(Project,{key:p.id,p}))),
       data.autres.length>0 && h('section',{className:'section'},h('div',{className:'section-head'},h('h2',null,'Autres projets')),h('div',{className:'panel others'},...data.autres.map(p=>h('div',{className:'row',key:p.id},h('div',{className:'name'},text(p.name)),h('div',null,text(p.text),' ',h('span',{className:'when'},when(p.at))),pill(p.status))))),
-      data.hors_projet.length>0 && h('section',{className:'section'},h('div',{className:'section-head'},h('h2',null,'Hors projet')),h('p',{className:'section-note'},'Ces cartes ne sont rattachées à aucun projet.'),h('div',{className:'panel others'},...data.hors_projet.map(i=>h('div',{className:'row',key:i.board+':'+i.task_id},h('div',{className:'name'},text(i.title)),h('span',null,({running:'En cours',blocked:'En attente',ready:'Prête',todo:'À faire',review:'En revue',triage:'À trier'})[i.status] || 'En cours'),link(i.board)))))));
+      data.hors_projet.length>0 && h('section',{className:'section'},h('div',{className:'section-head'},h('h2',null,'Hors projet')),h('p',{className:'section-note'},'Ces cartes ne sont rattachées à aucun projet.'),h('div',{className:'panel others'},...data.hors_projet.map(i=>h('div',{className:'row',key:i.board+':'+i.task_id},h('div',{className:'name'},text(i.title)),h('span',null,({running:'En cours',blocked:'En attente',ready:'Prête',todo:'À faire',review:'En revue',triage:'À trier'})[i.status] || 'En cours'),link(i.board)))))),
+      h(Ask,{projects:data.projects || [],reload}));
   }
   window.__HERMES_PLUGINS__.register('pilotage',Page);
 })();

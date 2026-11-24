@@ -1,11 +1,13 @@
 """Live, storage-free Pilotage view of native Hermes projects and Kanban."""
 import json
 import re
+import secrets
 import sqlite3
 import time
 import unicodedata
 from contextlib import closing
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo
 
@@ -170,7 +172,8 @@ def overview():
             others.append((last_activity, {'id':p.id, 'name':p.name, 'text':latest['text'] if latest else '', 'at':latest['at'] if latest else last_activity, 'status':status}))
     big.sort(key=lambda pair: ({'toi':0,'avance':1,'rien':2}[pair[1]['status']], -pair[0]))
     others.sort(key=lambda pair: -pair[0])
-    return {'generated_at':now, 'a_toi':asks, 'a_trier':triage, 'projets':[p for _,p in big], 'autres':[p for _,p in others], 'hors_projet':unassigned, 'profiles':list_profile_names()}
+    return {'generated_at':now, 'a_toi':asks, 'a_trier':triage, 'projets':[p for _,p in big], 'autres':[p for _,p in others], 'hors_projet':unassigned, 'profiles':list_profile_names(),
+            'projects':sorted(({'slug':p.slug, 'name':p.name} for p in projects), key=lambda p: norm(p['name']))}
 
 
 class TaskBody(BaseModel):
@@ -239,6 +242,45 @@ def park(b: Park):
         reason = f"Mis de côté jusqu'au {date.isoformat()}" if b.months else 'Mis de côté sans date'
         return kb.schedule_task(c,t.id,reason=reason)
     return perform(b, {'triage','blocked','todo','ready'}, action)
+
+
+FEEDBACK_BOARD = 'personal-projects'
+WORKSPACES, REPOS = Path('/srv/workspaces'), Path('/home/user/repos')
+FEEDBACK_RULE = "Si la demande est ambiguë, bloquer (`needs_input`) avec une seule question ; sinon l'implémenter."
+
+
+class Feedback(BaseModel):
+    text: str
+    project: str | None = None
+
+
+@router.post('/feedback')
+def feedback(b: Feedback):
+    text = b.text.strip()
+    if not text:
+        raise HTTPException(400, 'Écris ta demande.')
+    project = None
+    if b.project:
+        path = projects_db.projects_db_path()
+        if path.exists():
+            with closing(ro(path)) as conn:
+                project = projects_db.get_project(conn, b.project)
+        if not project:
+            raise HTTPException(400, 'Projet inconnu.')
+    # The card works in the project's own repo when it has one under ~/repos, else in this one.
+    primary = Path(project.primary_path) if project and project.primary_path else None
+    repo = primary.name if primary and primary.parent == REPOS and (primary / '.git').exists() else 'havesome-hermes'
+    first = re.sub(r'\s+', ' ', text.splitlines()[0]).strip()
+    short = first if len(first) <= 70 else first[:69].rsplit(' ', 1)[0] + '…'
+    slug = norm(first).replace(' ', '-')[:40].strip('-') or 'demande'
+    quote = '\n'.join('> ' + s for s in text.splitlines())
+    body = (f"**Next action:** {FEEDBACK_RULE}\n\n**Outcome:** {readable(first)}\n\n"
+            f"**Demande de Zacaria (formulaire Pilotage{', projet ' + project.name if project else ''}) :**\n\n{quote}\n")
+    with kbc.connect_closing(board=FEEDBACK_BOARD) as conn:
+        tid = kb.create_task(conn, title=f'Demande : {short}', body=body, assignee='builder', created_by='Zacaria',
+                             workspace_kind='worktree', workspace_path=str(WORKSPACES / repo / f'{slug}-{secrets.token_hex(3)}'),
+                             board=FEEDBACK_BOARD, project_id=project.id if project else '')
+    return {'ok': True, 'board': FEEDBACK_BOARD, 'task_id': tid}
 
 
 @router.post('/abandon')
