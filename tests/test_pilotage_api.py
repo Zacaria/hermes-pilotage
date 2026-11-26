@@ -66,6 +66,8 @@ def test_blocked_reason_and_dependency_exclusion(env):
     data = client.get('/overview').json()
     assert [(a['task_id'], a['question']) for a in data['a_toi']] == [(tid, 'Que décides-tu ?')]
     assert data['projets'][0]['status'] == 'toi'
+    assert data['a_toi'][0]['board'] == 'default'
+    assert data['boards']['default'] == kb.list_boards(include_archived=False)[0]['name']
 
 
 def test_project_mapping_id_and_tenant(env):

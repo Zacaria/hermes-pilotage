@@ -97,9 +97,10 @@ def overview():
     else:
         projects = []
     groups = {p.id: [] for p in projects}
-    asks, triage, unassigned = [], [], []
+    asks, triage, unassigned, boards = [], [], [], {}
     for board in kb.list_boards(include_archived=False):
         slug = board['slug']
+        boards[slug] = board.get('name') or slug
         path = kb.kanban_home() / 'kanban.db' if slug == 'default' else kb.board_dir(slug) / 'kanban.db'
         if not path.exists():
             continue
@@ -172,7 +173,7 @@ def overview():
             others.append((last_activity, {'id':p.id, 'name':p.name, 'text':latest['text'] if latest else '', 'at':latest['at'] if latest else last_activity, 'status':status}))
     big.sort(key=lambda pair: ({'toi':0,'avance':1,'rien':2}[pair[1]['status']], -pair[0]))
     others.sort(key=lambda pair: -pair[0])
-    return {'generated_at':now, 'a_toi':asks, 'a_trier':triage, 'projets':[p for _,p in big], 'autres':[p for _,p in others], 'hors_projet':unassigned, 'profiles':list_profile_names(),
+    return {'generated_at':now, 'a_toi':asks, 'a_trier':triage, 'projets':[p for _,p in big], 'autres':[p for _,p in others], 'hors_projet':unassigned, 'boards':boards, 'profiles':list_profile_names(),
             'projects':sorted(({'slug':p.slug, 'name':p.name} for p in projects), key=lambda p: norm(p['name']))}
 
 

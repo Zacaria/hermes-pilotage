@@ -24,8 +24,29 @@
     const date = new Date(day + 'T12:00:00Z'), diff = dayDistance(date);
     return [diff === 0 ? 'Aujourd’hui' : diff === 1 ? 'Hier' : fmt(date,{weekday:'long'}), fmt(date,{day:'numeric',month:'short'})];
   }
-  function link(board, label) {
-    return h('a', {href:'/kanban', onClick:() => localStorage.setItem('hermes.kanban.selectedBoard', board)}, label || 'carte');
+  // Card reference shown on the page: « t_xxxx · Nom du board ».
+  let boardNames = {};
+  const ref = (board, id) => id + ' · ' + (boardNames[board] || board);
+  // The Kanban tab has no deep link: pick the board, then click the card once it renders.
+  const OPEN_KEY = 'pilotage.openTask';
+  const store = (key, value) => { try { value ? sessionStorage.setItem(key, value) : sessionStorage.removeItem(key); } catch (_e) {} };
+  function openPendingCard() {
+    let id = null;
+    try { id = sessionStorage.getItem(OPEN_KEY); } catch (_e) {}
+    if (!id) return;
+    const deadline = Date.now() + 15000;
+    (function tick() {
+      const card = location.pathname.startsWith('/kanban') && document.querySelector('[data-task-id="' + CSS.escape(id) + '"]');
+      if (card) { store(OPEN_KEY, null); card.scrollIntoView({block:'center'}); card.click(); }
+      else if (Date.now() < deadline) setTimeout(tick, 300);
+      else store(OPEN_KEY, null);
+    })();
+  }
+  openPendingCard();
+  function link(board, id, label) {
+    return h('a', {href:'/kanban', className:label ? '' : 'ref', title:'Carte ' + ref(board, id), onClick:() => {
+      localStorage.setItem('hermes.kanban.selectedBoard', board); store(OPEN_KEY, id); setTimeout(openPendingCard, 0);
+    }}, label || ref(board, id));
   }
   function button(label, fn, cls, disabled) {
     return h('button', {type:'button', className:cls || 'btn', onClick:fn, disabled:!!disabled}, text(label));
@@ -49,10 +70,10 @@
       button('1 mois',()=>action('park',{months:1})), button('3 mois',()=>action('park',{months:3})), button(triage ? 'Jamais' : 'Sans date',()=>action('park',{months:null})));
     const extra = triage ? [button('Reprendre',()=>action('resume'),'btn primary',pending),park,button('Abandonner',()=>setMode('abandon'),'btn ghost',pending)] : [
       button('Répondre',()=>setMode(mode === 'reply' ? '' : 'reply'),'btn primary',pending),
-      h(Menu,{label:'Plus',disabled:pending},button('Relancer',()=>action('reply',{text:''})),button('Réaffecter',()=>setMode('reassign')),button('Mettre de côté',()=>setMode('park')),link(item.board,'Ouvrir dans le Kanban'))];
+      h(Menu,{label:'Plus',disabled:pending},button('Relancer',()=>action('reply',{text:''})),button('Réaffecter',()=>setMode('reassign')),button('Mettre de côté',()=>setMode('park')),link(item.board,item.task_id,'Ouvrir dans le Kanban'))];
     return h('div',{className:'ask' + (mode === 'reply' || mode === 'abandon' ? ' open' : '')},
       h('div',{className:'ptag'},text(item.project)),
-      h('div',null,h('div',{className:'q'},text(triage ? item.idea : item.question)),h('div',{className:'sub'},text([triage ? item.source : item.sub, triage ? '' : [item.assignee, item.since ? 'depuis ' + when(item.since) : ''].filter(Boolean).join(', ')].filter(Boolean).join(' · ')))),
+      h('div',null,h('div',{className:'q'},text(triage ? item.idea : item.question)),h('div',{className:'sub'},text([triage ? item.source : item.sub, triage ? '' : [item.assignee, item.since ? 'depuis ' + when(item.since) : ''].filter(Boolean).join(', ')].filter(Boolean).join(' · ')),' ',link(item.board,item.task_id))),
       h('div',{className:'acts'},...extra),
       (mode === 'reply' || mode === 'abandon') && h('div',{className:'reply'},h('textarea',{value,disabled:pending,placeholder:mode === 'reply' ? 'Ta réponse, elle repart avec la carte' : 'Pourquoi abandonner ?',onChange:e=>setValue(e.target.value)}),button(mode === 'reply' ? 'Envoyer et débloquer' : 'Confirmer l’abandon',()=>action(mode === 'reply' ? 'reply' : 'abandon', mode === 'reply' ? {text:value} : {reason:value}),'btn primary',pending || !value.trim())),
       mode === 'reassign' && h('div',{className:'reply',style:{display:'flex'}},h('select',{value,onChange:e=>setValue(e.target.value),disabled:pending},h('option',{value:''},'Choisir un profil'),...profiles.map(p=>h('option',{key:p,value:p},text(p)))),button('Réaffecter',()=>action('reassign',{assignee:value}),'btn primary',pending || !value)),
@@ -72,7 +93,7 @@
       h('div',{className:'fields'},
         field('Dernière livraison',p.last_delivery ? h('p',null,text(p.last_delivery.text),h('span',{className:'when'},when(p.last_delivery.at))) : h('p',{className:'none'},'Aucune livraison')),
         field('En cours',lines(p.en_cours,'Rien en cours')),field('Ensuite',lines(p.ensuite,'Rien de prévu')),field('Attend',lines(p.attend,'Rien'))),
-      toggle('mobile'),h('div',{className:'frise'},...p.frise.map(d=>{const [label,date]=dayLabel(d.day); return h('div',{className:'day',key:d.day},h('div',{className:'day-label'},label,h('small',null,date)),h('div',null,h('ul',null,...d.items.map((i,n)=>h('li',{key:n},text(i.text),' ',link(i.board))),d.more > 0 && h('li',null,'Et ',d.more,' de plus.')),h('div',{className:'who'},...d.who.map(w=>h('span',{className:'chip',key:w},text(w))))));}),h('div',{className:'frise-foot'},'Jours plus anciens dans le Kanban.')));
+      toggle('mobile'),h('div',{className:'frise'},...p.frise.map(d=>{const [label,date]=dayLabel(d.day); return h('div',{className:'day',key:d.day},h('div',{className:'day-label'},label,h('small',null,date)),h('div',null,h('ul',null,...d.items.map((i,n)=>h('li',{key:n},text(i.text),' ',link(i.board,i.task_id))),d.more > 0 && h('li',null,'Et ',d.more,' de plus.')),h('div',{className:'who'},...d.who.map(w=>h('span',{className:'chip',key:w},text(w))))));}),h('div',{className:'frise-foot'},'Jours plus anciens dans le Kanban.')));
   }
   function Ask({projects, reload}) {
     const [open,setOpen] = useState(false), [value,setValue] = useState(''), [project,setProject] = useState(''), [pending,setPending] = useState(false), [message,setMessage] = useState(''), [sent,setSent] = useState(null);
@@ -91,7 +112,7 @@
       open && h('div',{className:'ask-panel',role:'dialog','aria-label':'Une demande'},
         h('div',{className:'ask-head'},h('h3',null,'Une demande\u00a0?'),h('button',{type:'button',className:'ask-x','aria-label':'Fermer',onClick:close},'×')),
         sent ? h('div',{className:'ask-sent',role:'status'},h('p',{className:'ok'},'Demande envoyée.'),h('p',null,text('Elle part chez builder. Si elle n’est pas claire, sa question arrivera dans « À toi ».')),
-            h('div',{className:'ask-row'},link(sent.board,'Voir dans le Kanban'),button('Une autre',()=>setSent(null),'btn'))) :
+            h('div',{className:'ask-row'},link(sent.board,sent.task_id,'Voir la carte ' + ref(sent.board,sent.task_id)),button('Une autre',()=>setSent(null),'btn'))) :
         h('div',{className:'ask-form'},
           h('textarea',{value,autoFocus:true,disabled:pending,placeholder:'Ce que tu veux voir changer, avec tes mots',onChange:e=>setValue(e.target.value),onKeyDown:e=>{if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && value.trim()) send();}}),
           h('select',{value:project,disabled:pending,onChange:e=>setProject(e.target.value),'aria-label':'Projet'},h('option',{value:''},'Sans projet'),...projects.map(p=>h('option',{key:p.slug,value:p.slug},text(p.name)))),
@@ -105,6 +126,7 @@
     useEffect(()=>{reload();const timer=setInterval(()=>{const areas=Array.from(document.querySelectorAll('.pilotage textarea'));if (!areas.some(a=>a === document.activeElement || a.value.trim())) reload();},60000);return ()=>clearInterval(timer);},[reload]);
     if (error && !data) return h('div',{className:'pilotage'},h('div',{className:'wrap'},h('p',null,text(error)),button('Réessayer',reload)));
     if (!data) return h('div',{className:'pilotage'},h('div',{className:'wrap'},'Lecture du Kanban…'));
+    boardNames = data.boards || {};
     let dt=new Date(data.generated_at*1000), date=fmt(dt,{weekday:'long',day:'numeric',month:'long'}); date=date.charAt(0).toUpperCase()+date.slice(1);
     return h('div',{className:'pilotage'},h('div',{className:'wrap'},
       h('header',{className:'top'},h('div',null,h('div',{className:'kicker'},'Pilotage'),h('h1',null,text('Ça en est où ?'))),h('div',{className:'meta'},date,' · lu en direct à ',fmt(dt,{hour:'numeric',minute:'2-digit'}).replace(':',' h '),h('br'),h('a',{href:'/kanban'},'Ouvrir le Kanban'))),
@@ -113,7 +135,7 @@
         h('div',{className:'subhead'},h('h3',null,'À trier'),data.a_trier.length>0 && h('span',{className:'count',style:{background:'var(--ink-2)'}},data.a_trier.length)),data.a_trier.length ? h('div',{className:'panel'},...data.a_trier.map(i=>h(Row,{key:i.board+':'+i.task_id,item:i,triage:true,profiles:data.profiles,reload}))) : h('p',{className:'empty small'},'Rien à trier.')),
       h('section',{className:'section'},h('div',{className:'section-head'},h('h2',null,'Projets')),...data.projets.map(p=>h(Project,{key:p.id,p}))),
       data.autres.length>0 && h('section',{className:'section'},h('div',{className:'section-head'},h('h2',null,'Autres projets')),h('div',{className:'panel others'},...data.autres.map(p=>h('div',{className:'row',key:p.id},h('div',{className:'name'},text(p.name)),h('div',null,text(p.text),' ',h('span',{className:'when'},when(p.at))),pill(p.status))))),
-      data.hors_projet.length>0 && h('section',{className:'section'},h('div',{className:'section-head'},h('h2',null,'Hors projet')),h('p',{className:'section-note'},'Ces cartes ne sont rattachées à aucun projet.'),h('div',{className:'panel others'},...data.hors_projet.map(i=>h('div',{className:'row',key:i.board+':'+i.task_id},h('div',{className:'name'},text(i.title)),h('span',null,({running:'En cours',blocked:'En attente',ready:'Prête',todo:'À faire',review:'En revue',triage:'À trier'})[i.status] || 'En cours'),link(i.board)))))),
+      data.hors_projet.length>0 && h('section',{className:'section'},h('div',{className:'section-head'},h('h2',null,'Hors projet')),h('p',{className:'section-note'},'Ces cartes ne sont rattachées à aucun projet.'),h('div',{className:'panel others'},...data.hors_projet.map(i=>h('div',{className:'row',key:i.board+':'+i.task_id},h('div',{className:'name'},text(i.title)),h('span',null,({running:'En cours',blocked:'En attente',ready:'Prête',todo:'À faire',review:'En revue',triage:'À trier'})[i.status] || 'En cours'),link(i.board,i.task_id)))))),
       h(Ask,{projects:data.projects || [],reload}));
   }
   window.__HERMES_PLUGINS__.register('pilotage',Page);

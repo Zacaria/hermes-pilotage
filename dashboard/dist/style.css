@@ -11,6 +11,8 @@
 
  .pilotage{margin:0;font:15px/1.5 var(--sans);color:var(--ink);-webkit-font-smoothing:antialiased}
 .pilotage a{color:inherit}
+.pilotage a.ref{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink-3);white-space:nowrap}
+.pilotage .ask .sub a.ref{display:block;margin-top:2px}
 .pilotage button{font:inherit;cursor:pointer}
 .pilotage .wrap{max-width:1120px;margin:0 auto;padding:28px 32px 64px}
 .pilotage .top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:28px}
