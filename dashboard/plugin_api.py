@@ -20,6 +20,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from hermes_cli import kanban_db as kb, kanban_db_connect as kbc, projects_db
 from hermes_cli.profiles import list_profile_names
+from hermes_cli.sqlite_util import write_txn
 
 router = APIRouter()
 PARIS = ZoneInfo('Europe/Paris')
@@ -99,9 +100,11 @@ def overview():
     if path.exists():
         with closing(ro(path)) as conn:
             projects = projects_db.list_projects(conn, include_archived=False)
+            aside = set_aside(conn, today)
     else:
-        projects = []
+        projects, aside = [], {}
     groups = {p.id: [] for p in projects}
+    aside_waiting = {}
     asks, triage, unassigned, boards = [], [], [], {}
     for board in kb.list_boards(include_archived=False):
         slug = board['slug']
@@ -125,6 +128,10 @@ def overview():
             elif t.status in OPEN:
                 unassigned.append({'board': slug, 'task_id': t.id, 'title': readable(t.title), 'status': t.status})
             pname = p.name if p else 'Hors projet'
+            if p and p.id in aside:
+                if is_me(t):
+                    aside_waiting[p.id] = aside_waiting.get(p.id, 0) + 1
+                continue
             if is_me(t):
                 reason, since = blocked.get(t.id, ('', t.created_at))
                 question = reason if reason and reason != 'initial_status' else line(t.body, 'Next action') or t.title
@@ -142,7 +149,7 @@ def overview():
     big, others = [], []
     for p in projects:
         items = groups[p.id]
-        if not items:
+        if not items or p.id in aside:
             continue
         last_activity = max(activity(i['task']) for i in items)
         completed = sorted((i for i in items if i['task'].status == 'done' and i['task'].completed_at), key=lambda i:i['task'].completed_at, reverse=True)
@@ -170,16 +177,66 @@ def overview():
             for day in sorted(days, reverse=True):
                 d = days[day]; d['who'] = sorted(d['who']); frise.append(d)
             ordered = sorted(items, key=lambda i: i['task'].priority or 0, reverse=True)
-            big.append((last_activity, {'id':p.id, 'name':p.name, 'objective':p.description or '', 'status':status, 'last_delivery':latest,
+            big.append((last_activity, {'id':p.id, 'slug':p.slug, 'name':p.name, 'objective':p.description or '', 'status':status, 'last_delivery':latest,
                 'en_cours':[readable(i['task'].title) for i in items if i['task'].status in ('running','review')],
                 'ensuite':[readable(i['task'].title) for i in ordered if i['task'].status in ('todo','ready')][:3],
                 'attend':[{'text':readable(i['task'].title), 'me':is_me(i['task'])} for i in items if i['task'].status == 'blocked'], 'frise':frise}))
         elif last_activity >= now - 30*86400:
-            others.append((last_activity, {'id':p.id, 'name':p.name, 'text':latest['text'] if latest else '', 'at':latest['at'] if latest else last_activity, 'status':status}))
+            others.append((last_activity, {'id':p.id, 'slug':p.slug, 'name':p.name, 'text':latest['text'] if latest else '', 'at':latest['at'] if latest else last_activity, 'status':status}))
     big.sort(key=lambda pair: ({'toi':0,'avance':1,'rien':2}[pair[1]['status']], -pair[0]))
     others.sort(key=lambda pair: -pair[0])
     return {'generated_at':now, 'a_toi':asks, 'a_trier':triage, 'projets':[p for _,p in big], 'autres':[p for _,p in others], 'hors_projet':unassigned, 'boards':boards, 'profiles':list_profile_names(),
-            'projects':sorted(({'slug':p.slug, 'name':p.name} for p in projects), key=lambda p: norm(p['name']))}
+            'projects':sorted(({'slug':p.slug, 'name':p.name} for p in projects), key=lambda p: norm(p['name'])),
+            'de_cote':sorted(({'slug':p.slug, 'name':p.name, 'until':aside[p.id]['until'], 'since':aside[p.id]['since'], 'attend':aside_waiting.get(p.id, 0)}
+                              for p in projects if p.id in aside), key=lambda p: norm(p['name']))}
+
+
+# A project set aside leaves the overview (grid, « À toi », « À trier ») until its date or « Reprendre ».
+# Stored in the native projects.db key/value table; its cards are not touched.
+ASIDE = 'pilotage:de-cote:'
+
+
+def set_aside(conn, today):
+    out = {}
+    for r in conn.execute('SELECT key, value FROM project_meta WHERE key LIKE ?', (ASIDE + '%',)):
+        try:
+            v = json.loads(r['value'])
+        except (ValueError, TypeError):
+            continue
+        if not v.get('until') or v['until'] > today.isoformat():
+            out[r['key'][len(ASIDE):]] = {'until': v.get('until'), 'since': v.get('since')}
+    return out
+
+
+class SetAside(BaseModel):
+    months: Literal[1, 3] | None = None
+
+
+def project_or_404(conn, slug):
+    p = projects_db.get_project(conn, slug)
+    if not p or p.archived:
+        raise HTTPException(404, 'Projet introuvable.')
+    return p
+
+
+@router.post('/projects/{slug}/de-cote')
+def put_aside(slug: str, b: SetAside):
+    until = (datetime.now(PARIS).date() + timedelta(days=30 if b.months == 1 else 91)).isoformat() if b.months else None
+    with projects_db.connect_closing() as conn:
+        p = project_or_404(conn, slug)
+        with write_txn(conn):
+            conn.execute('INSERT INTO project_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+                         (ASIDE + p.id, json.dumps({'until': until, 'since': int(time.time())})))
+    return {'ok': True, 'slug': p.slug, 'until': until}
+
+
+@router.post('/projects/{slug}/reprendre')
+def take_back(slug: str):
+    with projects_db.connect_closing() as conn:
+        p = project_or_404(conn, slug)
+        with write_txn(conn):
+            conn.execute('DELETE FROM project_meta WHERE key = ?', (ASIDE + p.id,))
+    return {'ok': True, 'slug': p.slug}
 
 
 class TaskBody(BaseModel):

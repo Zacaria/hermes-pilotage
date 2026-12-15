@@ -360,3 +360,36 @@ def test_summaries_state_real_facts_in_french(env, monkeypatch):
     aspects = {x['key']:x for x in env[0].get('/products/bebe-bonjour').json()['aspects']}
     assert 'visite' in aspects['acquisition']['summary'] and 'pas encore de campagne' in aspects['acquisition']['summary']
     assert aspects['securite']['summary'].startswith('Pas encore d’audit, pages en erreur : /legal')
+
+
+def test_project_set_aside_hides_it_and_its_asks_until_resumed(env):
+    client, pid = env
+    tid = create(project_id=pid, initial_status='ready')
+    with kbc.connect_closing(board='default') as conn:
+        assert kb.block_task(conn, tid, reason='Que décides-tu ?', kind='needs_input')
+    data = client.get('/overview').json()
+    assert data['projets'][0]['slug'] == 'bebe-bonjour' and data['a_toi']
+    r = client.post('/projects/bebe-bonjour/de-cote', json={'months': 3})
+    assert r.status_code == 200, r.text
+    data = client.get('/overview').json()
+    assert not data['projets'] and not data['a_toi']
+    side = data['de_cote'][0]
+    assert (side['slug'], side['name'], side['attend']) == ('bebe-bonjour', 'Bébé Bonjour', 1)
+    assert side['until'] == (datetime.now(PARIS).date() + timedelta(days=91)).isoformat()
+    with kbc.connect_closing(board='default') as conn:
+        assert kb.get_task(conn, tid).status == 'blocked'  # cards are left untouched
+    assert client.post('/projects/bebe-bonjour/reprendre').status_code == 200
+    data = client.get('/overview').json()
+    assert data['projets'] and data['a_toi'] and not data['de_cote']
+
+
+def test_project_set_aside_expires_and_rejects_unknown(env):
+    client, pid = env
+    create(project_id=pid, initial_status='ready')
+    assert client.post('/projects/inconnu/de-cote', json={'months': None}).status_code == 404
+    assert client.post('/projects/bebe-bonjour/de-cote', json={'months': None}).status_code == 200
+    assert client.get('/overview').json()['de_cote'][0]['until'] is None
+    with projects_db.connect_closing() as conn, projects_db.write_txn(conn):
+        conn.execute("UPDATE project_meta SET value=? WHERE key=?", (json.dumps({'until': '2020-01-01', 'since': 0}), 'pilotage:de-cote:' + pid))
+    data = client.get('/overview').json()
+    assert data['projets'] and not data['de_cote']
