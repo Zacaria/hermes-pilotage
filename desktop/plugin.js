@@ -7,6 +7,7 @@ import { host, ROUTES_AREA, SIDEBAR_NAV_AREA } from '@hermes/plugin-sdk'
 import { createElement as h, useCallback, useEffect, useState } from 'react'
 
   const API = '/api/plugins/pilotage/';
+  const VERSION = '1.1.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
   let rest = null, storage = null;
   // ctx.rest takes the path under /api/plugins/pilotage and an object body; it throws `Error("409: …")`.
   const SDK = {fetchJSON: (url, opts) => rest(url.slice(API.length - 1), opts && opts.body ? {method: opts.method, body: JSON.parse(opts.body)} : {})};
@@ -186,7 +187,7 @@ import { createElement as h, useCallback, useEffect, useState } from 'react'
     if (hash.startsWith('#projet/')) return h('div',{className:'pilotage'},h('div',{className:'wrap'},h(Ops,{slug:decodeURIComponent(hash.slice(8))})),h(Ask,{projects:data.projects || [],reload}));
     let dt=new Date(data.generated_at*1000), date=fmt(dt,{weekday:'long',day:'numeric',month:'long'}); date=date.charAt(0).toUpperCase()+date.slice(1);
     return h('div',{className:'pilotage'},h('div',{className:'wrap'},
-      h('header',{className:'top'},h('div',null,h('div',{className:'kicker'},'Pilotage'),h('h1',null,text('Ça en est où ?'))),h('div',{className:'meta'},date,' · lu en direct à ',fmt(dt,{hour:'numeric',minute:'2-digit'}).replace(':',' h '),h('br'),h('a',{href:'/kanban'},'Ouvrir le Kanban'))),
+      h('header',{className:'top'},h('div',null,h('div',{className:'kicker'},'Pilotage'),h('h1',null,text('Ça en est où ?'))),h('div',{className:'meta'},date,' · lu en direct à ',fmt(dt,{hour:'numeric',minute:'2-digit'}).replace(':',' h '),h('br'),h('a',{href:'/kanban'},'Ouvrir le Kanban'),' · v'+VERSION)),
       error && h('p',{role:'alert'},text(error),' ',button('Réessayer',reload)),
       h(Products),
       h('section',{className:'section'},h('div',{className:'section-head'},h('h2',null,'À toi ',data.a_toi.length>0 && h('span',{className:'count'},data.a_toi.length))),h('div',{className:'panel'},data.a_toi.length ? data.a_toi.map(i=>h(Row,{key:i.board+':'+i.task_id,item:i,profiles:data.profiles,reload})) : h('div',{className:'empty big'},"Rien n'attend de toi.")),
