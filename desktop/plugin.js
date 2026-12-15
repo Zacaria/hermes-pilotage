@@ -9,7 +9,7 @@ import { host, ROUTES_AREA, SIDEBAR_NAV_AREA } from '@hermes/plugin-sdk'
 import { createElement as h, useCallback, useEffect, useRef, useState } from 'react'
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '1.2.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '1.2.2'; // same as plugin.yaml: shown in the header, tells which update the client runs
   let rest = null, storage = null, os = null;
   // The Electron client denies `target=_blank` popups: external links go through the host's
   // audited OS door (ctx.os.openExternal, else the preload bridge). In a browser, the link opens normally.
@@ -40,8 +40,24 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
     crm:'<path d="M16 2v2"/><path d="M7 22v-2a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2"/><path d="M8 2v2"/><circle cx="12" cy="11" r="3"/><rect x="3" y="4" width="18" height="18" rx="2"/>',
     gatus:'<path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/><path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/>',
     out:'<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
-    back:'<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>'
+    back:'<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+    copy:'<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+    check:'<path d="M20 6 9 17l-5-5"/>',
+    // States: one picto per status word (cards, projects, checkpoints).
+    ready:'<circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/>',
+    running:'<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
+    todo:'<circle cx="12" cy="12" r="10" stroke-dasharray="3 3.3"/>',
+    review:'<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+    blocked:'<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
+    triage:'<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+    scheduled:'<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+    done:'<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+    toi:'<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+    avance:'<path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/>',
+    rien:'<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/>',
+    manque:'<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>'
   };
+  ICONS.ok = ICONS.done; ICONS.encours = ICONS.running; ICONS.na = ICONS.rien;
   ICONS.users = ICONS.prospects;
   const LINK_ICONS = {readme:'readme', analytics:'analytics', site:'site', retours:'retours', crm:'crm', 'dépôt':'repo', depot:'repo', gatus:'gatus', logs:'logs', admin:'admin', 'base de données':'database', utilisateurs:'users'};
   function icon(name, cls) {
@@ -89,33 +105,37 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
   // Card reference shown on the page: « t_xxxx · Nom du board ».
   let boardNames = {};
   const ref = (board, id) => id + ' · ' + (boardNames[board] || board);
-  // The Kanban tab has no deep link: pick the board, then click the card once it renders.
-  // The Kanban page has no deep link: open it, pick the card's board in its board menu,
-  // then click the card (its short id). Best effort; the reference stays visible on the page.
-  let pendingOpen = null;
-  function openInKanban(board, id) {
-    const short = String(id).replace(/^t_/, '').slice(0, 6), name = boardNames[board] || board;
-    const deadline = Date.now() + 15000, token = pendingOpen = {};
-    let menuTries = 0;
-    host.navigate('/kanban');
-    (function tick() {
-      if (pendingOpen !== token || Date.now() > deadline) return;
-      const card = Array.from(document.querySelectorAll('span.font-mono')).filter(s => s.textContent === short).map(s => s.closest('[role="button"],button')).find(Boolean);
-      if (card) { pendingOpen = null; card.scrollIntoView({block:'center'}); card.click(); return; }
-      const trigger = Array.from(document.querySelectorAll('button[aria-haspopup="menu"][aria-label]')).find(b => b.querySelector('.codicon-project'));
-      if (trigger && menuTries < 4 && !trigger.getAttribute('aria-label').endsWith(': ' + name)) {
-        const item = Array.from(document.querySelectorAll('[role="menuitem"]')).find(i => i.textContent.trim().startsWith(name));
-        if (item) { item.click(); menuTries = 4; }
-        else { menuTries++; trigger.dispatchEvent(new PointerEvent('pointerdown', {bubbles:true, button:0, pointerType:'mouse'})); }
-      }
-      setTimeout(tick, 300);
-    })();
+  // The client's Kanban has no deep link to a card: a click on the card number copies it,
+  // to paste in the Kanban's search. Desktop bridge first, then the browser clipboard,
+  // then a selection copy (plain http pages have no navigator.clipboard).
+  async function copyText(value) {
+    const bridge = window.hermesDesktop;
+    try { if (bridge && typeof bridge.writeClipboard === 'function' && await bridge.writeClipboard(value) !== false) return true; } catch (e) {}
+    try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(value); return true; } } catch (e) {}
+    const area = document.createElement('textarea');
+    area.value = value; area.setAttribute('readonly', ''); area.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(area); area.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+    area.remove();
+    return ok;
   }
-  function link(board, id, label, cls) {
-    return h('a', {href:'#/kanban', className:cls || (label ? '' : 'ref'), title:'Ouvrir dans le Kanban', onClick:e => { e.preventDefault(); openInKanban(board, id); }}, label || 'Ouvrir dans le Kanban');
+  function CopyButton({value, label, done, cls, title}) {
+    const [state,setState] = useState(''), timer = useRef(null);
+    useEffect(() => () => clearTimeout(timer.current), []);
+    async function run(e) {
+      e.preventDefault(); e.stopPropagation();
+      const ok = await copyText(value);
+      setState(ok ? 'ok' : 'ko'); clearTimeout(timer.current);
+      timer.current = setTimeout(() => setState(''), 2000);
+    }
+    return h('button',{type:'button',className:cls + (state ? ' copied' : ''),title:title || 'Copier « ' + value + ' »',onClick:run},
+      icon(state === 'ok' ? 'check' : 'copy'), h('span',{'aria-live':'polite'},state === 'ok' ? (done || 'Copié') : state === 'ko' ? 'Copie impossible' : label || value));
   }
-  // The card id, top right of a card: tells which ticket it is, and opens it in the Kanban.
-  const cardId = (board, id) => link(board, id, id, 'card-id');
+  // The card number, top right of a card: tells which ticket it is; a click copies it.
+  const cardId = (board, id) => h(CopyButton,{value:id,cls:'card-id',title:'Copier ' + ref(board, id) + ' (à coller dans le Kanban)'});
+  // A status word always comes with its picto (same Lucide set as the checkpoints).
+  const stateIcon = key => ICONS[key] ? icon(key, 'st') : null;
+  const CARD_STATUS = {running:'En cours',ready:'Prête',todo:'À faire',review:'En revue',blocked:'Bloquée',triage:'À trier',scheduled:'Reportée',done:'Terminée'};
   function button(label, fn, cls, disabled) {
     return h('button', {type:'button', className:cls || 'btn', onClick:fn, disabled:!!disabled}, text(label));
   }
@@ -138,7 +158,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       button('1 mois',()=>action('park',{months:1})), button('3 mois',()=>action('park',{months:3})), button(triage ? 'Jamais' : 'Sans date',()=>action('park',{months:null})));
     const extra = triage ? [button('Reprendre',()=>action('resume'),'btn primary',pending),park,button('Abandonner',()=>setMode('abandon'),'btn ghost',pending)] : [
       button('Répondre',()=>setMode(mode === 'reply' ? '' : 'reply'),'btn primary',pending),
-      h(Menu,{label:'Plus',disabled:pending},button('Relancer',()=>action('reply',{text:''})),button('Réaffecter',()=>setMode('reassign')),button('Mettre de côté',()=>setMode('park')),link(item.board,item.task_id,'Ouvrir dans le Kanban','btn'))];
+      h(Menu,{label:'Plus',disabled:pending},button('Relancer',()=>action('reply',{text:''})),button('Réaffecter',()=>setMode('reassign')),button('Mettre de côté',()=>setMode('park')))];
     const head = [h('div',{className:'card-top',key:'p'},h('span',{className:'ptag'},text(item.project)),cardId(item.board,item.task_id)),
       h('div',{key:'q'},h('div',{className:'q'},text(triage ? item.idea : item.question)),h('div',{className:'sub'},text([triage ? item.source : item.sub, triage ? '' : item.since ? 'depuis ' + when(item.since) : ''].filter(Boolean).join(' · '))))];
     const panels = [
@@ -153,7 +173,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
   }
 
   const statuses = {toi:'Attend ta réponse',avance:'Avance',rien:'Rien de prévu'};
-  function pill(status) { return h('span',{className:'status s-' + status},statuses[status] || statuses.rien); }
+  function pill(status) { const key=statuses[status] ? status : 'rien'; return h('span',{className:'status s-' + status},stateIcon(key),statuses[key]); }
   function field(label, children) { return h('div',{className:'field'},h('div',{className:'label'},label),children); }
   function lines(items, empty) { return items.length ? items.map((s,i)=>h('p',{key:i,className:s.me ? 'me' : ''},text(typeof s === 'string' ? s : s.text))) : h('p',{className:'none'},empty); }
   function Project({p}) {
@@ -165,7 +185,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       h('div',{className:'fields'},
         field('Dernière livraison',p.last_delivery ? h('p',null,text(p.last_delivery.text),h('span',{className:'when'},when(p.last_delivery.at))) : h('p',{className:'none'},'Aucune livraison')),
         field('En cours',lines(p.en_cours,'Rien en cours')),field('Ensuite',lines(p.ensuite,'Rien de prévu')),field('Attend',lines(p.attend,'Rien'))),
-      toggle('mobile'),h('div',{className:'frise'},...p.frise.map(d=>{const [label,date]=dayLabel(d.day); return h('div',{className:'day',key:d.day},h('div',{className:'day-label'},label,h('small',null,date)),h('div',null,h('ul',null,...d.items.map((i,n)=>h('li',{key:n},text(i.text),' ',link(i.board,i.task_id))),d.more > 0 && h('li',null,'Et ',d.more,' de plus.')),h('div',{className:'who'},...d.who.map(w=>h('span',{className:'chip',key:w},text(w))))));}),h('div',{className:'frise-foot'},'Jours plus anciens dans le Kanban.')));
+      toggle('mobile'),h('div',{className:'frise'},...p.frise.map(d=>{const [label,date]=dayLabel(d.day); return h('div',{className:'day',key:d.day},h('div',{className:'day-label'},label,h('small',null,date)),h('div',null,h('ul',null,...d.items.map((i,n)=>h('li',{key:n},text(i.text),' ',cardId(i.board,i.task_id))),d.more > 0 && h('li',null,'Et ',d.more,' de plus.')),h('div',{className:'who'},...d.who.map(w=>h('span',{className:'chip',key:w},text(w))))));}),h('div',{className:'frise-foot'},'Jours plus anciens dans le Kanban.')));
   }
   function Ask({projects, reload}) {
     const [open,setOpen] = useState(false), [value,setValue] = useState(''), [project,setProject] = useState(''), [pending,setPending] = useState(false), [message,setMessage] = useState(''), [sent,setSent] = useState(null);
@@ -184,7 +204,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       open && h('div',{className:'ask-panel',role:'dialog','aria-label':'Une demande'},
         h('div',{className:'ask-head'},h('h3',null,'Une demande\u00a0?'),h('button',{type:'button',className:'ask-x','aria-label':'Fermer',onClick:close},'×')),
         sent ? h('div',{className:'ask-sent',role:'status'},h('p',{className:'ok'},'Demande envoyée.'),h('p',null,text('Si une précision est nécessaire, la question arrivera dans « À toi ».')),
-            h('div',{className:'ask-row'},link(sent.board,sent.task_id,'Voir la carte'),button('Une autre',()=>setSent(null),'btn'))) :
+            h('div',{className:'ask-row'},h('span',{className:'ask-card'},'Carte ',cardId(sent.board,sent.task_id)),button('Une autre',()=>setSent(null),'btn'))) :
         h('div',{className:'ask-form'},
           h('textarea',{value,autoFocus:true,disabled:pending,placeholder:'Ce que tu veux voir changer, avec tes mots',onChange:e=>setValue(e.target.value),onKeyDown:e=>{if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && value.trim()) send();}}),
           h('select',{value:project,disabled:pending,onChange:e=>setProject(e.target.value),'aria-label':'Projet'},h('option',{value:''},'Sans projet'),...projects.map(p=>h('option',{key:p.slug,value:p.slug},text(p.name)))),
@@ -227,15 +247,14 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       catch(e) {setError(readError(e));} finally {setBusy(false);}
     }
     const states={ok:'Fait',encours:'En cours',manque:'Manque',na:'Sans objet'};
-    const status={running:'En cours',ready:'Prête',todo:'À faire',review:'En revue',blocked:'Bloquée',triage:'À trier',scheduled:'Reportée',done:'Terminée'};
-    return h('article',{className:'op-aspect',id:'aspect-'+item.key},h('div',{className:'op-aspect-head'},h('span',{className:'op-ico'},icon(item.key)),h('h3',null,text(item.label)),h('span',{className:'op-state op-'+item.state},states[item.state])),h('p',null,text(item.summary)),
+    return h('article',{className:'op-aspect',id:'aspect-'+item.key},h('div',{className:'op-aspect-head'},h('span',{className:'op-ico'},icon(item.key)),h('h3',null,text(item.label)),h('span',{className:'op-state op-'+item.state},stateIcon(item.state),states[item.state])),h('p',null,text(item.summary)),
       item.numbers.length>0 && h('div',{className:'op-numbers'},...item.numbers.map((n,i)=>h('div',{key:i,className:'op-number'},h('span',null,text(n.label)),h('strong',null,text(n.value)),n.before != null && h('small',null,text('sem. passée : '+n.before))))),
       item.checks.length>0 && h('ul',{className:'op-checks'},...item.checks.map((c,i)=>h('li',{key:i},h('span',{'aria-label':c.ok === null ? 'À vérifier' : c.ok ? 'Oui' : 'Non'},c.ok === null ? '…' : c.ok ? '✓' : '✗'),' ',text(c.label),c.detail && h('small',null,' — ',text(c.detail))))),
-      item.cards.length>0 && h('div',{className:'op-next'},h('strong',null,'Ensuite'),h('ul',null,...item.cards.map(c=>h(NextCard,{key:c.board+c.task_id,card:c,label:status[c.status] || 'En cours',reload})))),
+      item.cards.length>0 && h('div',{className:'op-next'},h('strong',null,'Ensuite'),h('ul',null,...item.cards.map(c=>h(NextCard,{key:c.board+c.task_id,card:c,label:CARD_STATUS[c.status] || CARD_STATUS.running,reload})))),
       h('div',{className:'op-actions'},...item.links.map((l,i)=>h('a',{key:i,className:'btn',href:l.url,target:'_blank',rel:'noopener'},icon(linkIcon(l.label)),text(l.label))),item.create && !created && button('Créer la carte : '+item.create.title,create,'btn primary',busy)),
-      created && h('p',{role:'status'},'Carte créée · ',link(created.board,created.task_id,'Voir la carte')),error && h('p',{role:'alert'},text(error)));
+      created && h('p',{role:'status',className:'op-created'},'Carte créée · ',cardId(created.board,created.task_id)),error && h('p',{role:'alert'},text(error)));
   }
-  // One card of an aspect's « Ensuite »: its title opens it in the Kanban; when it waits on Zacaria,
+  // One card of an aspect's « Ensuite »: its number copies to paste in the Kanban; when it waits on Zacaria,
   // he answers right here (same /reply as « À toi »: comment + unblock).
   function NextCard({card, label, reload}) {
     const [open,setOpen]=useState(false),[value,setValue]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
@@ -246,7 +265,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       catch(e){setMessage(readError(e));} finally {setBusy(false);}
     }
     return h('li',{className:'next-card'+(waiting ? ' waiting' : '')},
-      h('div',{className:'next-line'},link(card.board,card.task_id,text(card.title),'next-title'),h('span',{className:'next-meta'},h('small',{className:'next-status'},text(waiting ? 'Attend ta réponse' : label)),cardId(card.board,card.task_id))),
+      h('div',{className:'next-line'},h('span',{className:'next-title'},text(card.title)),h('span',{className:'next-meta'},h('small',{className:'next-status'},stateIcon(waiting ? 'toi' : CARD_STATUS[card.status] ? card.status : 'running'),text(waiting ? 'Attend ta réponse' : label)),cardId(card.board,card.task_id))),
       waiting && !open && button('Répondre',()=>setOpen(true),'btn primary next-reply',busy),
       open && h('div',{className:'reply'},h('textarea',{value,autoFocus:true,disabled:busy,placeholder:'Ta réponse, elle repart avec la carte',onChange:e=>setValue(e.target.value)}),button('Envoyer et débloquer',send,'btn primary',busy || !value.trim()),button('Annuler',()=>setOpen(false),'btn ghost',busy)),
       message && h('p',{className:'feedback',role:'status'},text(message)));
@@ -300,12 +319,22 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
   function News({projects,reload,parked}) {
     const order={toi:0,avance:1,rien:2}, labels={toi:'Attend ta réponse',avance:'Avance',rien:'Rien de prévu'};
     const list=projects.filter(p=>!parked.some(x=>x.slug===p.slug)).slice().sort((a,b)=>(order[a.status]??2)-(order[b.status]??2));
-    return h('section',{className:'section news-section'},h('div',{className:'section-head'},h('div',null,h('div',{className:'eyebrow'},'03 / PROJETS'),h('h2',null,'Dernières nouvelles'))),h('div',{className:'project-grid'},...list.map(p=>h('article',{className:'pp-row project-card',key:p.slug},h('div',{className:'project-card-head'},h('a',{className:'pp-name',href:'#projet/'+encodeURIComponent(p.slug)},text(p.name),' ↗'),h(ProjectPark,{slug:p.slug,reload,compact:true})),h('div',{className:'project-state '+p.status},labels[p.status]||labels.rien),h('p',{className:'last-delivery'},p.last_delivery?text(p.last_delivery.text):'Aucune livraison enregistrée.'),p.last_delivery&&h('time',null,when(p.last_delivery.at)),h('details',{className:'project-history'},h('summary',null,'Voir la frise et les attentes'),h(Project,{p}))))));
+    return h('section',{className:'section news-section'},h('div',{className:'section-head'},h('div',null,h('div',{className:'eyebrow'},'03 / PROJETS'),h('h2',null,'Dernières nouvelles'))),h('div',{className:'project-grid'},...list.map(p=>h('article',{className:'pp-row project-card',key:p.slug},h('div',{className:'project-card-head'},h('a',{className:'pp-name',href:'#projet/'+encodeURIComponent(p.slug)},text(p.name),' ↗'),h(ProjectPark,{slug:p.slug,reload,compact:true})),h('div',{className:'project-state '+p.status},stateIcon(labels[p.status]?p.status:'rien'),labels[p.status]||labels.rien),h('p',{className:'last-delivery'},p.last_delivery?text(p.last_delivery.text):'Aucune livraison enregistrée.'),p.last_delivery&&h('time',null,when(p.last_delivery.at)),h('details',{className:'project-history'},h('summary',null,'Voir la frise et les attentes'),h(Project,{p}))))));
+  }
+  // The page compares itself with the version deployed on the VM (overview.version). A client that
+  // runs an older copy says so, with the one command that updates it.
+  const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i]||0) !== (y[i]||0)) return (x[i]||0) > (y[i]||0); } return false; };
+  function VersionBanner({deployed}) {
+    if (!deployed || !newer(deployed, VERSION)) return null;
+    const desktop = !!window.hermesDesktop;
+    return h('div',{className:'version-banner',role:'status'},icon('ready','st'),h('span',null,text('Version ' + deployed + ' disponible (cette page : ' + VERSION + ').')),
+      desktop ? [h('span',{key:'t',className:'vb-step'},'Dans un terminal du Mac :'),h(CopyButton,{key:'c',value:'hermes plugins update pilotage',cls:'btn vb-copy',done:'Commande copiée',title:'Copier la commande'}),h('span',{key:'r',className:'vb-step'},text('puis Cmd+R.'))]
+        : h('span',{className:'vb-step'},'Recharge la page.'));
   }
   function Body() {
     const [hash,setHashState]=useState(()=>storage.get('page',''));
     const setHash=next=>{setHashState(next);storage.set('page',next);const root=document.querySelector('.pilotage-scroll');if(root) root.scrollTop=0;};
-    useEffect(()=>{const onClick=e=>{const a=e.target.closest && e.target.closest('.pilotage a[href]');if(!a)return;const href=a.getAttribute('href');if(href==='#'||href.startsWith('#projet/')){e.preventDefault();setHash(href==='#'?'':href);}else if(href.startsWith('#aspect-')){e.preventDefault();const t=document.getElementById(href.slice(1));if(t)t.scrollIntoView({behavior:reduced()?'auto':'smooth',block:'start'});}else if(href==='/kanban'){e.preventDefault();host.navigate('/kanban');}else openOutside(e,a);};document.addEventListener('click',onClick,true);return()=>document.removeEventListener('click',onClick,true);},[]);
+    useEffect(()=>{const onClick=e=>{const a=e.target.closest && e.target.closest('.pilotage a[href]');if(!a)return;const href=a.getAttribute('href');if(href==='#'||href.startsWith('#projet/')){e.preventDefault();setHash(href==='#'?'':href);}else if(href.startsWith('#aspect-')){e.preventDefault();const t=document.getElementById(href.slice(1));if(t)t.scrollIntoView({behavior:reduced()?'auto':'smooth',block:'start'});}else openOutside(e,a);};document.addEventListener('click',onClick,true);return()=>document.removeEventListener('click',onClick,true);},[]);
     const [data,setData]=useState(null),[error,setError]=useState('');
     useEffect(()=>{if(!data || matchMedia('(prefers-reduced-motion: reduce)').matches)return;const nodes=document.querySelectorAll('.flight');if(!nodes.length)return;const animation=MotionMini.animate(nodes,{opacity:[0.6,1]},{duration:0.7});return()=>animation.cancel();},[data,hash]);
     const reload=useCallback(async()=>{try{setData(await SDK.fetchJSON(API+'overview'));setError('');}catch(e){setError(readError(e));}},[]);
@@ -315,9 +344,9 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
     // The project page reads its own API: it does not wait for the overview.
     if(!data && !projectSlug)return h('div',{className:'pilotage'},h(Skeleton));
     boardNames=(data&&data.boards)||{};const parked=(data&&data.de_cote)||[];
-    if(projectSlug){const known=((data&&data.projets)||[]).find(p=>p.slug===projectSlug);return h('div',{className:'pilotage'},h('div',{className:'wrap'},h(Ops,{slug:projectSlug,name:known&&known.name,parked,reloadOverview:reload})),data&&h(Ask,{projects:data.projects||[],reload}));}
+    if(projectSlug){const known=((data&&data.projets)||[]).find(p=>p.slug===projectSlug);return h('div',{className:'pilotage'},h('div',{className:'wrap'},data&&h(VersionBanner,{deployed:data.version}),h(Ops,{slug:projectSlug,name:known&&known.name,parked,reloadOverview:reload})),data&&h(Ask,{projects:data.projects||[],reload}));}
     const dt=new Date(data.generated_at*1000);
-    return h('div',{className:'pilotage'},h('div',{className:'wrap'},h('header',{className:'top'},h('div',null,h('h1',null,'Pilotage'),h('span',{className:'eyebrow'},'TOUR DE CONTRÔLE')),h('div',{className:'meta'},'v'+VERSION,' · situation à ',fmt(dt,{hour:'numeric',minute:'2-digit'}).replace(':',' h '))),error&&h('p',{role:'alert'},text(error)),h(Products,{parked}),h(Deck,{items:data.a_toi,profiles:data.profiles,reload}),h(News,{projects:data.projets,reload,parked}),h('section',{className:'section'},h('details',null,h('summary',null,h('h2',null,'À trier ',h('span',{className:'count'},data.a_trier.length))),...data.a_trier.map(i=>h(Row,{key:i.board+i.task_id,item:i,triage:true,profiles:data.profiles,reload})))),parked.length>0&&h('section',{className:'section'},h('h2',null,'De côté'),...parked.map(p=>h('div',{className:'parked-row',key:p.slug},h('strong',null,text(p.name)),h('span',null,p.until?text('jusqu’au '+fmt(new Date(typeof p.until==='number'?p.until*1000:p.until),{day:'numeric',month:'long'})):'sans date',' · ',text((p.attend||0)+' question'+((p.attend||0)>1?'s':'')+' en attente')),h(ProjectPark,{slug:p.slug,parked:true,reload})))),data.hors_projet.length>0&&h('section',{className:'section'},h('details',null,h('summary',null,h('h2',null,'Hors projet ',h('span',{className:'count'},data.hors_projet.length))),...data.hors_projet.map(i=>h('p',{key:i.board+i.task_id},text(i.title),' · ',link(i.board,i.task_id,'Ouvrir dans le Kanban')))))),h(Ask,{projects:data.projects||[],reload}));
+    return h('div',{className:'pilotage'},h('div',{className:'wrap'},h('header',{className:'top'},h('div',null,h('h1',null,'Pilotage'),h('span',{className:'eyebrow'},'TOUR DE CONTRÔLE')),h('div',{className:'meta'},'v'+VERSION,' · situation à ',fmt(dt,{hour:'numeric',minute:'2-digit'}).replace(':',' h '))),h(VersionBanner,{deployed:data.version}),error&&h('p',{role:'alert'},text(error)),h(Products,{parked}),h(Deck,{items:data.a_toi,profiles:data.profiles,reload}),h(News,{projects:data.projets,reload,parked}),h('section',{className:'section'},h('details',null,h('summary',null,h('h2',null,'À trier ',h('span',{className:'count'},data.a_trier.length))),...data.a_trier.map(i=>h(Row,{key:i.board+i.task_id,item:i,triage:true,profiles:data.profiles,reload})))),parked.length>0&&h('section',{className:'section'},h('h2',null,'De côté'),...parked.map(p=>h('div',{className:'parked-row',key:p.slug},h('strong',null,text(p.name)),h('span',null,p.until?text('jusqu’au '+fmt(new Date(typeof p.until==='number'?p.until*1000:p.until),{day:'numeric',month:'long'})):'sans date',' · ',text((p.attend||0)+' question'+((p.attend||0)>1?'s':'')+' en attente')),h(ProjectPark,{slug:p.slug,parked:true,reload})))),data.hors_projet.length>0&&h('section',{className:'section'},h('details',null,h('summary',null,h('h2',null,'Hors projet ',h('span',{className:'count'},data.hors_projet.length))),...data.hors_projet.map(i=>h('p',{key:i.board+i.task_id,className:'hp-row'},text(i.title),' ',cardId(i.board,i.task_id)))))),h(Ask,{projects:data.projects||[],reload}));
   }
   // The Webapp page is a pane, not the document: Pilotage scrolls inside it.
   function Page() { return h('div',{className:'pilotage-scroll'},h(Body)); }
@@ -338,7 +367,7 @@ export default {
     style.textContent += `
 .pilotage-scroll{height:calc(100% - 78px);overflow:auto}.pilotage .wrap{padding-bottom:120px}.pilotage .mobile-product{display:none}
 .pilotage .product-tile .pp-kpis{display:block}.pilotage .product-tile .pp-kpi{display:grid;grid-template-columns:1fr auto auto;align-items:baseline;gap:4px 6px}.pilotage .product-tile .pp-kpi strong{font:600 14px 'JetBrains Mono',ui-monospace,monospace;text-align:right;animation:flap 1s ease-out}.pilotage .product-tile .pp-kpi strong:first-of-type:last-child{font-size:10px;color:var(--muted)}.pilotage .product-tile .meter{grid-column:1/-1}.pilotage .product-tile .pp-kpi small{text-align:right}
-.pilotage .project-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line)}.pilotage .pp-row.project-card{display:block;background:#14232a;padding:14px 18px;border:0;min-width:0}.pilotage .project-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.pilotage .project-card-head .btn{font-size:10px;padding:4px 6px}.pilotage .project-state{color:var(--amber);font-size:10px;margin-top:3px}.pilotage .project-state.toi{color:var(--red)}.pilotage .project-state.rien{color:#a7afa8}.pilotage .project-state:before{content:'●';margin-right:7px}.pilotage .project-card .last-delivery{color:var(--muted);font-size:11px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.pilotage .project-card time{font-size:10px}.pilotage .project-history summary{font-size:10px;color:var(--muted)}
+.pilotage .project-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line)}.pilotage .pp-row.project-card{display:block;background:#14232a;padding:14px 18px;border:0;min-width:0}.pilotage .project-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.pilotage .project-card-head .btn{font-size:10px;padding:4px 6px}.pilotage .project-state{color:var(--amber);font-size:10px;margin-top:3px}.pilotage .project-state.toi{color:var(--red)}.pilotage .project-state.rien{color:#a7afa8}.pilotage .project-card .last-delivery{color:var(--muted);font-size:11px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.pilotage .project-card time{font-size:10px}.pilotage .project-history summary{font-size:10px;color:var(--muted)}
 @media(max-width:850px){.pilotage .project-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.pilotage .wrap{padding-bottom:110px}.pilotage .desktop-product{display:none}.pilotage .mobile-product{display:block}.pilotage .product-grid{grid-template-columns:1fr}.pilotage .product-tile{padding:0 10px}.pilotage .mobile-product summary{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;min-height:44px;font-size:10px}.pilotage .mobile-product summary:before{margin-right:0}.pilotage .mobile-product summary strong{font:600 12px 'JetBrains Mono',ui-monospace,monospace}.pilotage .mobile-product summary{display:grid;grid-template-columns:auto 1fr;padding:6px 0}.pilotage .mobile-product summary strong{grid-column:2}.pilotage .mobile-product .compact-metrics{grid-column:2;display:flex;flex-wrap:wrap;gap:0 10px;color:var(--muted)}.pilotage .section-head{flex-wrap:wrap}.pilotage .section-head h2{flex:1 1 220px}.pilotage .compact-metrics{display:flex;gap:3px 8px;flex-wrap:wrap;color:var(--muted);font-size:9px}.pilotage .mobile-product .pp-kpis{display:block}.pilotage .project-grid{grid-template-columns:1fr}.pilotage .pp-row.project-card{padding:10px 12px}.pilotage .project-card .last-delivery{margin:4px 0}.pilotage .project-history summary{min-height:30px}}
 @media(prefers-reduced-motion:reduce){.pilotage .product-tile .pp-kpi strong{animation:none}}
@@ -353,6 +382,9 @@ export default {
 .pilotage .op-next ul{list-style:none;padding:0;margin:8px 0 0}.pilotage .next-card{border-top:1px solid var(--line);padding:8px 0}.pilotage .next-line{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}.pilotage .next-title{flex:1 1 240px}.pilotage .next-meta{display:inline-flex;align-items:baseline;gap:8px;flex:none}.pilotage .next-status{color:var(--muted)}.pilotage .next-card.waiting .next-status{color:var(--red)}.pilotage .next-card .reply{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.pilotage .next-card textarea{flex:1 1 100%;height:70px;resize:vertical;background:#0b141a;color:var(--ink);border:1px solid var(--line);padding:8px}.pilotage .next-reply{margin-top:8px}
 .pilotage .deck-body{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent);padding-bottom:20px!important}.pilotage .deck-nav{flex-wrap:nowrap!important}.pilotage .deck-nav .btn{white-space:nowrap}@media(max-width:420px){.pilotage .deck-nav .btn{padding-left:10px;padding-right:10px}}
 .pilotage .op-park{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.pilotage .op-park h2{font-size:22px}.pilotage .op-park .menu-list{top:auto;bottom:calc(100% + 6px)}
+.pilotage .card-id{display:inline-flex;align-items:center;gap:6px;min-height:28px;background:transparent;font:inherit;font-size:10px;cursor:copy;vertical-align:middle}.pilotage .card-id .ico{width:12px;height:12px;opacity:.75}.pilotage .card-id span{min-width:10ch;text-align:left}.pilotage .card-id.copied{color:#9fc4a0;border-color:#9fc4a0}@media(pointer:coarse){.pilotage .card-id{min-height:36px}}.pilotage .hp-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.pilotage .ask-card,.pilotage .op-created{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pilotage .ico.st{width:14px;height:14px;margin-right:6px;vertical-align:-2px;flex:none}.pilotage .project-state,.pilotage .op-state,.pilotage .next-status,.pilotage .status{display:inline-flex;align-items:center}.pilotage .next-card.waiting .next-status .ico{color:var(--red)}.pilotage .op-state.op-ok{color:#9fc4a0}.pilotage .op-state.op-manque{color:var(--red)}.pilotage .op-state.op-na{color:var(--muted)}
+.pilotage .version-banner{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:14px;padding:10px 14px;border:1px solid var(--amber);background:#e7ad5a14 radial-gradient(#e7ad5a22 1px,transparent 1.2px) 0 0/4px 4px;font-size:12px}.pilotage .version-banner>.ico{color:var(--amber)}.pilotage .vb-step{color:var(--muted)}.pilotage .vb-copy{min-height:36px;font-family:'JetBrains Mono',ui-monospace,monospace}.pilotage .vb-copy .ico{margin-right:8px}.pilotage .vb-copy.copied{border-color:#9fc4a0;color:#9fc4a0}
 @media(max-width:850px){.pilotage .op-bar{margin:0 -14px;padding:8px 14px;gap:8px}}
 @media(max-width:600px){.pilotage .deck{height:500px}.pilotage .deck-panels{padding:0 16px}.pilotage .deck-panels .reply{flex-wrap:wrap}.pilotage .deck textarea{flex:1 1 100%}.pilotage .deck-body{padding:16px 16px 6px}.pilotage .deck-ask>.acts{padding:8px 16px 12px}.pilotage .deck-nav{padding:8px 16px}.pilotage .deck .q{font-size:21px}.pilotage .op-bar h1{font-size:20px}.pilotage .op-back-label{display:none}.pilotage .op-chip span{display:none}.pilotage .op-chip{padding:0 12px}.pilotage .op-ico{width:36px;height:36px}}
 `;

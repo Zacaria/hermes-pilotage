@@ -88,6 +88,15 @@ def is_me(t):
     return t.status == 'blocked' and t.block_kind not in ('dependency', 'transient')
 
 
+def deployed_version():
+    """Version of the API copy running here (dashboard/manifest.json, same as plugin.yaml): the page
+    compares it with its own and offers the update when it runs older."""
+    try:
+        return json.loads((Path(__file__).resolve().parent / 'manifest.json').read_text())['version']
+    except (OSError, ValueError, KeyError):
+        return None
+
+
 def activity(t):
     return max(t.completed_at or 0, t.started_at or 0, t.created_at or 0)
 
@@ -185,7 +194,7 @@ def overview():
             others.append((last_activity, {'id':p.id, 'slug':p.slug, 'name':p.name, 'text':latest['text'] if latest else '', 'at':latest['at'] if latest else last_activity, 'status':status}))
     big.sort(key=lambda pair: ({'toi':0,'avance':1,'rien':2}[pair[1]['status']], -pair[0]))
     others.sort(key=lambda pair: -pair[0])
-    return {'generated_at':now, 'a_toi':asks, 'a_trier':triage, 'projets':[p for _,p in big], 'autres':[p for _,p in others], 'hors_projet':unassigned, 'boards':boards, 'profiles':list_profile_names(),
+    return {'generated_at':now, 'version':deployed_version(), 'a_toi':asks, 'a_trier':triage, 'projets':[p for _,p in big], 'autres':[p for _,p in others], 'hors_projet':unassigned, 'boards':boards, 'profiles':list_profile_names(),
             'projects':sorted(({'slug':p.slug, 'name':p.name} for p in projects), key=lambda p: norm(p['name'])),
             'de_cote':sorted(({'slug':p.slug, 'name':p.name, 'until':aside[p.id]['until'], 'since':aside[p.id]['since'], 'attend':aside_waiting.get(p.id, 0)}
                               for p in projects if p.id in aside), key=lambda p: norm(p['name']))}

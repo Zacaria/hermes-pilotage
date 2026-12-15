@@ -1,5 +1,6 @@
 """The Pilotage package installs through `hermes plugins install` (docs/pilotage.md)."""
 
+import json
 import re
 from pathlib import Path
 
@@ -13,4 +14,5 @@ def test_package_has_both_halves_and_one_version():
     js = (PKG / "desktop" / "plugin.js").read_text()
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
-    assert (PKG / "dashboard" / "manifest.json").is_file()
+    # The API reports the manifest version: the page compares it with its own (« Version x disponible »).
+    assert json.loads((PKG / "dashboard" / "manifest.json").read_text())["version"] == version

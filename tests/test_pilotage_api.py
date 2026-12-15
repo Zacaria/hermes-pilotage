@@ -393,3 +393,9 @@ def test_project_set_aside_expires_and_rejects_unknown(env):
         conn.execute("UPDATE project_meta SET value=? WHERE key=?", (json.dumps({'until': '2020-01-01', 'since': 0}), 'pilotage:de-cote:' + pid))
     data = client.get('/overview').json()
     assert data['projets'] and not data['de_cote']
+
+
+def test_overview_reports_the_deployed_version(env):
+    client, _ = env
+    manifest = json.loads((Path(__file__).resolve().parents[1] / 'plugins/pilotage/dashboard/manifest.json').read_text())
+    assert client.get('/overview').json()['version'] == manifest['version']
