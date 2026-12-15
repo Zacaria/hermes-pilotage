@@ -120,17 +120,41 @@
           button(pending ? 'Envoi…' : 'Envoyer',send,'btn primary',pending || !value.trim()))),
       h('button',{type:'button',className:'ask-open','aria-expanded':open,onClick:()=>open ? close() : setOpen(true)},open ? 'Fermer' : text('Une demande ?')));
   }
+  const metrics = [['visites','Visites'],['actions','Actions'],['inscrits','Inscrits'],['prospects','Prospects'],['retours','Retours']];
+  function Kpis({values}) {
+    return h('div',{className:'pp-kpis'},...metrics.map(([key,label])=>{const k=values[key] || {}; return h('div',{className:'pp-kpi',key,title:k.missing || k.source || ''},h('span',null,text(k.label || label)),h('strong',null,k.missing ? '—' : k.week),!k.missing && h('small',null,'sem. passée : ',k.before));}));
+  }
+  function Products() {
+    const [data,setData]=useState(null), [error,setError]=useState(''), [busy,setBusy]=useState(false);
+    const load=useCallback(async()=>{setBusy(true);try {setData(await SDK.fetchJSON(API+'products'));setError('');} catch(e){setError(e.message || 'Lecture impossible.');} finally {setBusy(false);}},[]);
+    useEffect(()=>{load();},[load]);
+    return h('section',{className:'section pp-section'},h('div',{className:'section-head'},h('h2',null,'Produits publics'),button('Actualiser',load,'btn',busy)),h('p',{className:'pp-caption'},'7 derniers jours'),busy && !data ? h('p',null,'Lecture des chiffres…') : error ? h('p',{role:'alert'},text(error)) : data && h('div',{className:'pp-list'},...data.products.map(p=>h('article',{className:'pp-row',key:p.slug},h('a',{className:'pp-name',href:'#projet/'+encodeURIComponent(p.slug)},text(p.name)),h(Kpis,{values:p.kpis}),p.objective && h('p',{className:'pp-objective',title:p.objective},text(p.objective))))));
+  }
+  function Ops({slug}) {
+    const [data,setData]=useState(null), [error,setError]=useState('');
+    useEffect(()=>{let active=true;setData(null);setError('');SDK.fetchJSON(API+'products/'+encodeURIComponent(slug)).then(x=>{if(active)setData(x);}).catch(e=>{if(active)setError(e.message || 'Lecture impossible.');});return ()=>{active=false;};},[slug]);
+    if(error) return h('div',null,h('a',{href:'#'},'← Tous les projets'),h('p',{role:'alert'},text(error)));
+    if(!data) return h('div',null,h('a',{href:'#'},'← Tous les projets'),h('p',null,'Vérifications en cours…'));
+    const labels={site:'Site',admin:'Admin',database:'Base de données',logs:'Logs',users:'Utilisateurs',analytics:'Analytics',repo:'Dépôt'};
+    const states={ok:'Fait',encours:'En cours',manque:'Manque',inconnu:'À vérifier',na:'Sans objet'};
+    const phases=[...new Set(data.checklist.map(x=>x.phase))];
+    return h('div',{className:'op-page'},h('a',{href:'#',className:'op-back'},'← Tous les projets'),h('h1',null,text(data.name)),data.site && h('p',null,h('a',{href:data.site,target:'_blank',rel:'noopener'},text(data.site))),data.objective && h('p',{className:'op-objective'},text(data.objective)),h('p',{className:'pp-caption'},'7 derniers jours'),h(Kpis,{values:data.kpis}),h('section',{className:'section'},h('h2',null,'Liens'),h('div',{className:'op-links'},...Object.entries(labels).map(([key,label])=>{const l=data.links[key];return h('div',{className:'op-link',key},l.url ? h('a',{className:'btn',href:l.url,target:'_blank',rel:'noopener'},label) : h('span',{className:'btn op-muted',title:l.missing},label),l.missing && h('small',null,text(l.missing)));}))),h('section',{className:'section'},h('div',{className:'section-head'},h('h2',null,'Checklist de lancement'),h('span',null,data.checklist.filter(x=>x.status==='ok').length,' faits sur 19')), ...phases.map(phase=>h('div',{className:'op-phase',key:phase},h('h3',null,text(phase)),...data.checklist.filter(x=>x.phase===phase).map(x=>h('div',{className:'op-item',key:x.n},h('span',{className:'op-state op-'+x.status},states[x.status]),h('div',null,h('strong',null,text(x.label)),h('p',null,text(x.detail),' ',x.card && link(x.card.board,x.card.task_id,'Voir la carte')))))))));
+  }
   function Page() {
+    const [hash,setHash]=useState(location.hash);
+    useEffect(()=>{const update=()=>setHash(location.hash);window.addEventListener('hashchange',update);return ()=>window.removeEventListener('hashchange',update);},[]);
     const [data,setData] = useState(null), [error,setError] = useState('');
     const reload = useCallback(async()=>{try {const result=await SDK.fetchJSON(API+'overview');setData(result);setError('');} catch(e){setError(e.message || 'Lecture impossible.');}},[]);
     useEffect(()=>{reload();const timer=setInterval(()=>{const areas=Array.from(document.querySelectorAll('.pilotage textarea'));if (!areas.some(a=>a === document.activeElement || a.value.trim())) reload();},60000);return ()=>clearInterval(timer);},[reload]);
     if (error && !data) return h('div',{className:'pilotage'},h('div',{className:'wrap'},h('p',null,text(error)),button('Réessayer',reload)));
     if (!data) return h('div',{className:'pilotage'},h('div',{className:'wrap'},'Lecture du Kanban…'));
     boardNames = data.boards || {};
+    if (hash.startsWith('#projet/')) return h('div',{className:'pilotage'},h('div',{className:'wrap'},h(Ops,{slug:decodeURIComponent(hash.slice(8))})),h(Ask,{projects:data.projects || [],reload}));
     let dt=new Date(data.generated_at*1000), date=fmt(dt,{weekday:'long',day:'numeric',month:'long'}); date=date.charAt(0).toUpperCase()+date.slice(1);
     return h('div',{className:'pilotage'},h('div',{className:'wrap'},
       h('header',{className:'top'},h('div',null,h('div',{className:'kicker'},'Pilotage'),h('h1',null,text('Ça en est où ?'))),h('div',{className:'meta'},date,' · lu en direct à ',fmt(dt,{hour:'numeric',minute:'2-digit'}).replace(':',' h '),h('br'),h('a',{href:'/kanban'},'Ouvrir le Kanban'))),
       error && h('p',{role:'alert'},text(error),' ',button('Réessayer',reload)),
+      h(Products),
       h('section',{className:'section'},h('div',{className:'section-head'},h('h2',null,'À toi ',data.a_toi.length>0 && h('span',{className:'count'},data.a_toi.length))),h('div',{className:'panel'},data.a_toi.length ? data.a_toi.map(i=>h(Row,{key:i.board+':'+i.task_id,item:i,profiles:data.profiles,reload})) : h('div',{className:'empty big'},"Rien n'attend de toi.")),
         h('div',{className:'subhead'},h('h3',null,'À trier'),data.a_trier.length>0 && h('span',{className:'count',style:{background:'var(--ink-2)'}},data.a_trier.length)),data.a_trier.length ? h('div',{className:'panel'},...data.a_trier.map(i=>h(Row,{key:i.board+':'+i.task_id,item:i,triage:true,profiles:data.profiles,reload}))) : h('p',{className:'empty small'},'Rien à trier.')),
       h('section',{className:'section'},h('div',{className:'section-head'},h('h2',null,'Projets')),...data.projets.map(p=>h(Project,{key:p.id,p}))),

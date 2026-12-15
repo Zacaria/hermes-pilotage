@@ -5,6 +5,11 @@ import secrets
 import sqlite3
 import time
 import unicodedata
+import subprocess
+import urllib.request
+import urllib.parse
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timezone
 from contextlib import closing
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -298,3 +303,290 @@ def abandon(b: Abandon):
         kb.add_comment(c,t.id,author='Zacaria',body=f'Abandonné : {b.reason.strip()}')
         return kb.archive_task(c,t.id)
     return perform(b, OPEN - {'running'} | {'scheduled'}, action)
+
+
+# Public-product reads are request-local: no state or customer text is retained.
+CF_ACCOUNT = 'CLOUDFLARE_ACCOUNT_ID'
+CF_API = 'https://api.cloudflare.com/client/v4'
+FEEDBACK_DB = 'FEEDBACK_D1_DATABASE_ID'
+WEEK = 7 * 86400
+WA_QUERY = '''query($a:String!,$s:String!,$f:Time!,$u:Time!,$pf:Time!){viewer{accounts(filter:{accountTag:$a}){
+ now:rumPageloadEventsAdaptiveGroups(limit:1,filter:{siteTag:$s,datetime_geq:$f,datetime_lt:$u}){sum{visits}}
+ before:rumPageloadEventsAdaptiveGroups(limit:1,filter:{siteTag:$s,datetime_geq:$pf,datetime_lt:$f}){sum{visits}}
+}}}'''
+
+
+def git_show(path, filename):
+    if not path:
+        return None
+    for ref in ('origin/main', 'origin/master', 'HEAD'):
+        try:
+            r = subprocess.run(['git', '-C', str(path), 'show', f'{ref}:{filename}'], capture_output=True, text=True, timeout=20)
+            if r.returncode == 0:
+                return r.stdout
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+    return None
+
+
+def objective(readme):
+    match = re.search(r'^## (?:Objective|Objectif)\s*$(.*?)(?=^## |\Z)', readme or '', re.M | re.S)
+    if not match:
+        return None
+    lines = [s.strip() for s in match.group(1).splitlines() if s.strip()]
+    return readable(lines[0]) if lines else None
+
+
+def cf_request(token, path, body=None):
+    if not token:
+        raise RuntimeError('jeton absent')
+    req = urllib.request.Request(CF_API + path, data=json.dumps(body).encode() if body is not None else None,
+        headers={'Authorization':'Bearer ' + token, 'Content-Type':'application/json', 'User-Agent':'hermes-pilotage'})
+    with urllib.request.urlopen(req, timeout=5) as response:
+        data = json.load(response)
+    if data.get('success') is False or data.get('errors'):
+        raise RuntimeError('Cloudflare indisponible')
+    return data
+
+
+def d1_query(token, database, sql, params=()):
+    # Manifest queries are read-only even when a repository contains a bad manifest.
+    if not re.match(r'^\s*select\b', sql, re.I) or ';' in sql.rstrip().rstrip(';'):
+        raise ValueError('requête non autorisée')
+    data = cf_request(token, f'/accounts/{CF_ACCOUNT}/d1/database/{database}/query', {'sql':sql, 'params':list(params)})
+    if not data['result'][0].get('success', True):
+        raise RuntimeError('D1 indisponible')
+    return data['result'][0]['results']
+
+
+def database_names(token):
+    return {r['name']: r['uuid'] for r in cf_request(token, f'/accounts/{CF_ACCOUNT}/d1/database?per_page=100')['result']}
+
+
+def site_tag(url):
+    m = re.search(r'siteTag~in=([0-9a-f]{32})', url or '', re.I)
+    return m.group(1) if m else None
+
+
+def wa_query(token, tag, start, end):
+    iso = lambda t: datetime.fromtimestamp(t, timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    data = cf_request(token, '/graphql', {'query':WA_QUERY, 'variables':{'a':CF_ACCOUNT, 's':tag, 'f':iso(start), 'u':iso(end), 'pf':iso(start-WEEK)}})
+    account = data['data']['viewer']['accounts'][0]
+    return {'week':sum(x['sum']['visits'] for x in account['now']), 'before':sum(x['sum']['visits'] for x in account['before']), 'source':'Cloudflare Web Analytics'}
+
+
+def http_fetch(url):
+    try:
+        req = urllib.request.Request(url, headers={'User-Agent':'hermes-pilotage'})
+        with urllib.request.urlopen(req, timeout=5) as response:
+            return response.status, response.read(2_000_000).decode('utf-8', 'replace')
+    except Exception:
+        return None, ''
+
+
+def gatus_fetch():
+    status, body = http_fetch('http://gatus.local:8082/api/v1/endpoints/statuses')
+    if status != 200:
+        return []
+    try:
+        return json.loads(body)
+    except ValueError:
+        return []
+
+
+def native_projects():
+    path = projects_db.projects_db_path()
+    if not path.exists():
+        return []
+    with closing(ro(path)) as conn:
+        return projects_db.list_projects(conn, include_archived=False)
+
+
+def project_cards(projects, project):
+    if not project:
+        return []
+    cards = []
+    for board in kb.list_boards(include_archived=False):
+        slug = board['slug']
+        path = kb.kanban_home() / 'kanban.db' if slug == 'default' else kb.board_dir(slug) / 'kanban.db'
+        if not path.exists():
+            continue
+        with closing(ro(path)) as conn:
+            for task in kb.list_tasks(conn, include_archived=False):
+                matched = mapping(task, slug, projects)
+                if matched and matched.id == project.id:
+                    cards.append((slug, task))
+    return cards
+
+
+def safely(fn, default=None):
+    try:
+        return fn()
+    except Exception:
+        return default
+
+
+def read_manifest(p):
+    raw = git_show(p.primary_path, 'pilotage.json') if p.primary_path else None
+    manifest = safely(lambda: json.loads(raw), None) if raw else None
+    return manifest if isinstance(manifest, dict) and manifest.get('project') == p.slug else None
+
+
+def missing(reason):
+    return {'missing':reason}
+
+
+def _products_data():
+    now = int(time.time()); start = now - WEEK
+    token = safely(lambda: (Path.home() / '.config/havesome-feedback/review-token').read_text().strip(), '')
+    native = native_projects()
+    with ThreadPoolExecutor(max_workers=32) as pool:
+        manifests_f = {p.slug:pool.submit(read_manifest, p) for p in native}
+        rows_f = pool.submit(safely, lambda:d1_query(token, FEEDBACK_DB, "SELECT slug,name,hermes_project,repo,site_url,analytics_url,releases_repo,enabled FROM projects WHERE enabled=1 AND slug!='demo'"))
+        usage_f = pool.submit(safely, lambda:d1_query(token, FEEDBACK_DB, 'SELECT project, SUM(CASE WHEN created_at > ?1 THEN 1 ELSE 0 END) AS week, SUM(CASE WHEN created_at <= ?1 AND created_at > ?2 THEN 1 ELSE 0 END) AS before, SUM(CASE WHEN created_at > ?3 THEN 1 ELSE 0 END) AS recent FROM usage_events WHERE created_at > ?3 AND created_at <= ?4 GROUP BY project', (start,start-WEEK,now-30*86400,now)))
+        fb_f = pool.submit(safely, lambda:d1_query(token, FEEDBACK_DB, "SELECT project, SUM(CASE WHEN created_at > ?1 THEN 1 ELSE 0 END) AS week, SUM(CASE WHEN created_at <= ?1 THEN 1 ELSE 0 END) AS before FROM feedback WHERE status != 'spam' AND created_at > ?2 AND created_at <= ?3 GROUP BY project", (start,start-WEEK,now)))
+        interest_f = pool.submit(safely, lambda:d1_query(token, FEEDBACK_DB, 'SELECT project, SUM(CASE WHEN confirmed_at > ?1 THEN 1 ELSE 0 END) AS week, SUM(CASE WHEN confirmed_at <= ?1 AND confirmed_at > ?2 THEN 1 ELSE 0 END) AS before, COUNT(*) AS total FROM interest WHERE confirmed_at IS NOT NULL GROUP BY project', (start,start-WEEK)))
+        names_f = pool.submit(safely, lambda:database_names(token), {})
+        manifests = {slug:f.result() for slug,f in manifests_f.items()}
+        rows, usage, feedback, names = rows_f.result(), usage_f.result(), fb_f.result(), names_f.result()
+        interests = {r['project']:r for r in interest_f.result() or []}
+        by_native = {p.slug:p for p in native}
+        entries = {}
+        for p in native:
+            m = manifests[p.slug]
+            if m:
+                entries[p.slug] = {'native':p, 'manifest':m, 'row':None}
+        for row in rows or []:
+            p = by_native.get(row.get('hermes_project'))
+            key = p.slug if p else row['slug']
+            entries.setdefault(key, {'native':p, 'manifest':manifests.get(key), 'row':None})['row'] = row
+        usages = {r['project']:r for r in usage or []}; fbs = {r['project']:r for r in feedback or []}
+        jobs = {}
+        for key, entry in entries.items():
+            p, m, row = entry['native'], entry['manifest'] or {}, entry['row'] or {}
+            jobs[(key,'objective')] = pool.submit(lambda p=p: objective(git_show(p.primary_path, 'README.md')) if p and p.primary_path else None)
+            tag = site_tag(row.get('analytics_url'))
+            if tag:
+                jobs[(key,'wa')] = pool.submit(safely, lambda tag=tag:wa_query(token,tag,start,now))
+            for k, spec in (m.get('kpis') or {}).items():
+                if k not in ('actions','inscrits','prospects','retours') or not isinstance(spec, dict):
+                    continue
+                def query_spec(spec=spec):
+                    db = names.get(spec.get('d1'))
+                    if not db:
+                        return None
+                    result = d1_query(token, db, spec.get('sql',''), (start,start-WEEK))
+                    if not result:
+                        return None
+                    r = {x:result[0][x] for x in ('week','before','total') if x in result[0]}
+                    if 'week' not in r or 'before' not in r:
+                        return None
+                    r.update(source=spec['d1'])
+                    if spec.get('label'): r['label'] = spec['label']
+                    return r
+                jobs[(key,k)] = pool.submit(safely, query_spec)
+        result = []
+        for key, entry in entries.items():
+            p, m, row = entry['native'], entry['manifest'] or {}, entry['row'] or {}
+            slug = p.slug if p else row['slug']; feedback_slug = m.get('feedback') or row.get('slug')
+            def batch(data, by, source):
+                if data is None or not feedback_slug: return missing('données indisponibles')
+                r = by.get(feedback_slug, {})
+                return {'week':r.get('week',0) or 0, 'before':r.get('before',0) or 0, 'source':source}
+            kpis = {'visites': jobs[(key,'wa')].result() or missing('Web Analytics indisponible') if (key,'wa') in jobs else missing('pas de Web Analytics'),
+                    'actions':batch(usage,usages,'havesome-feedback'),
+                    'inscrits':dict(week=interests[feedback_slug]['week'] or 0, before=interests[feedback_slug]['before'] or 0, total=interests[feedback_slug]['total'], source="liste d'intérêt havesome-feedback") if feedback_slug in interests else missing("pas d'inscrit sur une liste d'intérêt"),
+                    'prospects':missing('CRM pas encore par projet'), 'retours':batch(feedback,fbs,'havesome-feedback')}
+            for k in ('actions','inscrits','prospects','retours'):
+                if (key,k) in jobs:
+                    custom = jobs[(key,k)].result()
+                    if custom and k == 'retours' and 'missing' not in kpis[k]:
+                        custom = dict(custom, week=custom['week']+kpis[k]['week'], before=custom['before']+kpis[k]['before'], source=custom['source']+' + havesome-feedback')
+                    kpis[k] = custom or missing('données indisponibles')
+            entry['product'] = {'slug':slug,'name':p.name if p else row['name'],'project':p.slug if p else None,'site':m.get('site') or row.get('site_url'), 'objective':jobs[(key,'objective')].result(),'kpis':kpis}
+            entry['feedback_slug'] = feedback_slug
+            entry['usage_recent'] = None if usage is None else bool(usages.get(feedback_slug,{}).get('recent'))
+            result.append(entry)
+    result.sort(key=lambda e:(-sum((e['product']['kpis'][k].get('week') or 0) for k in ('visites','actions')),norm(e['product']['name'])))
+    return now, native, result
+
+
+@router.get('/products')
+def products():
+    now, _, entries = _products_data()
+    return {'generated_at':now, 'products':[e['product'] for e in entries]}
+
+
+CARD_PATTERNS = {1:r'concurren|alternativ|demande du marche|marche', 2:r'landing de validation|liste d.interet|interest', 3:r'campagne|acquisition|lancement|post|linkedin|reddit|communiquer', 5:r'\bnom\b|domaine|domain', 6:r'stack|architecture', 7:r'gratuit|free|limite|quota|turnstile|abus', 8:r'landing|page d.accueil|interface|\bui\b|refaire la page', 13:r'campagne|acquisition|lancement|post|linkedin|reddit|communiquer', 18:r'payant|paiement|stripe|prix|tarif', 19:r'decision|continuer|point d.etape'}
+LABELS = ['Concurrents et alternatives','Landing de validation',"Porter l'idée aux bonnes personnes",'Objectif mesurable','Nom et domaine','Stack','Phase gratuite avec limites','Landing et interface','Manifeste Pilotage','Audit de sécurité','Surveillance et sauvegardes','Pages légales et référencement','Campagne','Prospects dans le CRM','Analytics','Retours (widget)','Revue hebdo','Passage au payant','Point de décision']
+
+
+def remote_url(p):
+    if not p or not p.primary_path: return None
+    try:
+        r = subprocess.run(['git','-C',str(p.primary_path),'remote','get-url','origin'],capture_output=True,text=True,timeout=5)
+        url = r.stdout.strip() if r.returncode == 0 else ''
+        url = re.sub(r'^git@github\.com:', 'https://github.com/', url)
+        url = re.sub(r'^ssh://git@github\.com/', 'https://github.com/', url)
+        return url.removesuffix('.git') if url.startswith(('https://','http://')) else None
+    except (OSError, subprocess.TimeoutExpired): return None
+
+
+def checklist(entry, cards, endpoints, home, legal_results):
+    p = entry['product']; m = entry['manifest'] or {}; row = entry['row']; html = home[1]
+    def item(n, status, detail, card=None):
+        phase = 'Valider l’idée' if n<=3 else 'Construire' if n<=9 else 'Lancer' if n<=12 else 'Communiquer' if n<=14 else 'Analyser' if n<=16 else 'Améliorer'
+        result = {'n':n,'phase':phase,'label':LABELS[n-1],'status':status,'detail':detail}
+        if card: result['card'] = {'board':card[0],'task_id':card[1].id}
+        return result
+    def card_item(n, matches):
+        done = next((c for c in matches if c[1].status == 'done'),None)
+        opened = next((c for c in matches if c[1].status in OPEN | {'scheduled'}),None)
+        c = done or opened
+        return item(n,'ok' if done else 'encours' if opened else 'inconnu',readable(c[1].title) if c else 'Rien dans les cartes',c)
+    out = {}
+    for n, pattern in CARD_PATTERNS.items():
+        matches = [c for c in cards if re.search(pattern,norm(c[1].title)) or (n in (3,13) and c[1].assignee == 'marketing')]
+        out[n] = card_item(n,matches)
+    out[4] = item(4,'ok' if p['objective'] else 'manque',p['objective'] or "Pas d'objectif dans le README")
+    out[9] = item(9,'ok' if entry['manifest'] else 'manque','Manifeste présent' if entry['manifest'] else 'Manifeste absent')
+    audits = [c for c in cards if c[1].assignee == 'reviewer' or re.search(r'audit|securite|security',norm(c[1].title))]
+    out[10] = card_item(10,audits)
+    if out[10]['status'] == 'inconnu': out[10].update(status='manque',detail="Pas de carte d'audit")
+    endpoint = next((e for e in endpoints if m.get('gatus') and e.get('key') == m['gatus']),None)
+    if not endpoint:
+        endpoint = next((e for e in endpoints if norm(p['name']) and norm(p['name']) in norm(e.get('name'))),None)
+    latest = max(endpoint.get('results',[]),key=lambda x:x.get('timestamp',''),default=None) if endpoint else None
+    out[11] = item(11,'ok' if latest and latest.get('success') else 'manque','Surveillance active' if latest and latest.get('success') else 'Check Gatus en échec' if endpoint else 'Pas de check Gatus')
+    fails = [path for path,status in legal_results if status != 200]
+    out[12] = item(12,'inconnu' if not p['site'] else 'encours' if fails else 'ok', 'Pas de site' if not p['site'] else 'À vérifier : '+', '.join(fails) if fails else 'Pages légales et référencement accessibles')
+    out[14] = item(14,'na',"Le CRM n'est pas encore multi-projet")
+    beacon = any(x in html.lower() for x in ('cloudflareinsights.com/beacon','/_vercel/insights','posthog'))
+    events = entry['usage_recent']
+    out[15] = item(15,'ok' if beacon and events else 'encours' if beacon or events else 'manque', 'Analytics et actions présents' if beacon and events else 'Balise absente' if events else 'Actions absentes ou indisponibles' if beacon else 'Balise et actions absentes ou indisponibles')
+    widget = bool(entry['feedback_slug'] and re.search(r'data-project\s*=\s*[\"\']'+re.escape(entry['feedback_slug'])+r'[\"\']',html,re.I))
+    exists = bool(row)
+    out[16] = item(16,'ok' if widget and exists else 'encours' if widget or exists else 'manque','Widget et projet présents' if widget and exists else 'Widget absent' if exists else 'Projet absent de la revue' if widget else 'Widget et projet absents')
+    out[17] = item(17,'ok' if exists else 'manque','Dans la revue du lundi' if exists else 'Pas dans la revue du lundi')
+    return [out[i] for i in range(1,20)]
+
+
+@router.get('/products/{slug}')
+def product(slug: str):
+    _, native, entries = _products_data()
+    entry = next((e for e in entries if e['product']['slug'] == slug),None)
+    if not entry: raise HTTPException(404,'Produit introuvable.')
+    p = entry['product']; m = entry['manifest'] or {}; row = entry['row'] or {}
+    paths = list(dict.fromkeys((m.get('legal') or []) + ['/sitemap.xml','/llms.txt']))
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        home = pool.submit(http_fetch,p['site']) if p['site'] else None
+        gatus = pool.submit(safely,gatus_fetch,[])
+        legal = [(path,pool.submit(http_fetch,urllib.parse.urljoin(p['site'].rstrip('/')+'/',path))) for path in paths] if p['site'] else []
+        cards = project_cards(native,entry['native'])
+        checks = checklist(entry,cards,gatus.result(),home.result() if home else (None,''),[(path,f.result()[0]) for path,f in legal])
+    rawlinks = m.get('links') or {}; notes = m.get('notes') or {}
+    urls = {'site':p['site'], **{k:rawlinks.get(k) for k in ('admin','database','logs','users','analytics','repo')}}
+    urls['analytics'] = urls['analytics'] or row.get('analytics_url')
+    urls['repo'] = urls['repo'] or remote_url(entry['native'])
+    links = {k:({'url':v} if v else {'missing':notes.get(k) or 'Pas encore renseigné'}) for k,v in urls.items()}
+    return {**p,'links':links,'checklist':checks}

@@ -190,6 +190,81 @@ def test_feedback_creates_builder_card_with_rule(env):
     assert {'slug': 'bebe-bonjour', 'name': 'Bébé Bonjour'} in client.get('/overview').json()['projects']
 
 
+def test_products_route_exists_and_handles_missing_token(env):
+    client, _ = env
+    response = client.get('/products')
+    assert response.status_code == 200
+    assert isinstance(response.json()['products'], list)
+
+
+def public_fixture(env, monkeypatch):
+    from types import SimpleNamespace
+    api = sys.modules['pilotage_test_api']
+    p = SimpleNamespace(id=env[1], slug='bebe-bonjour', name='Bébé Bonjour', primary_path='/synthetic', board_slug='default')
+    monkeypatch.setattr(api, 'native_projects', lambda:[p])
+    manifest = {'project':p.slug, 'feedback':'bebe', 'site':'https://example.test', 'legal':['/legal'], 'links':{},
+                'kpis':{'inscrits':{'d1':'calmly', 'sql':'SELECT 1', 'label':'inscriptions'}}}
+    monkeypatch.setattr(api, 'git_show', lambda path, name: json.dumps(manifest) if name == 'pilotage.json' else '## Objectif\nNotre objectif. Une suite.')
+    rows = [{'slug':'bebe','name':'Bébé','hermes_project':p.slug,'site_url':p.slug,'analytics_url':'siteTag~in='+'a'*32,'enabled':1},
+            {'slug':'seul','name':'Seul','hermes_project':None,'site_url':'https://seul.test','analytics_url':None,'enabled':1}]
+    def d1(token, database, sql, params=()):
+        if 'FROM projects' in sql: return rows
+        if 'FROM usage_events' in sql: return [{'project':'bebe','week':4,'before':2,'recent':1}]
+        if 'FROM feedback' in sql: return [{'project':'bebe','week':3,'before':1}]
+        if 'FROM interest' in sql: return [{'project':'seul','week':2,'before':0,'total':3}]
+        return [{'week':7,'before':5,'total':20}]
+    monkeypatch.setattr(api, 'd1_query', d1)
+    monkeypatch.setattr(api, 'database_names', lambda token:{'calmly':'db'})
+    monkeypatch.setattr(api, 'wa_query', lambda *args:{'week':9,'before':6,'source':'Web Analytics'})
+    monkeypatch.setattr(api, 'http_fetch', lambda url: (404,'') if url.endswith('/legal') else (200,'<script src="cloudflareinsights.com/beacon" data-project="bebe"></script>'))
+    monkeypatch.setattr(api, 'gatus_fetch', lambda:[])
+    return api
+
+
+def test_products_merge_and_compare_weeks(env, monkeypatch):
+    public_fixture(env, monkeypatch)
+    response = env[0].get('/products')
+    assert response.status_code == 200
+    products = response.json()['products']
+    assert [p['slug'] for p in products] == ['bebe-bonjour','seul']
+    assert products[0]['kpis']['visites']['before'] == 6
+    assert products[0]['kpis']['actions']['week'] == 4
+    assert products[0]['kpis']['retours']['before'] == 1
+    assert products[0]['kpis']['inscrits']['total'] == 20
+    assert products[1]['project'] is None
+    assert products[1]['kpis']['inscrits'] == {'week':2,'before':0,'total':3,'source':"liste d'intérêt havesome-feedback"}
+
+
+def test_product_checks_cards_and_real_site_results(env, monkeypatch):
+    public_fixture(env, monkeypatch)
+    audit = create(title='Audit de sécurité', project_id=env[1], assignee='reviewer')
+    competitor = create(title='Étudier les concurrents', project_id=env[1])
+    with kbc.connect_closing(board='default') as conn:
+        conn.execute("UPDATE tasks SET status='done' WHERE id IN (?,?)", (audit, competitor))
+    response = env[0].get('/products/bebe-bonjour')
+    assert response.status_code == 200, response.text
+    checks = {x['n']:x for x in response.json()['checklist']}
+    assert checks[1]['status'] == 'ok' and checks[1]['card']['task_id'] == competitor
+    assert checks[10]['status'] == 'ok' and checks[10]['card']['task_id'] == audit
+    assert checks[11]['status'] == 'manque' and checks[11]['detail'] == 'Pas de check Gatus'
+    assert checks[12]['status'] == 'encours' and '/legal' in checks[12]['detail']
+    assert checks[15]['status'] == 'ok' and checks[16]['status'] == 'ok'
+    assert env[0].get('/products/seul').json()['checklist'][8]['status'] == 'manque'
+    assert env[0].get('/products/absent').status_code == 404
+
+
+def test_missing_cloudflare_keeps_manifest_product(env, monkeypatch):
+    api = public_fixture(env, monkeypatch)
+    def unavailable(*args, **kwargs): raise RuntimeError('jeton absent')
+    monkeypatch.setattr(api, 'd1_query', unavailable)
+    monkeypatch.setattr(api, 'database_names', unavailable)
+    result = env[0].get('/products')
+    assert result.status_code == 200
+    product = result.json()['products'][0]
+    assert 'missing' in product['kpis']['actions']
+    assert 'missing' in product['kpis']['inscrits']
+
+
 def test_shared_request_card_idempotence_and_source(env):
     from hermes_cli.kanban_db_boards import create_board
     create_board('personal-projects')
