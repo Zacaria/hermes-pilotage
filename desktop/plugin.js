@@ -6,11 +6,65 @@ var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDes
 // /api/plugins/pilotage/* (dashboard/plugin_api.py) through ctx.rest, like the Kanban plugin.
 // Loaded uncompiled: no JSX; imports only @hermes/plugin-sdk and react.
 import { host, ROUTES_AREA, SIDEBAR_NAV_AREA } from '@hermes/plugin-sdk'
-import { createElement as h, useCallback, useEffect, useState } from 'react'
+import { createElement as h, useCallback, useEffect, useRef, useState } from 'react'
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '1.2.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
-  let rest = null, storage = null;
+  const VERSION = '1.2.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  let rest = null, storage = null, os = null;
+  // The Electron client denies `target=_blank` popups: external links go through the host's
+  // audited OS door (ctx.os.openExternal, else the preload bridge). In a browser, the link opens normally.
+  function openOutside(e, a) {
+    const href = a.getAttribute('href') || '', bridge = window.hermesDesktop;
+    if (!/^https?:\/\//i.test(href) || !bridge || typeof bridge.openExternal !== 'function') return;
+    e.preventDefault();
+    const viaOs = os && typeof os.openExternal === 'function' ? os.openExternal(href) : Promise.resolve(false);
+    viaOs.then(ok => ok ? null : bridge.openExternal(href)).catch(() => {});
+  }
+  // Pictos: Lucide 0.577 icon paths (ISC licence, https://lucide.dev), drawn in the page's line colour.
+  const ICONS = {
+    strategie:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+    acquisition:'<path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/>',
+    usage:'<path d="M14 4.1 12 6"/><path d="m5.1 8-2.9-.8"/><path d="m6 12-1.9 2"/><path d="M7.2 2.2 8 5.1"/><path d="M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z"/>',
+    retours:'<path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/>',
+    prospects:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/>',
+    securite:'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+    supervision:'<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
+    revenus:'<path d="M13.744 17.736a6 6 0 1 1-7.48-7.48"/><path d="M15 6h1v4"/><path d="m6.134 14.768.866-.5 2 3.464"/><circle cx="16" cy="8" r="6"/>',
+    site:'<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+    admin:'<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
+    database:'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>',
+    logs:'<path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/>',
+    analytics:'<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+    repo:'<path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>',
+    readme:'<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+    crm:'<path d="M16 2v2"/><path d="M7 22v-2a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2"/><path d="M8 2v2"/><circle cx="12" cy="11" r="3"/><rect x="3" y="4" width="18" height="18" rx="2"/>',
+    gatus:'<path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/><path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/>',
+    out:'<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+    back:'<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>'
+  };
+  ICONS.users = ICONS.prospects;
+  const LINK_ICONS = {readme:'readme', analytics:'analytics', site:'site', retours:'retours', crm:'crm', 'dépôt':'repo', depot:'repo', gatus:'gatus', logs:'logs', admin:'admin', 'base de données':'database', utilisateurs:'users'};
+  function icon(name, cls) {
+    return h('svg',{className:'ico' + (cls ? ' ' + cls : ''),viewBox:'0 0 24 24',width:18,height:18,fill:'none',stroke:'currentColor',strokeWidth:1.6,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true,dangerouslySetInnerHTML:{__html:ICONS[name] || ICONS.out}});
+  }
+  const linkIcon = label => LINK_ICONS[String(label).toLowerCase()] || 'out';
+  // Motion: one helper, so every scene animation honours « Réduire les animations » the same way
+  // (slower, opacity only, never a flash).
+  const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function enter(nodes, stagger) {
+    if (!nodes || !nodes.length) return null;
+    const list = Array.from(nodes), calm = reduced();
+    return list.map((n, i) => MotionMini.animate(n, calm ? {opacity:[0.25,1]} : {opacity:[0,1], transform:['translateY(10px)','none']}, {duration:calm ? 0.6 : 0.45, delay:(stagger || 0) * i, ease:'easeOut'}));
+  }
+  // Loading: dithered slots sweep like a departure board waiting for its letters.
+  function useSweep(ref) {
+    useEffect(() => {
+      const nodes = ref.current ? ref.current.querySelectorAll('.sk-glint') : [];
+      const runs = Array.from(nodes).map((n, i) => MotionMini.animate(n, {transform:['translateX(-110%)','translateX(260%)']}, {duration:reduced() ? 5 : 1.8, delay:(i % 6) * 0.12, repeat:Infinity, ease:'linear'}));
+      return () => runs.forEach(r => r.cancel());
+    }, []);
+  }
+  const sk = (w, cls) => h('i',{className:'sk' + (cls ? ' ' + cls : ''),style:w ? {width:w} : null,'aria-hidden':true},h('b',{className:'sk-glint'}));
   // ctx.rest takes the path under /api/plugins/pilotage and an object body; it throws `Error("409: …")`.
   const SDK = {fetchJSON: (url, opts) => rest(url.slice(API.length - 1), opts && opts.body ? {method: opts.method, body: JSON.parse(opts.body)} : {})};
   const typo = s => String(s == null ? '' : s).replace(/\s*([:;?!€%»])/g, '\u00a0$1');
@@ -57,9 +111,11 @@ import { createElement as h, useCallback, useEffect, useState } from 'react'
       setTimeout(tick, 300);
     })();
   }
-  function link(board, id, label) {
-    return h('a', {href:'#/kanban', className:label ? '' : 'ref', title:'Ouvrir dans le Kanban', onClick:e => { e.preventDefault(); openInKanban(board, id); }}, label || 'Ouvrir dans le Kanban');
+  function link(board, id, label, cls) {
+    return h('a', {href:'#/kanban', className:cls || (label ? '' : 'ref'), title:'Ouvrir dans le Kanban', onClick:e => { e.preventDefault(); openInKanban(board, id); }}, label || 'Ouvrir dans le Kanban');
   }
+  // The card id, top right of a card: tells which ticket it is, and opens it in the Kanban.
+  const cardId = (board, id) => link(board, id, id, 'card-id');
   function button(label, fn, cls, disabled) {
     return h('button', {type:'button', className:cls || 'btn', onClick:fn, disabled:!!disabled}, text(label));
   }
@@ -67,7 +123,7 @@ import { createElement as h, useCallback, useEffect, useState } from 'react'
     const [open,setOpen] = useState(false);
     return h('div',{className:'menu'}, h('button',{type:'button',className:'btn ghost',onClick:()=>setOpen(!open),disabled:!!disabled,'aria-label':ariaLabel||undefined,'aria-expanded':open},text(label)), open && h('div',{className:'menu-list',onClick:()=>setOpen(false)},children));
   }
-  function Row({item, triage, profiles, reload}) {
+  function Row({item, triage, profiles, reload, deck}) {
     const [mode,setMode] = useState(''), [value,setValue] = useState(''), [pending,setPending] = useState(false), [message,setMessage] = useState('');
     async function action(name, extra) {
       setPending(true); setMessage('');
@@ -82,16 +138,20 @@ import { createElement as h, useCallback, useEffect, useState } from 'react'
       button('1 mois',()=>action('park',{months:1})), button('3 mois',()=>action('park',{months:3})), button(triage ? 'Jamais' : 'Sans date',()=>action('park',{months:null})));
     const extra = triage ? [button('Reprendre',()=>action('resume'),'btn primary',pending),park,button('Abandonner',()=>setMode('abandon'),'btn ghost',pending)] : [
       button('Répondre',()=>setMode(mode === 'reply' ? '' : 'reply'),'btn primary',pending),
-      h(Menu,{label:'Plus',disabled:pending},button('Relancer',()=>action('reply',{text:''})),button('Réaffecter',()=>setMode('reassign')),button('Mettre de côté',()=>setMode('park')),link(item.board,item.task_id,'Ouvrir dans le Kanban'))];
-    return h('div',{className:'ask' + (mode === 'reply' || mode === 'abandon' ? ' open' : '')},
-      h('div',{className:'ptag'},text(item.project)),
-      h('div',null,h('div',{className:'q'},text(triage ? item.idea : item.question)),h('div',{className:'sub'},text([triage ? item.source : item.sub, triage ? '' : item.since ? 'depuis ' + when(item.since) : ''].filter(Boolean).join(' · ')), )),
-      h('div',{className:'acts'},...extra),
-      (mode === 'reply' || mode === 'abandon') && h('div',{className:'reply'},h('textarea',{value,disabled:pending,placeholder:mode === 'reply' ? 'Ta réponse, elle repart avec la carte' : 'Pourquoi abandonner ?',onChange:e=>setValue(e.target.value)}),button(mode === 'reply' ? 'Envoyer et débloquer' : 'Confirmer l’abandon',()=>action(mode === 'reply' ? 'reply' : 'abandon', mode === 'reply' ? {text:value} : {reason:value}),'btn primary',pending || !value.trim())),
-      mode === 'reassign' && h('div',{className:'reply',style:{display:'flex'}},h('select',{value,onChange:e=>setValue(e.target.value),disabled:pending},h('option',{value:''},'Choisir un profil'),...profiles.map(p=>h('option',{key:p,value:p},text(p)))),button('Réaffecter',()=>action('reassign',{assignee:value}),'btn primary',pending || !value)),
-      mode === 'park' && h('div',{className:'reply',style:{display:'flex'}},park),
-      message && h('div',{className:'feedback',role:'status'},text(message)));
+      h(Menu,{label:'Plus',disabled:pending},button('Relancer',()=>action('reply',{text:''})),button('Réaffecter',()=>setMode('reassign')),button('Mettre de côté',()=>setMode('park')),link(item.board,item.task_id,'Ouvrir dans le Kanban','btn'))];
+    const head = [h('div',{className:'card-top',key:'p'},h('span',{className:'ptag'},text(item.project)),cardId(item.board,item.task_id)),
+      h('div',{key:'q'},h('div',{className:'q'},text(triage ? item.idea : item.question)),h('div',{className:'sub'},text([triage ? item.source : item.sub, triage ? '' : item.since ? 'depuis ' + when(item.since) : ''].filter(Boolean).join(' · '))))];
+    const panels = [
+      (mode === 'reply' || mode === 'abandon') && h('div',{className:'reply',key:'r'},h('textarea',{value,autoFocus:true,disabled:pending,placeholder:mode === 'reply' ? 'Ta réponse, elle repart avec la carte' : 'Pourquoi abandonner ?',onChange:e=>setValue(e.target.value)}),button(mode === 'reply' ? 'Envoyer et débloquer' : 'Confirmer l’abandon',()=>action(mode === 'reply' ? 'reply' : 'abandon', mode === 'reply' ? {text:value} : {reason:value}),'btn primary',pending || !value.trim())),
+      mode === 'reassign' && h('div',{className:'reply',key:'a',style:{display:'flex'}},h('select',{value,onChange:e=>setValue(e.target.value),disabled:pending},h('option',{value:''},'Choisir un profil'),...profiles.map(p=>h('option',{key:p,value:p},text(p)))),button('Réaffecter',()=>action('reassign',{assignee:value}),'btn primary',pending || !value)),
+      mode === 'park' && h('div',{className:'reply',key:'k',style:{display:'flex'}},park),
+      message && h('div',{className:'feedback',key:'m',role:'status'},text(message))];
+    const acts = h('div',{className:'acts',key:'x'},...extra);
+    // In the deck the card body scrolls inside a fixed frame; actions and navigation never move.
+    if (deck) return h('div',{className:'ask deck-ask'+(mode ? ' deck-open' : '')},h('div',{className:'deck-body'},...head),h('div',{className:'deck-panels'},...panels),acts);
+    return h('div',{className:'ask' + (mode === 'reply' || mode === 'abandon' ? ' open' : '')},...head,acts,...panels);
   }
+
   const statuses = {toi:'Attend ta réponse',avance:'Avance',rien:'Rien de prévu'};
   function pill(status) { return h('span',{className:'status s-' + status},statuses[status] || statuses.rien); }
   function field(label, children) { return h('div',{className:'field'},h('div',{className:'label'},label),children); }
@@ -136,13 +196,27 @@ import { createElement as h, useCallback, useEffect, useState } from 'react'
   function Kpis({values={}}) {
     return h('div',{className:'pp-kpis'},...metrics.map(([key,label])=>{const k=values[key]; const missing=!k || k.missing || k.week == null; const max=missing ? 1 : Math.max(1,Number(k.week)||0,Number(k.before)||0); return h('div',{className:'pp-kpi',key},h('span',null,text(k?.label || label)),h('strong',null,missing?'non mesuré':text(k.week)),!missing && h('small',null,text('avant : '+(k.before ?? 'non mesuré'))),!missing && h('div',{className:'meter','aria-hidden':true},h('i',{className:'ghostbar',style:{width:(100*(Number(k.before)||0)/max)+'%'}}),h('i',{className:'fillbar',style:{width:(100*(Number(k.week)||0)/max)+'%'}})));}));
   }
+  function ProductSkeleton({count=4}) {
+    const box=useRef(null);useSweep(box);
+    return h('div',{className:'product-grid skeleton',ref:box,'aria-busy':true,'aria-label':'Chargement des produits'},...Array.from({length:count},(_,i)=>h('div',{className:'product-tile',key:i},h('div',{className:'product-name'},sk(['62%','48%','70%','55%'][i%4],'sk-title')),...[0,1,2,3].map(k=>h('div',{className:'sk-kpi',key:k},sk('38%'),sk('18%'),h('div',{className:'meter'},sk('100%','sk-meter')))))));
+  }
+  // First paint before the overview answers: the page's real frame with dithered slots in place of the data.
+  function Skeleton() {
+    const box=useRef(null);useSweep(box);
+    return h('div',{className:'wrap',ref:box,'aria-busy':true},h('header',{className:'top'},h('div',null,h('h1',null,'Pilotage'),h('span',{className:'eyebrow'},'TOUR DE CONTRÔLE')),h('div',{className:'meta'},'v'+VERSION)),
+      h('section',{className:'section products-section'},h('div',{className:'section-head'},h('div',null,h('div',{className:'eyebrow'},'01 / TABLEAU DES DÉPARTS'),h('h2',null,'Les produits publics cette semaine'))),h('p',{className:'caption'},'Cette semaine · semaine précédente'),h(ProductSkeleton)),
+      h('section',{className:'section deck-section'},h('div',{className:'section-head'},h('div',null,h('div',{className:'eyebrow'},'02 / UNE CHOSE À LA FOIS'),h('h2',null,'À toi'))),h('div',{className:'deck'},h('div',{className:'deck-ask'},h('div',{className:'deck-body'},sk('22%','sk-tag'),sk('86%','sk-q'),sk('64%','sk-q'),sk('40%'))),h('div',{className:'deck-nav'},sk('120px','sk-btn'),sk('60px'),sk('120px','sk-btn')))),
+      h('section',{className:'section news-section'},h('div',{className:'section-head'},h('div',null,h('div',{className:'eyebrow'},'03 / PROJETS'),h('h2',null,'Dernières nouvelles'))),h('div',{className:'project-grid'},...Array.from({length:6},(_,i)=>h('div',{className:'pp-row project-card',key:i},sk(['55%','40%','62%'][i%3],'sk-title'),sk('30%'),sk('92%'),sk('74%'))))));
+  }
   function Products({parked}) {
     const [data,setData]=useState(null), [error,setError]=useState(''), [busy,setBusy]=useState(false);
     const load=useCallback(async()=>{setBusy(true);try {setData(await SDK.fetchJSON(API+'products'));setError('');} catch(e){setError(readError(e));} finally {setBusy(false);}},[]);
     useEffect(()=>{load();},[load]);
+    const grid=useRef(null), arrived=!!data;
+    useEffect(()=>{const runs=arrived&&grid.current ? enter(grid.current.querySelectorAll('.product-tile'),0.06) : null;return()=>runs&&runs.forEach(r=>r.cancel());},[arrived]);
     const isParked=p=>parked.some(x=>x.slug===p.project);
     const list=[...(data?.products || [])].sort((a,b)=>Number(isParked(a))-Number(isParked(b)));
-    return h('section',{className:'section products-section'},h('div',{className:'section-head'},h('div',null,h('div',{className:'eyebrow'},'01 / TABLEAU DES DÉPARTS'),h('h2',null,'Les produits publics cette semaine')),button('Actualiser',load,'btn',busy)),h('p',{className:'caption'},'Cette semaine · semaine précédente'),busy && !data ? h('p',null,'Lecture des chiffres…') : error ? h('p',{role:'alert'},text(error)) : h('div',{className:'product-grid'},...list.map(p=>h('article',{className:'product-tile'+(isParked(p)?' parked':''),key:p.slug},h('div',{className:'product-name desktop-product'},h('a',{href:'#projet/'+encodeURIComponent(p.slug)},text(p.name)),isParked(p)&&h('small',null,'de côté')),h('div',{className:'desktop-product'},h(Kpis,{values:p.kpis})),h('details',{className:'mobile-product'},h('summary',null,h('strong',null,text(p.name)),isParked(p)&&h('small',null,'de côté'),h('span',{className:'compact-metrics'},...['visites','actions','retours'].map(key=>{const k=p.kpis?.[key];return h('span',{key},key+' : '+(!k||k.missing||k.week==null?'non mesuré':k.week));}))),h('a',{href:'#projet/'+encodeURIComponent(p.slug)},'Voir le projet ↗'),h(Kpis,{values:p.kpis}))))));
+    return h('section',{className:'section products-section'},h('div',{className:'section-head'},h('div',null,h('div',{className:'eyebrow'},'01 / TABLEAU DES DÉPARTS'),h('h2',null,'Les produits publics cette semaine')),button('Actualiser',load,'btn',busy)),h('p',{className:'caption'},'Cette semaine · semaine précédente'),!data && !error ? h(ProductSkeleton) : !data ? h('p',{role:'alert'},text(error)) : h('div',{className:'product-grid',ref:grid},error&&h('p',{role:'alert',className:'product-error'},text(error)),...list.map(p=>h('article',{className:'product-tile'+(isParked(p)?' parked':''),key:p.slug},h('div',{className:'product-name desktop-product'},h('a',{href:'#projet/'+encodeURIComponent(p.slug)},text(p.name)),isParked(p)&&h('small',null,'de côté')),h('div',{className:'desktop-product'},h(Kpis,{values:p.kpis})),h('details',{className:'mobile-product'},h('summary',null,h('strong',null,text(p.name)),isParked(p)&&h('small',null,'de côté'),h('span',{className:'compact-metrics'},...['visites','actions','retours'].map(key=>{const k=p.kpis?.[key];return h('span',{key},key+' : '+(!k||k.missing||k.week==null?'non mesuré':k.week));}))),h('a',{href:'#projet/'+encodeURIComponent(p.slug)},'Voir le projet ↗'),h(Kpis,{values:p.kpis}))))));
   }
   function Mode({mode}) { return h('span',{className:'op-mode' + (mode ? '' : ' op-muted')},text(mode ? 'Mode '+mode.mode+' — '+mode.label : 'Mode non choisi')); }
   function Aspect({item,slug,reload}) {
@@ -154,21 +228,49 @@ import { createElement as h, useCallback, useEffect, useState } from 'react'
     }
     const states={ok:'Fait',encours:'En cours',manque:'Manque',na:'Sans objet'};
     const status={running:'En cours',ready:'Prête',todo:'À faire',review:'En revue',blocked:'Bloquée',triage:'À trier',scheduled:'Reportée',done:'Terminée'};
-    return h('article',{className:'op-aspect'},h('div',{className:'op-aspect-head'},h('h3',null,text(item.label)),h('span',{className:'op-state op-'+item.state},states[item.state])),h('p',null,text(item.summary)),
+    return h('article',{className:'op-aspect',id:'aspect-'+item.key},h('div',{className:'op-aspect-head'},h('span',{className:'op-ico'},icon(item.key)),h('h3',null,text(item.label)),h('span',{className:'op-state op-'+item.state},states[item.state])),h('p',null,text(item.summary)),
       item.numbers.length>0 && h('div',{className:'op-numbers'},...item.numbers.map((n,i)=>h('div',{key:i,className:'op-number'},h('span',null,text(n.label)),h('strong',null,text(n.value)),n.before != null && h('small',null,text('sem. passée : '+n.before))))),
       item.checks.length>0 && h('ul',{className:'op-checks'},...item.checks.map((c,i)=>h('li',{key:i},h('span',{'aria-label':c.ok === null ? 'À vérifier' : c.ok ? 'Oui' : 'Non'},c.ok === null ? '…' : c.ok ? '✓' : '✗'),' ',text(c.label),c.detail && h('small',null,' — ',text(c.detail))))),
-      item.cards.length>0 && h('div',{className:'op-next'},h('strong',null,'Ensuite'),h('ul',null,...item.cards.map(c=>h('li',{key:c.board+c.task_id},link(c.board,c.task_id,text(c.title)),' ',h('small',null,text(status[c.status] || 'En cours')))))),
-      h('div',{className:'op-actions'},...item.links.map((l,i)=>h('a',{key:i,className:'btn',href:l.url,target:'_blank',rel:'noopener'},text(l.label))),item.create && !created && button('Créer la carte : '+item.create.title,create,'btn primary',busy)),
+      item.cards.length>0 && h('div',{className:'op-next'},h('strong',null,'Ensuite'),h('ul',null,...item.cards.map(c=>h(NextCard,{key:c.board+c.task_id,card:c,label:status[c.status] || 'En cours',reload})))),
+      h('div',{className:'op-actions'},...item.links.map((l,i)=>h('a',{key:i,className:'btn',href:l.url,target:'_blank',rel:'noopener'},icon(linkIcon(l.label)),text(l.label))),item.create && !created && button('Créer la carte : '+item.create.title,create,'btn primary',busy)),
       created && h('p',{role:'status'},'Carte créée · ',link(created.board,created.task_id,'Voir la carte')),error && h('p',{role:'alert'},text(error)));
   }
-  function Ops({slug, parked, reloadOverview}) {
-    const [data,setData]=useState(null), [error,setError]=useState('');
+  // One card of an aspect's « Ensuite »: its title opens it in the Kanban; when it waits on Zacaria,
+  // he answers right here (same /reply as « À toi »: comment + unblock).
+  function NextCard({card, label, reload}) {
+    const [open,setOpen]=useState(false),[value,setValue]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+    const waiting=card.status==='blocked';
+    async function send() {
+      setBusy(true);setMessage('');
+      try {await SDK.fetchJSON(API+'reply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board:card.board,task_id:card.task_id,text:value})});setValue('');setOpen(false);setMessage('Réponse envoyée, la carte repart.');await reload();}
+      catch(e){setMessage(readError(e));} finally {setBusy(false);}
+    }
+    return h('li',{className:'next-card'+(waiting ? ' waiting' : '')},
+      h('div',{className:'next-line'},link(card.board,card.task_id,text(card.title),'next-title'),h('span',{className:'next-meta'},h('small',{className:'next-status'},text(waiting ? 'Attend ta réponse' : label)),cardId(card.board,card.task_id))),
+      waiting && !open && button('Répondre',()=>setOpen(true),'btn primary next-reply',busy),
+      open && h('div',{className:'reply'},h('textarea',{value,autoFocus:true,disabled:busy,placeholder:'Ta réponse, elle repart avec la carte',onChange:e=>setValue(e.target.value)}),button('Envoyer et débloquer',send,'btn primary',busy || !value.trim()),button('Annuler',()=>setOpen(false),'btn ghost',busy)),
+      message && h('p',{className:'feedback',role:'status'},text(message)));
+  }
+  function OpsSkeleton() {
+    const box=useRef(null);useSweep(box);
+    return h('div',{className:'op-skeleton',ref:box,'aria-busy':true,'aria-label':'Vérification du projet'},sk('40%','sk-q'),sk('28%'),h('div',{className:'pp-kpis'},...[0,1,2,3,4].map(k=>h('div',{className:'pp-kpi',key:k},sk('60%'),sk('35%','sk-title')))),
+      ...['strategie','acquisition','usage','retours','prospects','securite','supervision','revenus'].map(k=>h('div',{className:'op-aspect',key:k},h('div',{className:'op-aspect-head'},h('span',{className:'op-ico'},icon(k)),sk('70%','sk-title')),h('div',null,sk('80%'),sk('55%'),sk('30%','sk-btn')))));
+  }
+  function Ops({slug, parked, reloadOverview, name}) {
+    const [data,setData]=useState(null), [error,setError]=useState(''), page=useRef(null);
     const load=useCallback(async()=>{try {const result=await SDK.fetchJSON(API+'products/'+encodeURIComponent(slug));setData(result);setError('');} catch(e){setError(readError(e));}},[slug]);
     useEffect(()=>{setData(null);load();},[load]);
-    if(error && !data) return h('div',null,h('a',{href:'#'},'← Tous les projets'),h('p',{role:'alert'},text(error)));
-    if(!data) return h('div',null,h('a',{href:'#'},'← Tous les projets'),h('p',null,'Vérifications en cours…'));
+    const arrived=!!data;
+    useEffect(()=>{const runs=arrived&&page.current ? enter(page.current.querySelectorAll('.op-aspect'),0.05) : null;return()=>runs&&runs.forEach(r=>r.cancel());},[arrived]);
+    const title=(data && data.name) || name || slug, key=(data && data.project) || slug;
+    // Header stays on screen while the page scrolls: back arrow and project name. « Mettre de côté » sits at the bottom.
+    const bar=h('header',{className:'op-bar'},h('a',{href:'#',className:'op-back','aria-label':'Tous les projets'},icon('back'),h('span',{className:'op-back-label'},'Projets')),h('h1',null,text(title)));
+    if(!data) return h('div',{className:'op-page'},bar,error ? h('p',{role:'alert'},text(error),' ',button('Réessayer',load,'btn')) : h(OpsSkeleton));
     const labels={site:'Site',admin:'Admin',database:'Base de données',logs:'Logs',users:'Utilisateurs',analytics:'Analytics',repo:'Dépôt'};
-    return h('div',{className:'op-page'},h('a',{href:'#',className:'op-back'},'← Tous les projets'),h('h1',null,text(data.name)),h(ProjectPark,{slug:data.project || slug,parked:parked.some(p=>p.slug===(data.project || slug)),reload:reloadOverview}),data.site && h('p',null,h('a',{href:data.site,target:'_blank',rel:'noopener'},data.site.replace(/^https?:\/\//,"").replace(/\/$/,""))),h(Mode,{mode:data.mode}),data.objective && h('p',{className:'op-objective'},text(data.objective)),h('p',{className:'pp-caption'},'7 derniers jours'),h(Kpis,{values:data.kpis}),h('section',{className:'section'},h('h2',null,'Liens'),h('div',{className:'op-links'},...Object.entries(labels).map(([key,label])=>{const l=data.links[key];return h('div',{className:'op-link',key},l.url ? h('a',{className:'btn',href:l.url,target:'_blank',rel:'noopener'},label) : h('span',{className:'btn op-muted',title:l.missing},label),l.missing && h('small',null,text(l.missing)));}))),h('section',{className:'section'},h('h2',null,'Les points de contrôle'),h('div',{className:'op-grid'},...(data.aspects || []).map(item=>h(Aspect,{key:item.key,item,slug,reload:load})))));
+    return h('div',{className:'op-page',ref:page},bar,data.site && h('p',{className:'op-site'},h('a',{href:data.site,target:'_blank',rel:'noopener'},icon('site'),data.site.replace(/^https?:\/\//,"").replace(/\/$/,""))),h(Mode,{mode:data.mode}),data.objective && h('p',{className:'op-objective'},text(data.objective)),h('p',{className:'pp-caption'},'7 derniers jours'),h(Kpis,{values:data.kpis}),
+      h('section',{className:'section'},h('h2',null,'Liens'),h('div',{className:'op-links'},...Object.entries(labels).map(([k,label])=>{const l=data.links[k];return h('div',{className:'op-link',key:k},l.url ? h('a',{className:'btn',href:l.url,target:'_blank',rel:'noopener'},icon(k),label) : h('span',{className:'btn op-muted',title:l.missing},icon(k),label),l.missing && h('small',null,text(l.missing)));}))),
+      h('section',{className:'section'},h('h2',null,'Les points de contrôle'),h('nav',{className:'op-index','aria-label':'Aller au point de contrôle'},...(data.aspects || []).map(item=>h('a',{key:item.key,href:'#aspect-'+item.key,className:'op-chip op-'+item.state,title:item.label},icon(item.key),h('span',null,text(item.label))))),h('div',{className:'op-grid'},...(data.aspects || []).map(item=>h(Aspect,{key:item.key,item,slug,reload:load})))),
+      h('section',{className:'section op-park'},h('div',null,h('h2',null,'Mettre ce projet de côté'),h('p',{className:'caption'},text('Il quitte les Dernières nouvelles ; ses questions restent dans « À toi ».'))),h(ProjectPark,{slug:key,parked:parked.some(p=>p.slug===key),reload:reloadOverview})));
   }
   function readError(e) {
     const message=String((e && e.message) || '');
@@ -180,11 +282,20 @@ import { createElement as h, useCallback, useEffect, useState } from 'react'
     return h('div',{className:'park'},parked?button('Reprendre',()=>run(null),'btn',busy):h(Menu,{label:compact?'⋯':'Mettre de côté ▾',ariaLabel:compact?'Mettre de côté':undefined,disabled:busy},button('1 mois',()=>run(1)),button('3 mois',()=>run(3)),button('Sans date',()=>run(null))),error&&h('p',{role:'alert'},text(error)));
   }
   function Deck({items,profiles,reload}) {
-    const [index,setIndex]=useState(0),[all,setAll]=useState(false);const current=items[Math.min(index,Math.max(0,items.length-1))];
-    const move=d=>setIndex(i=>(i+d+items.length)%items.length);
+    const [index,setIndex]=useState(0),[all,setAll]=useState(false),frame=useRef(null);
+    const at=Math.min(index,Math.max(0,items.length-1)),current=items[at];
+    const move=d=>setIndex(i=>(Math.min(i,items.length-1)+d+items.length)%items.length);
     useEffect(()=>{const key=e=>{if(/^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName)||!items.length)return;if(e.key==='ArrowRight')move(1);if(e.key==='ArrowLeft')move(-1);};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[items.length]);
+    // Each new question lands like the next line on a board; the frame, actions and arrows stay put.
+    const shown=current ? current.board+current.task_id : '';
+    useEffect(()=>{const runs=frame.current ? enter(frame.current.querySelectorAll('.deck-body,.deck-count b')) : null;return()=>runs&&runs.forEach(r=>r.cancel());},[shown,all]);
+    const pad=n=>String(n).padStart(2,'0');
     let x=null;
-    return h('section',{className:'section deck-section'},h('div',{className:'section-head'},h('div',null,h('div',{className:'eyebrow'},'02 / UNE CHOSE À LA FOIS'),h('h2',null,'À toi ',h('span',{className:'count'},items.length))),button(all?'Une à la fois':'Tout voir',()=>setAll(!all),'btn')),!current?h('p',null,'Rien n’attend de toi.'):all?h('div',{className:'compact-list'},...items.map((item,i)=>h('button',{key:item.board+item.task_id,type:'button',onClick:()=>{setIndex(i);setAll(false);}},text(item.project+' — '+item.question)))):h('div',{className:'deck',onTouchStart:e=>{x=e.touches[0].clientX;},onTouchEnd:e=>{if(x!==null && Math.abs(e.changedTouches[0].clientX-x)>50)move(e.changedTouches[0].clientX<x?1:-1);}},h(Row,{key:current.board+current.task_id,item:current,profiles,reload}),h('div',{className:'deck-nav'},button('← Précédente',()=>move(-1)),h('span',null,(Math.min(index,items.length-1)+1)+' / '+items.length),button('Suivante →',()=>move(1)))));
+    return h('section',{className:'section deck-section'},h('div',{className:'section-head'},h('div',null,h('div',{className:'eyebrow'},'02 / UNE CHOSE À LA FOIS'),h('h2',null,'À toi ',h('span',{className:'count'},items.length))),items.length>1&&button(all?'Une à la fois':'Tout voir',()=>setAll(!all),'btn')),
+      !current?h('p',{className:'none'},'Rien n’attend de toi.'):all?h('div',{className:'compact-list'},...items.map((item,i)=>h('button',{key:item.board+item.task_id,type:'button',onClick:()=>{setIndex(i);setAll(false);}},h('span',{className:'ptag'},text(item.project)),' ',text(item.question)))):
+      h('div',{className:'deck',ref:frame,onTouchStart:e=>{x=e.touches[0].clientX;},onTouchEnd:e=>{if(x!==null && Math.abs(e.changedTouches[0].clientX-x)>50)move(e.changedTouches[0].clientX<x?1:-1);}},
+        h(Row,{key:shown,item:current,profiles,reload,deck:true}),
+        h('div',{className:'deck-nav'},button('← Précédente',()=>move(-1),'btn',items.length<2),h('span',{className:'deck-count','aria-live':'polite'},h('b',null,pad(at+1)),' / '+pad(items.length)),button('Suivante →',()=>move(1),'btn',items.length<2))));
   }
   function News({projects,reload,parked}) {
     const order={toi:0,avance:1,rien:2}, labels={toi:'Attend ta réponse',avance:'Avance',rien:'Rien de prévu'};
@@ -194,14 +305,17 @@ import { createElement as h, useCallback, useEffect, useState } from 'react'
   function Body() {
     const [hash,setHashState]=useState(()=>storage.get('page',''));
     const setHash=next=>{setHashState(next);storage.set('page',next);const root=document.querySelector('.pilotage-scroll');if(root) root.scrollTop=0;};
-    useEffect(()=>{const onClick=e=>{const a=e.target.closest && e.target.closest('.pilotage a[href]');if(!a)return;const href=a.getAttribute('href');if(href==='#'||href.startsWith('#projet/')){e.preventDefault();setHash(href==='#'?'':href);}else if(href==='/kanban'){e.preventDefault();host.navigate('/kanban');}};document.addEventListener('click',onClick,true);return()=>document.removeEventListener('click',onClick,true);},[]);
+    useEffect(()=>{const onClick=e=>{const a=e.target.closest && e.target.closest('.pilotage a[href]');if(!a)return;const href=a.getAttribute('href');if(href==='#'||href.startsWith('#projet/')){e.preventDefault();setHash(href==='#'?'':href);}else if(href.startsWith('#aspect-')){e.preventDefault();const t=document.getElementById(href.slice(1));if(t)t.scrollIntoView({behavior:reduced()?'auto':'smooth',block:'start'});}else if(href==='/kanban'){e.preventDefault();host.navigate('/kanban');}else openOutside(e,a);};document.addEventListener('click',onClick,true);return()=>document.removeEventListener('click',onClick,true);},[]);
     const [data,setData]=useState(null),[error,setError]=useState('');
     useEffect(()=>{if(!data || matchMedia('(prefers-reduced-motion: reduce)').matches)return;const nodes=document.querySelectorAll('.flight');if(!nodes.length)return;const animation=MotionMini.animate(nodes,{opacity:[0.6,1]},{duration:0.7});return()=>animation.cancel();},[data,hash]);
     const reload=useCallback(async()=>{try{setData(await SDK.fetchJSON(API+'overview'));setError('');}catch(e){setError(readError(e));}},[]);
     useEffect(()=>{reload();const timer=setInterval(()=>{if(!Array.from(document.querySelectorAll('.pilotage textarea')).some(a=>a===document.activeElement||a.value.trim()))reload();},60000);return()=>clearInterval(timer);},[reload]);
-    if(!data)return h('div',{className:'pilotage'},h('div',{className:'wrap'},error?text(error):'Lecture en cours…',error&&button('Réessayer',reload)));
-    boardNames=data.boards||{};const parked=data.de_cote||[];
-    if(hash.startsWith('#projet/'))return h('div',{className:'pilotage'},h('div',{className:'wrap'},h(Ops,{slug:decodeURIComponent(hash.slice(8)),parked,reloadOverview:reload})),h(Ask,{projects:data.projects||[],reload}));
+    const projectSlug=hash.startsWith('#projet/')?decodeURIComponent(hash.slice(8)):'';
+    if(!data && error)return h('div',{className:'pilotage'},h('div',{className:'wrap'},h('p',{role:'alert',className:'load-error'},text(error),' ',button('Réessayer',reload,'btn'))));
+    // The project page reads its own API: it does not wait for the overview.
+    if(!data && !projectSlug)return h('div',{className:'pilotage'},h(Skeleton));
+    boardNames=(data&&data.boards)||{};const parked=(data&&data.de_cote)||[];
+    if(projectSlug){const known=((data&&data.projets)||[]).find(p=>p.slug===projectSlug);return h('div',{className:'pilotage'},h('div',{className:'wrap'},h(Ops,{slug:projectSlug,name:known&&known.name,parked,reloadOverview:reload})),data&&h(Ask,{projects:data.projects||[],reload}));}
     const dt=new Date(data.generated_at*1000);
     return h('div',{className:'pilotage'},h('div',{className:'wrap'},h('header',{className:'top'},h('div',null,h('h1',null,'Pilotage'),h('span',{className:'eyebrow'},'TOUR DE CONTRÔLE')),h('div',{className:'meta'},'v'+VERSION,' · situation à ',fmt(dt,{hour:'numeric',minute:'2-digit'}).replace(':',' h '))),error&&h('p',{role:'alert'},text(error)),h(Products,{parked}),h(Deck,{items:data.a_toi,profiles:data.profiles,reload}),h(News,{projects:data.projets,reload,parked}),h('section',{className:'section'},h('details',null,h('summary',null,h('h2',null,'À trier ',h('span',{className:'count'},data.a_trier.length))),...data.a_trier.map(i=>h(Row,{key:i.board+i.task_id,item:i,triage:true,profiles:data.profiles,reload})))),parked.length>0&&h('section',{className:'section'},h('h2',null,'De côté'),...parked.map(p=>h('div',{className:'parked-row',key:p.slug},h('strong',null,text(p.name)),h('span',null,p.until?text('jusqu’au '+fmt(new Date(typeof p.until==='number'?p.until*1000:p.until),{day:'numeric',month:'long'})):'sans date',' · ',text((p.attend||0)+' question'+((p.attend||0)>1?'s':'')+' en attente')),h(ProjectPark,{slug:p.slug,parked:true,reload})))),data.hors_projet.length>0&&h('section',{className:'section'},h('details',null,h('summary',null,h('h2',null,'Hors projet ',h('span',{className:'count'},data.hors_projet.length))),...data.hors_projet.map(i=>h('p',{key:i.board+i.task_id},text(i.title),' · ',link(i.board,i.task_id,'Ouvrir dans le Kanban')))))),h(Ask,{projects:data.projects||[],reload}));
   }
@@ -216,6 +330,7 @@ export default {
   description: 'Ça en est où ? Produits publics, ce qui attend ta réponse, les projets et leur frise.',
   register(ctx) {
     rest = ctx.rest;
+    os = ctx.os || null;
     storage = ctx.storage;
     const style = document.createElement('style');
     style.dataset.plugin = 'pilotage';
@@ -227,6 +342,19 @@ export default {
 @media(max-width:850px){.pilotage .project-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.pilotage .wrap{padding-bottom:110px}.pilotage .desktop-product{display:none}.pilotage .mobile-product{display:block}.pilotage .product-grid{grid-template-columns:1fr}.pilotage .product-tile{padding:0 10px}.pilotage .mobile-product summary{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;min-height:44px;font-size:10px}.pilotage .mobile-product summary:before{margin-right:0}.pilotage .mobile-product summary strong{font:600 12px 'JetBrains Mono',ui-monospace,monospace}.pilotage .mobile-product summary{display:grid;grid-template-columns:auto 1fr;padding:6px 0}.pilotage .mobile-product summary strong{grid-column:2}.pilotage .mobile-product .compact-metrics{grid-column:2;display:flex;flex-wrap:wrap;gap:0 10px;color:var(--muted)}.pilotage .section-head{flex-wrap:wrap}.pilotage .section-head h2{flex:1 1 220px}.pilotage .compact-metrics{display:flex;gap:3px 8px;flex-wrap:wrap;color:var(--muted);font-size:9px}.pilotage .mobile-product .pp-kpis{display:block}.pilotage .project-grid{grid-template-columns:1fr}.pilotage .pp-row.project-card{padding:10px 12px}.pilotage .project-card .last-delivery{margin:4px 0}.pilotage .project-history summary{min-height:30px}}
 @media(prefers-reduced-motion:reduce){.pilotage .product-tile .pp-kpi strong{animation:none}}
+.pilotage .ico{width:16px;height:16px;flex:none}.pilotage .btn .ico{margin-right:8px;opacity:.85}
+.pilotage .sk{display:block;position:relative;overflow:hidden;height:10px;margin:9px 0;background:radial-gradient(#a9aaa040 1px,transparent 1.3px) 0 0/4px 4px}.pilotage .sk-glint{position:absolute;inset:0;width:40%;background:linear-gradient(90deg,transparent,#e7ad5a2e,transparent);transform:translateX(-110%)}.pilotage .sk-title{height:16px;margin-top:4px}.pilotage .sk-q{height:22px}.pilotage .sk-tag{height:10px}.pilotage .sk-btn{height:44px;display:inline-block;margin:0}.pilotage .sk-meter{height:4px;margin:4px 0 0}.pilotage .skeleton .product-tile{min-height:150px}.pilotage .sk-kpi{margin-top:10px}.pilotage .skeleton .sk-kpi .sk{display:inline-block;margin:0 6px 0 0}.pilotage .load-error{padding:40px 0}
+.pilotage .deck{display:flex;flex-direction:column;height:420px;background:#14232a radial-gradient(#ffffff0a 1px,transparent 1.2px) 0 0/4px 4px;color:var(--ink);border:1px solid var(--line);border-left:3px solid var(--amber);padding:0}.pilotage .deck-ask{flex:1;min-height:0;display:flex;flex-direction:column;margin:0;padding:0;border:0;background:none}.pilotage .deck-body{flex:1;min-height:0;overflow:auto;padding:22px 24px 8px}.pilotage .deck .ptag{color:var(--amber);font-size:10px;letter-spacing:.08em;text-transform:uppercase}.pilotage .deck .q{color:var(--ink);font:26px/1.25 Fraunces,Georgia,serif;margin:12px 0}.pilotage .deck .sub{color:var(--muted);font-size:11px}.pilotage .deck-ask>.acts{margin:0;padding:10px 24px 14px}.pilotage .deck-nav{margin:0;padding:10px 24px;border-top:1px solid var(--line);flex:none}.pilotage .deck-count{color:var(--muted);font-size:11px;letter-spacing:.1em}.pilotage .deck-count b{display:inline-block;color:var(--amber);font-size:16px}.pilotage .deck .btn:disabled{opacity:.35;cursor:default}.pilotage .deck-panels{flex:none;padding:0 24px}.pilotage .deck-panels:empty{display:none}.pilotage .deck-panels .reply{margin-top:8px;flex-wrap:nowrap}.pilotage .deck-panels .feedback{margin:6px 0 0}.pilotage .deck textarea{flex:1;height:72px;resize:none;background:#0b141a;color:var(--ink);border:1px solid var(--line);padding:10px}.pilotage .deck .reply{align-items:flex-end}.pilotage .compact-list .ptag{color:var(--amber)}
+.pilotage .op-page:before{display:none}.pilotage .op-bar{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:14px;margin:0 -36px;padding:10px 36px;background:#0b141af2;border-bottom:1px solid var(--line);backdrop-filter:blur(6px)}.pilotage .op-bar:after{content:'';position:absolute;left:0;bottom:-1px;width:100%;height:1px;background:linear-gradient(90deg,transparent 0%,#a87d45 50%,transparent 100%);background-size:140px 100%;background-repeat:no-repeat;animation:scan 12s linear infinite}.pilotage .op-bar h1{flex:1;font-size:26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}.pilotage .op-bar .op-back{gap:6px;min-height:44px;min-width:44px;padding:0 10px 0 4px;text-decoration:none;border:1px solid transparent}.pilotage .op-bar .op-back:hover{border-color:var(--line)}.pilotage .op-bar .op-back .ico{width:20px;height:20px}.pilotage .op-bar .park{flex:none}.pilotage .op-site{margin-top:18px}.pilotage .op-site a{display:inline-flex;align-items:center;gap:8px}.pilotage .op-skeleton{padding-top:18px}.pilotage .op-aspect{scroll-margin-top:84px}
+.pilotage .op-aspect-head{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;align-content:start}.pilotage .op-aspect-head h3{align-self:end}.pilotage .op-ico{grid-row:span 2;display:grid;place-items:center;width:42px;height:42px;border:1px solid var(--line);color:var(--amber);background:radial-gradient(#e7ad5a26 1px,transparent 1.2px) 0 0/4px 4px}.pilotage .op-ico .ico{width:22px;height:22px}.pilotage .op-aspect-head .op-state{grid-column:2}
+.pilotage .op-index{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 12px}.pilotage .op-chip{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 12px;border:1px solid var(--line);text-decoration:none;font-size:11px;color:var(--ink)}.pilotage .op-chip .ico{color:var(--amber)}.pilotage .op-chip.op-manque .ico{color:var(--red)}.pilotage .op-chip.op-ok .ico{color:#9fc4a0}.pilotage .op-chip.op-na{color:var(--muted)}.pilotage .op-chip:hover{background:#ffffff0d}
+.pilotage .card-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.pilotage .card-id{flex:none;font-size:10px;letter-spacing:.06em;color:var(--muted);text-decoration:none;border:1px solid var(--line);padding:2px 7px}.pilotage .card-id:hover{color:var(--amber);border-color:var(--amber)}
+.pilotage .menu-list .btn{display:flex;width:100%;margin:0;justify-content:flex-start;border-color:transparent;text-align:left;white-space:nowrap}.pilotage .menu-list .btn:hover{border-color:var(--line)}.pilotage .deck .menu-list{top:auto;bottom:calc(100% + 6px);left:0;right:auto;min-width:230px}
+.pilotage .op-next ul{list-style:none;padding:0;margin:8px 0 0}.pilotage .next-card{border-top:1px solid var(--line);padding:8px 0}.pilotage .next-line{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}.pilotage .next-title{flex:1 1 240px}.pilotage .next-meta{display:inline-flex;align-items:baseline;gap:8px;flex:none}.pilotage .next-status{color:var(--muted)}.pilotage .next-card.waiting .next-status{color:var(--red)}.pilotage .next-card .reply{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.pilotage .next-card textarea{flex:1 1 100%;height:70px;resize:vertical;background:#0b141a;color:var(--ink);border:1px solid var(--line);padding:8px}.pilotage .next-reply{margin-top:8px}
+.pilotage .deck-body{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent);padding-bottom:20px!important}.pilotage .deck-nav{flex-wrap:nowrap!important}.pilotage .deck-nav .btn{white-space:nowrap}@media(max-width:420px){.pilotage .deck-nav .btn{padding-left:10px;padding-right:10px}}
+.pilotage .op-park{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.pilotage .op-park h2{font-size:22px}.pilotage .op-park .menu-list{top:auto;bottom:calc(100% + 6px)}
+@media(max-width:850px){.pilotage .op-bar{margin:0 -14px;padding:8px 14px;gap:8px}}
+@media(max-width:600px){.pilotage .deck{height:500px}.pilotage .deck-panels{padding:0 16px}.pilotage .deck-panels .reply{flex-wrap:wrap}.pilotage .deck textarea{flex:1 1 100%}.pilotage .deck-body{padding:16px 16px 6px}.pilotage .deck-ask>.acts{padding:8px 16px 12px}.pilotage .deck-nav{padding:8px 16px}.pilotage .deck .q{font-size:21px}.pilotage .op-bar h1{font-size:20px}.pilotage .op-back-label{display:none}.pilotage .op-chip span{display:none}.pilotage .op-chip{padding:0 12px}.pilotage .op-ico{width:36px;height:36px}}
 `;
     document.head.appendChild(style);
     const font=document.createElement('link');font.rel='stylesheet';font.href='https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=JetBrains+Mono:wght@400;500;600;700&display=swap';document.head.appendChild(font);ctx.onDispose(()=>font.remove());
