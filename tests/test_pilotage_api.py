@@ -70,6 +70,21 @@ def test_blocked_reason_and_dependency_exclusion(env):
     assert data['boards']['default'] == kb.list_boards(include_archived=False)[0]['name']
 
 
+def test_project_lines_carry_card_ids(env):
+    # « Dernières nouvelles » lists the cards waiting on Zacaria with their copyable number.
+    client, pid = env
+    ask = create(project_id=pid, title='Choisir le nom', initial_status='ready')
+    run = create(project_id=pid, title='Construire la page', initial_status='ready')
+    nxt = create(project_id=pid, title='Écrire le mail', initial_status='ready')
+    with kbc.connect_closing(board='default') as conn:
+        assert kb.block_task(conn, ask, reason='Quel nom ?', kind='needs_input')
+        conn.execute("UPDATE tasks SET status='running' WHERE id=?", (run,))
+    p = client.get('/overview').json()['projets'][0]
+    assert p['attend'] == [{'text': 'Choisir le nom', 'me': True, 'board': 'default', 'task_id': ask}]
+    assert p['en_cours'] == [{'text': 'Construire la page', 'board': 'default', 'task_id': run}]
+    assert p['ensuite'] == [{'text': 'Écrire le mail', 'board': 'default', 'task_id': nxt}]
+
+
 def test_project_mapping_id_and_tenant(env):
     client, pid = env
     direct = create(project_id=pid, initial_status='ready')

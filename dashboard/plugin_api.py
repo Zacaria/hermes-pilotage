@@ -186,10 +186,11 @@ def overview():
             for day in sorted(days, reverse=True):
                 d = days[day]; d['who'] = sorted(d['who']); frise.append(d)
             ordered = sorted(items, key=lambda i: i['task'].priority or 0, reverse=True)
+            card = lambda i: {'text':readable(i['task'].title), 'board':i['board'], 'task_id':i['task'].id}
             big.append((last_activity, {'id':p.id, 'slug':p.slug, 'name':p.name, 'objective':p.description or '', 'status':status, 'last_delivery':latest,
-                'en_cours':[readable(i['task'].title) for i in items if i['task'].status in ('running','review')],
-                'ensuite':[readable(i['task'].title) for i in ordered if i['task'].status in ('todo','ready')][:3],
-                'attend':[{'text':readable(i['task'].title), 'me':is_me(i['task'])} for i in items if i['task'].status == 'blocked'], 'frise':frise}))
+                'en_cours':[card(i) for i in items if i['task'].status in ('running','review')],
+                'ensuite':[card(i) for i in ordered if i['task'].status in ('todo','ready')][:3],
+                'attend':[{**card(i), 'me':is_me(i['task'])} for i in items if i['task'].status == 'blocked'], 'frise':frise}))
         elif last_activity >= now - 30*86400:
             others.append((last_activity, {'id':p.id, 'slug':p.slug, 'name':p.name, 'text':latest['text'] if latest else '', 'at':latest['at'] if latest else last_activity, 'status':status}))
     big.sort(key=lambda pair: ({'toi':0,'avance':1,'rien':2}[pair[1]['status']], -pair[0]))

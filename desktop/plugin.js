@@ -9,7 +9,7 @@ import { host, ROUTES_AREA, SIDEBAR_NAV_AREA } from '@hermes/plugin-sdk'
 import { createElement as h, useCallback, useEffect, useRef, useState } from 'react'
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '1.2.2'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '1.2.3'; // same as plugin.yaml: shown in the header, tells which update the client runs
   let rest = null, storage = null, os = null;
   // The Electron client denies `target=_blank` popups: external links go through the host's
   // audited OS door (ctx.os.openExternal, else the preload bridge). In a browser, the link opens normally.
@@ -175,7 +175,13 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
   const statuses = {toi:'Attend ta réponse',avance:'Avance',rien:'Rien de prévu'};
   function pill(status) { const key=statuses[status] ? status : 'rien'; return h('span',{className:'status s-' + status},stateIcon(key),statuses[key]); }
   function field(label, children) { return h('div',{className:'field'},h('div',{className:'label'},label),children); }
-  function lines(items, empty) { return items.length ? items.map((s,i)=>h('p',{key:i,className:s.me ? 'me' : ''},text(typeof s === 'string' ? s : s.text))) : h('p',{className:'none'},empty); }
+  // Each line of a project (En cours, Ensuite, Attend) is a card: its title and its copyable number.
+  function lines(items, empty) { return items.length ? items.map(s=>h('p',{key:s.board+s.task_id,className:'card-line' + (s.me ? ' me' : '')},h('span',null,text(s.text)),cardId(s.board,s.task_id))) : h('p',{className:'none'},empty); }
+  // Under « Attend ta réponse »: the cards waiting on Zacaria, readable without opening the frise.
+  function waitingCards(p) {
+    const mine = (p.attend || []).filter(a => a.me);
+    return mine.length ? h('ul',{className:'waiting-cards','aria-label':'Cartes qui attendent ta réponse'},...mine.map(a=>h('li',{key:a.board+a.task_id},h('span',null,text(a.text)),cardId(a.board,a.task_id)))) : null;
+  }
   function Project({p}) {
     const [open,setOpen] = useState(false);
     const toggle = label => h('button',{type:'button',className:label === 'mobile' ? 'frise-bar' : 'toggle','aria-expanded':open,onClick:()=>setOpen(!open)},open ? 'Fermer la frise' : label === 'mobile' ? 'Voir la frise par jour' : 'Voir la frise');
@@ -319,7 +325,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
   function News({projects,reload,parked}) {
     const order={toi:0,avance:1,rien:2}, labels={toi:'Attend ta réponse',avance:'Avance',rien:'Rien de prévu'};
     const list=projects.filter(p=>!parked.some(x=>x.slug===p.slug)).slice().sort((a,b)=>(order[a.status]??2)-(order[b.status]??2));
-    return h('section',{className:'section news-section'},h('div',{className:'section-head'},h('div',null,h('div',{className:'eyebrow'},'03 / PROJETS'),h('h2',null,'Dernières nouvelles'))),h('div',{className:'project-grid'},...list.map(p=>h('article',{className:'pp-row project-card',key:p.slug},h('div',{className:'project-card-head'},h('a',{className:'pp-name',href:'#projet/'+encodeURIComponent(p.slug)},text(p.name),' ↗'),h(ProjectPark,{slug:p.slug,reload,compact:true})),h('div',{className:'project-state '+p.status},stateIcon(labels[p.status]?p.status:'rien'),labels[p.status]||labels.rien),h('p',{className:'last-delivery'},p.last_delivery?text(p.last_delivery.text):'Aucune livraison enregistrée.'),p.last_delivery&&h('time',null,when(p.last_delivery.at)),h('details',{className:'project-history'},h('summary',null,'Voir la frise et les attentes'),h(Project,{p}))))));
+    return h('section',{className:'section news-section'},h('div',{className:'section-head'},h('div',null,h('div',{className:'eyebrow'},'03 / PROJETS'),h('h2',null,'Dernières nouvelles'))),h('div',{className:'project-grid'},...list.map(p=>h('article',{className:'pp-row project-card',key:p.slug},h('div',{className:'project-card-head'},h('a',{className:'pp-name',href:'#projet/'+encodeURIComponent(p.slug)},text(p.name),' ↗'),h(ProjectPark,{slug:p.slug,reload,compact:true})),h('div',{className:'project-state '+p.status},stateIcon(labels[p.status]?p.status:'rien'),labels[p.status]||labels.rien),p.status==='toi'&&waitingCards(p),h('p',{className:'last-delivery'},p.last_delivery?text(p.last_delivery.text):'Aucune livraison enregistrée.'),p.last_delivery&&h('time',null,when(p.last_delivery.at)),h('details',{className:'project-history'},h('summary',null,'Voir la frise et les attentes'),h(Project,{p}))))));
   }
   // The page compares itself with the version deployed on the VM (overview.version). A client that
   // runs an older copy says so, with the one command that updates it.
@@ -386,6 +392,7 @@ export default {
 .pilotage .ico.st{width:14px;height:14px;margin-right:6px;vertical-align:-2px;flex:none}.pilotage .project-state,.pilotage .op-state,.pilotage .next-status,.pilotage .status{display:inline-flex;align-items:center}.pilotage .next-card.waiting .next-status .ico{color:var(--red)}.pilotage .op-state.op-ok{color:#9fc4a0}.pilotage .op-state.op-manque{color:var(--red)}.pilotage .op-state.op-na{color:var(--muted)}
 .pilotage .version-banner{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:14px;padding:10px 14px;border:1px solid var(--amber);background:#e7ad5a14 radial-gradient(#e7ad5a22 1px,transparent 1.2px) 0 0/4px 4px;font-size:12px}.pilotage .version-banner>.ico{color:var(--amber)}.pilotage .vb-step{color:var(--muted)}.pilotage .vb-copy{min-height:36px;font-family:'JetBrains Mono',ui-monospace,monospace}.pilotage .vb-copy .ico{margin-right:8px}.pilotage .vb-copy.copied{border-color:#9fc4a0;color:#9fc4a0}
 @media(max-width:850px){.pilotage .op-bar{margin:0 -14px;padding:8px 14px;gap:8px}}
+.pilotage .waiting-cards{list-style:none;margin:8px 0 4px;padding:0;border-left:2px solid var(--red)}.pilotage .waiting-cards li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0 4px 10px;font-size:11px;color:var(--ink)}.pilotage .waiting-cards li>span,.pilotage .card-line>span{flex:1 1 auto;overflow-wrap:anywhere}.pilotage .card-line{display:flex;align-items:center;justify-content:space-between;gap:8px}.pilotage .card-line.me>span{color:var(--red)}
 @media(max-width:600px){.pilotage .deck{height:500px}.pilotage .deck-panels{padding:0 16px}.pilotage .deck-panels .reply{flex-wrap:wrap}.pilotage .deck textarea{flex:1 1 100%}.pilotage .deck-body{padding:16px 16px 6px}.pilotage .deck-ask>.acts{padding:8px 16px 12px}.pilotage .deck-nav{padding:8px 16px}.pilotage .deck .q{font-size:21px}.pilotage .op-bar h1{font-size:20px}.pilotage .op-back-label{display:none}.pilotage .op-chip span{display:none}.pilotage .op-chip{padding:0 12px}.pilotage .op-ico{width:36px;height:36px}}
 `;
     document.head.appendChild(style);
