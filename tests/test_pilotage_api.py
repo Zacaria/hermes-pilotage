@@ -216,7 +216,7 @@ def public_fixture(env, monkeypatch):
     monkeypatch.setattr(api, 'd1_query', d1)
     monkeypatch.setattr(api, 'database_names', lambda token:{'calmly':'db'})
     monkeypatch.setattr(api, 'wa_query', lambda *args:{'week':9,'before':6,'source':'Web Analytics'})
-    monkeypatch.setattr(api, 'http_fetch', lambda url: (404,'') if url.endswith('/legal') else (200,'<script src="cloudflareinsights.com/beacon" data-project="bebe"></script>'))
+    monkeypatch.setattr(api, 'http_fetch', lambda url: (404,'',{}) if url.endswith('/legal') else (200,'<script src="cloudflareinsights.com/beacon" data-project="bebe"></script>',{}))
     monkeypatch.setattr(api, 'gatus_fetch', lambda:[])
     return api
 
@@ -243,14 +243,20 @@ def test_product_checks_cards_and_real_site_results(env, monkeypatch):
         conn.execute("UPDATE tasks SET status='done' WHERE id IN (?,?)", (audit, competitor))
     response = env[0].get('/products/bebe-bonjour')
     assert response.status_code == 200, response.text
-    checks = {x['n']:x for x in response.json()['checklist']}
-    assert checks[1]['status'] == 'ok' and checks[1]['card']['task_id'] == competitor
-    assert checks[10]['status'] == 'ok' and checks[10]['card']['task_id'] == audit
-    assert checks[11]['status'] == 'manque' and checks[11]['detail'] == 'Pas de check Gatus'
-    assert checks[12]['status'] == 'encours' and '/legal' in checks[12]['detail']
-    assert checks[15]['status'] == 'ok' and checks[16]['status'] == 'ok'
-    assert env[0].get('/products/seul').json()['checklist'][8]['status'] == 'manque'
+    aspects = {x['key']:x for x in response.json()['aspects']}
+    assert aspects['strategie']['state'] == 'encours'
+    assert any(c['task_id'] == audit for c in aspects['securite']['cards'])
+    assert next(c for c in aspects['securite']['checks'] if c['label'] == 'Audit de sécurité')['ok'] is True
+    assert next(c for c in aspects['securite']['checks'] if c['label'] == '/legal')['ok'] is False
+    assert aspects['supervision']['state'] == 'manque' and aspects['supervision']['create']
+    assert aspects['retours']['state'] == 'ok'
     assert env[0].get('/products/absent').status_code == 404
+    api = sys.modules['pilotage_test_api']
+    previous = api.git_show
+    monkeypatch.setattr(api, 'git_show', lambda path, name: previous(path, name) if name != 'README.md' else '## Objectif\n100 utilisateurs.\n## Lancement\nMode C — Je la fais : on construit tout de suite.')
+    product = env[0].get('/products/bebe-bonjour').json()
+    assert product['mode']['mode'] == 'C'
+    assert next(a for a in product['aspects'] if a['key'] == 'strategie')['state'] == 'ok'
 
 
 def test_missing_cloudflare_keeps_manifest_product(env, monkeypatch):
@@ -276,3 +282,71 @@ def test_shared_request_card_idempotence_and_source(env):
         task = kb.get_task(conn, tid)
         assert 'formulaire CRM canal B' in task.body
         assert task.project_id == env[1]
+
+@pytest.mark.parametrize('line,mode', [('Mode A — tester', 'A'), ('Mode B', 'B'), ('Mode C', 'C'), ("Tester l'idée", 'A'), ('Rassembler des prospects', 'B'), ('Je la fais', 'C')])
+def test_launch_mode(env, line, mode):
+    api = sys.modules['pilotage_test_api']
+    assert api.launch_mode('## Lancement\n'+line)['mode'] == mode
+    assert api.launch_mode('## Lancement\n') is None
+
+
+def test_create_aspect_card_and_idempotence(env, monkeypatch):
+    from hermes_cli.kanban_db_boards import create_board
+    create_board('personal-projects')
+    public_fixture(env, monkeypatch)
+    client, pid = env
+    r = client.post('/products/bebe-bonjour/card',json={'aspect':'usage'})
+    assert r.status_code == 200, r.text
+    result=r.json()
+    assert result['board'] == 'personal-projects'
+    assert client.post('/products/bebe-bonjour/card',json={'aspect':'usage'}).json()['task_id'] == result['task_id']
+    with kbc.connect_closing(board='personal-projects') as conn:
+        t=kb.get_task(conn,result['task_id'])
+        assert t.project_id == pid and t.assignee == 'builder' and t.workspace_kind == 'worktree'
+        assert t.workspace_path.startswith('/srv/workspaces/havesome-hermes/bebe-bonjour-')
+    assert client.post('/products/bebe-bonjour/card',json={'aspect':'bad'}).status_code == 400
+    assert client.post('/products/seul/card',json={'aspect':'usage'}).status_code == 400
+
+
+def test_crm_card_is_listed_even_for_another_project(env, monkeypatch):
+    from types import SimpleNamespace
+    api=public_fixture(env,monkeypatch)
+    t=SimpleNamespace(id=api.CRM_ID,title='Faire du CRM canal B le CRM unique',status='todo',assignee='builder',completed_at=None,started_at=None,created_at=1)
+    monkeypatch.setattr(api,'crm_card',lambda:('personal-projects',t))
+    aspect=next(a for a in env[0].get('/products/bebe-bonjour').json()['aspects'] if a['key']=='prospects')
+    assert aspect['state'] == 'encours'
+    assert aspect['cards'][0]['task_id'] == api.CRM_ID
+    assert aspect['create'] is None
+    t.status='done'
+    aspect=next(a for a in env[0].get('/products/bebe-bonjour').json()['aspects'] if a['key']=='prospects')
+    assert next(c for c in aspect['checks'] if c['label']=='CRM multi-projet')['ok'] is True
+
+
+def test_product_extra_queries_select_only_counts(env, monkeypatch):
+    import sqlite3
+    api = public_fixture(env, monkeypatch)
+    original=api.d1_query; sqls=[]
+    db=sqlite3.connect(':memory:',check_same_thread=False)
+    db.row_factory=sqlite3.Row
+    db.executescript('''CREATE TABLE usage_events(project,created_at,features,event);
+      CREATE TABLE feedback(project,status); CREATE TABLE interest(project,confirmed_at,utm_source);''')
+    now=int(time.time())
+    db.executemany('INSERT INTO usage_events VALUES (?,?,?,?)', [('bebe',now-30,'["src-forum","src-test"]','ouvrir'),('bebe',now-20,'["src-forum"]','ouvrir')])
+    db.execute("INSERT INTO feedback VALUES ('bebe','new')")
+    db.execute("INSERT INTO interest VALUES ('bebe',?,'forum')",(now-10,))
+    def capture(token, database, sql, params=()):
+        sqls.append(sql)
+        if 'project=?1' in sql:
+            return [dict(row) for row in db.execute(sql,params)]
+        return original(token,database,sql,params)
+    monkeypatch.setattr(api,'d1_query',capture)
+    response=env[0].get('/products/bebe-bonjour')
+    assert response.status_code == 200
+    aspects={x['key']:x for x in response.json()['aspects']}
+    assert {'label':'Source : forum','value':2} in aspects['acquisition']['numbers']
+    assert {'label':'Action : ouvrir','value':2} in aspects['usage']['numbers']
+    assert {'label':'À traiter','value':1} in aspects['retours']['numbers']
+    assert {'label':'Inscrits confirmés','value':1} in aspects['prospects']['numbers']
+    assert any('json_each' in s for s in sqls)
+    import re
+    assert not any(re.search(r'\b(email|text|need|ip_hash)\b',s,re.I) for s in sqls)

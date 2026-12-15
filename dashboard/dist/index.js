@@ -128,19 +128,34 @@
     const [data,setData]=useState(null), [error,setError]=useState(''), [busy,setBusy]=useState(false);
     const load=useCallback(async()=>{setBusy(true);try {setData(await SDK.fetchJSON(API+'products'));setError('');} catch(e){setError(e.message || 'Lecture impossible.');} finally {setBusy(false);}},[]);
     useEffect(()=>{load();},[load]);
-    return h('section',{className:'section pp-section'},h('div',{className:'section-head'},h('h2',null,'Produits publics'),button('Actualiser',load,'btn',busy)),h('p',{className:'pp-caption'},'7 derniers jours'),busy && !data ? h('p',null,'Lecture des chiffres…') : error ? h('p',{role:'alert'},text(error)) : data && h('div',{className:'pp-list'},...data.products.map(p=>h('article',{className:'pp-row',key:p.slug},h('a',{className:'pp-name',href:'#projet/'+encodeURIComponent(p.slug)},text(p.name)),h(Kpis,{values:p.kpis}),p.objective && h('p',{className:'pp-objective',title:p.objective},text(p.objective))))));
+    return h('section',{className:'section pp-section'},h('div',{className:'section-head'},h('h2',null,'Produits publics'),button('Actualiser',load,'btn',busy)),h('p',{className:'pp-caption'},'7 derniers jours'),busy && !data ? h('p',null,'Lecture des chiffres…') : error ? h('p',{role:'alert'},text(error)) : data && h('div',{className:'pp-list'},...data.products.map(p=>h('article',{className:'pp-row',key:p.slug},h('div',null,h('a',{className:'pp-name',href:'#projet/'+encodeURIComponent(p.slug)},text(p.name)),h('div',null,h(Mode,{mode:p.mode}))),h(Kpis,{values:p.kpis}),p.objective && h('p',{className:'pp-objective',title:p.objective},text(p.objective))))));
+  }
+  function Mode({mode}) { return h('span',{className:'op-mode' + (mode ? '' : ' op-muted')},text(mode ? 'Mode '+mode.mode+' — '+mode.label : 'Mode non choisi')); }
+  function Aspect({item,slug,reload}) {
+    const [busy,setBusy]=useState(false), [error,setError]=useState(''), [created,setCreated]=useState(null);
+    async function create() {
+      setBusy(true);setError('');
+      try { const result=await SDK.fetchJSON(API+'products/'+encodeURIComponent(slug)+'/card',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({aspect:item.key})}); setCreated(result); await reload(); }
+      catch(e) {setError(e.message || 'Création impossible.');} finally {setBusy(false);}
+    }
+    const states={ok:'Fait',encours:'En cours',manque:'Manque',na:'Sans objet'};
+    const status={running:'En cours',ready:'Prête',todo:'À faire',review:'En revue',blocked:'Bloquée',triage:'À trier',scheduled:'Reportée',done:'Terminée'};
+    return h('article',{className:'op-aspect'},h('div',{className:'op-aspect-head'},h('h3',null,text(item.label)),h('span',{className:'op-state op-'+item.state},states[item.state])),h('p',null,text(item.summary)),
+      item.numbers.length>0 && h('div',{className:'op-numbers'},...item.numbers.map((n,i)=>h('div',{key:i,className:'op-number'},h('span',null,text(n.label)),h('strong',null,text(n.value)),n.before != null && h('small',null,text('sem. passée : '+n.before))))),
+      item.checks.length>0 && h('ul',{className:'op-checks'},...item.checks.map((c,i)=>h('li',{key:i},h('span',{'aria-label':c.ok === null ? 'À vérifier' : c.ok ? 'Oui' : 'Non'},c.ok === null ? '…' : c.ok ? '✓' : '✗'),' ',text(c.label),c.detail && h('small',null,' — ',text(c.detail))))),
+      item.cards.length>0 && h('div',{className:'op-next'},h('strong',null,'Ensuite'),h('ul',null,...item.cards.map(c=>h('li',{key:c.board+c.task_id},link(c.board,c.task_id,text(c.title)),' ',h('small',null,text(status[c.status] || c.status)))))),
+      h('div',{className:'op-actions'},...item.links.map((l,i)=>h('a',{key:i,className:'btn',href:l.url,target:'_blank',rel:'noopener'},text(l.label))),item.create && !created && button('Créer la carte : '+item.create.title,create,'btn primary',busy)),
+      created && h('p',{role:'status'},'Carte créée · ',link(created.board,created.task_id,'Voir la carte')),error && h('p',{role:'alert'},text(error)));
   }
   function Ops({slug}) {
     const [data,setData]=useState(null), [error,setError]=useState('');
-    useEffect(()=>{let active=true;setData(null);setError('');SDK.fetchJSON(API+'products/'+encodeURIComponent(slug)).then(x=>{if(active)setData(x);}).catch(e=>{if(active)setError(e.message || 'Lecture impossible.');});return ()=>{active=false;};},[slug]);
-    if(error) return h('div',null,h('a',{href:'#'},'← Tous les projets'),h('p',{role:'alert'},text(error)));
+    const load=useCallback(async()=>{try {const result=await SDK.fetchJSON(API+'products/'+encodeURIComponent(slug));setData(result);setError('');} catch(e){setError(e.message || 'Lecture impossible.');}},[slug]);
+    useEffect(()=>{setData(null);load();},[load]);
+    if(error && !data) return h('div',null,h('a',{href:'#'},'← Tous les projets'),h('p',{role:'alert'},text(error)));
     if(!data) return h('div',null,h('a',{href:'#'},'← Tous les projets'),h('p',null,'Vérifications en cours…'));
     const labels={site:'Site',admin:'Admin',database:'Base de données',logs:'Logs',users:'Utilisateurs',analytics:'Analytics',repo:'Dépôt'};
-    const states={ok:'Fait',encours:'En cours',manque:'Manque',inconnu:'À vérifier',na:'Sans objet'};
-    const phases=[...new Set(data.checklist.map(x=>x.phase))];
-    return h('div',{className:'op-page'},h('a',{href:'#',className:'op-back'},'← Tous les projets'),h('h1',null,text(data.name)),data.site && h('p',null,h('a',{href:data.site,target:'_blank',rel:'noopener'},text(data.site))),data.objective && h('p',{className:'op-objective'},text(data.objective)),h('p',{className:'pp-caption'},'7 derniers jours'),h(Kpis,{values:data.kpis}),h('section',{className:'section'},h('h2',null,'Liens'),h('div',{className:'op-links'},...Object.entries(labels).map(([key,label])=>{const l=data.links[key];return h('div',{className:'op-link',key},l.url ? h('a',{className:'btn',href:l.url,target:'_blank',rel:'noopener'},label) : h('span',{className:'btn op-muted',title:l.missing},label),l.missing && h('small',null,text(l.missing)));}))),h('section',{className:'section'},h('div',{className:'section-head'},h('h2',null,'Checklist de lancement'),h('span',null,data.checklist.filter(x=>x.status==='ok').length,' faits sur 19')), ...phases.map(phase=>h('div',{className:'op-phase',key:phase},h('h3',null,text(phase)),...data.checklist.filter(x=>x.phase===phase).map(x=>h('div',{className:'op-item',key:x.n},h('span',{className:'op-state op-'+x.status},states[x.status]),h('div',null,h('strong',null,text(x.label)),h('p',null,text(x.detail),' ',x.card && link(x.card.board,x.card.task_id,'Voir la carte')))))))));
-  }
-  function Page() {
+    return h('div',{className:'op-page'},h('a',{href:'#',className:'op-back'},'← Tous les projets'),h('h1',null,text(data.name)),data.site && h('p',null,h('a',{href:data.site,target:'_blank',rel:'noopener'},text(data.site))),h(Mode,{mode:data.mode}),data.objective && h('p',{className:'op-objective'},text(data.objective)),h('p',{className:'pp-caption'},'7 derniers jours'),h(Kpis,{values:data.kpis}),h('section',{className:'section'},h('h2',null,'Liens'),h('div',{className:'op-links'},...Object.entries(labels).map(([key,label])=>{const l=data.links[key];return h('div',{className:'op-link',key},l.url ? h('a',{className:'btn',href:l.url,target:'_blank',rel:'noopener'},label) : h('span',{className:'btn op-muted',title:l.missing},label),l.missing && h('small',null,text(l.missing)));}))),h('section',{className:'section'},h('h2',null,'Pilotage par aspect'),h('div',{className:'op-grid'},...data.aspects.map(item=>h(Aspect,{key:item.key,item,slug,reload:load})))));
+  }  function Page() {
     const [hash,setHash]=useState(location.hash);
     useEffect(()=>{const update=()=>setHash(location.hash);window.addEventListener('hashchange',update);return ()=>window.removeEventListener('hashchange',update);},[]);
     const [data,setData] = useState(null), [error,setError] = useState('');
