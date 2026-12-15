@@ -347,6 +347,16 @@ def test_product_extra_queries_select_only_counts(env, monkeypatch):
     assert {'label':'Action : ouvrir','value':2} in aspects['usage']['numbers']
     assert {'label':'À traiter','value':1} in aspects['retours']['numbers']
     assert {'label':'Inscrits confirmés','value':1} in aspects['prospects']['numbers']
+    assert aspects['retours']['summary'].endswith('1 à traiter.')
+    assert aspects['prospects']['summary'].startswith('1 inscrit confirmé ;')
     assert any('json_each' in s for s in sqls)
     import re
     assert not any(re.search(r'\b(email|text|need|ip_hash)\b',s,re.I) for s in sqls)
+
+
+def test_summaries_state_real_facts_in_french(env, monkeypatch):
+    api = public_fixture(env, monkeypatch)
+    assert api.de('Impôts Trading') == 'd’Impôts Trading' and api.de('Calmly') == 'de Calmly'
+    aspects = {x['key']:x for x in env[0].get('/products/bebe-bonjour').json()['aspects']}
+    assert 'visite' in aspects['acquisition']['summary'] and 'pas encore de campagne' in aspects['acquisition']['summary']
+    assert aspects['securite']['summary'].startswith('Pas encore d’audit, pages en erreur : /legal')

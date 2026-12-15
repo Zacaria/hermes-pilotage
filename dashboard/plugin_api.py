@@ -545,16 +545,32 @@ def remote_url(p):
 
 
 ASPECTS = {
-    'strategie': ('Stratégie de lancement', r'objectif|lancement|strategie|decision|point d.etape|continuer|concurren|\bnom\b|domaine', 'cyril', 'Choisir le mode de lancement de {name}', '1, 4, 19'),
-    'acquisition': ('Acquisition', r'campagne|acquisition|post|linkedin|reddit|communiquer|referencement|seo|trouvable|sitemap|llms', 'marketing', 'Lancer la campagne de {name}', '12, 13'),
-    'usage': ('Usage', r'analytics|usage|evenement|mesur|statist', 'builder', "Mesurer l'usage de {name} (événements clés)", '15'),
+    'strategie': ('Stratégie de lancement', r'objectif|lancement|strategie|decision|point d.etape|continuer|concurren|\bnom\b|domaine', 'cyril', 'Choisir le mode de lancement {de}', '1, 4, 19'),
+    'acquisition': ('Acquisition', r'campagne|acquisition|post|linkedin|reddit|communiquer|referencement|seo|trouvable|sitemap|llms', 'marketing', 'Lancer la campagne {de}', '12, 13'),
+    'usage': ('Usage', r'analytics|usage|evenement|mesur|statist', 'builder', "Mesurer l'usage {de} (événements clés)", '15'),
     'retours': ('Retours', r'retour|feedback|widget|avis', 'builder', 'Ajouter le widget de retours à {name}', '16'),
     'prospects': ('Prospects', r'prospect|crm|liste d.interet|interet|inscri', 'marketing', 'Rassembler des prospects pour {name}', '2, 3, 14'),
-    'securite': ('Sécurité', r'audit|securite|security|csp|legal|mentions|confidentialite|rgpd', 'reviewer', 'Audit de sécurité de {name}', '10'),
+    'securite': ('Sécurité', r'audit|securite|security|csp|legal|mentions|confidentialite|rgpd', 'reviewer', 'Audit de sécurité {de}', '10'),
     'supervision': ('Supervision', r'gatus|surveill|monitor|sauvegarde|backup|alerte', 'builder', 'Surveiller {name} (Gatus, alertes, sauvegardes)', '11'),
-    'revenus': ('Revenus', r'payant|paiement|stripe|prix|tarif|revenu|vente', 'marketing', 'Préparer le passage au payant de {name}', '18'),
+    'revenus': ('Revenus', r'payant|paiement|stripe|prix|tarif|revenu|vente', 'marketing', 'Préparer le passage au payant {de}', '18'),
 }
 ADMIN = 'https://havesome-feedback.havesomecode.io/admin'
+STATUS_FR = {'running':'en cours','ready':'prête','todo':'à faire','review':'en revue','blocked':'bloquée','triage':'à trier','scheduled':'reportée','done':'terminée'}
+
+
+def de(name):
+    return ('d’' if norm(name)[:1] in tuple('aeiouyh') else 'de ') + name
+
+
+def when_text(ts):
+    try:
+        return datetime.fromisoformat(str(ts).replace('Z', '+00:00')).astimezone(PARIS).strftime('%d/%m %H h %M')
+    except (TypeError, ValueError):
+        return '—'
+
+
+def plural(n, word):
+    return f"{n} {word}{'s' if isinstance(n, int) and n > 1 else ''}"
 CRM_ID = 't_067cd215'
 
 
@@ -614,27 +630,27 @@ def aspects(entry, cards, endpoints, home, paths, extra, urls, crm):
             metric('Visites',k['visites']); numbers.extend(extra.get('sources') or []); numbers.extend(extra.get('referrers') or [])
             check('Balise analytics sur la page',beacon); check('sitemap.xml',paths.get('/sitemap.xml') == 200); check('llms.txt',paths.get('/llms.txt') == 200)
             campaign=[x for x in matches if re.search(r'campagne|acquisition|post|linkedin|reddit|communiquer',norm(x[1].title)) or x[1].assignee == 'marketing']; cardcheck('Campagne',campaign)
-            visits=k['visites'].get('week',0) or 0; state='ok' if any(t.status == 'done' for _,t in campaign) and visits else 'encours' if any(t.status in OPEN | {'scheduled'} for _,t in campaign) or visits else 'manque'; summary='La campagne et les visites sont suivies.' if state == 'ok' else 'La campagne ou les visites restent à développer.'
+            visits=k['visites'].get('week',0) or 0; state='ok' if any(t.status == 'done' for _,t in campaign) and visits else 'encours' if any(t.status in OPEN | {'scheduled'} for _,t in campaign) or visits else 'manque'; last=next((t for _,t in sorted(campaign,key=lambda x:(x[1].status != 'done',activity(x[1])),reverse=True)),None); summary=plural(visits,'visite')+' cette semaine ; '+(f'campagne {STATUS_FR.get(last.status,last.status)} : {readable(last.title)}.' if last else 'pas encore de campagne.')
             addlink('Analytics',urls.get('analytics')); addlink('Site',p['site'])
         elif key == 'usage':
-            metric('Actions',k['actions']); numbers.extend(extra.get('events') or []); check('Balise',beacon); check('Événements reçus sur 30 jours',entry['usage_recent']); state='ok' if entry['usage_recent'] else 'manque'; summary='Des actions ont été reçues récemment.' if entry['usage_recent'] else 'Aucune action récente connue.'; addlink('Retours',ADMIN); addlink('Analytics',urls.get('analytics'))
+            metric('Actions',k['actions']); numbers.extend(extra.get('events') or []); check('Balise',beacon); check('Événements reçus sur 30 jours',entry['usage_recent']); state='ok' if entry['usage_recent'] else 'manque'; summary=plural(k['actions'].get('week',0),'action')+' cette semaine.' if entry['usage_recent'] else 'Aucune action reçue depuis 30 jours.' if entry['usage_recent'] is False else 'Actions illisibles pour le moment.'; addlink('Retours',ADMIN); addlink('Analytics',urls.get('analytics'))
         elif key == 'retours':
-            metric('Retours',k['retours']); numbers.append(dict(label='À traiter',value=extra.get('feedback','—'))); check('Widget sur le site',widget); check('Projet dans havesome-feedback',bool(row)); check('Dans la revue du lundi',bool(row)); state='ok' if widget and row else 'encours' if widget or row else 'manque'; summary='Le widget et le projet sont présents.' if state == 'ok' else 'Le widget ou le projet de retours manque.'; addlink('Retours',ADMIN)
+            metric('Retours',k['retours']); numbers.append(dict(label='À traiter',value=extra.get('feedback','—'))); check('Widget sur le site',widget); check('Projet dans havesome-feedback',bool(row)); check('Dans la revue du lundi',bool(row)); state='ok' if widget and row else 'encours' if widget or row else 'manque'; summary=plural(k['retours'].get('week',0),'retour')+f" cette semaine, {extra.get('feedback','—')} à traiter."+('' if widget else ' Widget absent du site.'); addlink('Retours',ADMIN)
         elif key == 'prospects':
-            confirmed=extra.get('interest') or {}; numbers.append(dict(label='Inscrits confirmés',value=confirmed.get('total','—'))); numbers.append(dict(label='Confirmés cette semaine',value=confirmed.get('week') or 0 if confirmed else '—')); numbers.extend(extra.get('utm') or []); check("Liste d'intérêt ouverte",bool(confirmed['any']) if 'any' in confirmed else None); check('CRM multi-projet',crm[1].status == 'done' if crm else False); state='ok' if crm and crm[1].status == 'done' and (confirmed.get('total') or 0) else 'encours' if (confirmed.get('total') or 0) or opened else 'manque'; summary='Les prospects et le CRM sont prêts.' if state == 'ok' else 'La liste de prospects ou le CRM reste à développer.'; addlink('CRM','https://crm.example.com'); addlink('Retours',ADMIN)
+            confirmed=extra.get('interest') or {}; numbers.append(dict(label='Inscrits confirmés',value=confirmed.get('total','—'))); numbers.append(dict(label='Confirmés cette semaine',value=confirmed.get('week') or 0 if confirmed else '—')); numbers.extend(extra.get('utm') or []); check("Liste d'intérêt ouverte",bool(confirmed['any']) if 'any' in confirmed else None); check('CRM multi-projet',crm[1].status == 'done' if crm else False); state='ok' if crm and crm[1].status == 'done' and (confirmed.get('total') or 0) else 'encours' if (confirmed.get('total') or 0) or opened else 'manque'; summary=plural(confirmed.get('total',0) or 0,'inscrit')+' confirmé'+('s' if (confirmed.get('total') or 0) > 1 else '')+' ; CRM multi-projet '+(STATUS_FR.get(crm[1].status,crm[1].status) if crm else 'introuvable')+'.'; addlink('CRM','https://crm.example.com'); addlink('Retours',ADMIN)
         elif key == 'securite':
             audits=[x for x in matches if x[1].assignee == 'reviewer' or re.search(r'audit|securite|security',norm(x[1].title))]; cardcheck('Audit de sécurité',audits)
             for path in m.get('legal') or []: check(path,paths.get(path) == 200)
             check('En-tête CSP',bool(headers.get('content-security-policy'))); check('En-tête HSTS',bool(headers.get('strict-transport-security')))
-            state='ok' if any(t.status == 'done' for _,t in audits) and all(paths.get(path) == 200 for path in m.get('legal') or []) else 'encours' if any(t.status in OPEN | {'scheduled'} for _,t in audits) or any(paths.get(path) == 200 for path in m.get('legal') or []) else 'manque'; summary='L’audit et les pages légales sont présents.' if state == 'ok' else 'L’audit ou les pages légales restent à vérifier.'; addlink('Dépôt',urls.get('repo'))
+            state='ok' if any(t.status == 'done' for _,t in audits) and all(paths.get(path) == 200 for path in m.get('legal') or []) else 'encours' if any(t.status in OPEN | {'scheduled'} for _,t in audits) or any(paths.get(path) == 200 for path in m.get('legal') or []) else 'manque'; fails=[path for path in m.get('legal') or [] if paths.get(path) != 200]; audit_done=any(t.status == 'done' for _,t in audits); summary=('Audit fait' if audit_done else 'Audit en cours' if any(t.status in OPEN | {'scheduled'} for _,t in audits) else 'Pas encore d’audit')+(f", pages en erreur : {', '.join(fails)}" if fails else ', pages légales en ligne' if m.get('legal') else ', pages légales non déclarées')+('' if headers.get('strict-transport-security') else ', HSTS absent')+'.'; addlink('Dépôt',urls.get('repo'))
         elif key == 'supervision':
             if results: numbers.append(dict(label='Disponibilité',value=f"{round(100*sum(bool(x.get('success')) for x in results)/len(results))} %"))
-            numbers.append(dict(label='Dernier contrôle',value=latest.get('timestamp','—') if latest else '—')); check('Check Gatus actif',bool(latest and latest.get('success'))); cardcheck('Sauvegardes',[(b,t) for b,t in matches if re.search(r'sauvegarde|backup',norm(t.title))]); state='ok' if latest and latest.get('success') else 'encours' if endpoint else 'manque'; summary='La surveillance fonctionne.' if state == 'ok' else 'Le contrôle Gatus échoue.' if endpoint else 'Pas de contrôle Gatus.'; addlink('Gatus','http://gatus.local:8082'); addlink('Logs',urls.get('logs'))
+            numbers.append(dict(label='Dernier contrôle',value=when_text(latest.get('timestamp')) if latest else '—')); check('Check Gatus actif',bool(latest and latest.get('success'))); cardcheck('Sauvegardes',[(b,t) for b,t in matches if re.search(r'sauvegarde|backup',norm(t.title))]); state='ok' if latest and latest.get('success') else 'encours' if endpoint else 'manque'; summary='Le site répond au contrôle Gatus.' if state == 'ok' else 'Le contrôle Gatus échoue.' if endpoint else 'Pas de contrôle Gatus.'; addlink('Gatus','http://gatus.local:8082'); addlink('Logs',urls.get('logs'))
         else:
             revenue=entry.get('revenus');
             if revenue: metric('Revenus',revenue)
             state='ok' if revenue and (revenue.get('total') or 0)>0 else 'encours' if opened else 'na' if not revenue and not matches else 'manque'; summary="Gratuit pour l'instant." if state == 'na' else 'Les revenus sont suivis.' if state == 'ok' else 'Le passage au payant reste à préparer.'; addlink('Paiements',(m.get('links') or {}).get('payments'))
-        out.append(dict(key=key,label=label,state=state,summary=summary,numbers=numbers,checks=checks,cards=[dict(board=b,task_id=t.id,title=readable(t.title),status=t.status) for b,t in display],links=links,create={'title':title.format(name=p['name']),'assignee':assignee} if not opened and state != 'ok' and entry['native'] else None))
+        out.append(dict(key=key,label=label,state=state,summary=summary,numbers=numbers,checks=checks,cards=[dict(board=b,task_id=t.id,title=readable(t.title),status=t.status) for b,t in display],links=links,create={'title':title.format(name=p['name'],de=de(p['name'])),'assignee':assignee} if not opened and state != 'ok' and entry['native'] else None))
     return out
 
 
@@ -650,9 +666,9 @@ def create_aspect_card(slug: str, body: AspectBody):
     if not entry: raise HTTPException(404,'Produit introuvable.')
     project=entry['native']
     if not project: raise HTTPException(400,"Ce produit n'a pas de projet Hermes.")
-    label, _, assignee, title, items = ASPECTS[body.aspect]; name=entry['product']['name']; title=title.format(name=name)
+    label, _, assignee, title, items = ASPECTS[body.aspect]; name=entry['product']['name']; title=title.format(name=name,de=de(name))
     extra = " Écrire README `## Lancement` (mode A/B/C et pourquoi), proposer puis bloquer `needs_input` avec une question à Zacaria." if body.aspect == 'strategie' else ''
-    text = f"**Next action:** {title}. Suivre le skill `public-product-launch` (items {items}).{extra}\n\n**Outcome:** Faire avancer {label.lower()} de {name}.\n\n**Done when:** Les actions pertinentes sont réalisées et leur résultat vérifié.\n\nCréée depuis la page Pilotage de {name} (aspect {label})."
+    text = f"**Next action:** {title}. Suivre le skill `public-product-launch` (items {items}).{extra}\n\n**Outcome:** Faire avancer l’aspect « {label} » {de(name)}.\n\n**Done when:** Les actions pertinentes sont réalisées et leur résultat vérifié.\n\nCréée depuis la page Pilotage de {name} (aspect {label})."
     with kbc.connect_closing(board=FEEDBACK_BOARD) as conn:
         tid=kb.create_task(conn,title=title,body=text,assignee=assignee,created_by='Zacaria',project_id=project.id,workspace_kind='worktree',workspace_path=workspace_path(project,slug),board=FEEDBACK_BOARD,idempotency_key=f'pilotage-aspect:{slug}:{body.aspect}')
     return {'ok':True,'board':FEEDBACK_BOARD,'task_id':tid}
