@@ -126,7 +126,7 @@
   }
   function Products() {
     const [data,setData]=useState(null), [error,setError]=useState(''), [busy,setBusy]=useState(false);
-    const load=useCallback(async()=>{setBusy(true);try {setData(await SDK.fetchJSON(API+'products'));setError('');} catch(e){setError(e.message || 'Lecture impossible.');} finally {setBusy(false);}},[]);
+    const load=useCallback(async()=>{setBusy(true);try {setData(await SDK.fetchJSON(API+'products'));setError('');} catch(e){setError(readError(e));} finally {setBusy(false);}},[]);
     useEffect(()=>{load();},[load]);
     return h('section',{className:'section pp-section'},h('div',{className:'section-head'},h('h2',null,'Produits publics'),button('Actualiser',load,'btn',busy)),h('p',{className:'pp-caption'},'7 derniers jours'),busy && !data ? h('p',null,'Lecture des chiffres…') : error ? h('p',{role:'alert'},text(error)) : data && h('div',{className:'pp-list'},...data.products.map(p=>h('article',{className:'pp-row',key:p.slug},h('div',null,h('a',{className:'pp-name',href:'#projet/'+encodeURIComponent(p.slug)},text(p.name)),h('div',null,h(Mode,{mode:p.mode}))),h(Kpis,{values:p.kpis}),p.objective && h('p',{className:'pp-objective',title:p.objective},text(p.objective))))));
   }
@@ -149,12 +149,16 @@
   }
   function Ops({slug}) {
     const [data,setData]=useState(null), [error,setError]=useState('');
-    const load=useCallback(async()=>{try {const result=await SDK.fetchJSON(API+'products/'+encodeURIComponent(slug));setData(result);setError('');} catch(e){setError(e.message || 'Lecture impossible.');}},[slug]);
+    const load=useCallback(async()=>{try {const result=await SDK.fetchJSON(API+'products/'+encodeURIComponent(slug));setData(result);setError('');} catch(e){setError(readError(e));}},[slug]);
     useEffect(()=>{setData(null);load();},[load]);
     if(error && !data) return h('div',null,h('a',{href:'#'},'← Tous les projets'),h('p',{role:'alert'},text(error)));
     if(!data) return h('div',null,h('a',{href:'#'},'← Tous les projets'),h('p',null,'Vérifications en cours…'));
     const labels={site:'Site',admin:'Admin',database:'Base de données',logs:'Logs',users:'Utilisateurs',analytics:'Analytics',repo:'Dépôt'};
-    return h('div',{className:'op-page'},h('a',{href:'#',className:'op-back'},'← Tous les projets'),h('h1',null,text(data.name)),data.site && h('p',null,h('a',{href:data.site,target:'_blank',rel:'noopener'},data.site.replace(/^https?:\/\//,"").replace(/\/$/,""))),h(Mode,{mode:data.mode}),data.objective && h('p',{className:'op-objective'},text(data.objective)),h('p',{className:'pp-caption'},'7 derniers jours'),h(Kpis,{values:data.kpis}),h('section',{className:'section'},h('h2',null,'Liens'),h('div',{className:'op-links'},...Object.entries(labels).map(([key,label])=>{const l=data.links[key];return h('div',{className:'op-link',key},l.url ? h('a',{className:'btn',href:l.url,target:'_blank',rel:'noopener'},label) : h('span',{className:'btn op-muted',title:l.missing},label),l.missing && h('small',null,text(l.missing)));}))),h('section',{className:'section'},h('h2',null,'Pilotage par aspect'),h('div',{className:'op-grid'},...data.aspects.map(item=>h(Aspect,{key:item.key,item,slug,reload:load})))));
+    return h('div',{className:'op-page'},h('a',{href:'#',className:'op-back'},'← Tous les projets'),h('h1',null,text(data.name)),data.site && h('p',null,h('a',{href:data.site,target:'_blank',rel:'noopener'},data.site.replace(/^https?:\/\//,"").replace(/\/$/,""))),h(Mode,{mode:data.mode}),data.objective && h('p',{className:'op-objective'},text(data.objective)),h('p',{className:'pp-caption'},'7 derniers jours'),h(Kpis,{values:data.kpis}),h('section',{className:'section'},h('h2',null,'Liens'),h('div',{className:'op-links'},...Object.entries(labels).map(([key,label])=>{const l=data.links[key];return h('div',{className:'op-link',key},l.url ? h('a',{className:'btn',href:l.url,target:'_blank',rel:'noopener'},label) : h('span',{className:'btn op-muted',title:l.missing},label),l.missing && h('small',null,text(l.missing)));}))),h('section',{className:'section'},h('h2',null,'Pilotage par aspect'),h('div',{className:'op-grid'},...(data.aspects || []).map(item=>h(Aspect,{key:item.key,item,slug,reload:load})))));
+  }
+  function readError(e) {
+    const message=String((e && e.message) || '');
+    return /\b404\b/.test(message) ? 'Cette partie s’affichera au prochain redémarrage de Hermes.' : message || 'Lecture impossible.';
   }
   function Page() {
     const [hash,setHash]=useState(location.hash);
