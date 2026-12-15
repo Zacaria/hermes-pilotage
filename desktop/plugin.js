@@ -1,5 +1,6 @@
 // Pilotage, « Ça en est où ? », as a page of the Hermes Webapp (desktop plugin SDK, disk mode).
-// Installed as ~/.hermes/desktop-plugins/pilotage/plugin.js (docs/pilotage.md). Reads
+// Desktop half of the `pilotage` package (plugin.yaml): `hermes plugins install` + `update` bring it
+// to ~/.hermes/desktop-plugins/pilotage/ (docs/pilotage.md). Reads
 // /api/plugins/pilotage/* (dashboard/plugin_api.py) through ctx.rest, like the Kanban plugin.
 // Loaded uncompiled: no JSX; imports only @hermes/plugin-sdk and react.
 import { host, ROUTES_AREA, SIDEBAR_NAV_AREA } from '@hermes/plugin-sdk'

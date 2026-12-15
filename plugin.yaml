@@ -1,0 +1,9 @@
+name: pilotage
+label: Pilotage
+version: 1.1.0
+author: Zacaria Chtatar
+homepage: https://github.com/Zacaria/havesome-hermes/tree/master/plugins/pilotage
+description: >
+  Ça en est où ? Produits publics, ce qui attend ta réponse, les projets et
+  leur frise, lus en direct dans le Kanban. Page de la Webapp et du client
+  (desktop/plugin.js) et API /api/plugins/pilotage (dashboard/plugin_api.py).
