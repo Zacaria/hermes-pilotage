@@ -12,7 +12,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.6.1'
+    assert version == '3.7.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -160,7 +160,7 @@ def test_new_thread_uses_the_public_sdk_and_hides_without_it():
     # (host.request + host.openSession), never the raw window bridge, and renders nothing
     # when the host cannot open sessions or the project has no folder.
     js = (PKG / "desktop" / "plugin.js").read_text()
-    block = js.split("function NewThread(", 1)[1].split("function ProjectGoal(", 1)[0]
+    block = js.split("async function openThread(", 1)[1].split("function ProjectGoal(", 1)[0]
     assert "host.request('session.create', {cwd:folder, cwd_explicit:true})" in block
     assert "host.openSession(" in block
     assert "if (!folder || !canOpenSessions()) return null;" in block
@@ -224,3 +224,18 @@ def test_discarded_posts_leave_the_review_count():
     assert "!p.discarded" in js.split('const comTodoCount', 1)[1].split('function useComTodo', 1)[0]  # foot badge
     assert js.count("pilotage-com-todo") == 3  # the open list refreshes the badge after each change
     assert "comDiscarded" in js and "comRestore" in js and "comDiscard" in js
+
+
+def test_quick_search_wiring():
+    js = (PKG / "desktop" / "plugin.js").read_text()
+    # Cmd+K is the host palette's built-in key: Pilotage registers ⌥⌘K through the host registry
+    # (rebindable) and one line in that palette, with a plain listener only on older clients.
+    assert "defaults:['mod+alt+k']" in js and "sdk.KEYBINDS_AREA" in js and "sdk.PALETTE_AREA" in js
+    assert "'mod+k'" not in js
+    # Loupe at the top of the column, with the shortcut written on it.
+    assert "className:'rack-search'" in js and "h('kbd',null,SEARCH_KEYS())" in js
+    # Keyboard: arrows, Enter, Escape, results from the API.
+    assert "API + 'search?q='" in js
+    for key in ("'ArrowDown'", "'ArrowUp'", "'Enter'", "'Escape'"):
+        assert key in js
+    assert "role:'listbox'" in js and "'aria-activedescendant'" in js

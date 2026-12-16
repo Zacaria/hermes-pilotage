@@ -879,3 +879,32 @@ def test_new_card_without_project_board_or_repo(env, tmp_path):
     with kbc.connect_closing(board=board) as conn:
         t = kb.get_task(conn, r.json()['task_id'])
     assert (t.status, t.assignee, t.project_id, t.workspace_kind) == ('triage', None, pid, 'scratch')
+
+
+def test_search_projects_cards_by_title_and_number_bounded(env):
+    client, pid = env
+    kb.create_board('other')
+    first = create(project_id=pid, title='Recherche rapide Cmd+K', body='secretword only in the body')
+    with kbc.connect_closing(board='other') as conn:
+        other = kb.create_task(conn, title='Une recherche ailleurs')
+    path = kb.kanban_home() / 'kanban.db'
+    before = (path.read_bytes(), path.stat().st_mtime_ns)
+    # Three letters of a title find cards of every board (accent-insensitive) and the project.
+    found = client.get('/search', params={'q': 'rech'}).json()['results']
+    assert {r['task_id'] for r in found if r['kind'] == 'card'} == {first, other}
+    card = next(r for r in found if r.get('task_id') == first)
+    assert card['board'] == 'default' and card['project'] == {'slug': 'recipe-box', 'name': 'Recipe Box'} and card['status'] == 'ready'
+    assert [r['slug'] for r in client.get('/search', params={'q': 'recip'}).json()['results'] if r['kind'] == 'project'] == ['recipe-box']
+    # By number, with or without t_, full or a prefix: that card comes first.
+    for q in (first, first[2:], first[:7]):
+        assert client.get('/search', params={'q': q}).json()['results'][0]['task_id'] == first
+    # The body is never searched, nor returned.
+    assert client.get('/search', params={'q': 'secretword'}).json()['results'] == []
+    assert 'body' not in card
+    assert client.get('/search', params={'q': '  '}).json()['results'] == []
+    assert (path.read_bytes(), path.stat().st_mtime_ns) == before
+    # At most 20 results.
+    for n in range(25):
+        create(title=f'Rechercher {n}')
+    assert len(client.get('/search', params={'q': 'rech'}).json()['results']) == 20
+    assert client.get('/search', params={'q': 'x' * 200}).status_code == 422

@@ -18,6 +18,7 @@ from datetime import timezone
 from contextlib import closing
 from datetime import datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
@@ -214,6 +215,58 @@ def card_endpoint(board: str, task_id: str):
     if result is None:
         raise HTTPException(404, _tr('card_missing'))
     return result
+
+
+SEARCH_LIMIT = 20
+CARD_NUMBER = re.compile(r'(?:t_)?([0-9a-f]{4,})')
+
+
+@router.get('/search')
+def search(q: Annotated[str, Query(max_length=120)] = ''):
+    """Quick search (Cmd/Ctrl+Alt+K palette): projects by name or slug, cards of every board by
+    title words or by number (t_…, or its hex part). Reads only ids, titles, status and the
+    fields that map a card to its project, never a card's body or comments. At most 20 results:
+    projects first, then cards (exact number, number prefix, title start, title words), open
+    cards before done ones, most recent first."""
+    words = norm(q).split()
+    number = CARD_NUMBER.fullmatch(q.strip().lower())
+    if not words:
+        return {'results': []}
+    path = projects_db.projects_db_path()
+    projects = []
+    if path.exists():
+        with closing(ro(path)) as conn:
+            projects = projects_db.list_projects(conn, include_archived=False)
+    out = []
+    for p in projects:
+        names = norm(p.name) + ' ' + norm(p.slug)
+        if all(w in names for w in words):
+            out.append((0 if norm(p.name).startswith(words[0]) else 1, 0, {'kind': 'project', 'slug': p.slug, 'name': p.name}))
+    for board in kb.list_boards(include_archived=False):
+        slug = board['slug']
+        path = kb.kanban_home() / 'kanban.db' if slug == 'default' else kb.board_dir(slug) / 'kanban.db'
+        if not path.exists():
+            continue
+        with closing(ro(path)) as conn:
+            rows = conn.execute("SELECT id, title, status, project_id, tenant, created_at, started_at, completed_at FROM tasks WHERE status != 'archived'").fetchall()
+        for r in rows:
+            tid = r['id'].lower()
+            if number and tid == 't_' + number.group(1):
+                rank = 2
+            elif number and tid.startswith('t_' + number.group(1)):
+                rank = 3
+            else:
+                title = norm(r['title'])
+                if not all(w in title for w in words):
+                    continue
+                rank = 4 if title.startswith(words[0]) or (' ' + words[0]) in title else 5
+            card = SimpleNamespace(project_id=r['project_id'], tenant=r['tenant'], title=r['title'])
+            project = mapping(card, slug, projects)
+            out.append((rank + (r['status'] == 'done') * 0.5, -max(r['completed_at'] or 0, r['started_at'] or 0, r['created_at'] or 0),
+                        {'kind': 'card', 'board': slug, 'board_name': board.get('name') or slug, 'task_id': r['id'], 'title': r['title'], 'status': r['status'],
+                         'project': {'slug': project.slug, 'name': project.name} if project else None}))
+    out.sort(key=lambda x: (x[0], x[1]))
+    return {'results': [x[2] for x in out[:SEARCH_LIMIT]]}
 
 
 @router.get('/overview')

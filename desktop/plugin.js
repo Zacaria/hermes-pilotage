@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.6.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.7.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   let rest = null, storage = null, os = null;
   // The Electron client denies `target=_blank` popups: external links go through the host's
   // audited OS door (ctx.os.openExternal, else the preload bridge). In a browser, the link opens normally.
@@ -25,6 +25,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   // inline Lucide paths remain for brand logos and older clients (ISC, https://lucide.dev).
   // LinkedIn and X show the text marks « in » and « 𝕏 » instead (channelMark).
   const ICONS = {
+    search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4.3-4.3"/>',
     'refresh-cw':'<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
     facebook:'<path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>',
     instagram:'<rect width="20" height="20" x="2" y="2" rx="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><path d="M17.5 6.5h.01"/>',
@@ -70,7 +71,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   ICONS.ok = ICONS.done; ICONS.encours = ICONS.running; ICONS.na = ICONS.rien;
   ICONS.users = ICONS.prospects;
   const LINK_ICONS = {readme:'readme', analytics:'analytics', site:'site', retours:'retours', crm:'crm', 'd\u00e9p\u00f4t':'repo', depot:'repo', gatus:'gatus', logs:'logs', admin:'admin', 'base de donn\u00e9es':'database', utilisateurs:'users'};
-  const HOST = {comms:'Send', thread:'MessageSquarePlus', 'refresh-cw':'RefreshCw', edit:'Pencil', up:'ChevronUp', down:'ChevronDown', plus:'Plus', xmark:'X', retours:'Message', prospects:'Users', users:'Users', securite:'ShieldCheck', supervision:'Activity', site:'Globe', admin:'Settings', database:'Database', analytics:'BarChart3', repo:'GitBranch', readme:'Book', out:'ExternalLink', copy:'Copy', check:'Check', ready:'Play', running:'Loader2', todo:'CircleIcon', review:'Eye', done:'CheckCircle2', ok:'CheckCircle2', toi:'HelpCircle', manque:'AlertCircle'};
+  const HOST = {comms:'Send', thread:'MessageSquarePlus', 'refresh-cw':'RefreshCw', edit:'Pencil', up:'ChevronUp', down:'ChevronDown', plus:'Plus', xmark:'X', search:'Search', retours:'Message', prospects:'Users', users:'Users', securite:'ShieldCheck', supervision:'Activity', site:'Globe', admin:'Settings', database:'Database', analytics:'BarChart3', repo:'GitBranch', readme:'Book', out:'ExternalLink', copy:'Copy', check:'Check', ready:'Play', running:'Loader2', todo:'CircleIcon', review:'Eye', done:'CheckCircle2', ok:'CheckCircle2', toi:'HelpCircle', manque:'AlertCircle'};
   const PIXEL = {comms:'mail-open', thread:'message-plus', minus:'minus', strategie:'target', acquisition:'user-plus', usage:'square-cursor', revenus:'coins', logs:'script', crm:'user', gatus:'heart', back:'arrow-left', blocked:'cancel', triage:'inbox', scheduled:'calendar', avance:'forward', rien:'minus-box', na:'minus-box', encours:'loader'};
   function useShell() {
     const current = () => typeof document !== 'undefined' && document.documentElement.dataset.shell === 'portal';
@@ -132,6 +133,9 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   let config = cachedConfig();
   const I18N = {
     en: {
+      searchButton:'Search', searchLabel:'Quick search', searchPlaceholder:'Project, card title or number t_…', searchEmpty:'Nothing found.',
+      searchHint:'A few letters of a project or a card, or its number t_…', searchProject:'Project', searchAction:'Action', searchNewThread:'New thread · {project}',
+      searchNewCard:'New card · {project}', searchKeys:'↑ ↓ to move · Enter to open · Esc to close', paletteCommand:'Pilotage: search a project or a card', searchTitle:'Search a project or a card ({keys})',
       queueTitle:'Queue', queueField:'{label}: ', queueSince:'since {time}', queueHeadline:'{running} workers out of {max} · {ready} cards waiting', queueFull:'{running} out of {max}: limit reached · {ready} cards waiting', queueReady:'Ready without a worker', queueStale:'No news for {hours}\u00a0h', queueSeen:'last seen {hours}\u00a0h ago', queueQuota:'Waiting for quota', queueEmpty:'Nothing is waiting.', queueOther:'other provider: {alias}', queueModel:'Model', queueAssignee:'Profile', queueCreated:'Created', queueStarted:'Started', queueHeartbeat:'Last heartbeat', queueParents:'Parents', queueFailure:'Last failure', queueBody:'Description', queueComments:'Last comments', queueKanban:'Open Kanban',
       pluginDescription:"Project status, public products, questions and timelines.",
       listEmpty:"Nothing here.", listNoProject:"Cards without a project.", listSteward:"{who} attaches them.", listIdeas:"Ideas left without a follow-up. Resume, set aside or abandon.", listUntil:"until {date}", listWaitingOne:"{count} question waiting", listWaitingOther:"{count} questions waiting", countWaiting:"waiting on you", countDeliveredOne:"delivered today", countDeliveredOther:"delivered today", countSort:"to sort",
@@ -155,6 +159,9 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       versionAvailable:'Version {deployed} available (this page: {current}).', macTerminal:'In a Mac terminal:', commandCopied:'Command copied', copyCommand:'Copy command', thenReload:'then Cmd+R.', reloadPage:'Reload the page.', unmeasured:'not measured', figures:'Its figures', departures:'Departure board', lastSeven:'Last 7 days · compared with the previous 7', legend:' · – – : not measured', refresh:'Refresh', product:'Product', setAside:'set aside', nothingMeasured:'nothing measured', beforeUnmeasured:'before: not measured', before:' before'
     },
     fr: {
+      searchButton:'Rechercher', searchLabel:'Recherche rapide', searchPlaceholder:'Projet, titre de carte ou numéro t_…', searchEmpty:'Rien trouvé.',
+      searchHint:'Quelques lettres d’un projet ou d’une carte, ou son numéro t_…', searchProject:'Projet', searchAction:'Action', searchNewThread:'Nouveau thread · {project}',
+      searchNewCard:'Nouvelle carte · {project}', searchKeys:'↑ ↓ pour choisir · Entrée pour ouvrir · Échap pour fermer', paletteCommand:'Pilotage : rechercher un projet ou une carte', searchTitle:'Rechercher un projet ou une carte ({keys})',
       queueTitle:'File', queueField:'{label} : ', queueSince:'depuis {time}', queueHeadline:'{running} workers sur {max} · {ready} cartes attendent', queueFull:'{running} sur {max} : limite atteinte · {ready} cartes attendent', queueReady:'Prêtes sans worker', queueStale:'Sans nouvelles depuis {hours}\u00a0h', queueSeen:'dernier signe il y a {hours}\u00a0h', queueQuota:'En attente de quota', queueEmpty:'Rien n’attend.', queueOther:'autre fournisseur : {alias}', queueModel:'Modèle', queueAssignee:'Profil', queueCreated:'Créée', queueStarted:'Démarrée', queueHeartbeat:'Dernier signe', queueParents:'Cartes parentes', queueFailure:'Dernier échec', queueBody:'Description', queueComments:'Derniers commentaires', queueKanban:'Ouvrir le Kanban',
       pluginDescription:"Ça en est où ? Produits publics, ce qui attend ta réponse, les projets et leur frise.",
       listEmpty:"Rien ici.", listNoProject:"Des cartes sans projet.", listSteward:"{who} les rattache.", listIdeas:"Des idées restées sans suite. Reprendre, mettre de côté ou abandonner.", listUntil:"jusqu’au {date}", listWaitingOne:"{count} question en attente", listWaitingOther:"{count} questions en attente", countWaiting:"t’attendent", countDeliveredOne:"livrée aujourd’hui", countDeliveredOther:"livrées aujourd’hui", countSort:"à trier",
@@ -496,6 +503,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const comTodo = useComTodo(config.modules.communications, data.generated_at);
     return h('nav',{className:'rack',ref:box,'aria-label':t('rackProjects')},
       h('header',{className:'rack-header'},h('h1',null,'Pilotage'),
+        h('button',{type:'button',className:'rack-search',title:t('searchTitle',{keys:SEARCH_KEYS()}),onClick:openSearch},icon('search'),h('span',null,t('searchButton')),h('kbd',null,SEARCH_KEYS())),
         h('span',null,'v' + VERSION + ' · ' + t('rackAsOf',{time:formatTime(new Date(data.generated_at * 1000))})),
         (config.warnings || []).length ? h('p',{className:'config-warnings',role:'note'},t('configWarnings') + ' ' + config.warnings.join(' · ')) : null),
       h('button',{type:'button',className:'strip strip-home','aria-current':!selected && !narrow ? 'page' : undefined,onClick:() => onSelect(narrow ? '#ensemble' : '')},
@@ -819,15 +827,17 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   // sessions under a native project by folder. Public plugin SDK (host.request + host.openSession);
   // hidden where the host cannot open sessions or the project has no folder.
   const canOpenSessions = () => !!host && typeof host.request === 'function' && typeof host.openSession === 'function';
+  async function openThread(folder) {
+    const created = await host.request('session.create', {cwd:folder, cwd_explicit:true});
+    await host.openSession(created.stored_session_id || created.session_id);
+  }
   function NewThread({folder}) {
     const [busy, setBusy] = useState(false), [error, setError] = useState('');
     if (!folder || !canOpenSessions()) return null;
     async function open() {
       setBusy(true); setError('');
-      try {
-        const created = await host.request('session.create', {cwd:folder, cwd_explicit:true});
-        await host.openSession(created.stored_session_id || created.session_id);
-      } catch (e) { setError(t('newThreadFailed',{error:readError(e)})); setBusy(false); }
+      try { await openThread(folder); }
+      catch (e) { setError(t('newThreadFailed',{error:readError(e)})); setBusy(false); }
     }
     return h('span',{className:'new-thread'},
       h('button',{type:'button',className:'btn new-thread-btn',disabled:busy,title:t('newThreadTitle',{folder:folder.split('/').filter(Boolean).pop() || folder}),onClick:open},icon('thread'),t('newThread')),
@@ -902,6 +912,78 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         error && h('p',{className:'ask-err',role:'alert'},text(error)),
         h('div',{className:'new-card-actions'},button(busy ? t('cardCreating') : t('cardCreate'),create,'btn primary',busy || !title.trim()),button(t('cancel2'),onClose,'btn ghost',busy))));
   }
+  // Quick search (3.7): ⌥⌘K / Ctrl+Alt+K, the loupe at the top of the column, or the line in the
+  // host's Cmd+K palette (Cmd+K itself is the host palette's built-in key and cannot be taken).
+  // GET /search answers projects and cards by title or t_ number (20 at most, no card body read);
+  // the current project's New thread / New card come first. Arrows, Enter, Escape; same picker look as History.
+  const SEARCH_KEYS = () => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '') ? '\u2325\u2318K' : 'Ctrl+Alt+K';
+  let searchOpener = null, searchPending = false;
+  function openSearch() {
+    if (searchOpener) { searchOpener(); return; }
+    searchPending = true;
+    if (host && typeof host.navigate === 'function') host.navigate('/pilotage');
+  }
+  function QuickSearch({project, folder, onProject, onCard, close}) {
+    const [query, setQuery] = useState(''), [found, setFound] = useState({q:'', results:[]}), [busy, setBusy] = useState(false), [error, setError] = useState(''), [active, setActive] = useState(0);
+    const input = useRef(null), list = useRef(null);
+    useEffect(() => {
+      const previous = document.activeElement, focus = () => input.current && input.current.focus();
+      focus(); const frame = requestAnimationFrame(focus), late = setTimeout(focus, 120);
+      return () => { cancelAnimationFrame(frame); clearTimeout(late); if (previous && previous.focus && document.contains(previous)) previous.focus(); };
+    }, []);
+    useEffect(() => {
+      const q = query.trim();
+      if (!q) { setFound({q:'', results:[]}); setBusy(false); return; }
+      let live = true; setBusy(true);
+      const timer = setTimeout(() => SDK.fetchJSON(API + 'search?q=' + encodeURIComponent(q))
+        .then(r => { if (live) { setFound({q, results:r.results || []}); setError(''); setActive(0); } })
+        .catch(e => { if (live) setError(readError(e)); })
+        .finally(() => { if (live) setBusy(false); }), 120);
+      return () => { live = false; clearTimeout(timer); };
+    }, [query]);
+    const words = query.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/\s+/).filter(Boolean);
+    const fits = label => words.every(w => label.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(w));
+    const actions = !project ? [] : [
+      folder && canOpenSessions() && {key:'thread', icon:'thread', label:t('searchNewThread',{project:project.name}), run:() => openThread(folder).catch(e => setError(t('newThreadFailed',{error:readError(e)})))},
+      {key:'card', icon:'plus', label:t('searchNewCard',{project:project.name}), run:() => { close(); setTimeout(() => window.dispatchEvent(new CustomEvent('pilotage-new-card')), 0); }}
+    ].filter(a => a && fits(a.label + ' ' + (a.key === 'thread' ? 'thread' : 'card carte nouvelle new')));
+    const items = actions.map(a => Object.assign({kind:'action'}, a)).concat(found.results.map(r => Object.assign({key:r.kind === 'project' ? 'p:' + r.slug : r.board + ':' + r.task_id}, r)));
+    const index = Math.min(active, Math.max(0, items.length - 1));
+    useEffect(() => { const row = list.current && list.current.querySelector('[aria-selected="true"]'); if (row && row.scrollIntoView) row.scrollIntoView({block:'nearest'}); }, [index, items.length]);
+    function run(item) {
+      if (!item) return;
+      if (item.kind === 'action') { item.run(); if (item.key === 'thread') close(); return; }
+      close();
+      if (item.kind === 'project') onProject(item.slug);
+      else onCard({board:item.board, task_id:item.task_id, title:item.title});
+    }
+    function key(e) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (items.length) setActive((index + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length); }
+      else if (e.key === 'Enter') { e.preventDefault(); run(items[index]); }
+      else if (e.key === 'Tab') e.preventDefault();
+    }
+    const row = (item, i) => h('div',{key:item.key,id:'qs-' + i,role:'option','aria-selected':i === index,className:'qs-row is-' + item.kind,
+        onMouseMove:() => { if (i !== index) setActive(i); },onMouseDown:e => e.preventDefault(),onClick:() => run(item)},
+      item.kind === 'action' ? icon(item.icon) : item.kind === 'project' ? icon('readme') : icon(item.status),
+      h('span',{className:'qs-text'},
+        h('span',{className:'qs-title'},text(item.kind === 'action' ? item.label : item.kind === 'project' ? item.name : item.title)),
+        h('small',null,item.kind === 'action' ? t('searchAction') : item.kind === 'project' ? t('searchProject')
+          : [item.task_id, item.project && item.project.name, item.board_name, CARD_STATUS[item.status] || item.status].filter(Boolean).join(' · '))));
+    const empty = query.trim() && !busy && found.q === query.trim() && !items.length;
+    return h('div',{className:'comms-overlay qs-overlay',onClick:close},
+      h('div',{className:'picker-popover qs-panel',role:'dialog','aria-modal':'true','aria-label':t('searchLabel'),onClick:e => e.stopPropagation()},
+        h('div',{className:'qs-field'},icon('search'),
+          h('input',{ref:input,type:'search',value:query,role:'combobox','aria-expanded':items.length > 0,'aria-controls':'qs-list','aria-activedescendant':items.length ? 'qs-' + index : undefined,
+            'aria-label':t('searchLabel'),placeholder:t('searchPlaceholder'),autoComplete:'off',spellCheck:false,onChange:e => setQuery(e.target.value),onKeyDown:key}),
+          h('kbd',null,'Esc')),
+        h('div',{className:'picker-options qs-list',id:'qs-list',role:'listbox',ref:list,'aria-busy':busy},
+          ...items.map(row),
+          empty && h('p',{className:'none'},t('searchEmpty')),
+          !query.trim() && !items.length && h('p',{className:'none'},t('searchHint'))),
+        error && h('p',{className:'ask-err',role:'alert'},text(error)),
+        h('p',{className:'qs-keys','aria-hidden':true},t('searchKeys'))));
+  }
   function ProjectPane({slug, data, products, loading, productError, onRefresh, reload, onBack, onHistory, generatedAt}) {
     const OFF = {site:t('offSite'),admin:t('offAdmin'),analytics:t('offAnalytics'),logs:t('offLogs'),
       database:t('offDatabase'),users:t('offUsers'),repo:t('offRepo')};
@@ -918,6 +1000,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const name = (p && p.name) || (parked && parked.name) || (detail && detail.name) || slug, status = (p && p.status) || 'rien';
     const waiting = data.a_toi.filter(i => i.project === name), others = ((p && p.attend) || []).filter(a => !a.me);
     const native = (data.projects || []).find(x => x.slug === slug) || {}, [cardOpen, setCardOpen] = useState(false);
+    useEffect(() => { const open = () => setCardOpen(true); window.addEventListener('pilotage-new-card', open); return () => window.removeEventListener('pilotage-new-card', open); }, []);
     const lines = items => items && items.length
       ? items.map(i => h('p',{className:'card-line',key:i.board + i.task_id},h('span',null,text(i.text)),cardId(i.board, i.task_id)))
       : h('p',{className:'none'},t('projectNothing'));
@@ -1007,6 +1090,12 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     }, []);
     const [sel, setSel] = useState(() => storage.get('page','') || ''), [data, setData] = useState(null), [error, setError] = useState('');
     const [history, setHistory] = useState(null);
+    const [searchOpen, setSearchOpen] = useState(false), [sheet, setSheet] = useState(null);
+    useEffect(() => {
+      searchOpener = () => setSearchOpen(true);
+      if (searchPending) { searchPending = false; setSearchOpen(true); }
+      return () => { searchOpener = null; };
+    }, []);
     const [generatedAt,setGeneratedAt] = useState(null);
     const [products, setProducts] = useState(null), [productError, setProductError] = useState(''), [loading, setLoading] = useState(false);
     const [doneDays, setDoneDays] = useState(() => DONE_DAYS.includes(Number(storage.get('doneDays', 7))) ? Number(storage.get('doneDays', 7)) : 7);
@@ -1100,7 +1189,11 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
             : list ? h(ListPane,{key:list,kind:list,data,reload,onPick:common.onPick,onBack:() => select('')})
               : h(Overview,Object.assign({part:!narrow ? 'all' : open ? 'rest' : 'deck',onBack:() => select('')}, common)))),
       settings.modules.requests && h(Ask,{projects:data.projects || [],reload}),
-      history && h(HistoryPanel,{initialProject:history.project,projects:data.projects || [],close:() => setHistory(null),onPick:common.onPick}));
+      history && h(HistoryPanel,{initialProject:history.project,projects:data.projects || [],close:() => setHistory(null),onPick:common.onPick}),
+      searchOpen && h(QuickSearch,{project:slug ? {slug, name:((data.projects || []).find(x => x.slug === slug) || data.projets.find(x => x.slug === slug) || {name:slug}).name} : null,
+        folder:slug ? ((data.projects || []).find(x => x.slug === slug) || {}).path : null,
+        onProject:common.onPick,onCard:setSheet,close:() => setSearchOpen(false)}),
+      sheet && h(CardSheet,{item:sheet,close:() => setSheet(null)}));
   }
   // The Webapp page is a pane, not the document: Pilotage scrolls inside it.
   function Page() { return h('div',{className:'pilotage-scroll'},h(Body)); }
@@ -1165,6 +1258,27 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 @media(max-width:600px){.pilotage .history-panel{width:100vw}.pilotage .history-resize{display:none}.pilotage .history-back{display:block}.pilotage .history-header{padding:12px;gap:8px}.pilotage .history-header h2{font-size:20px}.pilotage .history-body{padding:14px}}
 `;
 
+  const CSS_SEARCH = `
+.pilotage .rack-search{display:flex;align-items:center;gap:8px;width:100%;margin-top:12px;padding:0 10px;height:34px;border:1px solid var(--line-strong);border-radius:var(--r-control);background:var(--bg);color:var(--muted);font:inherit;font-size:13px;cursor:pointer;text-align:left}
+.pilotage .rack-search span{flex:1;margin:0;color:var(--muted);font-size:13px}
+.pilotage .rack-search:hover,.pilotage .rack-search:focus-visible{border-color:var(--amber);color:var(--ink)}
+.pilotage kbd{font:inherit;font-size:11px;padding:1px 6px;border:1px solid var(--line-strong);border-radius:var(--r-chip);color:var(--muted);white-space:nowrap}
+.pilotage .qs-overlay{align-items:flex-start;padding-top:12vh}
+.pilotage .qs-panel{position:relative;right:auto;top:auto;width:min(620px,94vw);padding:0;display:flex;flex-direction:column;max-height:70vh}
+.pilotage .qs-field{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.pilotage .qs-field input[type=search]{flex:1;min-width:0;height:auto;padding:4px 0;border:0;border-radius:0;outline:0;box-shadow:none;background:transparent;color:var(--ink);font:inherit;font-size:16px}
+.pilotage .qs-field input[type=search]::-webkit-search-cancel-button{display:none}
+.pilotage .qs-list{max-height:none;flex:1;overflow:auto;padding:6px}
+.pilotage .qs-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--r-control);cursor:pointer;min-width:0}
+.pilotage .qs-row[aria-selected="true"]{background:color-mix(in srgb,var(--amber) 16%,transparent);color:var(--ink)}
+.pilotage .qs-text{display:flex;flex-direction:column;min-width:0;flex:1}
+.pilotage .qs-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pilotage .qs-text small{color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pilotage .qs-list .none{padding:10px;margin:0}
+.pilotage .qs-keys{margin:0;padding:8px 14px;border-top:1px solid var(--line);color:var(--muted);font-size:11px}
+@media(max-width:600px){.pilotage .qs-overlay{padding-top:8px}.pilotage .qs-panel{max-height:calc(100vh - 16px)}.pilotage .qs-keys{display:none}}
+`;
+
 export default {
   id: 'pilotage',
   name: 'Pilotage',
@@ -1175,7 +1289,7 @@ export default {
     storage = ctx.storage;
     const style = document.createElement('style');
     style.dataset.plugin = 'pilotage';
-    style.textContent = CSS + CSS_COMMS + CSS_HISTORY + CSS_FOOT + CSS_VISIT + `
+    style.textContent = CSS + CSS_COMMS + CSS_HISTORY + CSS_FOOT + CSS_VISIT + CSS_SEARCH + `
 .pilotage .queue-section{min-width:0}.pilotage .queue-meter{width:100%;height:8px;background:var(--line);border-radius:var(--r-chip);overflow:hidden}.pilotage .queue-meter span{display:block;height:100%;background:var(--ink)}
 .pilotage .queue-chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.pilotage .queue-section h3{margin:18px 0 8px}.pilotage .queue-row{min-width:0;border-top:1px solid var(--line);padding:10px 0}.pilotage .queue-row-button{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;color:inherit;cursor:pointer}.pilotage .queue-row-button span{min-width:0}.pilotage .queue-row-button b,.pilotage .queue-row-button small{display:block;overflow-wrap:anywhere}.pilotage .queue-command{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0 0 28px}.pilotage .queue-command code{min-width:0;flex:1 1 100%;overflow-wrap:anywhere}.pilotage .queue-chip{display:inline-flex;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-chip)}.pilotage .queue-sheet{border-radius:var(--r-card);overflow-wrap:anywhere}.pilotage .queue-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pilotage .queue-status>*{margin:0}.pilotage .queue-pre{white-space:pre-wrap;overflow-wrap:anywhere}
 `;
@@ -1185,6 +1299,17 @@ export default {
       {id:'page', area:ROUTES_AREA, title:'Pilotage', data:{path:'/pilotage'}, render:() => h(Page)},
       {id:'nav', area:SIDEBAR_NAV_AREA, order:40, data:{codicon:'pulse', label:'Pilotage', path:'/pilotage'}}
     ]);
+    // Quick search: ⌥⌘K / Ctrl+Alt+K through the host's shortcut registry (rebindable in its Shortcuts
+    // panel) and one line in its Cmd+K palette. Older clients without the registry get a plain listener.
+    const search = [];
+    if (sdk.PALETTE_AREA) search.push({id:'search', area:sdk.PALETTE_AREA, data:{id:'pilotage.search', action:sdk.KEYBINDS_AREA ? 'pilotage.search' : undefined,
+      label:t('paletteCommand'), keywords:['pilotage','search','find','project','card','recherche','rechercher','projet','carte'], run:() => setTimeout(openSearch, 0)}});
+    if (sdk.KEYBINDS_AREA) search.push({id:'search', area:sdk.KEYBINDS_AREA, data:{id:'pilotage.search', category:'view', defaults:['mod+alt+k'], label:t('paletteCommand'), run:openSearch}});
+    else {
+      const onKey = e => { if ((e.metaKey || e.ctrlKey) && e.altKey && !e.shiftKey && e.code === 'KeyK') { e.preventDefault(); openSearch(); } };
+      document.addEventListener('keydown', onKey); ctx.onDispose(() => document.removeEventListener('keydown', onKey));
+    }
+    if (search.length) ctx.registerMany(search);
     // Bookmark and Homarr link: `/?pilotage`. A `#/pilotage` deep link does not survive a cold start
     // (the app redirects unknown routes before disk plugins load), a query parameter does.
     const query = new URLSearchParams(location.search);
