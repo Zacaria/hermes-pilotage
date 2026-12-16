@@ -11,7 +11,7 @@ DEFAULTS = {
     'owner': {'name': 'user', 'authors': ['user', 'desktop']},
     'requests': {'enabled': False, 'board': 'default', 'assignee': None,
                  'workspace_root': None, 'repos_root': None, 'default_repo': None, 'rule': None},
-    'products': {'enabled': False, 'board': 'default', 'assignee': None, 'marketing_assignee': None,
+    'products': {'enabled': False, 'board': 'default', 'assignee': None, 'marketing_assignee': None, 'strategy_assignee': None,
                  'cloudflare': {'account_id': None, 'token_env': 'CLOUDFLARE_API_TOKEN'},
                  'feedback': {'name': 'feedback', 'database_id': None, 'admin_url': None},
                  'gatus': {'url': None}, 'crm': {'board': None, 'card': None, 'url': None}},

@@ -1001,14 +1001,14 @@ def remote_url(p):
 
 
 ASPECTS = {
-    'strategie': ('Stratégie de lancement', r'objectif|lancement|strategie|decision|point d.etape|continuer|concurren|\bnom\b|domaine', 'cyril', 'Choisir le mode de lancement {de}', '1, 4, 19'),
-    'acquisition': ('Acquisition', r'campagne|acquisition|post|linkedin|reddit|communiquer|referencement|seo|trouvable|sitemap|llms', 'marketing', 'Lancer la campagne {de}', '12, 13'),
-    'usage': ('Usage', r'analytics|usage|evenement|mesur|statist', 'builder', "Mesurer l'usage {de} (événements clés)", '15'),
-    'retours': ('Retours', r'retour|feedback|widget|avis', 'builder', 'Ajouter le widget de retours à {name}', '16'),
-    'prospects': ('Prospects', r'prospect|crm|liste d.interet|interet|inscri', 'marketing', 'Rassembler des prospects pour {name}', '2, 3, 14'),
+    'strategie': ('Stratégie de lancement', r'objectif|lancement|strategie|decision|point d.etape|continuer|concurren|\bnom\b|domaine', 'strategy', 'Choisir le mode de lancement {de}', '1, 4, 19'),
+    'acquisition': ('Acquisition', r'campagne|acquisition|post|linkedin|reddit|communiquer|referencement|seo|trouvable|sitemap|llms', 'growth', 'Lancer la campagne {de}', '12, 13'),
+    'usage': ('Usage', r'analytics|usage|evenement|mesur|statist', 'build', "Mesurer l'usage {de} (événements clés)", '15'),
+    'retours': ('Retours', r'retour|feedback|widget|avis', 'build', 'Ajouter le widget de retours à {name}', '16'),
+    'prospects': ('Prospects', r'prospect|crm|liste d.interet|interet|inscri', 'growth', 'Rassembler des prospects pour {name}', '2, 3, 14'),
     'securite': ('Sécurité', r'audit|securite|security|csp|legal|mentions|confidentialite|rgpd', 'reviewer', 'Audit de sécurité {de}', '10'),
-    'supervision': ('Supervision', r'gatus|surveill|monitor|sauvegarde|backup|alerte', 'builder', 'Surveiller {name} (Gatus, alertes, sauvegardes)', '11'),
-    'revenus': ('Revenus', r'payant|paiement|stripe|prix|tarif|revenu|vente', 'marketing', 'Préparer le passage au payant {de}', '18'),
+    'supervision': ('Supervision', r'gatus|surveill|monitor|sauvegarde|backup|alerte', 'build', 'Surveiller {name} (Gatus, alertes, sauvegardes)', '11'),
+    'revenus': ('Revenus', r'payant|paiement|stripe|prix|tarif|revenu|vente', 'growth', 'Préparer le passage au payant {de}', '18'),
 }
 STATUS_FR = {'running':'en cours','ready':'prête','todo':'à faire','review':'en revue','blocked':'bloquée','triage':'à trier','scheduled':'reportée','done':'terminée'}
 
@@ -1113,7 +1113,7 @@ def aspects(entry, cards, endpoints, home, paths, extra, urls, crm):
 
 def aspect_assignee(role):
     products = config()['products']
-    return (products['marketing_assignee'] or products['assignee']) if role == 'marketing' else products['assignee'] if role == 'builder' else role
+    return (products['strategy_assignee'] or products['assignee']) if role == 'strategy' else (products['marketing_assignee'] or products['assignee']) if role == 'growth' else products['assignee'] if role == 'build' else role
 
 
 class AspectBody(BaseModel):

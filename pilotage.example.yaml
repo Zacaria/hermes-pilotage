@@ -17,6 +17,7 @@ products:
   board: default
   assignee: null             # required when enabled
   marketing_assignee: null   # null uses assignee
+  strategy_assignee: null    # null uses assignee
   cloudflare:
     account_id: null
     token_env: CLOUDFLARE_API_TOKEN # token is read from the environment, never YAML

@@ -25,7 +25,7 @@ def env(tmp_path, monkeypatch):
               'owner': {'name': 'Zacaria', 'authors': ['zacaria', 'desktop', 'user']},
               'requests': {'enabled': True, 'board': 'personal-projects', 'assignee': 'builder',
                            'workspace_root': str(tmp_path / 'workspaces'), 'repos_root': str(tmp_path / 'repos'), 'default_repo': 'example-repo'},
-              'products': {'enabled': True, 'board': 'personal-projects', 'assignee': 'builder', 'marketing_assignee': 'marketing',
+              'products': {'enabled': True, 'board': 'personal-projects', 'assignee': 'builder', 'marketing_assignee': 'marketing', 'strategy_assignee': 'cyril',
                            'feedback': {'name': 'havesome-feedback'}, 'gatus': {'url': 'https://status.example.test'},
                            'crm': {'board': 'personal-projects', 'card': 't_067cd215'}},
               'communications': {'enabled': True, 'organization_id': 'fake-org', 'channels': {'x': 'fake-channel'}}}
@@ -542,3 +542,9 @@ def test_metrics_four_figures(env):
     assert len(data['curve']) == 14 and data['curve'][-1]['livraisons'] >= 2
     assert data['projects'][0]['slug'] == 'bebe-bonjour'
     assert client.get('/metrics?days=31').status_code == 422
+
+def test_neutral_aspect_roles_use_configured_assignees(env):
+    api = sys.modules['pilotage_test_api']
+    assert api.aspect_assignee("strategy") == "cyril"
+    assert api.aspect_assignee("growth") == "marketing"
+    assert api.aspect_assignee("build") == "builder"
