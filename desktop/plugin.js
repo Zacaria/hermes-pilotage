@@ -149,7 +149,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       historyWidth:"Panel width", historyBack:"Back", history:"History", historyProjects:"All projects", historyEmpty:"No deliveries in this period.", historyPrevious:"Previous day", historyNext:"Next day", historySearch:"Search projects", historyClear:"Clear projects", historyMany:"{count} projects", definitionMissing:"No definition in the product’s pilotage.json", figureSource:"Source: {source} · last 7 days compared with the previous 7 · read at {time}",
       timelineEmpty:"Nothing delivered yesterday or today.", deliveriesOne:"{count} delivery", deliveriesOther:"{count} deliveries",
       comPlanned:"Planned communications", comSynchronize:"Sync", comNotSynced:"Not yet checked in Buffer", comSyncFailed:"Sync failed.", comEmpty:"No planned communications.", comFirst:"Already first", comLast:"Already last", comApprovedShort:"Approved · scheduled 7 days before", comNoDate:"no date", comRemove:"Remove", comSyncContinues:"Sync continues in the background.", comSyncAt:"Sync completed at {time}", comCheckedAt:"Checked in Buffer at {time}", comTodoOne:"{count} to review", comTodoOther:"{count} to review", comReviewCount:"To review ({count})", comMoveBefore:"Move before “{hook}”", comMoveAfter:"Move after “{hook}”", comRead:"Read “{hook}”", comRemoveConfirm:"Remove this post from {channel}? It becomes a draft in Buffer; nothing is deleted.",
-      comScheduled:"Scheduled", comApprovedFull:"Approved · scheduled 7 days before its date", comReview:"To review", comImage:"Post image", comText:"Post text", comSync:"Syncing with Buffer…", comEdited:"Updated in Buffer. ", comValidated:"Approved: Buffer will schedule it 7 days before its date.", comSave:"Save to Buffer", comSaveApprove:"Save and approve", comApprove:"Approve", comCharactersOne:"{count} character", comCharactersOther:"{count} characters", comDiscard:"Set aside", comRestore:"Put back", comDiscardedCount:"Set aside ({count})", comDiscardedShort:"Set aside", comDiscardHelp:"Leaves the review list; the draft stays in Buffer.",
+      comScheduled:"Scheduled", comApprovedFull:"Approved · scheduled 7 days before its date", comReview:"To review", comImage:"Post image", comText:"Post text", comSync:"Syncing with Buffer…", comEdited:"Updated in Buffer. ", comValidated:"Approved: Buffer will schedule it 7 days before its date.", comSave:"Save to Buffer", comSaveApprove:"Save and approve", comApprove:"Approve", comCharactersOne:"{count} character", comCharactersOther:"{count} characters", comDiscard:"Set aside", comDiscardAsk:"Set this post aside?", comRestore:"Put back", comDiscardedCount:"Set aside ({count})", comDiscardedShort:"Set aside", comDiscardHelp:"Leaves the review list; the draft stays in Buffer.",
       rackRunningOne:'in progress', rackRunningOther:'in progress', rackReadyOne:'ready', rackReadyOther:'ready', rackBlockedOne:'blocked', rackBlockedOther:'blocked', rackDoneOne:'delivered', rackDoneOther:'delivered', rackInDays:' in {days} days', rackDelivered:'delivered {time}', rackNoDelivery:'no deliveries', rackQuestionOne:'1 question for you', rackQuestionOther:'{count} questions for you', rackSort:'To sort', rackUnassigned:'No project', rackParked:'Set aside', rackProjects:'Projects', rackAsOf:'status at {time}', configWarnings:'pilotage.yaml ignored:', rackOverview:'Overview', rackNews:'Departure board · Latest news →', rackDeliveredIn:'delivered in', rackPeriod:'Period counted for delivered cards', rackDays:'{days} d', rackWaiting:'Waiting on you', rackInProgress:'In progress', rackRecent:'Recently delivered', rackGrounded:'On the ground',
       visitToday:'Since your visit today {time}', visitYesterday:'Since your visit yesterday {time}', visitDay:'Since your visit on {date}, {time}', visitDoneOne:'{count} delivered', visitDoneOther:'{count} delivered', visitMeOne:'{count} waiting on you', visitMeOther:'{count} waiting on you', visitBlockedOne:'{count} blocked', visitBlockedOther:'{count} blocked', visitNewOne:'{count} new', visitNewOther:'{count} new', visitSeen:'Mark all as seen', visitPill:'{parts} since your visit', visitOnly:'Only what changed', visitNothing:'Nothing changed since your visit.',
       todayAt:'today, {time}', yesterday:'yesterday', today:'Today', Yesterday:'Yesterday', timeSeparator:':',
@@ -157,7 +157,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       running:'In progress', ready:'Ready', todo:'To do', review:'In review', blocked:'Blocked', triage:'To sort', scheduled:'Deferred', done:'Done',
       doneMessage:'Done.', parkMenu:'Set aside ▾', month1:'1 month', month3:'3 months', never:'Never', undated:'No date', resume:'Resume', abandon:'Abandon', restart:'Restart', reassign:'Reassign', park:'Set aside', since:'since {time}',
       replyPlaceholder:'Your reply goes back with the card', abandonPlaceholder:'Why abandon?', sendUnblock:'Send and unblock', confirmAbandon:'Confirm abandonment', chooseProfile:'Choose a profile',
-      request:'A request', requestQuestion:'A request?', requestOpen:'A request?', close:'Close', requestSent:'Request sent.', requestFollowup:'If more detail is needed, the question will appear in Waiting on you.', cardPrefix:'Card ', another:'Another', requestPlaceholder:'What would you like to change, in your own words', project:'Project', noProject:'No project', sending:'Sending…', send:'Send',
+      request:'A request', requestQuestion:'A request?', requestOpen:'A request?', close:'Close', cancel:'Cancel', requestSent:'Request sent.', requestFollowup:'If more detail is needed, the question will appear in Waiting on you.', cardPrefix:'Card ', another:'Another', requestPlaceholder:'What would you like to change, in your own words', project:'Project', noProject:'No project', sending:'Sending…', send:'Send',
       visits:'Visits', actions:'Usage', signups:'Sign-ups', prospects:'Prospects', feedback:'Feedback', aspectDone:'Done', aspectProgress:'In progress', missing:'Missing', notApplicable:'Not applicable', previousWeek:'last week: {value}', check:'To check', yes:'Yes', no:'No', next:'Next up', createCard:'Create card: {title}', cardCreated:'Card created · ',
       replySent:'Reply sent, the card is moving again.', waitingReply:'Waiting on you', cancel:'Cancel', restartRequired:'This section will appear after Hermes restarts.', readFailed:'Could not load.', oneAtATime:'ONE AT A TIME', waitingOnYou:'Waiting on you ', seeOne:'One at a time', seeAll:'See all', noneWaiting:'Nothing is waiting on you.', previous:'← Previous', nextCard:'Next →',
       versionAvailable:'Version {deployed} available (this page: {current}).', macTerminal:'In a Mac terminal:', commandCopied:'Command copied', copyCommand:'Copy command', thenReload:'then Cmd+R.', reloadPage:'Reload the page.', unmeasured:'not measured', figures:'Its figures', departures:'Departure board', lastSeven:'Last 7 days · compared with the previous 7', legend:' · – – : not measured', refresh:'Refresh', product:'Product', setAside:'set aside', nothingMeasured:'nothing measured', beforeUnmeasured:'before: not measured', before:' before'
@@ -176,7 +176,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       historyWidth:"Largeur du panneau", historyBack:"Retour", history:"Historique", historyProjects:"Tous les projets", historyEmpty:"Aucune livraison sur cette période.", historyPrevious:"Jour précédent", historyNext:"Jour suivant", historySearch:"Rechercher un projet", historyClear:"Effacer les projets", historyMany:"{count} projets", definitionMissing:"Définition absente du pilotage.json du produit", figureSource:"Source : {source} · 7 derniers jours comparés aux 7 précédents · lu à {time}",
       timelineEmpty:"Rien de livré hier ni aujourd’hui.", deliveriesOne:"{count} livraison", deliveriesOther:"{count} livraisons",
       comPlanned:"Communications prévues", comSynchronize:"Synchroniser", comNotSynced:"Pas encore relu dans Buffer", comSyncFailed:"Synchronisation impossible.", comEmpty:"Aucune communication prévue.", comFirst:"Déjà en premier", comLast:"Déjà en dernier", comApprovedShort:"Validé · part 7 j avant", comNoDate:"sans date", comRemove:"Retirer", comSyncContinues:"La synchro continue en arrière-plan.", comSyncAt:"Synchro terminée à {time}", comCheckedAt:"Relu dans Buffer à {time}", comTodoOne:"{count} à valider", comTodoOther:"{count} à valider", comReviewCount:"À valider ({count})", comMoveBefore:"Passer avant « {hook} »", comMoveAfter:"Passer après « {hook} »", comRead:"Lire « {hook} »", comRemoveConfirm:"Retirer ce post de {channel} ? Il redevient un brouillon dans Buffer, rien n’est supprimé.",
-      comScheduled:"Programmé", comApprovedFull:"Validé · part 7 j avant sa date", comReview:"À valider", comImage:"Visuel du post", comText:"Texte du post", comSync:"Synchro Buffer…", comEdited:"Corrigé dans Buffer. ", comValidated:"Validé : Buffer le programmera 7 jours avant sa date.", comSave:"Enregistrer dans Buffer", comSaveApprove:"Enregistrer et valider", comApprove:"Valider", comCharactersOne:"{count} caractère", comCharactersOther:"{count} caractères", comDiscard:"Écarter", comRestore:"Remettre", comDiscardedCount:"Écartés ({count})", comDiscardedShort:"Écarté", comDiscardHelp:"Sort de « À valider » ; le brouillon reste dans Buffer.",
+      comScheduled:"Programmé", comApprovedFull:"Validé · part 7 j avant sa date", comReview:"À valider", comImage:"Visuel du post", comText:"Texte du post", comSync:"Synchro Buffer…", comEdited:"Corrigé dans Buffer. ", comValidated:"Validé : Buffer le programmera 7 jours avant sa date.", comSave:"Enregistrer dans Buffer", comSaveApprove:"Enregistrer et valider", comApprove:"Valider", comCharactersOne:"{count} caractère", comCharactersOther:"{count} caractères", comDiscard:"Écarter", comDiscardAsk:"Écarter ce post ?", comRestore:"Remettre", comDiscardedCount:"Écartés ({count})", comDiscardedShort:"Écarté", comDiscardHelp:"Sort de « À valider » ; le brouillon reste dans Buffer.",
       rackRunningOne:'en cours', rackRunningOther:'en cours', rackReadyOne:'prête', rackReadyOther:'prêtes', rackBlockedOne:'bloquée', rackBlockedOther:'bloquées', rackDoneOne:'livrée', rackDoneOther:'livrées', rackInDays:' en {days} j', rackDelivered:'livré {time}', rackNoDelivery:'aucune livraison', rackQuestionOne:'1 question pour toi', rackQuestionOther:'{count} questions pour toi', rackSort:'À trier', rackUnassigned:'Hors projet', rackParked:'De côté', rackProjects:'Projets', rackAsOf:'situation à {time}', configWarnings:'pilotage.yaml ignoré :', rackOverview:'Vue d’ensemble', rackNews:'Tableau des départs · Dernières nouvelles →', rackDeliveredIn:'livrées en', rackPeriod:'Période comptée pour les cartes livrées', rackDays:'{days} j', rackWaiting:'T’attendent', rackInProgress:'En cours', rackRecent:'Livré récemment', rackGrounded:'Au sol',
       visitToday:'Depuis ta visite d’aujourd’hui {time}', visitYesterday:'Depuis ta visite d’hier {time}', visitDay:'Depuis ta visite du {date}, {time}', visitDoneOne:'{count} livrée', visitDoneOther:'{count} livrées', visitMeOne:'{count} en attente de toi', visitMeOther:'{count} en attente de toi', visitBlockedOne:'{count} bloquée', visitBlockedOther:'{count} bloquées', visitNewOne:'{count} nouvelle', visitNewOther:'{count} nouvelles', visitSeen:'Tout marquer comme vu', visitPill:'{parts} depuis ta visite', visitOnly:'Seulement ce qui a changé', visitNothing:'Rien n’a changé depuis ta visite.',
       todayAt:'aujourd’hui, {time}', yesterday:'hier', today:'Aujourd’hui', Yesterday:'Hier', timeSeparator:' h ',
@@ -184,7 +184,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       running:'En cours', ready:'Prête', todo:'À faire', review:'En revue', blocked:'Bloquée', triage:'À trier', scheduled:'Reportée', done:'Terminée',
       doneMessage:'C’est fait.', parkMenu:'Mettre de côté ▾', month1:'1 mois', month3:'3 mois', never:'Jamais', undated:'Sans date', resume:'Reprendre', abandon:'Abandonner', restart:'Relancer', reassign:'Réaffecter', park:'Mettre de côté', since:'depuis {time}',
       replyPlaceholder:'Ta réponse, elle repart avec la carte', abandonPlaceholder:'Pourquoi abandonner ?', sendUnblock:'Envoyer et débloquer', confirmAbandon:'Confirmer l’abandon', chooseProfile:'Choisir un profil',
-      request:'Une demande', requestQuestion:'Une demande\u00a0?', requestOpen:'Une demande ?', close:'Fermer', requestSent:'Demande envoyée.', requestFollowup:'Si une précision est nécessaire, la question arrivera dans « À toi ».', cardPrefix:'Carte ', another:'Une autre', requestPlaceholder:'Ce que tu veux voir changer, avec tes mots', project:'Projet', noProject:'Sans projet', sending:'Envoi…', send:'Envoyer',
+      request:'Une demande', requestQuestion:'Une demande\u00a0?', requestOpen:'Une demande ?', close:'Fermer', cancel:'Annuler', requestSent:'Demande envoyée.', requestFollowup:'Si une précision est nécessaire, la question arrivera dans « À toi ».', cardPrefix:'Carte ', another:'Une autre', requestPlaceholder:'Ce que tu veux voir changer, avec tes mots', project:'Projet', noProject:'Sans projet', sending:'Envoi…', send:'Envoyer',
       visits:'Visites', actions:'Usages', signups:'Inscrits', prospects:'Prospects', feedback:'Retours', aspectDone:'Fait', aspectProgress:'En cours', missing:'Manque', notApplicable:'Sans objet', previousWeek:'sem. passée : {value}', check:'À vérifier', yes:'Oui', no:'Non', next:'Ensuite', createCard:'Créer la carte : {title}', cardCreated:'Carte créée · ',
       replySent:'Réponse envoyée, la carte repart.', waitingReply:'Attend ta réponse', cancel:'Annuler', restartRequired:'Cette partie s’affichera au prochain redémarrage de Hermes.', readFailed:'Lecture impossible.', oneAtATime:'UNE CHOSE À LA FOIS', waitingOnYou:'À toi ', seeOne:'Une à la fois', seeAll:'Tout voir', noneWaiting:'Rien n’attend de toi.', previous:'← Précédente', nextCard:'Suivante →',
       versionAvailable:'Version {deployed} disponible (cette page : {current}).', macTerminal:'Dans un terminal du Mac :', commandCopied:'Commande copiée', copyCommand:'Copier la commande', thenReload:'puis Cmd+R.', reloadPage:'Recharge la page.', unmeasured:'non mesuré', figures:'Ses chiffres', departures:'Tableau des départs', lastSeven:'7 derniers jours · comparés aux 7 précédents', legend:' · – – : non mesuré', refresh:'Actualiser', product:'Produit', setAside:'de côté', nothingMeasured:'rien de mesuré', beforeUnmeasured:'avant : non mesuré', before:' avant'
@@ -482,13 +482,14 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const date = new Date(ts * 1000), diff = dayDistance(date), time = formatTime(date);
     return diff === 0 ? t('visitToday',{time}) : diff === 1 ? t('visitYesterday',{time}) : t('visitDay',{date:fmt(date,{weekday:'long',day:'numeric',month:'short'}),time});
   }
-  function VisitBanner({data, visit, onSeen}) {
+  // One thin line under « v3.x · situation à … », with « Tout marquer comme vu » as a text link.
+  function VisitLine({data, visit, onSeen}) {
     if (!visit) return null;
-    const totals = visitTotals(data), parts = changeParts(totals);
+    const parts = changeParts(visitTotals(data));
     if (!parts) return null;
-    return h('div',{className:'visit-banner',role:'status'},
-      h('span',null,text(t('queueField',{label:visitLabel(visit)}) + parts)),
-      button(t('visitSeen'),onSeen,'btn visit-seen'));
+    return h('p',{className:'visit-line',role:'status'},
+      text(t('queueField',{label:visitLabel(visit)}) + parts + ' · '),
+      button(t('visitSeen'),onSeen,'visit-seen'));
   }
   const pill = p => {
     if (!changed(p)) return null;
@@ -522,15 +523,15 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     }, [enabled, stamp]);
     return count;
   }
-  function Rack({data, selected, onSelect, counts, narrow, doneDays, onDoneDays, visit, onlyChanged, onOnlyChanged}) {
+  function Rack({data, selected, onSelect, counts, narrow, doneDays, onDoneDays, visit, onSeen, onlyChanged, onOnlyChanged}) {
     const box = useRef(null);
     useEffect(() => { const runs = enter(box.current ? box.current.querySelectorAll('.strip') : [], 0.03); return () => runs && runs.forEach(r => r.cancel()); }, []);
     const parked = data.de_cote || [], filtering = !!visit && onlyChanged;
     const list = data.projets.filter(p => !parked.some(x => x.slug === p.slug) && (!filtering || changed(p)));
     const strip = p => h('button',{key:p.slug,type:'button',className:'strip','data-slug':p.slug,
         'aria-current':selected === '#projet/' + p.slug ? 'page' : undefined,onClick:() => onSelect('#projet/' + p.slug)},
-      h('span',{className:'strip-text'},h('strong',null,text(p.name)),
-        h('small',null,p.last_delivery ? t('rackDelivered',{time:when(p.last_delivery.at)}) : t('rackNoDelivery')),stateCounts(p, data.done_days || doneDays),pill(p)),
+      h('span',{className:'strip-text'},h('span',{className:'strip-name'},h('strong',null,text(p.name)),pill(p)),
+        h('small',null,p.last_delivery ? t('rackDelivered',{time:when(p.last_delivery.at)}) : t('rackNoDelivery')),stateCounts(p, data.done_days || doneDays)),
       mine(p) > 0 && h('b',{className:'strip-badge',title:t('rackQuestion' + plural(mine(p)),{count:mine(p)})},mine(p)));
     const of = key => list.filter(p => situation(p) === key);
     const lists = [['trier',t('rackSort'),data.a_trier.length],['hors',t('rackUnassigned'),data.hors_projet.length],['cote',t('rackParked'),parked.length]];
@@ -539,6 +540,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       h('header',{className:'rack-header'},h('h1',null,'Pilotage'),
         h('button',{type:'button',className:'rack-search',title:t('searchTitle',{keys:SEARCH_KEYS()}),onClick:openSearch},icon('search'),h('span',null,t('searchButton')),h('kbd',null,SEARCH_KEYS())),
         h('span',null,'v' + VERSION + ' · ' + t('rackAsOf',{time:formatTime(new Date(data.generated_at * 1000))})),
+        h(VisitLine,{data,visit,onSeen}),
         (config.warnings || []).length ? h('p',{className:'config-warnings',role:'note'},t('configWarnings') + ' ' + config.warnings.join(' · ')) : null),
       h('button',{type:'button',className:'strip strip-home','aria-current':!selected && !narrow ? 'page' : undefined,onClick:() => onSelect(narrow ? '#ensemble' : '')},
         h('strong',null,t('rackOverview')),
@@ -564,8 +566,29 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
           icon('comms'),h('span',{className:'strip-foot-label'},'Communications'),
           comTodo > 0 && h('b',{className:'strip-badge',title:t('comTodo' + plural(comTodo),{count:comTodo}),'aria-label':t('comTodo' + plural(comTodo),{count:comTodo})},comTodo))));
   }
+  // « Écarter » asks first (owner, 16/12: « il faudrait une pop up de confirmation »); « Remettre » does not, it undoes.
+  // Escape, Annuler and a click outside only close this box, never the post window under it.
+  function ConfirmDiscard({post, onCancel, onConfirm}) {
+    const cancelButton = useRef(null), cancel = useRef(onCancel);
+    cancel.current = onCancel;
+    useEffect(() => {
+      if (cancelButton.current) cancelButton.current.focus();
+      const esc = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); cancel.current(); } };
+      window.addEventListener('keydown',esc,true); return () => window.removeEventListener('keydown',esc,true);
+    }, []);
+    const channel = {linkedin:'LinkedIn',x:'X',facebook:'Facebook',instagram:'Instagram'}[post.channel] || post.channel;
+    const where = [channel,text(post.project_name || post.tag || post.project || ''),post.due_at ? fmt(new Date(post.due_at),{day:'numeric',month:'short'}) : ''].filter(Boolean).join(' · ');
+    return h('div',{className:'comms-overlay comms-confirm-overlay',onClick:e => { e.stopPropagation(); if (e.target === e.currentTarget) onCancel(); }},
+      h('div',{className:'comms-dialog comms-confirm',role:'alertdialog','aria-modal':'true','aria-labelledby':'comms-confirm-title','aria-describedby':'comms-confirm-help'},
+        h('h2',{id:'comms-confirm-title'},t('comDiscardAsk')),
+        h('p',{className:'comms-confirm-post'},h('small',null,where),h('strong',null,text(post.hook || ''))),
+        h('p',{id:'comms-confirm-help',className:'caption'},t('comDiscardHelp')),
+        h('div',{className:'comms-dialog-actions'},
+          h('button',{type:'button',className:'btn',ref:cancelButton,onClick:onCancel},t('cancel')),
+          h('button',{type:'button',className:'btn primary',onClick:onConfirm},icon('minus'),t('comDiscard')))));
+  }
   function CommunicationDialog({post, items, close, load}) {
-    const [value,setValue] = useState(post.text || ''), [expected,setExpected] = useState(post.text || ''), [request,setRequest] = useState(null), [sending,setSending] = useState(false), [error,setError] = useState(''), [approved,setApproved] = useState(!!post.validated);
+    const [value,setValue] = useState(post.text || ''), [expected,setExpected] = useState(post.text || ''), [request,setRequest] = useState(null), [sending,setSending] = useState(false), [error,setError] = useState(''), [approved,setApproved] = useState(!!post.validated), [confirming,setConfirming] = useState(false);
     useEffect(() => { const esc = e => { if (e.key === 'Escape') close(); }; window.addEventListener('keydown',esc); return () => window.removeEventListener('keydown',esc); }, [close]);
     const entry = request && items.find(i => i.id === request.id);
     const pending = sending || items.some(i => ['pending','creating'].includes(i.state) && ['a','b','post_id'].some(k => (i.args || {})[k] === post.id)) || (request && (!entry || entry.state === 'pending' || entry.state === 'creating'));
@@ -580,7 +603,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       } catch (e) { setError(readError(e)); } finally { setSending(false); }
     }
     async function discard() {
-      setSending(true); setError('');
+      setConfirming(false); setSending(true); setError('');
       try { await SDK.fetchJSON(API + 'communications/discard',{method:'POST',body:JSON.stringify({post_id:post.id})}); await load(); close(); }
       catch (e) { setError(readError(e)); setSending(false); }
     }
@@ -600,12 +623,13 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         h('div',{className:'comms-dialog-actions'},
           h('button',{type:'button',className:'btn',disabled:pending || !changed || !valid,onClick:() => submit(false)},icon('edit'),t('comSave')),
           post.status === 'draft' && !approved && !post.discarded && h('button',{type:'button',className:'btn',disabled:pending || !valid,onClick:() => submit(true)},icon('done'),changed ? t('comSaveApprove') : t('comApprove')),
-          post.status === 'draft' && !approved && !post.discarded && h('button',{type:'button',className:'btn',disabled:pending,title:t('comDiscardHelp'),onClick:discard},icon('minus'),t('comDiscard')),
-          h('button',{type:'button',className:'btn',onClick:close},icon('xmark'),t('close')))));
+          post.status === 'draft' && !approved && !post.discarded && h('button',{type:'button',className:'btn',disabled:pending,title:t('comDiscardHelp'),onClick:() => setConfirming(true)},icon('minus'),t('comDiscard')),
+          h('button',{type:'button',className:'btn',onClick:close},icon('xmark'),t('close')))),
+      confirming && h(ConfirmDiscard,{post,onCancel:() => setConfirming(false),onConfirm:discard}));
   }
   function Communications({scope, onPick}) {
     const [data,setData] = useState(null), [error,setError] = useState(''), [busy,setBusy] = useState('');
-    const [onlyTodo,setOnlyTodo] = useState(false), [showDiscarded,setShowDiscarded] = useState(false), [selected,setSelected] = useState(null), [syncing,setSyncing] = useState(false), [syncMessage,setSyncMessage] = useState('');
+    const [onlyTodo,setOnlyTodo] = useState(false), [showDiscarded,setShowDiscarded] = useState(false), [selected,setSelected] = useState(null), [syncing,setSyncing] = useState(false), [syncMessage,setSyncMessage] = useState(''), [confirming,setConfirming] = useState(null);
     const load = useCallback(async () => {
       try { const result = await SDK.fetchJSON(API + 'communications'); setData(result); setError(''); window.dispatchEvent(new CustomEvent('pilotage-com-todo',{detail:comTodoCount(result)})); return result; }
       catch (e) { setError(readError(e)); }
@@ -656,6 +680,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         discarded.length > 0 && h('button',{type:'button',className:'btn','aria-pressed':!!listing,onClick:() => setShowDiscarded(!listing)},icon('minus'),t('comDiscardedCount',{count:discarded.length}))),
       syncMessage && h('p',{role:data && data.error === syncMessage ? 'alert' : 'status'},data && data.error === syncMessage ? text(syncMessage) : syncMessage),
       selected && h(CommunicationDialog,{post:selected,items,close:() => setSelected(null),load}),
+      confirming && h(ConfirmDiscard,{post:confirming,onCancel:() => setConfirming(null),onConfirm:() => { setConfirming(null); action('discard',{post_id:confirming.id},confirming.id); }}),
       (error || (data && data.error)) && h('p',{role:'alert'},text(error || data.error)),
       ...failures.map(i => { const p = all.find(p => touched(i,p.id)); return h('p',{role:'alert',key:i.id},text((p ? p.hook + ' : ' : '') + (i.error || t('comSyncFailed')))); }),
       data && !posts.length && h('p',{className:'none'},t('comEmpty')),
@@ -680,7 +705,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
             pair ? h('span',{className:'comms-pair'},channelMark(pair.channel),channel(pair.channel) + ' · ' + (pair.due_at ? fmt(new Date(pair.due_at),{day:'numeric',month:'short'}) : t('comNoDate'))) :
               h('button',{type:'button',className:'btn',disabled,onClick:() => action('channel',{post_id:p.id,channel:other,action:'add'},p.id)},icon('plus'),channelMark(other),channel(other)),
             (p.validated || p.status === 'scheduled') && h('button',{type:'button',className:'btn',disabled,onClick:() => { if (window.confirm(t('comRemoveConfirm',{channel:channel(p.channel)}))) action('channel',{post_id:p.id,channel:p.channel,action:'remove'},p.id); }},icon('minus'),t('comRemove')),
-            todo(p) && h('button',{type:'button',className:'btn',disabled,title:t('comDiscardHelp'),onClick:() => action('discard',{post_id:p.id},p.id)},icon('minus'),t('comDiscard')),
+            todo(p) && h('button',{type:'button',className:'btn',disabled,title:t('comDiscardHelp'),onClick:() => setConfirming(p)},icon('minus'),t('comDiscard')),
             h('span',{className:'comms-moves'},move('up',prev),move('down',next))]), syncing && h('span',{className:'comms-sync',role:'status'},t('comSync')));
         }))));
   }
@@ -1214,10 +1239,9 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const common = {data,products,generatedAt,loading,productError,onPick:s => select('#projet/' + s),onHistory:s => setHistory({project:s}),onRefresh:loadProducts,reload,metrics,metricDays,onMetricDays:pickMetricDays};
     return h('div',{className:'pilotage' + (open ? ' has-selection' : '')},
       h(VersionBanner,{deployed:data.version}),
-      h(VisitBanner,{data,visit,onSeen:markSeen}),
       error && h('p',{className:'stale',role:'alert'},text(error)),
       h('div',{className:'shell'},
-        h(Rack,{data,selected:open ? sel : '',onSelect:select,counts,narrow,doneDays,onDoneDays:pickDoneDays,visit,onlyChanged,onOnlyChanged:pickOnlyChanged}),
+        h(Rack,{data,selected:open ? sel : '',onSelect:select,counts,narrow,doneDays,onDoneDays:pickDoneDays,visit,onSeen:markSeen,onlyChanged,onOnlyChanged:pickOnlyChanged}),
         h('main',{className:'pane',ref:pane},
           slug ? h(ProjectPane,Object.assign({key:slug,slug,onBack:() => select('')}, common))
             : list ? h(ListPane,{key:list,kind:list,data,reload,onPick:common.onPick,onBack:() => select('')})
@@ -1264,6 +1288,9 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 .pilotage .comms-dialog textarea{display:block;width:100%;resize:vertical;color:var(--ink);background:var(--bg);border:1px solid var(--line-strong);padding:10px}
 .pilotage .comms-counter.over{color:var(--amber)}
 @media(max-width:500px){.pilotage .comms-overlay{padding:0}.pilotage .comms-dialog{width:100%;height:100%;max-height:100vh}}
+.pilotage .comms-confirm-overlay{z-index:1001;padding:16px}.pilotage .comms-confirm{max-width:440px;height:auto}.pilotage .comms-confirm h2{font-size:20px;margin-bottom:8px}
+.pilotage .comms-confirm-post{display:grid;gap:2px;padding:10px 12px;border-left:2px solid var(--amber);background:var(--panel)}.pilotage .comms-confirm-post small{color:var(--muted);font-size:11px}
+.pilotage .comms-confirm .comms-dialog-actions{justify-content:flex-end;margin-top:12px}
 .pilotage .comms-project{min-height:40px;max-width:100px;border:0;background:transparent;color:var(--amber);text-align:left;overflow:hidden;text-overflow:ellipsis}
 .pilotage .comms-row .btn{min-width:40px;min-height:40px;padding:5px;font-size:10px;white-space:nowrap}
 .pilotage .comms-moves{display:flex;gap:2px}.pilotage .comms-sync{color:var(--amber);font-size:10px;flex:none}
@@ -1282,12 +1309,15 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 `;
   // 3.6: what changed since the last visit.
   const CSS_VISIT = `
-.pilotage .visit-banner{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:14px auto 0;max-width:1500px;padding:8px 14px;border:1px solid var(--line-strong);border-radius:var(--r-card);background:var(--raised);font-size:13px}
-.pilotage .visit-banner>span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}.pilotage .visit-seen{min-height:36px;white-space:nowrap}
-.pilotage .strip-new{justify-self:start;margin-top:4px;padding:1px 7px;border:1px solid var(--amber);border-radius:var(--r-round);background:var(--accent-soft);color:var(--amber);font:700 11px/1.4 var(--mono)}
-.pilotage .visit-only{flex-basis:100%;display:flex;align-items:center;gap:8px;min-height:32px;color:var(--muted);font-size:12px;cursor:pointer}.pilotage .visit-only input{margin:0;accent-color:var(--amber)}
+.pilotage .visit-line{margin:3px 0 0;color:var(--muted);font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+.pilotage .rack-header .visit-seen{display:inline;min-height:0;padding:0;border:0;background:none;color:var(--amber);font:inherit;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+.pilotage .rack-header .visit-seen:hover{color:var(--ink)}
+@media(pointer:coarse){.pilotage .rack-header .visit-seen{padding:8px 0}}
+.pilotage .strip-name{display:flex;align-items:center;gap:6px;min-width:0}
+.pilotage .strip-new{flex:none;padding:0 6px;border:1px solid var(--amber);border-radius:var(--r-round);background:var(--accent-soft);color:var(--amber);font:700 10px/1.4 var(--mono)}
+.pilotage .visit-only{display:inline-flex;align-items:center;gap:6px;color:var(--muted);cursor:pointer;white-space:nowrap}.pilotage .visit-only input{margin:0;accent-color:var(--amber)}
 .pilotage .visit-nothing{margin:4px 0 10px;padding-left:12px;color:var(--muted);font-size:12px}
-@media(max-width:899px){.pilotage .visit-banner{margin:12px 16px 0}}
+@media(max-width:899px){.pilotage .visit-only{min-height:36px}}
 `;
   const CSS_HISTORY = `
 .pilotage .history-header .history-close{height:36px;min-height:36px;max-height:36px;padding:0 12px}.pilotage .news-section .history-open{margin-top:12px}

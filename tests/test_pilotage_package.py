@@ -195,10 +195,17 @@ def test_since_last_visit_lives_in_local_storage():
     assert "storage.get('lastVisit', 0)" in body and "const VISIT_DWELL = 60000;" in js
     assert "setTimeout(save, VISIT_DWELL)" in body and "'pagehide', save" in body
     assert "'&since=' + since.current" in body
-    assert "h(VisitBanner,{data,visit,onSeen:markSeen})" in body
     assert "visitSeen:'Tout marquer comme vu'" in js and "visitOnly:'Seulement ce qui a changé'" in js
     rack = js.split("function Rack(", 1)[1].split("function CommunicationDialog(", 1)[0]
     assert "pill(p)" in rack and "(!filtering || changed(p))" in rack
+    # 3.7.2 « tasser »: the visit line sits in the column header (no box above the page), the « +N »
+    # pill sits on the project's name line (no extra row), and the filter shares the legend line.
+    assert "VisitBanner" not in body and "onSeen:markSeen" in body
+    header = rack.split("className:'rack-header'", 1)[1].split("className:'strip strip-home'", 1)[0]
+    assert "h(VisitLine,{data,visit,onSeen})" in header
+    assert "h('span',{className:'strip-name'},h('strong',null,text(p.name)),pill(p))" in rack
+    css = js.split("const CSS_VISIT = `", 1)[1].split("`;", 1)[0]
+    assert ".visit-banner" not in css and "flex-basis:100%" not in css
     if not shutil.which('node'):
         pytest.skip('node unavailable')
     script = r"""
@@ -251,3 +258,63 @@ def test_catalog_surfaces_only_sdk_doors_and_hermes_secrets():
     api = (PKG / "dashboard" / "plugin_api.py").read_text()
     assert "get_env_value" not in api
     assert "from agent.secret_scope import get_secret" in api
+
+
+def test_discard_asks_for_confirmation_first():
+    # Owner, 16/12 on 3.6.1: « OK mais il faudrait une pop up de confirmation ». Both « Écarter »
+    # buttons (list row and post window) open the box; only its « Écarter » calls the API.
+    # Escape / Annuler / a click outside close the box alone. « Remettre » stays one click.
+    import shutil, subprocess
+    import pytest
+    js = (PKG / "desktop" / "plugin.js").read_text()
+    comms = js.split("function Communications(", 1)[1].split("\n  function ", 1)[0]
+    dialog = js.split("function CommunicationDialog(", 1)[1].split("\n  function ", 1)[0]
+    assert "onClick:() => setConfirming(p)},icon('minus'),t('comDiscard'))" in comms
+    assert "onClick:() => action('discard'" not in comms
+    assert "action('restore',{post_id:p.id},p.id)" in comms
+    assert "onClick:() => setConfirming(true)},icon('minus'),t('comDiscard'))" in dialog
+    assert "h(ConfirmDiscard,{post,onCancel:() => setConfirming(false),onConfirm:discard})" in dialog
+    assert "cancel:'Annuler'" in js and "cancel:'Cancel'" in js and 'comDiscardAsk:"Écarter ce post ?"' in js
+    assert "window.confirm" not in js.split("function ConfirmDiscard(", 1)[1].split("\n  function ", 1)[0]
+    if not shutil.which('node'):
+        pytest.skip('node unavailable')
+    script = r"""
+const fs = require('fs'), vm = require('vm'), assert = require('assert');
+const src = fs.readFileSync(process.argv[1], 'utf8');
+const fragment = src.slice(src.indexOf('  function ConfirmDiscard('), src.indexOf('  function CommunicationDialog('));
+const listeners = [];
+let effect, focused = false;
+const ctx = {
+  h:(type, props, ...kids) => ({type, props:props || {}, kids:kids.filter(k => k !== false && k != null)}),
+  useRef:v => ({current:v}), useEffect:fn => {effect = fn},
+  t:k => k, text:s => s, icon:n => ({icon:n}), fmt:() => '20 déc.',
+  window:{addEventListener:(type, fn, capture) => listeners.push({type, fn, capture}), removeEventListener:(type, fn) => { const i = listeners.findIndex(l => l.fn === fn); if (i >= 0) listeners.splice(i, 1); }},
+};
+vm.runInNewContext(fragment + '\nthis.Confirm=ConfirmDiscard;', ctx);
+const calls = [];
+const find = (node, pred) => !node || typeof node !== 'object' ? null : pred(node) ? node : (node.kids || []).reduce((hit, k) => hit || find(k, pred), null);
+const tree = ctx.Confirm({post:{channel:'linkedin', project_name:'Bagaj', hook:'Trois sacs, un voyage', due_at:'2026-12-20T08:00:00Z'},
+  onCancel:() => calls.push('cancel'), onConfirm:() => calls.push('confirm')});
+const box = tree.kids[0];
+assert.equal(box.props.role, 'alertdialog');
+assert(JSON.stringify(tree).includes('Trois sacs, un voyage') && JSON.stringify(tree).includes('LinkedIn · Bagaj'));
+const buttons = []; (function walk(n){ if (n && typeof n === 'object') { if (n.type === 'button') buttons.push(n); (n.kids || []).forEach(walk); } })(tree);
+assert.deepEqual(buttons.map(b => b.kids.filter(k => typeof k === 'string').join('')), ['cancel', 'comDiscard']);
+// The cancel button takes the focus, so Enter right after opening does not discard.
+buttons[0].props.ref.current = {focus:() => { focused = true; }};
+const cleanup = effect();
+assert(focused);
+const esc = listeners.find(l => l.type === 'keydown');
+assert.equal(esc.capture, true);
+let stopped = false;
+esc.fn({key:'Escape', preventDefault(){}, stopImmediatePropagation(){ stopped = true; }});
+assert(stopped); assert.deepEqual(calls, ['cancel']);
+esc.fn({key:'Enter', preventDefault(){}, stopImmediatePropagation(){ throw new Error('only Escape is caught'); }});
+buttons[0].props.onClick(); assert.deepEqual(calls, ['cancel', 'cancel']);
+const outside = {stopPropagation(){}}; outside.target = outside.currentTarget = 'overlay';
+tree.props.onClick(outside); assert.deepEqual(calls, ['cancel', 'cancel', 'cancel']);
+tree.props.onClick({stopPropagation(){}, target:'box', currentTarget:'overlay'}); assert.equal(calls.length, 3);
+buttons[1].props.onClick(); assert.deepEqual(calls, ['cancel', 'cancel', 'cancel', 'confirm']);
+cleanup(); assert.equal(listeners.length, 0);
+"""
+    subprocess.run(['node', '-e', script, str(PKG / "desktop" / "plugin.js")], check=True)
