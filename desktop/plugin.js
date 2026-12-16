@@ -106,7 +106,8 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       replyPlaceholder:'Your reply goes back with the card', abandonPlaceholder:'Why abandon?', sendUnblock:'Send and unblock', confirmAbandon:'Confirm abandonment', chooseProfile:'Choose a profile',
       request:'A request', requestQuestion:'A request?', requestOpen:'A request?', close:'Close', requestSent:'Request sent.', requestFollowup:'If more detail is needed, the question will appear in Waiting on you.', cardPrefix:'Card ', another:'Another', requestPlaceholder:'What would you like to change, in your own words', project:'Project', noProject:'No project', sending:'Sending…', send:'Send',
       visits:'Visits', actions:'Actions', signups:'Sign-ups', prospects:'Prospects', feedback:'Feedback', aspectDone:'Done', aspectProgress:'In progress', missing:'Missing', notApplicable:'Not applicable', previousWeek:'last week: {value}', check:'To check', yes:'Yes', no:'No', next:'Next up', createCard:'Create card: {title}', cardCreated:'Card created · ',
-      replySent:'Reply sent, the card is moving again.', waitingReply:'Waiting on you', cancel:'Cancel', restartRequired:'This section will appear after Hermes restarts.', readFailed:'Could not load.', oneAtATime:'ONE AT A TIME', waitingOnYou:'Waiting on you ', seeOne:'One at a time', seeAll:'See all', noneWaiting:'Nothing is waiting on you.', previous:'← Previous', nextCard:'Next →'
+      replySent:'Reply sent, the card is moving again.', waitingReply:'Waiting on you', cancel:'Cancel', restartRequired:'This section will appear after Hermes restarts.', readFailed:'Could not load.', oneAtATime:'ONE AT A TIME', waitingOnYou:'Waiting on you ', seeOne:'One at a time', seeAll:'See all', noneWaiting:'Nothing is waiting on you.', previous:'← Previous', nextCard:'Next →',
+      versionAvailable:'Version {deployed} available (this page: {current}).', macTerminal:'In a Mac terminal:', commandCopied:'Command copied', copyCommand:'Copy command', thenReload:'then Cmd+R.', reloadPage:'Reload the page.', unmeasured:'not measured', figures:'Its figures', departures:'Departure board', lastSeven:'Last 7 days · compared with the previous 7', legend:' · – – : not measured', refresh:'Refresh', product:'Product', setAside:'set aside', nothingMeasured:'nothing measured', beforeUnmeasured:'before: not measured', before:' before'
     },
     fr: {
       todayAt:'aujourd’hui, {time}', yesterday:'hier', today:'Aujourd’hui', Yesterday:'Hier', timeSeparator:' h ',
@@ -116,7 +117,8 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       replyPlaceholder:'Ta réponse, elle repart avec la carte', abandonPlaceholder:'Pourquoi abandonner ?', sendUnblock:'Envoyer et débloquer', confirmAbandon:'Confirmer l’abandon', chooseProfile:'Choisir un profil',
       request:'Une demande', requestQuestion:'Une demande\u00a0?', requestOpen:'Une demande ?', close:'Fermer', requestSent:'Demande envoyée.', requestFollowup:'Si une précision est nécessaire, la question arrivera dans « À toi ».', cardPrefix:'Carte ', another:'Une autre', requestPlaceholder:'Ce que tu veux voir changer, avec tes mots', project:'Projet', noProject:'Sans projet', sending:'Envoi…', send:'Envoyer',
       visits:'Visites', actions:'Actions', signups:'Inscrits', prospects:'Prospects', feedback:'Retours', aspectDone:'Fait', aspectProgress:'En cours', missing:'Manque', notApplicable:'Sans objet', previousWeek:'sem. passée : {value}', check:'À vérifier', yes:'Oui', no:'Non', next:'Ensuite', createCard:'Créer la carte : {title}', cardCreated:'Carte créée · ',
-      replySent:'Réponse envoyée, la carte repart.', waitingReply:'Attend ta réponse', cancel:'Annuler', restartRequired:'Cette partie s’affichera au prochain redémarrage de Hermes.', readFailed:'Lecture impossible.', oneAtATime:'UNE CHOSE À LA FOIS', waitingOnYou:'À toi ', seeOne:'Une à la fois', seeAll:'Tout voir', noneWaiting:'Rien n’attend de toi.', previous:'← Précédente', nextCard:'Suivante →'
+      replySent:'Réponse envoyée, la carte repart.', waitingReply:'Attend ta réponse', cancel:'Annuler', restartRequired:'Cette partie s’affichera au prochain redémarrage de Hermes.', readFailed:'Lecture impossible.', oneAtATime:'UNE CHOSE À LA FOIS', waitingOnYou:'À toi ', seeOne:'Une à la fois', seeAll:'Tout voir', noneWaiting:'Rien n’attend de toi.', previous:'← Précédente', nextCard:'Suivante →',
+      versionAvailable:'Version {deployed} disponible (cette page : {current}).', macTerminal:'Dans un terminal du Mac :', commandCopied:'Commande copiée', copyCommand:'Copier la commande', thenReload:'puis Cmd+R.', reloadPage:'Recharge la page.', unmeasured:'non mesuré', figures:'Ses chiffres', departures:'Tableau des départs', lastSeven:'7 derniers jours · comparés aux 7 précédents', legend:' · – – : non mesuré', refresh:'Actualiser', product:'Produit', setAside:'de côté', nothingMeasured:'rien de mesuré', beforeUnmeasured:'avant : non mesuré', before:' avant'
     }
   };
   function t(key, params = {}) {
@@ -303,9 +305,9 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
   function VersionBanner({deployed}) {
     if (!deployed || !newer(deployed, VERSION)) return null;
     const desktop = !!window.hermesDesktop;
-    return h('div',{className:'version-banner',role:'status'},icon('ready','st'),h('span',null,text('Version ' + deployed + ' disponible (cette page : ' + VERSION + ').')),
-      desktop ? [h('span',{key:'t',className:'vb-step'},'Dans un terminal du Mac :'),h(CopyButton,{key:'c',value:'hermes plugins update pilotage',cls:'btn vb-copy',done:'Commande copiée',title:'Copier la commande'}),h('span',{key:'r',className:'vb-step'},text('puis Cmd+R.'))]
-        : h('span',{className:'vb-step'},'Recharge la page.'));
+    return h('div',{className:'version-banner',role:'status'},icon('ready','st'),h('span',null,text(t('versionAvailable',{deployed,current:VERSION}))),
+      desktop ? [h('span',{key:'t',className:'vb-step'},t('macTerminal')),h(CopyButton,{key:'c',value:'hermes plugins update pilotage',cls:'btn vb-copy',done:t('commandCopied'),title:t('copyCommand')}),h('span',{key:'r',className:'vb-step'},text(t('thenReload')))]
+        : h('span',{className:'vb-step'},t('reloadPage')));
   }
   // ── 2.0: one screen. Projects are strips on a rack (left); the chosen one opens in the pane (right).
   const useNarrow = () => {
@@ -329,7 +331,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
         {duration:calm ? 0.7 : 0.35, delay:calm ? 0 : i * 0.04}));
       return () => runs.forEach(r => r.cancel());
     }, [value]);
-    return h('span',{className:'flap' + (missing ? ' flap-missing' : ''),ref:box,role:'img','aria-label':missing ? 'non mesuré' : String(value)},
+    return h('span',{className:'flap' + (missing ? ' flap-missing' : ''),ref:box,role:'img','aria-label':missing ? t('unmeasured') : String(value)},
       ...chars.map((c, i) => h('span',{key:i + c,className:'flap-digit','aria-hidden':true},c)));
   }
   const measured = k => !!k && !k.missing && k.week != null;
@@ -341,26 +343,26 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
     if (only && !list.length) return null;   // not a public product: no figures to show
     return h('section',{className:'section departure-board' + (only ? ' board-single' : '')},
       h('div',{className:'section-head'},
-        h('div',null,h('h2',null,only ? 'Ses chiffres' : 'Tableau des départs'),
-          h('p',{className:'caption'},'7 derniers jours · comparés aux 7 précédents',h('span',{className:'board-legend'},' · – – : non mesuré'))),
-        button('Actualiser',onRefresh,'btn',loading)),
+        h('div',null,h('h2',null,only ? t('figures') : t('departures')),
+          h('p',{className:'caption'},t('lastSeven'),h('span',{className:'board-legend'},t('legend')))),
+        button(t('refresh'),onRefresh,'btn',loading)),
       error && h('p',{role:'alert'},text(error)),
-      h('div',{className:'board-head','aria-hidden':true},h('span',null,'Produit'),...metrics.map(([key, label]) => h('span',{key},t(label)))),
+      h('div',{className:'board-head','aria-hidden':true},h('span',null,t('product')),...metrics.map(([key, label]) => h('span',{key},t(label)))),
       !products ? (error ? null : h('div',{className:'board-loading','aria-busy':true},...[0,1,2].map(i => h('div',{key:i,className:'board-row'},sk('70%','sk-title')))))
         : list.map(p => {
           const kpis = p.kpis || {}, none = !metrics.some(([key]) => measured(kpis[key]));
           return h('div',{className:'board-row' + (none ? ' board-empty' : ''),key:p.slug,'data-slug':p.slug},
             h('div',{className:'board-name'},
               only ? h('strong',null,text(p.name)) : h('button',{type:'button',onClick:() => onPick(p.project)},text(p.name)),
-              away(p.project) && h('small',null,'de côté'),
-              none && h('small',{className:'board-none'},'rien de mesuré')),
+              away(p.project) && h('small',null,t('setAside')),
+              none && h('small',{className:'board-none'},t('nothingMeasured'))),
             ...metrics.map(([key, label]) => {
               const k = kpis[key], ok = measured(k);
               return h('div',{className:'board-cell',key,'data-metric':key},
                 h('span',{className:'board-label' + (k && k.label ? ' board-custom' : '')},text((k && k.label) || t(label))),
                 h(Flap,{value:ok ? k.week : null}),
-                h('small',{className:'board-prev'},!ok ? 'non mesuré' : k.before == null ? 'avant : non mesuré'
-                  : [k.week > k.before ? '▲' : k.week < k.before ? '▼' : '=',h('span',{key:'w',className:'board-avant'},' avant'),' ' + k.before]));
+                h('small',{className:'board-prev'},!ok ? t('unmeasured') : k.before == null ? t('beforeUnmeasured')
+                  : [k.week > k.before ? '▲' : k.week < k.before ? '▼' : '=',h('span',{key:'w',className:'board-avant'},t('before')),' ' + k.before]));
             }));
         }));
   }
