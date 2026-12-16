@@ -119,7 +119,10 @@ def frise(items, since=0):
             continue
         day = datetime.fromtimestamp(t.completed_at, PARIS).date().isoformat()
         group = days.setdefault(day, {'day': day, 'items': [], 'who': set()})
-        group['items'].append({k: v for k, v in delivery(i).items() if k != 'at'})
+        item = {k: v for k, v in delivery(i).items() if k != 'at'}
+        if 'project' in i:
+            item['project'] = i['project']
+        group['items'].append(item)
         group['who'].update(i['profiles'])
         if t.assignee:
             group['who'].add(t.assignee)
@@ -349,13 +352,8 @@ def metrics(days: Annotated[int, Query(ge=1, le=30)] = 7):
             'boards': {b: summarize(g, now - days * 86400, now + 1) for b, g in sorted(boards.items())}}
 
 
-@router.get('/projects/{slug}/frise')
-def project_frise(slug: str):
-    """A project's whole history; the overview keeps only its last 14 days."""
-    projects = native_projects()
-    project = next((p for p in projects if p.slug == slug and not p.archived), None)
-    if not project:
-        raise HTTPException(404, 'Projet introuvable.')
+def history_items(projects, project=None):
+    """Read mapped deliveries from every active board, including parked projects."""
     items = []
     for board in kb.list_boards(include_archived=False):
         slug_ = board['slug']
@@ -363,13 +361,28 @@ def project_frise(slug: str):
         if not path.exists():
             continue
         with closing(ro(path)) as conn:
-            done = [t for t in kb.list_tasks(conn, include_archived=False) if t.status == 'done' and (m := mapping(t, slug_, projects)) and m.id == project.id]
-            summaries = kb.latest_summaries(conn, [t.id for t in done])
+            done = [(t, m) for t in kb.list_tasks(conn, include_archived=False)
+                    if t.status == 'done' and t.completed_at and (m := mapping(t, slug_, projects))
+                    and (project is None or m.id == project.id)]
+            summaries = kb.latest_summaries(conn, [t.id for t, _ in done])
             profiles = {}
             for r in conn.execute("SELECT task_id, profile FROM task_runs WHERE profile IS NOT NULL"):
                 profiles.setdefault(r['task_id'], set()).add(r['profile'])
-        items += [{'task': t, 'board': slug_, 'summary': summaries.get(t.id), 'profiles': profiles.get(t.id, set())} for t in done]
-    return {'slug': project.slug, 'frise': frise(items)}
+        items += [{'task': t, 'board': slug_, 'summary': summaries.get(t.id), 'profiles': profiles.get(t.id, set()),
+                   'project': {'slug': p.slug, 'name': p.name}} for t, p in done]
+    return items
+
+
+@router.get('/history')
+def history(weeks: Annotated[int, Query(ge=1, le=520)] = 1, project: str = ''):
+    projects = native_projects()
+    selected = next((p for p in projects if p.slug == project), None) if project else None
+    if project and selected is None:
+        raise HTTPException(404, 'Projet introuvable.')
+    start = datetime.now(PARIS).replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=7 * weeks - 1)
+    items = history_items(projects, selected)
+    return {'weeks': weeks, 'since': start.date().isoformat(), 'days': frise(items, start.timestamp()),
+            'more': any(i['task'].completed_at < start.timestamp() for i in items)}
 
 
 # A project set aside leaves the overview (grid, « À toi », « À trier ») until its date or « Reprendre ».

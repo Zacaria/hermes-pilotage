@@ -9,7 +9,7 @@ import { host, ROUTES_AREA, SIDEBAR_NAV_AREA } from '@hermes/plugin-sdk'
 import { createElement as h, useCallback, useEffect, useRef, useState } from 'react'
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '2.5.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '2.6.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   let rest = null, storage = null, os = null;
   // The Electron client denies `target=_blank` popups: external links go through the host's
   // audited OS door (ctx.os.openExternal, else the preload bridge). In a browser, the link opens normally.
@@ -475,31 +475,66 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
             h('span',{className:'comms-moves'},move('up',prev),move('down',next)), syncing && h('span',{className:'comms-sync',role:'status'},'Synchro Buffer…'));
         }))));
   }
-  // Deliveries by day, newest first: `days` days of `lines` lines at first. « Voir les N autres »
-  // unfolds one day in place, « Jours précédents » adds a week; nothing is cut for good.
-  function Timeline({projects, onPick, days, lines}) {
-    const [shown, setShown] = useState(days || 3), [open, setOpen] = useState({});
+  // Compact news never unfolds; the complete history is in the side panel.
+  function Timeline({projects, onPick}) {
     const byDay = {};
     projects.forEach(p => (p.frise || []).forEach(d => {
       const row = byDay[d.day] || (byDay[d.day] = {items:[]});
       row.items.push(...d.items.map(i => Object.assign({project:p}, i)));
     }));
-    const keys = Object.keys(byDay).sort().reverse(), older = keys.length - shown;
-    if (!keys.length) return h('p',{className:'none'},'Aucune livraison pour l’instant.');
-    return h('div',{className:'timeline'},...keys.slice(0, shown).map(day => {
-      const d = byDay[day], unfolded = open[day] || d.items.length <= lines, items = unfolded ? d.items : d.items.slice(0, lines);
-      const label = dayLabel(day).join(' · '), toggle = value => setOpen(Object.assign({}, open, {[day]:value}));
+    const keys = Object.keys(byDay).filter(day => { const n = dayDistance(new Date(day + 'T12:00:00Z')); return n === 0 || n === 1; }).sort().reverse();
+    if (!keys.length) return h('p',{className:'none'},'Rien de livré hier ni aujourd’hui.');
+    return h('div',{className:'timeline'},...keys.map(day => {
+      const d = byDay[day];
       return h('div',{className:'timeline-day',key:day},
-        h('h3',null,label,h('span',{className:'timeline-count'},d.items.length > lines ? ' · ' + d.items.length + ' livraisons' : '')),
-        ...items.map((i, n) => h('div',{className:'timeline-line',key:i.board + i.task_id + n},
+        h('h3',null,dayLabel(day).join(' · '),h('span',{className:'timeline-count'},d.items.length > 5 ? ' · ' + d.items.length + ' livraisons' : '')),
+        ...d.items.slice(0, 5).map((i, n) => h('div',{className:'timeline-line',key:i.board + i.task_id + n},
           onPick && h('button',{type:'button',className:'news-project',onClick:() => onPick(i.project.slug)},text(i.project.name)),
           h('span',{className:'timeline-text',title:i.text},text(i.text)),
-          cardId(i.board, i.task_id))),
-        !unfolded ? h('button',{type:'button',className:'btn timeline-toggle','aria-expanded':false,onClick:() => toggle(true)},'Voir les ' + (d.items.length - lines) + ' autres')
-          : open[day] && h('button',{type:'button',className:'btn timeline-toggle','aria-expanded':true,onClick:() => toggle(false)},'Replier'));
-    }),
-      older > 0 && h('button',{type:'button',className:'btn timeline-older',onClick:() => setShown(shown + 7)},
-        'Jours précédents',h('small',null,older > 7 ? '7 sur ' + older : older === 1 ? '1 jour' : older + ' jours')));
+          cardId(i.board, i.task_id))));
+    }));
+  }
+  function HistoryPanel({initialProject, projects, close, onPick}) {
+    const [project,setProject] = useState(initialProject), [weeks,setWeeks] = useState(1);
+    const [result,setResult] = useState(null), [busy,setBusy] = useState(true), [error,setError] = useState('');
+    const limit = () => Math.max(420, innerWidth - 80);
+    const clamp = w => Math.max(420, Math.min(limit(), Number(w) || 560));
+    const [width,setWidth] = useState(() => clamp(storage.get('historyWidth',560)));
+    const panel = useRef(null), drag = useRef(false), widthRef = useRef(width);
+    const updateWidth = w => { const v = clamp(w); widthRef.current = v; setWidth(v); return v; };
+    useEffect(() => {
+      panel.current.focus();
+      const animation = !reduced() && MotionMini.animate(panel.current,{transform:['translateX(24px)','none'],opacity:[0,1]},{duration:0.2,ease:'easeOut'});
+      const esc = e => { if (e.key === 'Escape') close(); };
+      const resize = () => updateWidth(widthRef.current);
+      window.addEventListener('keydown',esc); window.addEventListener('resize',resize);
+      return () => { window.removeEventListener('keydown',esc); window.removeEventListener('resize',resize); if (animation) animation.cancel(); document.body.style.userSelect = ''; };
+    }, []);
+    useEffect(() => {
+      let live = true; setBusy(true); setError('');
+      SDK.fetchJSON(API + 'history?weeks=' + weeks + (project ? '&project=' + encodeURIComponent(project) : '')).then(r => { if (live) setResult(r); }).catch(e => { if (live) setError(readError(e)); }).finally(() => { if (live) setBusy(false); });
+      return () => { live = false; };
+    }, [weeks,project]);
+    const filter = e => { setResult(null); setWeeks(1); setProject(e.target.value); };
+    return h('div',{className:'history-overlay',onClick:e => { if (e.target === e.currentTarget && !drag.current) close(); }},
+      h('div',{className:'history-panel',ref:panel,style:{'--history-width':width+'px'},role:'dialog','aria-modal':'true','aria-labelledby':'history-title',tabIndex:-1},
+        h('div',{className:'history-resize',role:'separator',tabIndex:0,'aria-orientation':'vertical','aria-label':'Largeur du panneau','aria-valuenow':Math.round(width),'aria-valuemin':420,'aria-valuemax':limit(),
+          onPointerDown:e => { drag.current = true; e.currentTarget.setPointerCapture(e.pointerId); document.body.style.userSelect = 'none'; },
+          onPointerMove:e => { if (drag.current) updateWidth(innerWidth - e.clientX); },
+          onPointerUp:e => { if (!drag.current) return; updateWidth(innerWidth - e.clientX); storage.set('historyWidth',widthRef.current); drag.current = false; document.body.style.userSelect = ''; },
+          onPointerCancel:() => { drag.current = false; document.body.style.userSelect = ''; },
+          onKeyDown:e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); storage.set('historyWidth',updateWidth(widthRef.current + (e.key === 'ArrowLeft' ? 20 : -20))); } }}),
+        h('header',{className:'history-header'},h('button',{type:'button',className:'btn history-back','aria-label':'Retour',onClick:close},'←'),h('h2',{id:'history-title'},'Historique'),
+          h('select',{'aria-label':'Projet',value:project,onChange:filter},h('option',{value:''},'Tous les projets'),...projects.map(p => h('option',{key:p.slug,value:p.slug},text(p.name)))),
+          h('button',{type:'button',className:'btn history-close','aria-label':'Fermer',onClick:close},'×')),
+        h('div',{className:'history-body'},
+          busy && !result && h('div',{'aria-busy':true},sk('80%','sk-title'),sk('65%','sk-title'),sk('90%','sk-title')),
+          error && h('p',{role:'alert'},text(error)),
+          result && !result.days.length && h('p',{className:'none'},'Aucune livraison sur cette période.'),
+          result && result.days.map(d => h('div',{className:'timeline-day',key:d.day},h('h3',null,dayLabel(d.day).join(' · '),h('span',{className:'timeline-count'},' · ' + d.items.length + ' livraisons')),
+            ...d.items.map((i,n) => h('div',{className:'timeline-line',key:i.board+i.task_id+n},!project && h('button',{type:'button',className:'news-project',onClick:() => { onPick(i.project.slug); close(); }},text(i.project.name)),h('span',{className:'timeline-text',title:i.text},text(i.text)),cardId(i.board,i.task_id))))),
+          result && result.more && button('Semaine précédente',() => setWeeks(w => Math.min(520,w+1)),'btn',busy || weeks >= 520),
+          result && !result.more && result.days.length > 0 && h('p',{className:'caption'},'Début de l’historique'))));
   }
   // The four figures above « À toi » (/metrics, docs/pilotage.md « La bande des quatre chiffres »):
   // each tile gives its value over the chosen window and a 14-day curve; a tap lists it by project.
@@ -555,8 +590,8 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
   }
   // `part`: a computer shows everything; a phone shows the question on the home screen ('deck')
   // and the board with the news on their own screen ('rest').
-  function Overview({data, products, loading, productError, onPick, onRefresh, reload, part, onBack, metrics, metricDays, onMetricDays}) {
-    const [jump, setJump] = useState(null), narrow = part !== 'all';
+  function Overview({data, products, loading, productError, onPick, onHistory, onRefresh, reload, part, onBack, metrics, metricDays, onMetricDays}) {
+    const [jump, setJump] = useState(null);
     const next = data.a_toi.slice(1, 5), parked = data.de_cote || [];
     const pulse = h(Pulse,{metrics,days:metricDays,onDays:onMetricDays,onPick});
     const deck = h('div',{className:'deck-layout'},
@@ -571,7 +606,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       part === 'rest' ? null : deck,
       h(Board,{products,loading,error:productError,onPick,onRefresh,parked}),
       h('section',{className:'section news-section'},h('h2',null,'Dernières nouvelles'),
-        h(Timeline,{projects:data.projets.filter(p => !parked.some(x => x.slug === p.slug)),onPick,days:narrow ? 2 : 3,lines:5})));
+        h(Timeline,{projects:data.projets.filter(p => !parked.some(x => x.slug === p.slug)),onPick}),button('Voir l’historique',() => onHistory(''),'btn')));
   }
   // Why a project link is off, when its pilotage.json has no note for it.
   const OFF = {site:'Pas de site branché',admin:'Pas d’admin déclarée',analytics:'Pas d’analytics branché',logs:'Pas de logs déclarés',
@@ -580,21 +615,15 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
   const STATUS = {toi:'Attend ta réponse',avance:'Avance',rien:'Rien de prévu'};
   // Everything about one project in one place: what waits for Zacaria, its figures, the work,
   // the checkpoints (public products only), its history, and « Mettre de côté » last.
-  function ProjectPane({slug, data, products, loading, productError, onRefresh, reload, onBack}) {
+  function ProjectPane({slug, data, products, loading, productError, onRefresh, reload, onBack, onHistory}) {
     const parked = (data.de_cote || []).find(x => x.slug === slug);
     const p = data.projets.find(x => x.slug === slug), isProduct = !!products && products.some(x => x.project === slug);
-    const [detail, setDetail] = useState(null), [error, setError] = useState(''), [history, setHistory] = useState(null), [why, setWhy] = useState(null);
+    const [detail, setDetail] = useState(null), [error, setError] = useState(''), [why, setWhy] = useState(null);
     const load = useCallback(async () => {
       try { setDetail(await SDK.fetchJSON(API + 'products/' + encodeURIComponent(slug))); setError(''); }
       catch (e) { setError(readError(e)); }
     }, [slug]);
     useEffect(() => { if (isProduct) load(); }, [isProduct, load]);
-    // The whole frise; an API not yet remounted answers 404 and the overview's 14 days stay.
-    useEffect(() => {
-      let live = true; setHistory(null);
-      SDK.fetchJSON(API + 'projects/' + encodeURIComponent(slug) + '/frise').then(r => { if (live) setHistory(r.frise); }).catch(() => {});
-      return () => { live = false; };
-    }, [slug]);
     const name = (p && p.name) || (parked && parked.name) || (detail && detail.name) || slug, status = (p && p.status) || 'rien';
     const waiting = data.a_toi.filter(i => i.project === name), others = ((p && p.attend) || []).filter(a => !a.me);
     const objective = (p && p.objective) || (detail && detail.objective);
@@ -633,7 +662,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
               h('div',{className:'op-grid'},...detail.aspects.map(a => h(Aspect,{key:a.key,item:a,slug,reload:load}))))),
       h(Communications,{scope:slug}),
       h('section',{className:'section'},h('h2',null,'La frise'),
-        h(Timeline,{key:slug + (history ? ':all' : ''),projects:history ? [{slug, name, frise:history}] : p ? [p] : [],days:3,lines:5})),
+        h(Timeline,{projects:p ? [p] : []}),button('Voir l’historique',() => onHistory(slug),'btn')),
       h('section',{className:'section op-park'},
         h('div',null,h('h2',null,'Mettre ce projet de côté'),h('p',{className:'caption'},'Il quitte les Dernières nouvelles ; ses questions restent dans « À toi ».')),
         h(ProjectPark,{slug,parked:!!parked,reload})));
@@ -667,6 +696,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
   }
   function Body() {
     const [sel, setSel] = useState(() => storage.get('page','') || ''), [data, setData] = useState(null), [error, setError] = useState('');
+    const [history, setHistory] = useState(null);
     const [products, setProducts] = useState(null), [productError, setProductError] = useState(''), [loading, setLoading] = useState(false);
     const [doneDays, setDoneDays] = useState(() => DONE_DAYS.includes(Number(storage.get('doneDays', 7))) ? Number(storage.get('doneDays', 7)) : 7);
     const pickDoneDays = d => { setDoneDays(d); storage.set('doneDays', d); };
@@ -731,7 +761,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
     const asked = sel.startsWith('#projet/') ? decodeURIComponent(sel.slice(8)) : '';
     const slug = asked && (data.projets.some(p => p.slug === asked) || (data.de_cote || []).some(p => p.slug === asked) || (data.projects || []).some(p => p.slug === asked)) ? asked : '';
     const list = sel.startsWith('#liste/') ? sel.slice(7) : '', open = slug || list || (narrow && sel === '#ensemble' ? 'ensemble' : '');
-    const common = {data,products,loading,productError,onPick:s => select('#projet/' + s),onRefresh:loadProducts,reload,metrics,metricDays,onMetricDays:pickMetricDays};
+    const common = {data,products,loading,productError,onPick:s => select('#projet/' + s),onHistory:s => setHistory({project:s}),onRefresh:loadProducts,reload,metrics,metricDays,onMetricDays:pickMetricDays};
     return h('div',{className:'pilotage' + (open ? ' has-selection' : '')},
       h(VersionBanner,{deployed:data.version}),
       error && h('p',{className:'stale',role:'alert'},text(error)),
@@ -741,7 +771,8 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
           slug ? h(ProjectPane,Object.assign({key:slug,slug,onBack:() => select('')}, common))
             : list ? h(ListPane,{key:list,kind:list,data,reload,onPick:common.onPick,onBack:() => select('')})
               : h(Overview,Object.assign({part:!narrow ? 'all' : open ? 'rest' : 'deck',onBack:() => select('')}, common)))),
-      h(Ask,{projects:data.projects || [],reload}));
+      h(Ask,{projects:data.projects || [],reload}),
+      history && h(HistoryPanel,{initialProject:history.project,projects:data.projects || [],close:() => setHistory(null),onPick:common.onPick}));
   }
   // The Webapp page is a pane, not the document: Pilotage scrolls inside it.
   function Page() { return h('div',{className:'pilotage-scroll'},h(Body)); }
@@ -773,6 +804,17 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 @media(max-width:899px){.pilotage .comms-row{flex-wrap:wrap}.pilotage .comms-hook{order:1;flex:0 0 100%;white-space:normal;overflow-wrap:anywhere}.pilotage .comms-status,.pilotage .comms-pair,.pilotage .comms-row>.btn,.pilotage .comms-moves,.pilotage .comms-sync{order:2}}
 `;
 
+  const CSS_HISTORY = `
+.pilotage .history-overlay{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.35)}
+.pilotage .history-panel{position:fixed;top:0;right:0;bottom:0;width:var(--history-width);background:var(--raised);color:var(--ink);box-shadow:var(--shadow);border-left:1px solid var(--line-strong);display:flex;flex-direction:column;outline:none}
+.pilotage .history-header{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:12px;padding:20px;background:var(--raised);border-bottom:1px solid var(--line-strong)}
+.pilotage .history-header h2{font-size:24px;flex:1}.pilotage .history-header select{max-width:48%;min-height:40px;background:var(--bg);color:var(--ink);border:1px solid var(--line-strong);padding:6px}
+.pilotage .history-body{overflow-y:auto;overflow-x:hidden;flex:1;padding:20px}.pilotage .history-body .timeline-line:has(.news-project) .timeline-text{display:block;-webkit-line-clamp:unset;overflow:visible}.pilotage .history-body .timeline-text{white-space:normal;overflow-wrap:anywhere}.pilotage .history-body .timeline-line{height:auto;min-height:40px}
+.pilotage .history-resize{position:absolute;top:0;bottom:0;left:-4px;width:8px;cursor:col-resize;z-index:2;touch-action:none}.pilotage .history-resize:hover,.pilotage .history-resize:focus-visible{background:var(--amber);outline:none}
+.pilotage .history-back{display:none}
+@media(max-width:600px){.pilotage .history-panel{width:100vw}.pilotage .history-resize,.pilotage .history-close{display:none}.pilotage .history-back{display:block}.pilotage .history-header{padding:12px;gap:8px}.pilotage .history-header h2{font-size:20px}.pilotage .history-body{padding:14px}}
+`;
+
 export default {
   id: 'pilotage',
   name: 'Pilotage',
@@ -783,7 +825,7 @@ export default {
     storage = ctx.storage;
     const style = document.createElement('style');
     style.dataset.plugin = 'pilotage';
-    style.textContent = CSS + CSS_COMMS;
+    style.textContent = CSS + CSS_COMMS + CSS_HISTORY;
     document.head.appendChild(style);
     ctx.onDispose(() => style.remove());
     ctx.registerMany([

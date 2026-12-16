@@ -122,20 +122,29 @@ def test_frise_keeps_every_delivery_of_a_day(env):
     assert 'more' not in day
 
 
-def test_project_frise_has_the_whole_history(env):
-    # The overview keeps 14 days; a project's frise reads every delivery, even for a quiet project.
+def test_history_window_filter_and_parked_project(env):
     client, pid = env
-    old = int((datetime.now(PARIS) - timedelta(days=40)).timestamp())
+    with projects_db.connect_closing() as conn:
+        other = projects_db.create_project(conn, name='Autre', slug='autre')
+    now = datetime.now(PARIS)
     with kbc.connect_closing(board='default') as conn:
-        tid = kb.create_task(conn, title='Première version', project_id=pid, assignee='builder')
-        conn.execute("UPDATE tasks SET status='done', completed_at=? WHERE id=?", (old, tid))
-        kb.create_task(conn, title='Pas encore livrée', project_id=pid)
-    assert client.get('/overview').json()['projets'][0]['frise'] == []
-    frise = client.get('/projects/bebe-bonjour/frise').json()['frise']
-    assert [(d['day'], [i['text'] for i in d['items']], d['who']) for d in frise] == [
-        (datetime.fromtimestamp(old, PARIS).date().isoformat(), ['Première version'], ['builder'])]
-    assert frise[0]['items'][0]['task_id'] == tid
-    assert client.get('/projects/inconnu/frise').status_code == 404
+        for title, project, date in [('Récent', pid, now), ('Ancien', pid, now - timedelta(days=10)), ('Autre', other, now)]:
+            tid = kb.create_task(conn, title=title, project_id=project, assignee='builder')
+            conn.execute("UPDATE tasks SET status='done', completed_at=? WHERE id=?", (int(date.timestamp()), tid))
+    assert client.post('/projects/bebe-bonjour/de-cote', json={'months': None}).status_code == 200
+    first = client.get('/history').json()
+    assert first['weeks'] == 1 and first['more'] is True
+    assert first['since'] == (now.date() - timedelta(days=6)).isoformat()
+    assert {i['text'] for d in first['days'] for i in d['items']} == {'Récent', 'Autre'}
+    recent = next(i for d in first['days'] for i in d['items'] if i['text'] == 'Récent')
+    assert recent['project'] == {'slug': 'bebe-bonjour', 'name': 'Bébé Bonjour'}
+    second = client.get('/history?weeks=2&project=bebe-bonjour').json()
+    assert second['more'] is False
+    assert [i['text'] for d in second['days'] for i in d['items']] == ['Récent', 'Ancien']
+    assert client.get('/history?project=inconnu').status_code == 404
+    assert client.get('/history?weeks=0').status_code == 422
+    assert client.get('/history?weeks=521').status_code == 422
+    assert client.get('/projects/bebe-bonjour/frise').status_code == 404
 
 
 def test_park_triage(env):
