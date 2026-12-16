@@ -443,3 +443,25 @@ def test_overview_reports_the_deployed_version(env):
     client, _ = env
     manifest = json.loads((Path(__file__).resolve().parents[1] / 'plugins/pilotage/dashboard/manifest.json').read_text())
     assert client.get('/overview').json()['version'] == manifest['version']
+
+
+def test_overview_counts_cards_by_state_per_project(env):
+    # Each project strip shows running (+review), ready (+todo), blocked and done within N days.
+    client, pid = env
+    now = int(time.time())
+    with kbc.connect_closing(board='default') as conn:
+        ids = {name: kb.create_task(conn, title=name, project_id=pid) for name in
+               ('run', 'rev', 'ready', 'todo', 'ask', 'dep', 'new', 'old', 'triage')}
+        for name, status in (('run', 'running'), ('rev', 'review'), ('ready', 'ready'), ('todo', 'todo'), ('triage', 'triage')):
+            conn.execute("UPDATE tasks SET status=? WHERE id=?", (status, ids[name]))
+        conn.execute("UPDATE tasks SET status='blocked', block_kind='needs_input' WHERE id=?", (ids['ask'],))
+        conn.execute("UPDATE tasks SET status='blocked', block_kind='dependency' WHERE id=?", (ids['dep'],))
+        conn.execute("UPDATE tasks SET status='done', completed_at=? WHERE id=?", (now - 3600, ids['new']))
+        conn.execute("UPDATE tasks SET status='done', completed_at=? WHERE id=?", (now - 10 * 86400, ids['old']))
+    data = client.get('/overview').json()
+    assert data['done_days'] == 7
+    assert data['projets'][0]['counts'] == {'running': 2, 'ready': 2, 'blocked': 2, 'done': 1}
+    wide = client.get('/overview?done_days=30').json()
+    assert wide['done_days'] == 30
+    assert wide['projets'][0]['counts']['done'] == 2
+    assert client.get('/overview?done_days=0').status_code == 422

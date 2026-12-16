@@ -23,3 +23,15 @@ def test_package_loads_as_an_agent_plugin_without_effect():
     namespace = {}
     exec((PKG / "__init__.py").read_text(), namespace)
     assert namespace["register"](object()) is None
+
+
+def test_page_uses_the_host_theme_only():
+    # Colours and fonts come from the Hermes client theme (light and dark): no literal colour,
+    # no bundled typeface, no third-party font request.
+    js = (PKG / "desktop" / "plugin.js").read_text()
+    page = js.split("// Pilotage, ", 1)[1]
+    assert "fonts.googleapis" not in page
+    assert not re.search(r"Fraunces|JetBrains Mono", page)
+    css = page.split("const CSS", 1)[1]
+    assert not re.findall(r"#[0-9a-fA-F]{3,8}\b", css)
+    assert "var(--ui-text-primary" in css
