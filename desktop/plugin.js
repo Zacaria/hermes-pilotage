@@ -97,7 +97,27 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
     catch (_) { return defaultConfig(); }
   }
   let config = cachedConfig();
-  const typo = s => config.language === 'fr' ? String(s == null ? '' : s).replace(/\s*([:;?!€%»])/g, '\u202f$1') : String(s == null ? '' : s);
+  const I18N = {
+    en: {
+      todayAt:'today, {time}', yesterday:'yesterday', today:'Today', Yesterday:'Yesterday', timeSeparator:':',
+      copy:'Copy « {value} »', copied:'Copied', copyFailed:'Could not copy', copyCard:'Copy {ref} (paste into Kanban)',
+      running:'In progress', ready:'Ready', todo:'To do', review:'In review', blocked:'Blocked', triage:'To sort', scheduled:'Deferred', done:'Done',
+      doneMessage:'Done.', parkMenu:'Set aside ▾', month1:'1 month', month3:'3 months', never:'Never', undated:'No date', resume:'Resume', abandon:'Abandon', reply:'Reply', more:'More', restart:'Restart', reassign:'Reassign', park:'Set aside', since:'since {time}',
+      replyPlaceholder:'Your reply goes back with the card', abandonPlaceholder:'Why abandon?', sendUnblock:'Send and unblock', confirmAbandon:'Confirm abandonment', chooseProfile:'Choose a profile'
+    },
+    fr: {
+      todayAt:'aujourd’hui, {time}', yesterday:'hier', today:'Aujourd’hui', Yesterday:'Hier', timeSeparator:' h ',
+      copy:'Copier « {value} »', copied:'Copié', copyFailed:'Copie impossible', copyCard:'Copier {ref} (à coller dans le Kanban)',
+      running:'En cours', ready:'Prête', todo:'À faire', review:'En revue', blocked:'Bloquée', triage:'À trier', scheduled:'Reportée', done:'Terminée',
+      doneMessage:'C’est fait.', parkMenu:'Mettre de côté ▾', month1:'1 mois', month3:'3 mois', never:'Jamais', undated:'Sans date', resume:'Reprendre', abandon:'Abandonner', reply:'Répondre', more:'Plus', restart:'Relancer', reassign:'Réaffecter', park:'Mettre de côté', since:'depuis {time}',
+      replyPlaceholder:'Ta réponse, elle repart avec la carte', abandonPlaceholder:'Pourquoi abandonner ?', sendUnblock:'Envoyer et débloquer', confirmAbandon:'Confirmer l’abandon', chooseProfile:'Choisir un profil'
+    }
+  };
+  function t(key, params = {}) {
+    const value = I18N[config.language][key] ?? I18N.en[key] ?? key;
+    return value.replace(/\{(\w+)\}/g, (match, name) => Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match);
+  }
+  const typo = s => config.language === 'fr' ? String(s == null ? '' : s).replace(/\s*([:;?!€%»])/g, '\u00a0$1') : String(s == null ? '' : s);
   const text = s => typo(s);
   const fmt = (date, options) => new Intl.DateTimeFormat(config.language === 'fr' ? 'fr-FR' : 'en-GB', Object.assign({timeZone:config.timezone}, options)).format(date);
   const dayKey = date => new Intl.DateTimeFormat('en-CA', {timeZone:config.timezone,year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
@@ -105,16 +125,17 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
     const today = Date.parse(dayKey(new Date()) + 'T00:00:00Z');
     return Math.round((today - Date.parse(dayKey(date) + 'T00:00:00Z')) / 86400000);
   }
+  const formatTime = date => fmt(date, {hour:'numeric',minute:'2-digit'}).replace(':', t('timeSeparator'));
   function when(ts) {
     if (!ts) return '';
     const date = new Date(ts * 1000), diff = dayDistance(date);
-    if (diff === 0) return 'aujourd’hui, ' + fmt(date, {hour:'numeric',minute:'2-digit'}).replace(':',' h ');
-    if (diff === 1) return 'hier';
+    if (diff === 0) return t('todayAt',{time:formatTime(date)});
+    if (diff === 1) return t('yesterday');
     return fmt(date, {weekday:'long',day:'numeric',month:'short'});
   }
   function dayLabel(day) {
     const date = new Date(day + 'T12:00:00Z'), diff = dayDistance(date);
-    return [diff === 0 ? 'Aujourd’hui' : diff === 1 ? 'Hier' : fmt(date,{weekday:'long'}), fmt(date,{day:'numeric',month:'short'})];
+    return [diff === 0 ? t('today') : diff === 1 ? t('Yesterday') : fmt(date,{weekday:'long'}), fmt(date,{day:'numeric',month:'short'})];
   }
   // Card reference shown on the page: « t_xxxx · Nom du board ».
   let boardNames = {};
@@ -142,14 +163,14 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       setState(ok ? 'ok' : 'ko'); clearTimeout(timer.current);
       timer.current = setTimeout(() => setState(''), 2000);
     }
-    return h('button',{type:'button',className:cls + (state ? ' copied' : ''),title:title || 'Copier « ' + value + ' »',onClick:run},
-      icon(state === 'ok' ? 'check' : 'copy'), h('span',{'aria-live':'polite'},state === 'ok' ? (done || 'Copié') : state === 'ko' ? 'Copie impossible' : label || value));
+    return h('button',{type:'button',className:cls + (state ? ' copied' : ''),title:title || t('copy',{value}),onClick:run},
+      icon(state === 'ok' ? 'check' : 'copy'), h('span',{'aria-live':'polite'},state === 'ok' ? (done || t('copied')) : state === 'ko' ? t('copyFailed') : label || value));
   }
   // The card number, top right of a card: tells which ticket it is; a click copies it.
-  const cardId = (board, id) => h(CopyButton,{value:id,cls:'card-id',title:'Copier ' + ref(board, id) + ' (à coller dans le Kanban)'});
+  const cardId = (board, id) => h(CopyButton,{value:id,cls:'card-id',title:t('copyCard',{ref:ref(board,id)})});
   // A status word always comes with its picto (same Lucide set as the checkpoints).
   const stateIcon = key => ICONS[key] ? icon(key, 'st') : null;
-  const CARD_STATUS = {running:'En cours',ready:'Prête',todo:'À faire',review:'En revue',blocked:'Bloquée',triage:'À trier',scheduled:'Reportée',done:'Terminée'};
+  const CARD_STATUS = new Proxy({}, {get:(_, key) => ['running','ready','todo','review','blocked','triage','scheduled','done'].includes(key) ? t(key) : undefined});
   function button(label, fn, cls, disabled) {
     return h('button', {type:'button', className:cls || 'btn', onClick:fn, disabled:!!disabled}, text(label));
   }
@@ -163,22 +184,22 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       setPending(true); setMessage('');
       try {
         await SDK.fetchJSON(API + name, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({board:item.board,task_id:item.task_id},extra || {}))});
-        setValue(''); setMode(''); setMessage('C’est fait.');
+        setValue(''); setMode(''); setMessage(t('doneMessage'));
         await reload();
       } catch (e) { setMessage(readError(e)); }
       finally { setPending(false); }
     }
-    const park = h(Menu,{label:'Mettre de côté ▾',disabled:pending},
-      button('1 mois',()=>action('park',{months:1})), button('3 mois',()=>action('park',{months:3})), button(triage ? 'Jamais' : 'Sans date',()=>action('park',{months:null})));
-    const extra = triage ? [button('Reprendre',()=>action('resume'),'btn primary',pending),park,button('Abandonner',()=>setMode('abandon'),'btn ghost',pending)] : [
-      button('Répondre',()=>setMode(mode === 'reply' ? '' : 'reply'),'btn primary',pending),
-      h(Menu,{label:'Plus',disabled:pending},button('Relancer',()=>action('reply',{text:''})),button('Réaffecter',()=>setMode('reassign')),button('Mettre de côté',()=>setMode('park')))];
+    const park = h(Menu,{label:t('parkMenu'),disabled:pending},
+      button(t('month1'),()=>action('park',{months:1})), button(t('month3'),()=>action('park',{months:3})), button(triage ? t('never') : t('undated'),()=>action('park',{months:null})));
+    const extra = triage ? [button(t('resume'),()=>action('resume'),'btn primary',pending),park,button(t('abandon'),()=>setMode('abandon'),'btn ghost',pending)] : [
+      button(t('reply'),()=>setMode(mode === 'reply' ? '' : 'reply'),'btn primary',pending),
+      h(Menu,{label:t('more'),disabled:pending},button(t('restart'),()=>action('reply',{text:''})),button(t('reassign'),()=>setMode('reassign')),button(t('park'),()=>setMode('park')))];
     const head = [h('div',{className:'card-top',key:'p'},h('span',{className:'ptag'},text(item.project)),cardId(item.board,item.task_id)),
       // What tells this card apart (its title) leads; its first action comes second (docs/pilotage.md).
-      h('div',{key:'q'},h('div',{className:'q'},text(triage ? item.idea : item.title || item.question)),!triage && item.title && item.question !== item.title && h('div',{className:'act'},text(item.question)),h('div',{className:'sub'},text([triage ? item.source : item.sub, triage ? '' : item.since ? 'depuis ' + when(item.since) : ''].filter(Boolean).join(' · '))))];
+      h('div',{key:'q'},h('div',{className:'q'},text(triage ? item.idea : item.title || item.question)),!triage && item.title && item.question !== item.title && h('div',{className:'act'},text(item.question)),h('div',{className:'sub'},text([triage ? item.source : item.sub, triage ? '' : item.since ? t('since',{time:when(item.since)}) : ''].filter(Boolean).join(' · '))))];
     const panels = [
-      (mode === 'reply' || mode === 'abandon') && h('div',{className:'reply',key:'r'},h('textarea',{value,autoFocus:true,disabled:pending,placeholder:mode === 'reply' ? 'Ta réponse, elle repart avec la carte' : 'Pourquoi abandonner ?',onChange:e=>setValue(e.target.value)}),button(mode === 'reply' ? 'Envoyer et débloquer' : 'Confirmer l’abandon',()=>action(mode === 'reply' ? 'reply' : 'abandon', mode === 'reply' ? {text:value} : {reason:value}),'btn primary',pending || !value.trim())),
-      mode === 'reassign' && h('div',{className:'reply',key:'a',style:{display:'flex'}},h('select',{value,onChange:e=>setValue(e.target.value),disabled:pending},h('option',{value:''},'Choisir un profil'),...profiles.map(p=>h('option',{key:p,value:p},text(p)))),button('Réaffecter',()=>action('reassign',{assignee:value}),'btn primary',pending || !value)),
+      (mode === 'reply' || mode === 'abandon') && h('div',{className:'reply',key:'r'},h('textarea',{value,autoFocus:true,disabled:pending,placeholder:mode === 'reply' ? t('replyPlaceholder') : t('abandonPlaceholder'),onChange:e=>setValue(e.target.value)}),button(mode === 'reply' ? t('sendUnblock') : t('confirmAbandon'),()=>action(mode === 'reply' ? 'reply' : 'abandon', mode === 'reply' ? {text:value} : {reason:value}),'btn primary',pending || !value.trim())),
+      mode === 'reassign' && h('div',{className:'reply',key:'a',style:{display:'flex'}},h('select',{value,onChange:e=>setValue(e.target.value),disabled:pending},h('option',{value:''},t('chooseProfile')),...profiles.map(p=>h('option',{key:p,value:p},text(p)))),button(t('reassign'),()=>action('reassign',{assignee:value}),'btn primary',pending || !value)),
       mode === 'park' && h('div',{className:'reply',key:'k',style:{display:'flex'}},park),
       message && h('div',{className:'feedback',key:'m',role:'status'},text(message))];
     const acts = h('div',{className:'acts',key:'x'},...extra);
