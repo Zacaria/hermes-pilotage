@@ -1,0 +1,41 @@
+# All settings are optional; the values below are the defaults.
+language: en                 # en | fr
+timezone: null               # IANA zone; null uses the server's local zone
+owner:
+  name: user                 # author of comments and cards
+  authors: [user, desktop]   # authors counted as the owner; name is always included
+requests:
+  enabled: false
+  board: default
+  assignee: null             # required when enabled
+  workspace_root: null       # root for optional Git worktrees
+  repos_root: null           # canonical repositories directory
+  default_repo: null         # fallback repository name
+  rule: null                 # null uses the built-in text
+products:
+  enabled: false
+  board: default
+  assignee: null             # required when enabled
+  marketing_assignee: null   # null uses assignee
+  cloudflare:
+    account_id: null
+    token_env: CLOUDFLARE_API_TOKEN # token is read from the environment, never YAML
+  feedback:
+    name: feedback
+    database_id: null
+    admin_url: null
+  gatus:
+    url: null
+  crm:
+    board: null
+    card: null
+    url: null
+communications:
+  enabled: false
+  organization_id: null
+  channels: {}               # channel name -> channel id
+  projects: {}               # Buffer tag -> Hermes project slug
+  slots: {linkedin: "08:15", x: "18:30"}
+  validation_state: null     # null uses <data_dir>/validated.json
+  adapt_model_alias: null    # null disables adaptation
+  data_dir: null             # null uses $HERMES_HOME/pilotage

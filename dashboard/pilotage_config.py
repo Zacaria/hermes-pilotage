@@ -1,0 +1,94 @@
+"""Read Pilotage settings without exposing credentials or caching stale files."""
+from copy import deepcopy
+import os
+from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+import yaml
+
+DEFAULTS = {
+    'language': 'en', 'timezone': None,
+    'owner': {'name': 'user', 'authors': ['user', 'desktop']},
+    'requests': {'enabled': False, 'board': 'default', 'assignee': None,
+                 'workspace_root': None, 'repos_root': None, 'default_repo': None, 'rule': None},
+    'products': {'enabled': False, 'board': 'default', 'assignee': None, 'marketing_assignee': None,
+                 'cloudflare': {'account_id': None, 'token_env': 'CLOUDFLARE_API_TOKEN'},
+                 'feedback': {'name': 'feedback', 'database_id': None, 'admin_url': None},
+                 'gatus': {'url': None}, 'crm': {'board': None, 'card': None, 'url': None}},
+    'communications': {'enabled': False, 'organization_id': None, 'channels': {}, 'projects': {},
+                       'slots': {'linkedin': '08:15', 'x': '18:30'}, 'validation_state': None,
+                       'adapt_model_alias': None, 'data_dir': None},
+}
+
+
+def home():
+    return Path(os.environ.get('HERMES_HOME') or Path.home() / '.hermes').expanduser()
+
+
+def _merge(default, supplied, warnings, prefix=''):
+    if not isinstance(supplied, dict):
+        warnings.append(f'{prefix or "config"}: expected mapping')
+        return deepcopy(default)
+    result = deepcopy(default)
+    for key, value in supplied.items():
+        if key not in default:
+            continue
+        name = f'{prefix}.{key}' if prefix else key
+        original = default[key]
+        if isinstance(original, dict):
+            if not original and isinstance(value, dict):
+                if all(isinstance(k, str) and isinstance(v, str) for k, v in value.items()):
+                    result[key] = value.copy()
+                else:
+                    warnings.append(f'{name}: expected string mapping')
+            else:
+                result[key] = _merge(original, value, warnings, name)
+        elif ((original is None and (value is None or isinstance(value, str))) or
+              (original is not None and type(value) is type(original))):
+            if isinstance(original, list) and not all(isinstance(v, str) for v in value):
+                warnings.append(f'{name}: expected string list')
+            else:
+                result[key] = value
+        else:
+            warnings.append(f'{name}: invalid type')
+    return result
+
+
+def load_config():
+    warnings = []
+    path = Path(os.environ.get('PILOTAGE_CONFIG') or home() / 'pilotage.yaml').expanduser()
+    try:
+        raw = yaml.safe_load(path.read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        raw = {}
+    except (OSError, UnicodeError, yaml.YAMLError):
+        raw = {}
+        warnings.append('Unable to read configuration')
+    config = _merge(DEFAULTS, raw if raw is not None else {}, warnings)
+    if config['language'] not in ('en', 'fr'):
+        config['language'] = 'en'
+        warnings.append('language: expected en or fr')
+    if config['timezone']:
+        try:
+            ZoneInfo(config['timezone'])
+        except (ValueError, ZoneInfoNotFoundError):
+            config['timezone'] = None
+            warnings.append('timezone: invalid IANA timezone')
+    for module, required in (('requests', ('assignee',)), ('products', ('assignee',)),
+                             ('communications', ('organization_id', 'channels'))):
+        section = config[module]
+        if section['enabled'] and any(not section[key] for key in required):
+            section['enabled'] = False
+            warnings.append(f'{module}: required settings are missing')
+    return config, warnings
+
+
+def timezone_name(config):
+    if config['timezone']:
+        return config['timezone']
+    try:
+        local = Path('/etc/localtime').resolve().as_posix().split('/zoneinfo/', 1)[1]
+        ZoneInfo(local)
+        return local
+    except (OSError, IndexError, ValueError, ZoneInfoNotFoundError):
+        return 'UTC'

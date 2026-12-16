@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-PKG = Path(__file__).resolve().parent.parent / "plugins" / "pilotage"
+PKG = Path(__file__).resolve().parent.parent
 
 
 def test_package_has_both_halves_and_one_version():

@@ -1,0 +1,39 @@
+"""Configuration defaults and invalid inputs must never crash the plugin."""
+import importlib.util
+from pathlib import Path
+
+
+def load_module():
+    path = Path(__file__).resolve().parents[1] / 'dashboard' / 'pilotage_config.py'
+    spec = importlib.util.spec_from_file_location('pilotage_config_test', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_missing_config_defaults(monkeypatch, tmp_path):
+    monkeypatch.setenv('PILOTAGE_CONFIG', str(tmp_path / 'absent.yaml'))
+    config, warnings = load_module().load_config()
+    assert config['language'] == 'en'
+    assert all(not config[name]['enabled'] for name in ('requests', 'products', 'communications'))
+    assert warnings == []
+
+
+def test_bad_yaml_is_nonfatal(monkeypatch, tmp_path):
+    path = tmp_path / 'bad.yaml'
+    path.write_text('owner: [', encoding='utf-8')
+    monkeypatch.setenv('PILOTAGE_CONFIG', str(path))
+    config, warnings = load_module().load_config()
+    assert config['language'] == 'en'
+    assert warnings
+
+
+def test_wrong_types_and_missing_required_keys(monkeypatch, tmp_path):
+    path = tmp_path / 'settings.yaml'
+    path.write_text('language: 23\nrequests:\n  enabled: true\nproducts:\n  enabled: true\n', encoding='utf-8')
+    monkeypatch.setenv('PILOTAGE_CONFIG', str(path))
+    config, warnings = load_module().load_config()
+    assert config['language'] == 'en'
+    assert not config['requests']['enabled']
+    assert not config['products']['enabled']
+    assert warnings
