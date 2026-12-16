@@ -386,7 +386,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
     const safe = url => typeof url === 'string' && url.startsWith('https://');
     return h('div',{className:'comms-overlay',onClick:e => { if (e.target === e.currentTarget) close(); }},
       h('div',{className:'comms-dialog',role:'dialog','aria-modal':'true','aria-labelledby':'comms-dialog-title'},
-        h('header',null,h('h2',{id:'comms-dialog-title'},text([channel,post.project_name || post.tag || post.project,date].filter(Boolean).join(' · '))),h('button',{type:'button',className:'btn','aria-label':'Fermer',onClick:close},'×')),
+        h('header',null,h('h2',{id:'comms-dialog-title'},[channel,text(post.project_name || post.tag || post.project || ''),date].filter(Boolean).join(' · ')),h('button',{type:'button',className:'btn','aria-label':'Fermer',onClick:close},'×')),
         h('p',null,post.status === 'scheduled' ? 'Programmé' : approved ? 'Validé · part 7 j avant sa date' : 'À valider'),
         ...(post.assets || []).filter(a => safe(a.url)).map((a,i) => a.type === 'image' ? h('img',{key:i,src:a.url,alt:'Visuel du post'}) : a.type === 'video' ? h('video',{key:i,controls:true,preload:'none',poster:safe(a.thumbnail) ? a.thumbnail : undefined,src:a.url}) : null),
         h('textarea',{rows:12,value,onChange:e => setValue(e.target.value),'aria-label':'Texte du post'}),
@@ -447,7 +447,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       h('div',{className:'comms-toolbar'},h('button',{type:'button',className:'btn',disabled:syncing,onClick:manualSync},'Synchroniser'),
         h('span',{className:'caption'},(data && data.synced_at ? 'Relu dans Buffer à ' + fmt(new Date(data.synced_at * 1000),{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}) : 'Pas encore relu dans Buffer') + ' · ' + todoCount + ' à valider'),
         h('button',{type:'button',className:'btn','aria-pressed':onlyTodo,onClick:() => setOnlyTodo(!onlyTodo)},'À valider (' + todoCount + ')')),
-      syncMessage && h('p',{role:data && data.error === syncMessage ? 'alert' : 'status'},text(syncMessage)),
+      syncMessage && h('p',{role:data && data.error === syncMessage ? 'alert' : 'status'},data && data.error === syncMessage ? text(syncMessage) : syncMessage),
       selected && h(CommunicationDialog,{post:selected,items,close:() => setSelected(null),load}),
       (error || (data && data.error)) && h('p',{role:'alert'},text(error || data.error)),
       ...failures.map(i => { const p = all.find(p => touched(i,p.id)); return h('p',{role:'alert',key:i.id},text((p ? p.hook + ' : ' : '') + (i.error || 'Synchronisation impossible.'))); }),
@@ -760,12 +760,12 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 .pilotage .comms-toolbar button,.pilotage .comms-dialog button{min-height:40px}
 .pilotage .comms-toolbar [aria-pressed=true]{border-color:var(--amber);color:var(--amber)}
 .pilotage .comms-overlay{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px}
-.pilotage .comms-dialog{background:var(--raised);border:1px solid var(--line-strong);box-shadow:var(--shadow);border-radius:12px;width:100%;max-width:640px;max-height:90vh;overflow:auto;padding:20px}
+.pilotage .comms-dialog{background:var(--raised);border:1px solid var(--line-strong);box-shadow:var(--shadow);width:100%;max-width:640px;max-height:90vh;overflow:auto;padding:20px}
 .pilotage .comms-dialog header{display:flex;justify-content:space-between;align-items:start;gap:12px}.pilotage .comms-dialog h2{font-size:20px}
 .pilotage .comms-dialog img,.pilotage .comms-dialog video{display:block;width:100%;max-height:280px;object-fit:contain;margin:12px 0}
 .pilotage .comms-dialog textarea{display:block;width:100%;resize:vertical;color:var(--ink);background:var(--bg);border:1px solid var(--line-strong);padding:10px}
 .pilotage .comms-counter.over{color:var(--amber)}
-@media(max-width:500px){.pilotage .comms-overlay{padding:0}.pilotage .comms-dialog{width:100%;height:100%;max-height:100vh;border-radius:0}}
+@media(max-width:500px){.pilotage .comms-overlay{padding:0}.pilotage .comms-dialog{width:100%;height:100%;max-height:100vh}}
 .pilotage .comms-project{min-height:40px;max-width:100px;border:0;background:transparent;color:var(--amber);text-align:left;overflow:hidden;text-overflow:ellipsis}
 .pilotage .comms-row .btn{min-width:40px;min-height:40px;padding:5px;font-size:10px;white-space:nowrap}
 .pilotage .comms-moves{display:flex;gap:2px}.pilotage .comms-sync{color:var(--amber);font-size:10px;flex:none}
