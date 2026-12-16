@@ -1,6 +1,6 @@
 name: pilotage
 label: Pilotage
-version: 3.7.1
+version: 3.7.2
 requires_hermes: ">=1.0.4"
 author: Zacaria Chtatar
 homepage: https://github.com/Zacaria/hermes-pilotage

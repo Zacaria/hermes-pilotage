@@ -12,7 +12,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.7.1'
+    assert version == '3.7.2'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -195,10 +195,17 @@ def test_since_last_visit_lives_in_local_storage():
     assert "storage.get('lastVisit', 0)" in body and "const VISIT_DWELL = 60000;" in js
     assert "setTimeout(save, VISIT_DWELL)" in body and "'pagehide', save" in body
     assert "'&since=' + since.current" in body
-    assert "h(VisitBanner,{data,visit,onSeen:markSeen})" in body
     assert "visitSeen:'Tout marquer comme vu'" in js and "visitOnly:'Seulement ce qui a changé'" in js
     rack = js.split("function Rack(", 1)[1].split("function CommunicationDialog(", 1)[0]
     assert "pill(p)" in rack and "(!filtering || changed(p))" in rack
+    # 3.7.2 « tasser »: the visit line sits in the column header (no box above the page), the « +N »
+    # pill sits on the project's name line (no extra row), and the filter shares the legend line.
+    assert "VisitBanner" not in body and "onSeen:markSeen" in body
+    header = rack.split("className:'rack-header'", 1)[1].split("className:'strip strip-home'", 1)[0]
+    assert "h(VisitLine,{data,visit,onSeen})" in header
+    assert "h('span',{className:'strip-name'},h('strong',null,text(p.name)),pill(p))" in rack
+    css = js.split("const CSS_VISIT = `", 1)[1].split("`;", 1)[0]
+    assert ".visit-banner" not in css and "flex-basis:100%" not in css
     if not shutil.which('node'):
         pytest.skip('node unavailable')
     script = r"""

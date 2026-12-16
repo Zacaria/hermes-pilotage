@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.7.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.7.2'; // same as plugin.yaml: shown in the header, tells which update the client runs
   let rest = null, storage = null, os = null;
   // The Electron client denies `target=_blank` popups: external links go through the host's
   // audited OS door (ctx.os.openExternal). Without that door (a browser), the link opens normally.
@@ -446,13 +446,14 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const date = new Date(ts * 1000), diff = dayDistance(date), time = formatTime(date);
     return diff === 0 ? t('visitToday',{time}) : diff === 1 ? t('visitYesterday',{time}) : t('visitDay',{date:fmt(date,{weekday:'long',day:'numeric',month:'short'}),time});
   }
-  function VisitBanner({data, visit, onSeen}) {
+  // One thin line under « v3.x · situation à … », with « Tout marquer comme vu » as a text link.
+  function VisitLine({data, visit, onSeen}) {
     if (!visit) return null;
-    const totals = visitTotals(data), parts = changeParts(totals);
+    const parts = changeParts(visitTotals(data));
     if (!parts) return null;
-    return h('div',{className:'visit-banner',role:'status'},
-      h('span',null,text(t('queueField',{label:visitLabel(visit)}) + parts)),
-      button(t('visitSeen'),onSeen,'btn visit-seen'));
+    return h('p',{className:'visit-line',role:'status'},
+      text(t('queueField',{label:visitLabel(visit)}) + parts + ' · '),
+      button(t('visitSeen'),onSeen,'visit-seen'));
   }
   const pill = p => {
     if (!changed(p)) return null;
@@ -486,15 +487,15 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     }, [enabled, stamp]);
     return count;
   }
-  function Rack({data, selected, onSelect, counts, narrow, doneDays, onDoneDays, visit, onlyChanged, onOnlyChanged}) {
+  function Rack({data, selected, onSelect, counts, narrow, doneDays, onDoneDays, visit, onSeen, onlyChanged, onOnlyChanged}) {
     const box = useRef(null);
     useEffect(() => { const runs = enter(box.current ? box.current.querySelectorAll('.strip') : [], 0.03); return () => runs && runs.forEach(r => r.cancel()); }, []);
     const parked = data.de_cote || [], filtering = !!visit && onlyChanged;
     const list = data.projets.filter(p => !parked.some(x => x.slug === p.slug) && (!filtering || changed(p)));
     const strip = p => h('button',{key:p.slug,type:'button',className:'strip','data-slug':p.slug,
         'aria-current':selected === '#projet/' + p.slug ? 'page' : undefined,onClick:() => onSelect('#projet/' + p.slug)},
-      h('span',{className:'strip-text'},h('strong',null,text(p.name)),
-        h('small',null,p.last_delivery ? t('rackDelivered',{time:when(p.last_delivery.at)}) : t('rackNoDelivery')),stateCounts(p, data.done_days || doneDays),pill(p)),
+      h('span',{className:'strip-text'},h('span',{className:'strip-name'},h('strong',null,text(p.name)),pill(p)),
+        h('small',null,p.last_delivery ? t('rackDelivered',{time:when(p.last_delivery.at)}) : t('rackNoDelivery')),stateCounts(p, data.done_days || doneDays)),
       mine(p) > 0 && h('b',{className:'strip-badge',title:t('rackQuestion' + plural(mine(p)),{count:mine(p)})},mine(p)));
     const of = key => list.filter(p => situation(p) === key);
     const lists = [['trier',t('rackSort'),data.a_trier.length],['hors',t('rackUnassigned'),data.hors_projet.length],['cote',t('rackParked'),parked.length]];
@@ -503,6 +504,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       h('header',{className:'rack-header'},h('h1',null,'Pilotage'),
         h('button',{type:'button',className:'rack-search',title:t('searchTitle',{keys:SEARCH_KEYS()}),onClick:openSearch},icon('search'),h('span',null,t('searchButton')),h('kbd',null,SEARCH_KEYS())),
         h('span',null,'v' + VERSION + ' · ' + t('rackAsOf',{time:formatTime(new Date(data.generated_at * 1000))})),
+        h(VisitLine,{data,visit,onSeen}),
         (config.warnings || []).length ? h('p',{className:'config-warnings',role:'note'},t('configWarnings') + ' ' + config.warnings.join(' · ')) : null),
       h('button',{type:'button',className:'strip strip-home','aria-current':!selected && !narrow ? 'page' : undefined,onClick:() => onSelect(narrow ? '#ensemble' : '')},
         h('strong',null,t('rackOverview')),
@@ -1178,10 +1180,9 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const common = {data,products,generatedAt,loading,productError,onPick:s => select('#projet/' + s),onHistory:s => setHistory({project:s}),onRefresh:loadProducts,reload,metrics,metricDays,onMetricDays:pickMetricDays};
     return h('div',{className:'pilotage' + (open ? ' has-selection' : '')},
       h(VersionBanner,{deployed:data.version}),
-      h(VisitBanner,{data,visit,onSeen:markSeen}),
       error && h('p',{className:'stale',role:'alert'},text(error)),
       h('div',{className:'shell'},
-        h(Rack,{data,selected:open ? sel : '',onSelect:select,counts,narrow,doneDays,onDoneDays:pickDoneDays,visit,onlyChanged,onOnlyChanged:pickOnlyChanged}),
+        h(Rack,{data,selected:open ? sel : '',onSelect:select,counts,narrow,doneDays,onDoneDays:pickDoneDays,visit,onSeen:markSeen,onlyChanged,onOnlyChanged:pickOnlyChanged}),
         h('main',{className:'pane',ref:pane},
           slug ? h(ProjectPane,Object.assign({key:slug,slug,onBack:() => select('')}, common))
             : list ? h(ListPane,{key:list,kind:list,data,reload,onPick:common.onPick,onBack:() => select('')})
@@ -1234,12 +1235,15 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 `;
   // 3.6: what changed since the last visit.
   const CSS_VISIT = `
-.pilotage .visit-banner{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:14px auto 0;max-width:1500px;padding:8px 14px;border:1px solid var(--line-strong);border-radius:var(--r-card);background:var(--raised);font-size:13px}
-.pilotage .visit-banner>span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}.pilotage .visit-seen{min-height:36px;white-space:nowrap}
-.pilotage .strip-new{justify-self:start;margin-top:4px;padding:1px 7px;border:1px solid var(--amber);border-radius:var(--r-round);background:var(--accent-soft);color:var(--amber);font:700 11px/1.4 var(--mono)}
-.pilotage .visit-only{flex-basis:100%;display:flex;align-items:center;gap:8px;min-height:32px;color:var(--muted);font-size:12px;cursor:pointer}.pilotage .visit-only input{margin:0;accent-color:var(--amber)}
+.pilotage .visit-line{margin:3px 0 0;color:var(--muted);font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+.pilotage .rack-header .visit-seen{display:inline;min-height:0;padding:0;border:0;background:none;color:var(--amber);font:inherit;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+.pilotage .rack-header .visit-seen:hover{color:var(--ink)}
+@media(pointer:coarse){.pilotage .rack-header .visit-seen{padding:8px 0}}
+.pilotage .strip-name{display:flex;align-items:center;gap:6px;min-width:0}
+.pilotage .strip-new{flex:none;padding:0 6px;border:1px solid var(--amber);border-radius:var(--r-round);background:var(--accent-soft);color:var(--amber);font:700 10px/1.4 var(--mono)}
+.pilotage .visit-only{display:inline-flex;align-items:center;gap:6px;color:var(--muted);cursor:pointer;white-space:nowrap}.pilotage .visit-only input{margin:0;accent-color:var(--amber)}
 .pilotage .visit-nothing{margin:4px 0 10px;padding-left:12px;color:var(--muted);font-size:12px}
-@media(max-width:899px){.pilotage .visit-banner{margin:12px 16px 0}}
+@media(max-width:899px){.pilotage .visit-only{min-height:36px}}
 `;
   const CSS_HISTORY = `
 .pilotage .history-header .history-close{height:36px;min-height:36px;max-height:36px;padding:0 12px}.pilotage .news-section .history-open{margin-top:12px}
