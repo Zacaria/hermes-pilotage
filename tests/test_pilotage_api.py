@@ -574,3 +574,9 @@ def test_english_error_and_request_rule(env, monkeypatch, tmp_path):
     api = sys.modules['pilotage_test_api']
     assert api.t('feedback_rule').startswith('If the request is unclear')
     assert api.t('missing_data') == 'Data unavailable'
+
+@pytest.mark.parametrize('aspect,title', [('strategie','Launch strategy'), ('acquisition','Campaign plans'), ('usage','Analytics events'), ('retours','Collect feedback'), ('prospects','Prospect list'), ('revenus','Pricing and payment'), ('supervision','Monitor services')])
+def test_english_aspect_matching(env, aspect, title):
+    from types import SimpleNamespace
+    api = sys.modules['pilotage_test_api']
+    assert api.aspect_matches(aspect, SimpleNamespace(title=title, assignee=None))

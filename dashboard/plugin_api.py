@@ -1040,14 +1040,14 @@ def remote_url(p):
 
 
 ASPECTS = {
-    'strategie': ('Stratégie de lancement', r'objectif|lancement|strategie|decision|point d.etape|continuer|concurren|\bnom\b|domaine', 'strategy', 'Choisir le mode de lancement {de}', '1, 4, 19'),
-    'acquisition': ('Acquisition', r'campagne|acquisition|post|linkedin|reddit|communiquer|referencement|seo|trouvable|sitemap|llms', 'growth', 'Lancer la campagne {de}', '12, 13'),
-    'usage': ('Usage', r'analytics|usage|evenement|mesur|statist', 'build', "Mesurer l'usage {de} (événements clés)", '15'),
+    'strategie': ('Stratégie de lancement', r'objectif|lancement|strategie|launch|strategy|decision|point d.etape|continuer|concurren|\bnom\b|domaine', 'strategy', 'Choisir le mode de lancement {de}', '1, 4, 19'),
+    'acquisition': ('Acquisition', r'campagne|campaign|acquisition|post|linkedin|reddit|communiquer|referencement|seo|trouvable|sitemap|llms', 'growth', 'Lancer la campagne {de}', '12, 13'),
+    'usage': ('Usage', r'analytics|usage|evenement|event|mesur|measur|statist', 'build', "Mesurer l'usage {de} (événements clés)", '15'),
     'retours': ('Retours', r'retour|feedback|widget|avis', 'build', 'Ajouter le widget de retours à {name}', '16'),
-    'prospects': ('Prospects', r'prospect|crm|liste d.interet|interet|inscri', 'growth', 'Rassembler des prospects pour {name}', '2, 3, 14'),
+    'prospects': ('Prospects', r'prospect|crm|liste d.interet|interest|interet|inscri', 'growth', 'Rassembler des prospects pour {name}', '2, 3, 14'),
     'securite': ('Sécurité', r'audit|securite|security|csp|legal|mentions|confidentialite|rgpd', 'reviewer', 'Audit de sécurité {de}', '10'),
     'supervision': ('Supervision', r'gatus|surveill|monitor|sauvegarde|backup|alerte', 'build', 'Surveiller {name} (Gatus, alertes, sauvegardes)', '11'),
-    'revenus': ('Revenus', r'payant|paiement|stripe|prix|tarif|revenu|vente', 'growth', 'Préparer le passage au payant {de}', '18'),
+    'revenus': ('Revenus', r'payant|paiement|payment|stripe|prix|pricing|price|tarif|revenu|revenue|vente|sales', 'growth', 'Préparer le passage au payant {de}', '18'),
 }
 STATUS_FR = {'running':'en cours','ready':'prête','todo':'à faire','review':'en revue','blocked':'bloquée','triage':'à trier','scheduled':'reportée','done':'terminée'}
 
@@ -1125,7 +1125,7 @@ def aspects(entry, cards, endpoints, home, paths, extra, urls, crm):
         elif key == 'acquisition':
             metric('Visites',k['visites']); numbers.extend(extra.get('sources') or []); numbers.extend(extra.get('referrers') or [])
             check('Balise analytics sur la page',beacon); check('sitemap.xml',paths.get('/sitemap.xml') == 200); check('llms.txt',paths.get('/llms.txt') == 200)
-            campaign=[x for x in matches if re.search(r'campagne|acquisition|post|linkedin|reddit|communiquer',norm(x[1].title)) or x[1].assignee == (config()['products']['marketing_assignee'] or config()['products']['assignee'])]; cardcheck('Campagne',campaign)
+            campaign=[x for x in matches if re.search(r'campagne|campaign|acquisition|post|linkedin|reddit|communiquer',norm(x[1].title)) or x[1].assignee == (config()['products']['marketing_assignee'] or config()['products']['assignee'])]; cardcheck('Campagne',campaign)
             visits=k['visites'].get('week',0) or 0; state='ok' if any(t.status == 'done' for _,t in campaign) and visits else 'encours' if any(t.status in OPEN | {'scheduled'} for _,t in campaign) or visits else 'manque'; last=next((t for _,t in sorted(campaign,key=lambda x:(x[1].status != 'done',activity(x[1])),reverse=True)),None); summary=plural(visits,'visite')+' cette semaine ; '+(f'campagne {STATUS_FR.get(last.status,last.status)} : {readable(last.title)}.' if last else 'pas encore de campagne.')
             addlink('Analytics',urls.get('analytics')); addlink('Site',p['site'])
         elif key == 'usage':
