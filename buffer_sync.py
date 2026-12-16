@@ -13,14 +13,22 @@ from datetime import datetime, timedelta, timezone, time
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-HOME_H = Path.home() / '.hermes'
-os.environ['HERMES_HOME'] = str(HOME_H)
-D = Path(os.environ.get('PILOTAGE_DATA_DIR') or HOME_H / 'pilotage')
-STATE = HOME_H / 'cron' / 'buffer_notes_state.json'
-ORG = 'BUFFER_ORGANIZATION_ID'
-CHANNELS = {'linkedin': 'BUFFER_LINKEDIN_CHANNEL_ID', 'x': 'BUFFER_X_CHANNEL_ID'}
-PARIS = ZoneInfo('Europe/Paris')
-PROJECTS = {'Bagaj':'backpack-agent-as-a-service','Botters':'botters','Calmly':'calmly','Bonatir':'bonatir','Float':'float','HaveSome SDD':'havesome-sdd'}
+import importlib.util
+_spec = importlib.util.spec_from_file_location('pilotage_buffer_config', Path(__file__).resolve().parent / 'dashboard' / 'pilotage_config.py')
+_config_module = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_config_module)
+load_pilotage_config = _config_module.load_config
+HOME_H = _config_module.home()
+_settings = load_pilotage_config()[0]
+_communications = _settings['communications']
+D = Path(_communications['data_dir'] or HOME_H / 'pilotage').expanduser()
+STATE = Path(_communications['validation_state'] or D / 'validated.json').expanduser()
+ORG = _communications['organization_id']
+CHANNELS = _communications['channels']
+PARIS = ZoneInfo(_config_module.timezone_name(_settings))
+PROJECTS = _communications['projects']
+SLOTS = _communications['slots']
+MODEL_ALIAS = _communications['adapt_model_alias']
 
 
 def read(path, default):
@@ -83,7 +91,7 @@ def utc(date): return date.astimezone(timezone.utc).isoformat(timespec='seconds'
 
 
 def runtime():
-    root = str(HOME_H / 'hermes-agent')
+    root = str(Path.home() / '.hermes' / 'hermes-agent')
     if root not in sys.path: sys.path.insert(0, root)
     import hermes_bootstrap  # noqa: F401
 
@@ -110,7 +118,8 @@ def model(prompt):
     from hermes_cli.config import load_config
     from hermes_cli.runtime_provider import resolve_runtime_provider
     from run_agent import AIAgent
-    alias = load_config()['model_aliases']['astra']
+    if not MODEL_ALIAS: raise Refusal('Post adaptation is disabled.')
+    alias = load_config()['model_aliases'][MODEL_ALIAS]
     name = alias.get('model') or alias.get('default')
     provider = resolve_runtime_provider(requested=alias['provider'], target_model=name)
     if provider.get('provider') != alias['provider']: raise RuntimeError('Fournisseur inattendu.')
@@ -183,7 +192,7 @@ def process(item, buffer, generator, now):
             new = new.strip()
             if not new: raise Refusal('Le texte ne peut pas être vide.')
             if len(new) > 3000: raise Refusal('Le texte dépasse 3 000 caractères.')
-            if p.get('channelId') == CHANNELS['x'] and len(new) > 280: raise Refusal('Le texte X dépasse 280 caractères.')
+            if p.get('channelId') == CHANNELS.get('x') and len(new) > 280: raise Refusal('Le texte X dépasse 280 caractères.')
         if not (new is not None and p.get('text') == new) and p.get('text') != args['expected']:
             raise Refusal('Le post a changé dans Buffer : relis-le avant de corriger.')
         status = p.get('status')
@@ -260,7 +269,7 @@ def process(item, buffer, generator, now):
     day = date.astimezone(PARIS).date() if date else now.astimezone(PARIS).date() + timedelta(days=1)
     occupied = {parse_date(p['dueAt']).astimezone(PARIS).date() for p in posts(buffer, ['draft','scheduled'], [CHANNELS[channel]]) if p.get('dueAt')}
     while True:
-        due = datetime.combine(day, time(8,15) if channel == 'linkedin' else time(18,30), PARIS)
+        due = datetime.combine(day, time.fromisoformat(SLOTS[channel]), PARIS)
         if day not in occupied and due > now + timedelta(hours=1): break
         day += timedelta(days=1)
     args['text'] = text; args['due_at'] = paris(due); item['state'] = 'creating'; update_item(item)
@@ -286,6 +295,9 @@ def snapshot(buffer, now):
 
 def main(argv=None, buffer=None, model=None, now=None):
     parser = argparse.ArgumentParser(); parser.add_argument('--snapshot-only', action='store_true'); options = parser.parse_args(argv)
+    if not load_pilotage_config()[0]['communications']['enabled']:
+        print('communications is disabled')
+        return 0
     D.mkdir(parents=True, exist_ok=True, mode=0o700)
     try:
         with lock(D/'buffer-sync.lock', nonblocking=True):

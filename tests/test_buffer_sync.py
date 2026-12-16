@@ -34,8 +34,17 @@ class Buffer:
             p = {'id':'new', 'channelId':args['channelId'], 'status':'draft', 'dueAt':args['dueAt'], 'text':args['text'], 'tags':[]}; self.posts['new']=p; return {'id':'new'}
         raise AssertionError(name)
 
+@pytest.fixture(autouse=True)
+def owner_settings(monkeypatch):
+    from zoneinfo import ZoneInfo
+    monkeypatch.setattr(s, 'CHANNELS', {'linkedin': 'linkedin-id', 'x': 'x-id'})
+    monkeypatch.setattr(s, 'PROJECTS', {'Bagaj': 'backpack-agent-as-a-service'})
+    monkeypatch.setattr(s, 'PARIS', ZoneInfo('Europe/Paris'))
+    monkeypatch.setattr(s, 'SLOTS', {'linkedin': '08:15', 'x': '18:30'})
+
 @pytest.fixture
 def env(tmp_path, monkeypatch):
+    monkeypatch.setattr(s, 'load_pilotage_config', lambda: ({'communications': {'enabled': True}}, []))
     monkeypatch.setattr(s, 'D', tmp_path / 'data'); monkeypatch.setattr(s, 'STATE', tmp_path / 'state.json')
     s.D.mkdir(); s.STATE.write_text(json.dumps({'validated_post_ids': [], 'other': 7}))
     return s.D
@@ -173,3 +182,18 @@ def test_snapshot_setup_failure_attempt(env, monkeypatch):
 def test_lock(env):
     with (env/'buffer-sync.lock').open('w') as f:
         fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB); b=Buffer(); s.main([],buffer=b,now=NOW); assert not b.calls
+
+def test_disabled_communications_is_a_noop(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv('PILOTAGE_CONFIG', str(tmp_path / 'missing.yaml'))
+    assert s.main([]) == 0
+    assert 'disabled' in capsys.readouterr().out
+    assert not list(tmp_path.iterdir())
+
+def test_loads_buffer_config_at_import(tmp_path, monkeypatch):
+    import yaml
+    settings = {'timezone': 'America/New_York', 'communications': {'enabled': True, 'organization_id': 'org-1', 'channels': {'x': 'channel-1'}, 'projects': {'Tag': 'slug'}, 'slots': {'x': '09:45'}, 'data_dir': str(tmp_path / 'data'), 'validation_state': str(tmp_path / 'validation.json'), 'adapt_model_alias': 'custom'}}
+    path = tmp_path / 'config.yaml'; path.write_text(yaml.safe_dump(settings))
+    monkeypatch.setenv('PILOTAGE_CONFIG', str(path))
+    spec = importlib.util.spec_from_file_location('buffer_config_test', Path(__file__).resolve().parents[1] / 'buffer_sync.py')
+    module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+    assert (module.ORG, module.CHANNELS, module.PROJECTS, str(module.PARIS), module.STATE, module.D, module.MODEL_ALIAS, module.SLOTS['x']) == ('org-1', {'x': 'channel-1'}, {'Tag': 'slug'}, 'America/New_York', tmp_path / 'validation.json', tmp_path / 'data', 'custom', '09:45')
