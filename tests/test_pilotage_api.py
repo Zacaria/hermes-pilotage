@@ -216,6 +216,19 @@ def test_fallback_question_and_read_only_get(env):
         assert conn.execute('SELECT count(*) FROM task_events').fetchone()[0] == before
 
 
+def test_asks_lead_with_what_tells_cards_apart(env):
+    # Four try cards share the same first action: each one carries its own title, kept
+    # without the shared « dire oui ou quoi changer » tail; names in « » keep their build hash.
+    client, pid = env
+    ids = [create(project_id=pid, initial_status='blocked', title=f'Lancer « Towako {h} » : jouer les chapitres {c}, dire oui ou quoi changer',
+                  body=f'**Next action:** Sur le Mac, double-clic sur « Towako {h} » (Bureau). Build admin.')
+           for h, c in (('88d192440', '3 et 4'), ('cb10136a1', '5 et 6'))]
+    items = {a['task_id']: a for a in client.get('/overview').json()['a_toi']}
+    assert [items[i]['title'] for i in ids] == ['Lancer « Towako 88d192440 » : jouer les chapitres 3 et 4',
+                                                'Lancer « Towako cb10136a1 » : jouer les chapitres 5 et 6']
+    assert items[ids[0]]['question'] == 'Sur le Mac, double-clic sur « Towako 88d192440 » (Bureau).'
+
+
 def test_readable_drops_ids_and_hash_residue(env):
     api = sys.modules['pilotage_test_api']
     text = api.readable("GO — payments review PASS for `origin/wt/t_d4384d69` (d0bb3b8, 66676cb, c8d6285). Next sentence.")

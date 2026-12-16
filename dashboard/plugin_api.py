@@ -31,8 +31,12 @@ PARIS = ZoneInfo('Europe/Paris')
 OPEN = {'running', 'ready', 'todo', 'review', 'blocked', 'triage'}
 
 
+IDS = re.compile(r'\bt_[0-9a-f]{6,}\b|\b(?:dpl|prj)_\w+\b|\b(?=[0-9a-f]{7,40}\b)(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]+\b', re.I)
+
+
 def readable(text):
-    text = re.sub(r'\bt_[0-9a-f]{6,}\b|\b(?:dpl|prj)_\w+\b|\b(?=[0-9a-f]{7,40}\b)(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]+\b', '', text or '', flags=re.I)
+    # A name in « » is what he sees on screen (« Towako 88d192440 » on the Mac desktop): keep it whole.
+    text = ''.join(part if part.startswith('«') else IDS.sub('', part) for part in re.split(r'(«[^«»]*»)', text or ''))
     text = re.sub(r'\b(origin/)?wt/(?=[\s,.)]|$)', '', text.replace('`', ''))
     text = re.sub(r'\(\s*[,;\s]*\)|\s@(?=\s)', '', text)
     text = re.sub(r'\s+([,.;])', r'\1', re.sub(r'\s+', ' ', text)).strip(' ,')
@@ -86,6 +90,11 @@ def line(body, label):
         if match:
             return match.group(1).strip()
     return ''
+
+
+def essential(title):
+    """What tells a card apart from its neighbours: its title, without the tail every try card shares."""
+    return re.sub(r'[\s,;:—-]*(?:et\s+|puis\s+)?dire oui ou quoi changer\W*$', '', readable(title), flags=re.I) or readable(title)
 
 
 def is_me(t):
@@ -182,7 +191,7 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7):
             if is_me(t):
                 reason, since = blocked.get(t.id, ('', t.created_at))
                 question = reason if reason and reason != 'initial_status' else line(t.body, 'Next action') or t.title
-                asks.append({'board': slug, 'task_id': t.id, 'project': pname, 'question': readable(question), 'sub': readable(line(t.body, 'Outcome')), 'assignee': t.assignee, 'since': since, 'kind': t.block_kind})
+                asks.append({'board': slug, 'task_id': t.id, 'project': pname, 'title': essential(t.title), 'question': readable(question), 'sub': readable(line(t.body, 'Outcome')), 'assignee': t.assignee, 'since': since, 'kind': t.block_kind})
             reason, since = scheduled.get(t.id, ('', t.created_at))
             match = re.fullmatch(r"Mis de côté jusqu'au (\d{4}-\d{2}-\d{2})", reason)
             parked = False
