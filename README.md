@@ -122,6 +122,15 @@ The queue is applied by `buffer_sync.py`, which needs the Buffer MCP server set 
 hermes cron create "every 15m" --no-agent --script "$HERMES_HOME/plugins/pilotage/buffer_sync.py"
 ```
 
+## What Pilotage reads, writes and calls
+
+- **Reads**: every Kanban board and the native project list of your Hermes install, each assignee profile's `config.yaml` (its worker limit), each project folder's `README.md` and `origin` remote (through `git`), and its own settings file `pilotage.yaml`.
+- **Writes to the Kanban only when you click**: Reply, Park, Abandon, Resume, Reassign, New card, Set aside / Take back a project, and the optional request form. Each is one Hermes Kanban action on that card; nothing runs on its own.
+- **Its own data**: the Communications queue, set-aside drafts and logs go in the plugin's data folder. The « last visit » time stays in the page's local storage.
+- **Network, only for the modules you turn on**: the Cloudflare API (Web Analytics, D1 feedback) with the token you name in `token_env`, your Gatus instance, and each product site's home and legal pages (security headers). Buffer is reached through the Buffer MCP server you set up in Hermes, to reorder, edit and validate the posts you act on (never to publish or delete one), and post adaptation calls the model alias you choose through Hermes.
+- **Background process**: with Communications on, a sync click starts `buffer_sync.py` once in the background; the cron job above runs it every 15 minutes if you create it.
+- No telemetry, no tracking, no shell commands besides `git`.
+
 ## Development
 
 ```sh
