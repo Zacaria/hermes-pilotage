@@ -16,3 +16,10 @@ def test_package_has_both_halves_and_one_version():
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
     # The API reports the manifest version: the page compares it with its own (« Version x disponible »).
     assert json.loads((PKG / "dashboard" / "manifest.json").read_text())["version"] == version
+
+
+def test_package_loads_as_an_agent_plugin_without_effect():
+    # The agent plugin loader imports <plugin>/__init__.py and calls register(ctx): Pilotage adds nothing.
+    namespace = {}
+    exec((PKG / "__init__.py").read_text(), namespace)
+    assert namespace["register"](object()) is None

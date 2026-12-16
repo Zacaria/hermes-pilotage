@@ -109,6 +109,35 @@ def test_frise_groups_and_cleans_summary(env):
     assert day['who'] == ['builder', 'reviewer']
 
 
+def test_frise_keeps_every_delivery_of_a_day(env):
+    # « Dernières nouvelles » unfolds a day on the page: the API sends all its deliveries.
+    client, pid = env
+    now = int(time.time())
+    with kbc.connect_closing(board='default') as conn:
+        for n in range(7):
+            tid = kb.create_task(conn, title=f'Livraison {n}', project_id=pid)
+            conn.execute("UPDATE tasks SET status='done', completed_at=? WHERE id=?", (now - n, tid))
+    day = client.get('/overview').json()['projets'][0]['frise'][0]
+    assert [i['text'] for i in day['items']] == [f'Livraison {n}' for n in range(7)]
+    assert 'more' not in day
+
+
+def test_project_frise_has_the_whole_history(env):
+    # The overview keeps 14 days; a project's frise reads every delivery, even for a quiet project.
+    client, pid = env
+    old = int((datetime.now(PARIS) - timedelta(days=40)).timestamp())
+    with kbc.connect_closing(board='default') as conn:
+        tid = kb.create_task(conn, title='Première version', project_id=pid, assignee='builder')
+        conn.execute("UPDATE tasks SET status='done', completed_at=? WHERE id=?", (old, tid))
+        kb.create_task(conn, title='Pas encore livrée', project_id=pid)
+    assert client.get('/overview').json()['projets'][0]['frise'] == []
+    frise = client.get('/projects/bebe-bonjour/frise').json()['frise']
+    assert [(d['day'], [i['text'] for i in d['items']], d['who']) for d in frise] == [
+        (datetime.fromtimestamp(old, PARIS).date().isoformat(), ['Première version'], ['builder'])]
+    assert frise[0]['items'][0]['task_id'] == tid
+    assert client.get('/projects/inconnu/frise').status_code == 404
+
+
 def test_park_triage(env):
     client, _ = env
     tid = create(triage=True)

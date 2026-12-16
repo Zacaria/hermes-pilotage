@@ -101,6 +101,27 @@ def activity(t):
     return max(t.completed_at or 0, t.started_at or 0, t.created_at or 0)
 
 
+def delivery(i):
+    t = i['task']
+    return {'text': readable(i['summary']) or readable(t.title), 'at': t.completed_at, 'board': i['board'], 'task_id': t.id}
+
+
+def frise(items, since=0):
+    """Deliveries by day, newest first, each with every delivery and the profiles involved."""
+    days = {}
+    for i in sorted((i for i in items if i['task'].status == 'done' and i['task'].completed_at), key=lambda i: i['task'].completed_at, reverse=True):
+        t = i['task']
+        if t.completed_at < since:
+            continue
+        day = datetime.fromtimestamp(t.completed_at, PARIS).date().isoformat()
+        group = days.setdefault(day, {'day': day, 'items': [], 'who': set()})
+        group['items'].append({k: v for k, v in delivery(i).items() if k != 'at'})
+        group['who'].update(i['profiles'])
+        if t.assignee:
+            group['who'].add(t.assignee)
+    return [dict(days[day], who=sorted(days[day]['who'])) for day in sorted(days, reverse=True)]
+
+
 @router.get('/overview')
 def overview():
     now = int(time.time())
@@ -163,34 +184,14 @@ def overview():
         last_activity = max(activity(i['task']) for i in items)
         completed = sorted((i for i in items if i['task'].status == 'done' and i['task'].completed_at), key=lambda i:i['task'].completed_at, reverse=True)
         status = 'toi' if any(is_me(i['task']) for i in items) else 'avance' if any(i['task'].status == 'running' for i in items) else 'rien'
-        def delivery(i):
-            t = i['task']
-            return {'text': readable(i['summary']) or readable(t.title), 'at': t.completed_at, 'board': i['board'], 'task_id': t.id}
         latest = delivery(completed[0]) if completed else None
         if any(i['task'].status in OPEN for i in items) or any(i['task'].completed_at >= now - 2*86400 for i in completed):
-            days = {}
-            for i in completed:
-                t = i['task']
-                if t.completed_at < now - 14*86400:
-                    continue
-                day = datetime.fromtimestamp(t.completed_at, PARIS).date().isoformat()
-                group = days.setdefault(day, {'day': day, 'items': [], 'more': 0, 'who': set()})
-                if len(group['items']) < 3:
-                    group['items'].append({k:v for k,v in delivery(i).items() if k != 'at'})
-                else:
-                    group['more'] += 1
-                group['who'].update(i['profiles'])
-                if t.assignee:
-                    group['who'].add(t.assignee)
-            frise = []
-            for day in sorted(days, reverse=True):
-                d = days[day]; d['who'] = sorted(d['who']); frise.append(d)
             ordered = sorted(items, key=lambda i: i['task'].priority or 0, reverse=True)
             card = lambda i: {'text':readable(i['task'].title), 'board':i['board'], 'task_id':i['task'].id}
             big.append((last_activity, {'id':p.id, 'slug':p.slug, 'name':p.name, 'objective':p.description or '', 'status':status, 'last_delivery':latest,
                 'en_cours':[card(i) for i in items if i['task'].status in ('running','review')],
                 'ensuite':[card(i) for i in ordered if i['task'].status in ('todo','ready')][:3],
-                'attend':[{**card(i), 'me':is_me(i['task'])} for i in items if i['task'].status == 'blocked'], 'frise':frise}))
+                'attend':[{**card(i), 'me':is_me(i['task'])} for i in items if i['task'].status == 'blocked'], 'frise':frise(completed, now - 14*86400)}))
         elif last_activity >= now - 30*86400:
             others.append((last_activity, {'id':p.id, 'slug':p.slug, 'name':p.name, 'text':latest['text'] if latest else '', 'at':latest['at'] if latest else last_activity, 'status':status}))
     big.sort(key=lambda pair: ({'toi':0,'avance':1,'rien':2}[pair[1]['status']], -pair[0]))
@@ -199,6 +200,29 @@ def overview():
             'projects':sorted(({'slug':p.slug, 'name':p.name} for p in projects), key=lambda p: norm(p['name'])),
             'de_cote':sorted(({'slug':p.slug, 'name':p.name, 'until':aside[p.id]['until'], 'since':aside[p.id]['since'], 'attend':aside_waiting.get(p.id, 0)}
                               for p in projects if p.id in aside), key=lambda p: norm(p['name']))}
+
+
+@router.get('/projects/{slug}/frise')
+def project_frise(slug: str):
+    """A project's whole history; the overview keeps only its last 14 days."""
+    projects = native_projects()
+    project = next((p for p in projects if p.slug == slug and not p.archived), None)
+    if not project:
+        raise HTTPException(404, 'Projet introuvable.')
+    items = []
+    for board in kb.list_boards(include_archived=False):
+        slug_ = board['slug']
+        path = kb.kanban_home() / 'kanban.db' if slug_ == 'default' else kb.board_dir(slug_) / 'kanban.db'
+        if not path.exists():
+            continue
+        with closing(ro(path)) as conn:
+            done = [t for t in kb.list_tasks(conn, include_archived=False) if t.status == 'done' and (m := mapping(t, slug_, projects)) and m.id == project.id]
+            summaries = kb.latest_summaries(conn, [t.id for t in done])
+            profiles = {}
+            for r in conn.execute("SELECT task_id, profile FROM task_runs WHERE profile IS NOT NULL"):
+                profiles.setdefault(r['task_id'], set()).add(r['profile'])
+        items += [{'task': t, 'board': slug_, 'summary': summaries.get(t.id), 'profiles': profiles.get(t.id, set())} for t in done]
+    return {'slug': project.slug, 'frise': frise(items)}
 
 
 # A project set aside leaves the overview (grid, « À toi », « À trier ») until its date or « Reprendre ».
