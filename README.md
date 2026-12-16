@@ -9,6 +9,7 @@ It reads the Kanban boards and native projects of your Hermes install. It keeps 
 - **Waiting on you**: blocked cards that need your answer, one at a time, with Reply, Park and Abandon.
 - **Pace**: deliveries per day, idea-to-delivery time, time cards wait on you, retry rate, with 14-day trends.
 - **Projects**: one row per project with its in-progress, ready, blocked and delivered counts (1, 7, 14 or 30 days).
+- **New thread**: in the Hermes app, a project's page opens a new Hermes session in the project's main folder, so it is filed under that project in the sidebar.
 - **Latest news and History**: what shipped today and yesterday, and a side panel going back one day at a time, filtered by one or several projects.
 - **Optional modules**, off by default: a request form that files cards, a product board (analytics, feedback, uptime, security headers) and a Buffer communications planner.
 
@@ -99,7 +100,7 @@ The keys are `actions`, `inscrits`, `prospects`, `retours` and `revenus`. The qu
 
 ### Communications
 
-Shows your scheduled Buffer posts by date. You can reorder them, add or remove a channel, and validate drafts. Pilotage updates Buffer and reads each post back. It never publishes or deletes a post.
+Pinned at the foot of the project column, with the number of posts waiting for your approval. Shows your scheduled Buffer posts by date. You can reorder them, add or remove a channel, and validate drafts. Pilotage updates Buffer and reads each post back. It never publishes or deletes a post.
 
 ```yaml
 communications:

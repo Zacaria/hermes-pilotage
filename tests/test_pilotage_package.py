@@ -112,3 +112,28 @@ def test_counted_words_agree_with_their_number():
             if key.endswith(("One", "Other")):
                 assert "(s)" not in text, (lang, key)
         assert len(keys) > 100, lang
+
+
+def test_communications_sits_at_the_foot_of_the_column():
+    # Communications is not a project: a pinned footer apart from the project lists, with its
+    # icon and the count of posts waiting for approval; it keeps the active state.
+    js = (PKG / "desktop" / "plugin.js").read_text()
+    assert "['communications','Communications'" not in js
+    foot = js.split("h('footer',{className:'rack-foot'}", 1)[1].split("function ", 1)[0]
+    assert "icon('comms')" in foot and "'#liste/communications'" in foot and "aria-current" in foot and "strip-badge" in foot
+    assert "p.status === 'draft' && !p.validated" in js
+    css = js.split("const CSS_FOOT", 1)[1].split("`;", 1)[0]
+    assert ".rack-foot{position:sticky;bottom:0" in css and "border-top:1px solid" in css
+
+
+def test_new_thread_uses_the_public_sdk_and_hides_without_it():
+    # « Nouveau thread » creates a session in the project folder through the plugin SDK
+    # (host.request + host.openSession), never the raw window bridge, and renders nothing
+    # when the host cannot open sessions or the project has no folder.
+    js = (PKG / "desktop" / "plugin.js").read_text()
+    block = js.split("function NewThread(", 1)[1].split("function ProjectPane(", 1)[0]
+    assert "host.request('session.create', {cwd:folder, cwd_explicit:true})" in block
+    assert "host.openSession(" in block
+    assert "if (!folder || !canOpenSessions()) return null;" in block
+    assert "hermesDesktop" not in block
+    assert "h(NewThread,{folder:" in js

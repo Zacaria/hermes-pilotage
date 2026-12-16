@@ -273,7 +273,7 @@ def test_feedback_creates_builder_card_with_rule(env, tmp_path):
     assert '> Ajoute un export CSV\n> sur la page Pilotage' in t.body
     assert client.post('/feedback', json={'text': '  '}).status_code == 400
     assert client.post('/feedback', json={'text': 'x', 'project': 'absent'}).status_code == 400
-    assert {'slug': 'recipe-box', 'name': 'Recipe Box'} in client.get('/overview').json()['projects']
+    assert {'slug': 'recipe-box', 'name': 'Recipe Box', 'path': ''} in client.get('/overview').json()['projects']
 
 
 def test_products_route_exists_and_handles_missing_token(env):
@@ -677,3 +677,15 @@ def test_english_aspect_labels_and_optional_launch_skill(env, tmp_path, monkeypa
     with kbc.connect_closing(board='default') as conn:
         card = kb.get_task(conn, response.json()['task_id'])
     assert 'Follow the `public-product-launch` skill (items 15).' in card.body
+
+
+def test_projects_carry_the_folder_a_new_thread_opens_in(env, tmp_path):
+    # « Nouveau thread » opens a Hermes session in the project's primary folder: Hermes files
+    # sessions under a native project by that folder.
+    client, _ = env
+    main, extra = tmp_path / 'atlas-main', tmp_path / 'atlas-site'
+    main.mkdir(); extra.mkdir()
+    with projects_db.connect_closing() as conn:
+        projects_db.create_project(conn, name='Atlas', slug='atlas', folders=[str(extra), str(main)], primary_path=str(main))
+    projects = {p['slug']: p for p in client.get('/overview').json()['projects']}
+    assert projects['atlas']['path'] == str(main)

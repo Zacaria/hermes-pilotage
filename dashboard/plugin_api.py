@@ -131,6 +131,12 @@ def is_me(t):
     return t.status == 'blocked' and t.block_kind not in ('dependency', 'transient')
 
 
+def primary_folder(project):
+    """The folder a new thread opens in: the project's primary folder, else its first one."""
+    folders = getattr(project, 'folders', None) or []
+    return project.primary_path or (folders[0].path if folders else '')
+
+
 def deployed_version():
     """Version of the API copy running here (dashboard/manifest.json, same as plugin.yaml): the page
     compares it with its own and offers the update when it runs older."""
@@ -254,7 +260,7 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7):
     big.sort(key=lambda pair: ({'toi':0,'avance':1,'rien':2}[pair[1]['status']], -pair[0]))
     others.sort(key=lambda pair: -pair[0])
     return {'generated_at':now, 'version':deployed_version(), 'done_days':done_days, 'a_toi':asks, 'a_trier':triage, 'projets':[p for _,p in big], 'autres':[p for _,p in others], 'hors_projet':unassigned, 'boards':boards, 'profiles':list_profile_names(),
-            'projects':sorted(({'slug':p.slug, 'name':p.name} for p in projects), key=lambda p: norm(p['name'])),
+            'projects':sorted(({'slug':p.slug, 'name':p.name, 'path':primary_folder(p)} for p in projects), key=lambda p: norm(p['name'])),
             'de_cote':sorted(({'slug':p.slug, 'name':p.name, 'until':aside[p.id]['until'], 'since':aside[p.id]['since'], 'attend':aside_waiting.get(p.id, 0)}
                               for p in projects if p.id in aside), key=lambda p: norm(p['name']))}
 

@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.2.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.3.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   let rest = null, storage = null, os = null;
   // The Electron client denies `target=_blank` popups: external links go through the host's
   // audited OS door (ctx.os.openExternal, else the preload bridge). In a browser, the link opens normally.
@@ -64,13 +64,15 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     toi:'<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
     avance:'<path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/>',
     rien:'<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/>',
-    manque:'<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>'
+    manque:'<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+    comms:'<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+    thread:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v6"/><path d="M9 10h6"/>'
   };
   ICONS.ok = ICONS.done; ICONS.encours = ICONS.running; ICONS.na = ICONS.rien;
   ICONS.users = ICONS.prospects;
   const LINK_ICONS = {readme:'readme', analytics:'analytics', site:'site', retours:'retours', crm:'crm', 'd\u00e9p\u00f4t':'repo', depot:'repo', gatus:'gatus', logs:'logs', admin:'admin', 'base de donn\u00e9es':'database', utilisateurs:'users'};
-  const HOST = {'refresh-cw':'RefreshCw', edit:'Pencil', up:'ChevronUp', down:'ChevronDown', plus:'Plus', xmark:'X', retours:'Message', prospects:'Users', users:'Users', securite:'ShieldCheck', supervision:'Activity', site:'Globe', admin:'Settings', database:'Database', analytics:'BarChart3', repo:'GitBranch', readme:'Book', out:'ExternalLink', copy:'Copy', check:'Check', ready:'Play', running:'Loader2', todo:'CircleIcon', review:'Eye', done:'CheckCircle2', ok:'CheckCircle2', toi:'HelpCircle', manque:'AlertCircle'};
-  const PIXEL = {minus:'minus', strategie:'target', acquisition:'user-plus', usage:'square-cursor', revenus:'coins', logs:'script', crm:'user', gatus:'heart', back:'arrow-left', blocked:'cancel', triage:'inbox', scheduled:'calendar', avance:'forward', rien:'minus-box', na:'minus-box', encours:'loader'};
+  const HOST = {comms:'Send', thread:'MessageSquarePlus', 'refresh-cw':'RefreshCw', edit:'Pencil', up:'ChevronUp', down:'ChevronDown', plus:'Plus', xmark:'X', retours:'Message', prospects:'Users', users:'Users', securite:'ShieldCheck', supervision:'Activity', site:'Globe', admin:'Settings', database:'Database', analytics:'BarChart3', repo:'GitBranch', readme:'Book', out:'ExternalLink', copy:'Copy', check:'Check', ready:'Play', running:'Loader2', todo:'CircleIcon', review:'Eye', done:'CheckCircle2', ok:'CheckCircle2', toi:'HelpCircle', manque:'AlertCircle'};
+  const PIXEL = {comms:'mail-open', thread:'message-plus', minus:'minus', strategie:'target', acquisition:'user-plus', usage:'square-cursor', revenus:'coins', logs:'script', crm:'user', gatus:'heart', back:'arrow-left', blocked:'cancel', triage:'inbox', scheduled:'calendar', avance:'forward', rien:'minus-box', na:'minus-box', encours:'loader'};
   function useShell() {
     const current = () => typeof document !== 'undefined' && document.documentElement.dataset.shell === 'portal';
     const [portal, setPortal] = useState(current);
@@ -131,7 +133,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     en: {
       pluginDescription:"Project status, public products, questions and timelines.",
       listEmpty:"Nothing here.", listNoProject:"Cards without a project.", listSteward:"{who} attaches them.", listIdeas:"Ideas left without a follow-up. Resume, set aside or abandon.", listUntil:"until {date}", listWaitingOne:"{count} question waiting", listWaitingOther:"{count} questions waiting", countWaiting:"waiting on you", countDeliveredOne:"delivered today", countDeliveredOther:"delivered today", countSort:"to sort",
-      offSite:"No site connected", offAdmin:"No admin page specified", offAnalytics:"No analytics connected", offLogs:"No logs specified", offDatabase:"No database specified", offUsers:"No users page specified", offRepo:"No remote repository", linkDatabase:"Database", linkUsers:"Users", linkRepo:"Repository", statusWaiting:"Waiting on your reply", statusProgress:"Moving", statusNone:"Nothing planned", projectNothing:"Nothing.", projectWaitingHere:"Waiting on you here ", projectNoWaiting:"Nothing is waiting on you on this project.", projectWork:"Work", projectOthers:"Waiting on someone else", projectCheckpoints:"Checkpoints", projectCheckpointsAria:"Checkpoints", projectRetry:"Retry", projectTimeline:"Timeline", projectPark:"Set this project aside", projectParkHelp:"It leaves Latest news; its questions remain in Waiting on you.", projectUnavailable:"{label} unavailable: {reason}", projectMissingSentinel:"Not yet specified",
+      offSite:"No site connected", offAdmin:"No admin page specified", offAnalytics:"No analytics connected", offLogs:"No logs specified", offDatabase:"No database specified", offUsers:"No users page specified", offRepo:"No remote repository", linkDatabase:"Database", linkUsers:"Users", linkRepo:"Repository", statusWaiting:"Waiting on your reply", statusProgress:"Moving", statusNone:"Nothing planned", projectNothing:"Nothing.", newThread:"New thread", newThreadTitle:"New Hermes session in {folder}", newThreadFailed:"Could not open a session: {error}", comTodoOne:"1 post to approve", comTodoOther:"{count} posts to approve", projectWaitingHere:"Waiting on you here ", projectNoWaiting:"Nothing is waiting on you on this project.", projectWork:"Work", projectOthers:"Waiting on someone else", projectCheckpoints:"Checkpoints", projectCheckpointsAria:"Checkpoints", projectRetry:"Retry", projectTimeline:"Timeline", projectPark:"Set this project aside", projectParkHelp:"It leaves Latest news; its questions remain in Waiting on you.", projectUnavailable:"{label} unavailable: {reason}", projectMissingSentinel:"Not yet specified",
       overviewNext:"Next up", overviewNews:"Latest news", overviewHistory:"See history",
       metricDaysValue:"{value} d", metricDeliveries:"Deliveries", metricPerDay:"{value} / day", metricPerDayShort:"{value} / d", metricDeliveredIn:"{count} in {days} days", metricDeliveredOne:"card delivered", metricDeliveredOther:"cards delivered", metricCardOne:"card", metricCardOther:"cards", metricLeadTime:"Idea to delivery", metricLeadTimeSub:"median, from card creation to delivery", metricWaiting:"Waiting on you", metricWaitingSubOne:"median, across {count} answered", metricWaitingSubOther:"median, across {count} answered", metricQuestionOne:"question", metricQuestionOther:"questions", metricRetry:"Retry rate", metricRetriesOne:"{reprises} attempt out of {essais} to retry", metricRetriesOther:"{reprises} attempts out of {essais} to retry", metricNoRetries:"no answered attempts", metricOutOf:"{reprises} out of {essais}", metricAria:"Deliveries, lead times, waiting and retries", metricPace:"PACE", metricOver:"over ", metricPeriod:"Period for the four figures", metricCurves:"14-day trends", metricByProject:"{label} by project", metricEmpty:"Nothing in this period.",
       historyWidth:"Panel width", historyBack:"Back", history:"History", historyProjects:"All projects", historyEmpty:"No deliveries in this period.", historyPrevious:"Previous day", historyNext:"Next day", historySearch:"Search projects", historyClear:"Clear projects", historyMany:"{count} projects", definitionMissing:"No definition in the product’s pilotage.json", figureSource:"Source: {source} · last 7 days compared with the previous 7 · read at {time}",
@@ -152,7 +154,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     fr: {
       pluginDescription:"Ça en est où ? Produits publics, ce qui attend ta réponse, les projets et leur frise.",
       listEmpty:"Rien ici.", listNoProject:"Des cartes sans projet.", listSteward:"{who} les rattache.", listIdeas:"Des idées restées sans suite. Reprendre, mettre de côté ou abandonner.", listUntil:"jusqu’au {date}", listWaitingOne:"{count} question en attente", listWaitingOther:"{count} questions en attente", countWaiting:"t’attendent", countDeliveredOne:"livrée aujourd’hui", countDeliveredOther:"livrées aujourd’hui", countSort:"à trier",
-      offSite:"Pas de site branché", offAdmin:"Pas d’admin déclarée", offAnalytics:"Pas d’analytics branché", offLogs:"Pas de logs déclarés", offDatabase:"Pas de base déclarée", offUsers:"Pas de page utilisateurs déclarée", offRepo:"Pas de dépôt distant", linkDatabase:"Base de données", linkUsers:"Utilisateurs", linkRepo:"Dépôt", statusWaiting:"Attend ta réponse", statusProgress:"Avance", statusNone:"Rien de prévu", projectNothing:"Rien.", projectWaitingHere:"Ce qui t’attend ici ", projectNoWaiting:"Rien n’attend de toi sur ce projet.", projectWork:"Le travail", projectOthers:"Attend quelqu’un d’autre", projectCheckpoints:"Les points de contrôle", projectCheckpointsAria:"Points de contrôle", projectRetry:"Réessayer", projectTimeline:"La frise", projectPark:"Mettre ce projet de côté", projectParkHelp:"Il quitte les Dernières nouvelles ; ses questions restent dans « À toi ».", projectUnavailable:"{label} indisponible : {reason}", projectMissingSentinel:"Pas encore renseigné",
+      offSite:"Pas de site branché", offAdmin:"Pas d’admin déclarée", offAnalytics:"Pas d’analytics branché", offLogs:"Pas de logs déclarés", offDatabase:"Pas de base déclarée", offUsers:"Pas de page utilisateurs déclarée", offRepo:"Pas de dépôt distant", linkDatabase:"Base de données", linkUsers:"Utilisateurs", linkRepo:"Dépôt", statusWaiting:"Attend ta réponse", statusProgress:"Avance", statusNone:"Rien de prévu", projectNothing:"Rien.", newThread:"Nouveau thread", newThreadTitle:"Nouvelle session Hermes dans {folder}", newThreadFailed:"Impossible d'ouvrir une session : {error}", comTodoOne:"1 post à valider", comTodoOther:"{count} posts à valider", projectWaitingHere:"Ce qui t’attend ici ", projectNoWaiting:"Rien n’attend de toi sur ce projet.", projectWork:"Le travail", projectOthers:"Attend quelqu’un d’autre", projectCheckpoints:"Les points de contrôle", projectCheckpointsAria:"Points de contrôle", projectRetry:"Réessayer", projectTimeline:"La frise", projectPark:"Mettre ce projet de côté", projectParkHelp:"Il quitte les Dernières nouvelles ; ses questions restent dans « À toi ».", projectUnavailable:"{label} indisponible : {reason}", projectMissingSentinel:"Pas encore renseigné",
       overviewNext:"Juste après", overviewNews:"Dernières nouvelles", overviewHistory:"Voir l’historique",
       metricDaysValue:"{value} j", metricDeliveries:"Livraisons", metricPerDay:"{value} / jour", metricPerDayShort:"{value} / j", metricDeliveredIn:"{count} en {days} j", metricDeliveredOne:"carte livrée", metricDeliveredOther:"cartes livrées", metricCardOne:"carte", metricCardOther:"cartes", metricLeadTime:"De l’idée à la livraison", metricLeadTimeSub:"médiane, de la carte créée à la carte livrée", metricWaiting:"Attente de toi", metricWaitingSubOne:"médiane, sur {count} répondue", metricWaitingSubOther:"médiane, sur {count} répondues", metricQuestionOne:"question", metricQuestionOther:"questions", metricRetry:"Taux de reprise", metricRetriesOne:"{reprises} essai sur {essais} à reprendre", metricRetriesOther:"{reprises} essais sur {essais} à reprendre", metricNoRetries:"aucun essai répondu", metricOutOf:"{reprises} sur {essais}", metricAria:"Livraisons, délais, attente et reprises", metricPace:"LE RYTHME", metricOver:"sur ", metricPeriod:"Période des quatre chiffres", metricCurves:"courbes sur 14 j", metricByProject:"{label} par projet", metricEmpty:"Rien sur cette période.",
       historyWidth:"Largeur du panneau", historyBack:"Retour", history:"Historique", historyProjects:"Tous les projets", historyEmpty:"Aucune livraison sur cette période.", historyPrevious:"Jour précédent", historyNext:"Jour suivant", historySearch:"Rechercher un projet", historyClear:"Effacer les projets", historyMany:"{count} projets", definitionMissing:"Définition absente du pilotage.json du produit", figureSource:"Source : {source} · 7 derniers jours comparés aux 7 précédents · lu à {time}",
@@ -431,6 +433,17 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     return h('span',{className:'strip-counts',title,'aria-label':title},
       ...STATE_COUNTS.map(([k]) => h('span',{key:k,className:'sc sc-' + k + (p.counts[k] ? '' : ' zero')},icon(k),p.counts[k])));
   }
+  // Posts still waiting for his approval (drafts not validated), counted on each board refresh.
+  function useComTodo(enabled, stamp) {
+    const [count, setCount] = useState(0);
+    useEffect(() => {
+      if (!enabled) return undefined;
+      let live = true;
+      SDK.fetchJSON(API + 'communications').then(r => { if (live) setCount(((r && r.posts) || []).filter(p => p.status === 'draft' && !p.validated).length); }).catch(() => {});
+      return () => { live = false; };
+    }, [enabled, stamp]);
+    return count;
+  }
   function Rack({data, selected, onSelect, counts, narrow, doneDays, onDoneDays}) {
     const box = useRef(null);
     useEffect(() => { const runs = enter(box.current ? box.current.querySelectorAll('.strip') : [], 0.03); return () => runs && runs.forEach(r => r.cancel()); }, []);
@@ -441,7 +454,8 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         h('small',null,p.last_delivery ? t('rackDelivered',{time:when(p.last_delivery.at)}) : t('rackNoDelivery')),stateCounts(p, data.done_days || doneDays)),
       mine(p) > 0 && h('b',{className:'strip-badge',title:t('rackQuestion' + plural(mine(p)),{count:mine(p)})},mine(p)));
     const of = key => list.filter(p => situation(p) === key);
-    const lists = [['trier',t('rackSort'),data.a_trier.length],['hors',t('rackUnassigned'),data.hors_projet.length],['cote',t('rackParked'),parked.length],...(config.modules.communications ? [['communications','Communications',null]] : [])];
+    const lists = [['trier',t('rackSort'),data.a_trier.length],['hors',t('rackUnassigned'),data.hors_projet.length],['cote',t('rackParked'),parked.length]];
+    const comTodo = useComTodo(config.modules.communications, data.generated_at);
     return h('nav',{className:'rack',ref:box,'aria-label':t('rackProjects')},
       h('header',{className:'rack-header'},h('h1',null,'Pilotage'),
         h('span',null,'v' + VERSION + ' · ' + t('rackAsOf',{time:formatTime(new Date(data.generated_at * 1000))})),
@@ -460,8 +474,13 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         ...[['toi',t('rackWaiting')],['cours',t('rackInProgress')],['livre',t('rackRecent'),narrow],['sol',t('rackGrounded'),true]].map(([key, label, fold]) => !of(key).length ? null
           : fold ? h('details',{key,className:'rack-group rack-' + key},h('summary',null,label + ' · ' + of(key).length),...of(key).map(strip))
             : h('div',{key,className:'rack-group rack-' + key},h('h2',null,label),...of(key).map(strip))),
-        h('div',{className:'rack-group rack-lists'},...lists.filter(([id, , n]) => n || id === 'trier' || id === 'communications').map(([id, label, n]) =>
-          h('button',{type:'button',key:id,className:'strip strip-list','aria-current':selected === '#liste/' + id ? 'page' : undefined,onClick:() => onSelect('#liste/' + id)},label,n != null && h('b',null,n))))));
+        h('div',{className:'rack-group rack-lists'},...lists.filter(([id, , n]) => n || id === 'trier').map(([id, label, n]) =>
+          h('button',{type:'button',key:id,className:'strip strip-list','aria-current':selected === '#liste/' + id ? 'page' : undefined,onClick:() => onSelect('#liste/' + id)},label,n != null && h('b',null,n))))),
+      // Communications is not a project: it sits apart, pinned at the foot of the column.
+      config.modules.communications && h('footer',{className:'rack-foot'},
+        h('button',{type:'button',className:'strip strip-foot','aria-current':selected === '#liste/communications' ? 'page' : undefined,onClick:() => onSelect('#liste/communications')},
+          icon('comms'),h('span',{className:'strip-foot-label'},'Communications'),
+          comTodo > 0 && h('b',{className:'strip-badge',title:t('comTodo' + plural(comTodo),{count:comTodo}),'aria-label':t('comTodo' + plural(comTodo),{count:comTodo})},comTodo))));
   }
   function CommunicationDialog({post, items, close, load}) {
     const [value,setValue] = useState(post.text || ''), [expected,setExpected] = useState(post.text || ''), [request,setRequest] = useState(null), [sending,setSending] = useState(false), [error,setError] = useState(''), [approved,setApproved] = useState(!!post.validated);
@@ -700,6 +719,24 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   // Why a project link is off, when its pilotage.json has no note for it.
   // Everything about one project in one place: what waits for the owner, its figures, the work,
   // the checkpoints (public products only), its history, and the set-aside action last.
+  // Opens a new Hermes session whose working folder is the project's primary folder: Hermes files
+  // sessions under a native project by folder. Public plugin SDK (host.request + host.openSession);
+  // hidden where the host cannot open sessions or the project has no folder.
+  const canOpenSessions = () => !!host && typeof host.request === 'function' && typeof host.openSession === 'function';
+  function NewThread({folder}) {
+    const [busy, setBusy] = useState(false), [error, setError] = useState('');
+    if (!folder || !canOpenSessions()) return null;
+    async function open() {
+      setBusy(true); setError('');
+      try {
+        const created = await host.request('session.create', {cwd:folder, cwd_explicit:true});
+        await host.openSession(created.stored_session_id || created.session_id);
+      } catch (e) { setError(t('newThreadFailed',{error:readError(e)})); setBusy(false); }
+    }
+    return h('span',{className:'new-thread'},
+      h('button',{type:'button',className:'btn new-thread-btn',disabled:busy,title:t('newThreadTitle',{folder:folder.split('/').filter(Boolean).pop() || folder}),onClick:open},icon('thread'),t('newThread')),
+      error && h('span',{className:'new-thread-error',role:'alert'},error));
+  }
   function ProjectPane({slug, data, products, loading, productError, onRefresh, reload, onBack, onHistory, generatedAt}) {
     const OFF = {site:t('offSite'),admin:t('offAdmin'),analytics:t('offAnalytics'),logs:t('offLogs'),
       database:t('offDatabase'),users:t('offUsers'),repo:t('offRepo')};
@@ -723,7 +760,8 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       h('header',{className:'pane-bar'},
         h('button',{type:'button',className:'pane-back','aria-label':t('historyProjects'),onClick:onBack},'←'),
         h('h1',null,text(name)),
-        h('span',{className:'pane-status is-' + status},stateIcon(status),parked ? t('rackParked') : STATUS[status])),
+        h('span',{className:'pane-status is-' + status},stateIcon(status),parked ? t('rackParked') : STATUS[status]),
+        h(NewThread,{folder:((data.projects || []).find(x => x.slug === slug) || {}).path})),
       objective && h('p',{className:'op-objective'},text(objective)),
       detail && h('div',{className:'op-links'},...LINKS.map(([key, label]) => {
         const link = (detail.links && detail.links[key]) || {}, picto = ICONS[key] ? icon(key) : null;
@@ -909,6 +947,15 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 @media(max-width:899px){.pilotage .comms-row{flex-wrap:wrap}.pilotage .comms-hook{order:1;flex:0 0 100%;white-space:normal;overflow-wrap:anywhere}.pilotage .comms-status,.pilotage .comms-pair,.pilotage .comms-row>.btn,.pilotage .comms-moves,.pilotage .comms-sync{order:2}}
 `;
 
+  // 3.3: Communications pinned at the foot of the column; « Nouveau thread » in a project header.
+  const CSS_FOOT = `
+@media(min-width:900px){.pilotage .rack:has(.rack-foot){display:flex;flex-direction:column;padding-bottom:0}.pilotage .rack:has(.rack-foot)>*{flex-shrink:0}}
+.pilotage .rack-foot{position:sticky;bottom:0;z-index:2;margin:auto -16px 0 -20px;padding:8px 16px 12px 20px;background:var(--bg);border-top:1px solid var(--line-strong)}
+.pilotage .rack-groups+.rack-foot{margin-top:auto}
+.pilotage .strip-foot{justify-content:flex-start;border-bottom:0;color:var(--ink);font-weight:600}.pilotage .strip-foot .ico{opacity:.85}.pilotage .strip-foot-label{flex:1 1 auto;min-width:0}.pilotage .strip-foot .strip-badge{order:0}
+.pilotage .new-thread{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}.pilotage .new-thread-btn{white-space:nowrap}.pilotage .new-thread-error{flex-basis:100%;color:var(--red);font-size:12px}
+@media(max-width:899px){.pilotage .rack-foot{order:5;margin:0 -16px;padding:8px 16px calc(10px + env(safe-area-inset-bottom))}.pilotage .rack-groups+.rack-foot{margin-top:0}}
+`;
   const CSS_HISTORY = `
 .pilotage .history-header .history-close{height:36px;min-height:36px;max-height:36px;padding:0 12px}.pilotage .news-section .history-open{margin-top:12px}
 .pilotage .figures-list{margin:18px 0 0}.pilotage .figures-list>div{padding:9px 0;border-top:1px solid var(--line)}.pilotage .figures-list dt{font-weight:700}.pilotage .figures-list dd{margin:2px 0 0}.pilotage .figure-muted,.pilotage .board-source{color:var(--muted)}.pilotage .figures-list small,.pilotage .board-source{display:block;font-size:11px}.pilotage .board-source{overflow-wrap:anywhere}
@@ -934,7 +981,7 @@ export default {
     storage = ctx.storage;
     const style = document.createElement('style');
     style.dataset.plugin = 'pilotage';
-    style.textContent = CSS + CSS_COMMS + CSS_HISTORY;
+    style.textContent = CSS + CSS_COMMS + CSS_HISTORY + CSS_FOOT;
     document.head.appendChild(style);
     ctx.onDispose(() => style.remove());
     ctx.registerMany([
