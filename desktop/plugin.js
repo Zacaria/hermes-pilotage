@@ -1245,6 +1245,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 .pilotage .composer-thumb{position:relative;width:56px;height:56px}.pilotage .composer-thumb img{width:100%;height:100%;object-fit:cover;border-radius:var(--r-control)}
 .pilotage .composer button.composer-remove:not(.card-id){position:absolute;top:-4px;right:-4px;min-height:22px;height:22px;width:22px;border:1px solid var(--line-strong);border-radius:var(--r-round);background:var(--raised);color:var(--ink);padding:0;line-height:1}
 .pilotage .composer-error{color:var(--red);font-size:12px;padding:3px}
+.pilotage .composer textarea::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pilotage .deck .composer .menu-list{left:auto;right:0;min-width:150px}
 .pilotage .comms-day h3{font-size:18px;margin:18px 0 6px;color:var(--amber)}
 .pilotage .comms-row{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);padding:7px 0;max-width:100%}
