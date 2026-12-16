@@ -60,7 +60,7 @@ def test_near_refused(env):
 
 def test_move_safe():
     b=Buffer(post('a'))
-    with pytest.raises(AssertionError): s.move(b,'a',NOW-timedelta(seconds=1),True,NOW)
+    with pytest.raises(s.Refusal): s.move(b,'a',NOW-timedelta(seconds=1),True,NOW)
     s.move(b,'a',NOW+timedelta(days=1),True,NOW)
     assert b.calls[-1][1] == {'postId':'a','mode':'customScheduled','dueAt':'2026-01-02T13:00:00+01:00','saveToDraft':True}
 

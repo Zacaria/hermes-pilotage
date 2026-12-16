@@ -7,6 +7,7 @@ import os
 import re
 import sys
 import tempfile
+import time as time_mod
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone, time
 from pathlib import Path
@@ -139,7 +140,7 @@ def posts(buffer, statuses, channels=None):
 
 
 def move(buffer, post_id, due_at_dt, keep_draft, now):
-    assert due_at_dt > now
+    if not due_at_dt > now: raise Refusal('Date passée refusée.')
     return call(buffer, 'edit_post', {'postId': post_id, 'mode': 'customScheduled', 'dueAt': paris(due_at_dt), 'saveToDraft': keep_draft})
 
 
@@ -295,6 +296,7 @@ def main(argv=None, buffer=None, model=None, now=None):
                         else:
                             item['attempts'] = item.get('attempts',0)+1
                             item.update(state='failed' if item['attempts'] >= 3 else 'pending', error='Erreur lors de la synchronisation Buffer.')
+                    if item['state'] in ('done','failed'): item['completed_at'] = time_mod.time()
                     update_item(item); log(item, item['state'])
             try: snapshot(buffer, now)
             except Exception:
