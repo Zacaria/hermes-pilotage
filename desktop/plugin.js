@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.6.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.6.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
   let rest = null, storage = null, os = null;
   // The Electron client denies `target=_blank` popups: external links go through the host's
   // audited OS door (ctx.os.openExternal, else the preload bridge). In a browser, the link opens normally.
@@ -141,7 +141,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       historyWidth:"Panel width", historyBack:"Back", history:"History", historyProjects:"All projects", historyEmpty:"No deliveries in this period.", historyPrevious:"Previous day", historyNext:"Next day", historySearch:"Search projects", historyClear:"Clear projects", historyMany:"{count} projects", definitionMissing:"No definition in the product’s pilotage.json", figureSource:"Source: {source} · last 7 days compared with the previous 7 · read at {time}",
       timelineEmpty:"Nothing delivered yesterday or today.", deliveriesOne:"{count} delivery", deliveriesOther:"{count} deliveries",
       comPlanned:"Planned communications", comSynchronize:"Sync", comNotSynced:"Not yet checked in Buffer", comSyncFailed:"Sync failed.", comEmpty:"No planned communications.", comFirst:"Already first", comLast:"Already last", comApprovedShort:"Approved · scheduled 7 days before", comNoDate:"no date", comRemove:"Remove", comSyncContinues:"Sync continues in the background.", comSyncAt:"Sync completed at {time}", comCheckedAt:"Checked in Buffer at {time}", comTodoOne:"{count} to review", comTodoOther:"{count} to review", comReviewCount:"To review ({count})", comMoveBefore:"Move before “{hook}”", comMoveAfter:"Move after “{hook}”", comRead:"Read “{hook}”", comRemoveConfirm:"Remove this post from {channel}? It becomes a draft in Buffer; nothing is deleted.",
-      comScheduled:"Scheduled", comApprovedFull:"Approved · scheduled 7 days before its date", comReview:"To review", comImage:"Post image", comText:"Post text", comSync:"Syncing with Buffer…", comEdited:"Updated in Buffer. ", comValidated:"Approved: Buffer will schedule it 7 days before its date.", comSave:"Save to Buffer", comSaveApprove:"Save and approve", comApprove:"Approve", comCharactersOne:"{count} character", comCharactersOther:"{count} characters",
+      comScheduled:"Scheduled", comApprovedFull:"Approved · scheduled 7 days before its date", comReview:"To review", comImage:"Post image", comText:"Post text", comSync:"Syncing with Buffer…", comEdited:"Updated in Buffer. ", comValidated:"Approved: Buffer will schedule it 7 days before its date.", comSave:"Save to Buffer", comSaveApprove:"Save and approve", comApprove:"Approve", comCharactersOne:"{count} character", comCharactersOther:"{count} characters", comDiscard:"Set aside", comRestore:"Put back", comDiscardedCount:"Set aside ({count})", comDiscardedShort:"Set aside", comDiscardHelp:"Leaves the review list; the draft stays in Buffer.",
       rackRunningOne:'in progress', rackRunningOther:'in progress', rackReadyOne:'ready', rackReadyOther:'ready', rackBlockedOne:'blocked', rackBlockedOther:'blocked', rackDoneOne:'delivered', rackDoneOther:'delivered', rackInDays:' in {days} days', rackDelivered:'delivered {time}', rackNoDelivery:'no deliveries', rackQuestionOne:'1 question for you', rackQuestionOther:'{count} questions for you', rackSort:'To sort', rackUnassigned:'No project', rackParked:'Set aside', rackProjects:'Projects', rackAsOf:'status at {time}', configWarnings:'pilotage.yaml ignored:', rackOverview:'Overview', rackNews:'Departure board · Latest news →', rackDeliveredIn:'delivered in', rackPeriod:'Period counted for delivered cards', rackDays:'{days} d', rackWaiting:'Waiting on you', rackInProgress:'In progress', rackRecent:'Recently delivered', rackGrounded:'On the ground',
       visitToday:'Since your visit today {time}', visitYesterday:'Since your visit yesterday {time}', visitDay:'Since your visit on {date}, {time}', visitDoneOne:'{count} delivered', visitDoneOther:'{count} delivered', visitMeOne:'{count} waiting on you', visitMeOther:'{count} waiting on you', visitBlockedOne:'{count} blocked', visitBlockedOther:'{count} blocked', visitNewOne:'{count} new', visitNewOther:'{count} new', visitSeen:'Mark all as seen', visitPill:'{parts} since your visit', visitOnly:'Only what changed', visitNothing:'Nothing changed since your visit.',
       todayAt:'today, {time}', yesterday:'yesterday', today:'Today', Yesterday:'Yesterday', timeSeparator:':',
@@ -164,7 +164,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       historyWidth:"Largeur du panneau", historyBack:"Retour", history:"Historique", historyProjects:"Tous les projets", historyEmpty:"Aucune livraison sur cette période.", historyPrevious:"Jour précédent", historyNext:"Jour suivant", historySearch:"Rechercher un projet", historyClear:"Effacer les projets", historyMany:"{count} projets", definitionMissing:"Définition absente du pilotage.json du produit", figureSource:"Source : {source} · 7 derniers jours comparés aux 7 précédents · lu à {time}",
       timelineEmpty:"Rien de livré hier ni aujourd’hui.", deliveriesOne:"{count} livraison", deliveriesOther:"{count} livraisons",
       comPlanned:"Communications prévues", comSynchronize:"Synchroniser", comNotSynced:"Pas encore relu dans Buffer", comSyncFailed:"Synchronisation impossible.", comEmpty:"Aucune communication prévue.", comFirst:"Déjà en premier", comLast:"Déjà en dernier", comApprovedShort:"Validé · part 7 j avant", comNoDate:"sans date", comRemove:"Retirer", comSyncContinues:"La synchro continue en arrière-plan.", comSyncAt:"Synchro terminée à {time}", comCheckedAt:"Relu dans Buffer à {time}", comTodoOne:"{count} à valider", comTodoOther:"{count} à valider", comReviewCount:"À valider ({count})", comMoveBefore:"Passer avant « {hook} »", comMoveAfter:"Passer après « {hook} »", comRead:"Lire « {hook} »", comRemoveConfirm:"Retirer ce post de {channel} ? Il redevient un brouillon dans Buffer, rien n’est supprimé.",
-      comScheduled:"Programmé", comApprovedFull:"Validé · part 7 j avant sa date", comReview:"À valider", comImage:"Visuel du post", comText:"Texte du post", comSync:"Synchro Buffer…", comEdited:"Corrigé dans Buffer. ", comValidated:"Validé : Buffer le programmera 7 jours avant sa date.", comSave:"Enregistrer dans Buffer", comSaveApprove:"Enregistrer et valider", comApprove:"Valider", comCharactersOne:"{count} caractère", comCharactersOther:"{count} caractères",
+      comScheduled:"Programmé", comApprovedFull:"Validé · part 7 j avant sa date", comReview:"À valider", comImage:"Visuel du post", comText:"Texte du post", comSync:"Synchro Buffer…", comEdited:"Corrigé dans Buffer. ", comValidated:"Validé : Buffer le programmera 7 jours avant sa date.", comSave:"Enregistrer dans Buffer", comSaveApprove:"Enregistrer et valider", comApprove:"Valider", comCharactersOne:"{count} caractère", comCharactersOther:"{count} caractères", comDiscard:"Écarter", comRestore:"Remettre", comDiscardedCount:"Écartés ({count})", comDiscardedShort:"Écarté", comDiscardHelp:"Sort de « À valider » ; le brouillon reste dans Buffer.",
       rackRunningOne:'en cours', rackRunningOther:'en cours', rackReadyOne:'prête', rackReadyOther:'prêtes', rackBlockedOne:'bloquée', rackBlockedOther:'bloquées', rackDoneOne:'livrée', rackDoneOther:'livrées', rackInDays:' en {days} j', rackDelivered:'livré {time}', rackNoDelivery:'aucune livraison', rackQuestionOne:'1 question pour toi', rackQuestionOther:'{count} questions pour toi', rackSort:'À trier', rackUnassigned:'Hors projet', rackParked:'De côté', rackProjects:'Projets', rackAsOf:'situation à {time}', configWarnings:'pilotage.yaml ignoré :', rackOverview:'Vue d’ensemble', rackNews:'Tableau des départs · Dernières nouvelles →', rackDeliveredIn:'livrées en', rackPeriod:'Période comptée pour les cartes livrées', rackDays:'{days} j', rackWaiting:'T’attendent', rackInProgress:'En cours', rackRecent:'Livré récemment', rackGrounded:'Au sol',
       visitToday:'Depuis ta visite d’aujourd’hui {time}', visitYesterday:'Depuis ta visite d’hier {time}', visitDay:'Depuis ta visite du {date}, {time}', visitDoneOne:'{count} livrée', visitDoneOther:'{count} livrées', visitMeOne:'{count} en attente de toi', visitMeOther:'{count} en attente de toi', visitBlockedOne:'{count} bloquée', visitBlockedOther:'{count} bloquées', visitNewOne:'{count} nouvelle', visitNewOther:'{count} nouvelles', visitSeen:'Tout marquer comme vu', visitPill:'{parts} depuis ta visite', visitOnly:'Seulement ce qui a changé', visitNothing:'Rien n’a changé depuis ta visite.',
       todayAt:'aujourd’hui, {time}', yesterday:'hier', today:'Aujourd’hui', Yesterday:'Hier', timeSeparator:' h ',
@@ -467,13 +467,17 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       ...STATE_COUNTS.map(([k]) => h('span',{key:k,className:'sc sc-' + k + (p.counts[k] ? '' : ' zero')},icon(k),p.counts[k])));
   }
   // Posts still waiting for his approval (drafts not validated), counted on each board refresh.
+  const comTodoCount = r => ((r && r.posts) || []).filter(p => p.status === 'draft' && !p.validated && !p.discarded).length;
   function useComTodo(enabled, stamp) {
     const [count, setCount] = useState(0);
     useEffect(() => {
       if (!enabled) return undefined;
       let live = true;
-      SDK.fetchJSON(API + 'communications').then(r => { if (live) setCount(((r && r.posts) || []).filter(p => p.status === 'draft' && !p.validated).length); }).catch(() => {});
-      return () => { live = false; };
+      SDK.fetchJSON(API + 'communications').then(r => { if (live) setCount(comTodoCount(r)); }).catch(() => {});
+      // The open Communications list shares each reload, so « Écarter » lowers the badge at once.
+      const shared = e => setCount(e.detail);
+      window.addEventListener('pilotage-com-todo', shared);
+      return () => { live = false; window.removeEventListener('pilotage-com-todo', shared); };
     }, [enabled, stamp]);
     return count;
   }
@@ -533,6 +537,11 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         setRequest({id:item.id,text:trimmed}); await load();
       } catch (e) { setError(readError(e)); } finally { setSending(false); }
     }
+    async function discard() {
+      setSending(true); setError('');
+      try { await SDK.fetchJSON(API + 'communications/discard',{method:'POST',body:JSON.stringify({post_id:post.id})}); await load(); close(); }
+      catch (e) { setError(readError(e)); setSending(false); }
+    }
     const channel = post.channel === 'linkedin' ? 'LinkedIn' : 'X';
     const date = post.due_at ? fmt(new Date(post.due_at),{weekday:'long',day:'numeric',month:'short'}) + ' · ' + fmt(new Date(post.due_at),{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}) : t('undated');
     const safe = url => typeof url === 'string' && url.startsWith('https://');
@@ -548,14 +557,15 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         (error || (entry && (entry.state === 'failed' || entry.state === 'uncertain') && entry.error)) && h('p',{role:'alert'},text(error || entry.error)),
         h('div',{className:'comms-dialog-actions'},
           h('button',{type:'button',className:'btn',disabled:pending || !changed || !valid,onClick:() => submit(false)},icon('edit'),t('comSave')),
-          post.status === 'draft' && !approved && h('button',{type:'button',className:'btn',disabled:pending || !valid,onClick:() => submit(true)},icon('done'),changed ? t('comSaveApprove') : t('comApprove')),
+          post.status === 'draft' && !approved && !post.discarded && h('button',{type:'button',className:'btn',disabled:pending || !valid,onClick:() => submit(true)},icon('done'),changed ? t('comSaveApprove') : t('comApprove')),
+          post.status === 'draft' && !approved && !post.discarded && h('button',{type:'button',className:'btn',disabled:pending,title:t('comDiscardHelp'),onClick:discard},icon('minus'),t('comDiscard')),
           h('button',{type:'button',className:'btn',onClick:close},icon('xmark'),t('close')))));
   }
   function Communications({scope, onPick}) {
     const [data,setData] = useState(null), [error,setError] = useState(''), [busy,setBusy] = useState('');
-    const [onlyTodo,setOnlyTodo] = useState(false), [selected,setSelected] = useState(null), [syncing,setSyncing] = useState(false), [syncMessage,setSyncMessage] = useState('');
+    const [onlyTodo,setOnlyTodo] = useState(false), [showDiscarded,setShowDiscarded] = useState(false), [selected,setSelected] = useState(null), [syncing,setSyncing] = useState(false), [syncMessage,setSyncMessage] = useState('');
     const load = useCallback(async () => {
-      try { const result = await SDK.fetchJSON(API + 'communications'); setData(result); setError(''); return result; }
+      try { const result = await SDK.fetchJSON(API + 'communications'); setData(result); setError(''); window.dispatchEvent(new CustomEvent('pilotage-com-todo',{detail:comTodoCount(result)})); return result; }
       catch (e) { setError(readError(e)); }
     }, []);
     useEffect(() => { load(); }, [load]);
@@ -584,13 +594,15 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       } catch (e) { setError(readError(e)); } finally { setSyncing(false); }
     }
     const all = (data && data.posts) || [], now = Date.now();
-    const scoped = all.filter(p => scope === 'all' || p.project === scope), todo = p => p.status === 'draft' && !p.validated;
-    const todoCount = scoped.filter(todo).length;
-    const posts = scoped.filter(p => (!onlyTodo || todo(p)) && (todo(p) || !p.due_at || Date.parse(p.due_at) >= now))
+    // A set-aside post leaves the list and the count; « Écartés (n) » shows them with « Remettre ».
+    const inScope = all.filter(p => scope === 'all' || p.project === scope), discarded = inScope.filter(p => p.discarded);
+    const scoped = inScope.filter(p => !p.discarded), todo = p => p.status === 'draft' && !p.validated && !p.discarded;
+    const todoCount = scoped.filter(todo).length, listing = showDiscarded && discarded.length;
+    const posts = (listing ? discarded : scoped.filter(p => (!onlyTodo || todo(p)) && (todo(p) || !p.due_at || Date.parse(p.due_at) >= now)))
       .sort((a,b) => (a.due_at ? Date.parse(a.due_at) : Infinity) - (b.due_at ? Date.parse(b.due_at) : Infinity));
     const touched = (i,id) => ['a','b','post_id'].some(k => (i.args || {})[k] === id);
     const failures = items.filter(i => i.state === 'failed' || i.state === 'uncertain');
-    if (scope !== 'all' && !scoped.length && !error && !syncing && !selected) return null;
+    if (scope !== 'all' && !inScope.length && !error && !syncing && !selected) return null;
     const groups = {};
     posts.forEach(p => { const day = p.due_at ? dayKey(new Date(p.due_at)) : ''; (groups[day] || (groups[day] = [])).push(p); });
     const channel = c => ({linkedin:'LinkedIn',x:'X',facebook:'Facebook',instagram:'Instagram'}[c] || c);
@@ -598,7 +610,8 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     return h('section',{className:'section communications'},scope !== 'all' && h('h2',null,t('comPlanned')),
       h('div',{className:'comms-toolbar'},h('button',{type:'button',className:'btn',disabled:syncing,onClick:manualSync},icon('refresh-cw'),t('comSynchronize')),
         h('span',{className:'caption'},(data && data.synced_at ? t('comCheckedAt',{time:fmt(new Date(data.synced_at * 1000),{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}) : t('comNotSynced')) + ' · ' + t(todoCount > 1 ? 'comTodoOther' : 'comTodoOne',{count:todoCount})),
-        h('button',{type:'button',className:'btn','aria-pressed':onlyTodo,onClick:() => setOnlyTodo(!onlyTodo)},icon('done'),t('comReviewCount',{count:todoCount}))),
+        h('button',{type:'button',className:'btn','aria-pressed':!!onlyTodo && !listing,onClick:() => { setOnlyTodo(!onlyTodo || !!listing); setShowDiscarded(false); }},icon('done'),t('comReviewCount',{count:todoCount})),
+        discarded.length > 0 && h('button',{type:'button',className:'btn','aria-pressed':!!listing,onClick:() => setShowDiscarded(!listing)},icon('minus'),t('comDiscardedCount',{count:discarded.length}))),
       syncMessage && h('p',{role:data && data.error === syncMessage ? 'alert' : 'status'},data && data.error === syncMessage ? text(syncMessage) : syncMessage),
       selected && h(CommunicationDialog,{post:selected,items,close:() => setSelected(null),load}),
       (error || (data && data.error)) && h('p',{role:'alert'},text(error || data.error)),
@@ -620,11 +633,13 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
             h('span',{className:'comms-channel comms-' + p.channel},channelMark(p.channel),' ',channel(p.channel)),
             scope === 'all' && p.project && h('button',{type:'button',className:'comms-project',disabled,onClick:() => onPick(p.project)},text(p.project_name || p.tag || p.project)),
             h('button',{type:'button',className:'comms-hook',title:p.hook,'aria-label':t('comRead',{hook:p.hook}),onClick:() => setSelected(p)},icon('edit'),text(p.hook)),
-            h('span',{className:'comms-status' + (todo(p) ? ' comms-todo' : '')},p.status === 'scheduled' ? t('comScheduled') : p.validated ? t('comApprovedShort') : t('comReview')),
+            h('span',{className:'comms-status' + (todo(p) ? ' comms-todo' : '')},p.discarded ? t('comDiscardedShort') : p.status === 'scheduled' ? t('comScheduled') : p.validated ? t('comApprovedShort') : t('comReview')),
+            ...(p.discarded ? [h('button',{type:'button',className:'btn',disabled:!!busy,onClick:() => action('restore',{post_id:p.id},p.id)},icon('refresh-cw'),t('comRestore'))] : [
             pair ? h('span',{className:'comms-pair'},channelMark(pair.channel),channel(pair.channel) + ' · ' + (pair.due_at ? fmt(new Date(pair.due_at),{day:'numeric',month:'short'}) : t('comNoDate'))) :
               h('button',{type:'button',className:'btn',disabled,onClick:() => action('channel',{post_id:p.id,channel:other,action:'add'},p.id)},icon('plus'),channelMark(other),channel(other)),
             (p.validated || p.status === 'scheduled') && h('button',{type:'button',className:'btn',disabled,onClick:() => { if (window.confirm(t('comRemoveConfirm',{channel:channel(p.channel)}))) action('channel',{post_id:p.id,channel:p.channel,action:'remove'},p.id); }},icon('minus'),t('comRemove')),
-            h('span',{className:'comms-moves'},move('up',prev),move('down',next)), syncing && h('span',{className:'comms-sync',role:'status'},t('comSync')));
+            todo(p) && h('button',{type:'button',className:'btn',disabled,title:t('comDiscardHelp'),onClick:() => action('discard',{post_id:p.id},p.id)},icon('minus'),t('comDiscard')),
+            h('span',{className:'comms-moves'},move('up',prev),move('down',next))]), syncing && h('span',{className:'comms-sync',role:'status'},t('comSync')));
         }))));
   }
   // Compact news never unfolds; the complete history is in the side panel.

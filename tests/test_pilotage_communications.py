@@ -129,6 +129,47 @@ def test_review_and_manual_sync(comm):
     assert r.status_code == 200 and isinstance(r.json()['requested_at'], (int,float)) and len(calls) == 2
 
 
+def test_discard_hides_a_draft_until_restored(comm):
+    client, api, calls, snapshot = comm
+    snapshot([dict(post_item('a', 1, pair='b'), status='draft', validated=False, text='a'),
+              dict(post_item('b', 1, 'linkedin', pair='a'), status='draft', validated=False, text='b'),
+              dict(post_item('ok', 2), status='draft', validated=True, text='ok'),
+              dict(post_item('s', 3), status='scheduled', validated=False, text='s')])
+    r = client.post('/communications/discard', json={'post_id':'a'})
+    assert r.status_code == 200, r.text
+    assert json.loads((api.data_dir() / 'discarded.json').read_text()) == {'post_ids':['a']}
+    assert (api.data_dir() / 'discarded.json').stat().st_mode & 0o777 == 0o600
+    flags = {p['id']: p['discarded'] for p in client.get('/communications').json()['posts']}
+    assert flags == {'a': True, 'b': False, 'ok': False, 's': False}  # its twin decides alone
+    assert client.post('/communications/discard', json={'post_id':'a'}).status_code == 200  # idempotent
+    for id, code in [('ok', 409), ('s', 409), ('missing', 404)]:
+        assert client.post('/communications/discard', json={'post_id':id}).status_code == code
+    r = client.post('/communications/review', json={'post_id':'a','expected':'a','validate':True})
+    assert r.status_code == 409  # never validated, so the J-7 job never schedules it
+    assert not calls  # nothing reaches Buffer
+    (api.data_dir() / 'discarded.json').write_text(json.dumps({'post_ids':['a','ok']}))
+    assert {p['id'] for p in client.get('/communications').json()['posts'] if p['discarded']} == {'a'}  # validated in chat: shown again
+    assert client.post('/communications/restore', json={'post_id':'a'}).status_code == 200
+    client.post('/communications/restore', json={'post_id':'ok'})
+    assert json.loads((api.data_dir() / 'discarded.json').read_text()) == {'post_ids':[]}
+    assert not any(p['discarded'] for p in client.get('/communications').json()['posts'])
+
+
+def test_discard_refused_while_a_change_is_pending(comm):
+    client, api, calls, snapshot = comm
+    snapshot([dict(post_item('a', 1), status='draft', validated=False, text='a')])
+    (api.data_dir() / 'communications-queue.json').write_text(json.dumps({'items':[{'state':'pending','args':{'post_id':'a'}}]}))
+    assert client.post('/communications/discard', json={'post_id':'a'}).status_code == 409
+
+
+def test_move_skips_discarded_neighbours(comm):
+    client, api, calls, snapshot = comm
+    snapshot([dict(post_item('a', 1), status='draft'), dict(post_item('gone', 2), status='draft'), dict(post_item('b', 3), status='draft')])
+    assert client.post('/communications/discard', json={'post_id':'gone'}).status_code == 200
+    r = client.post('/communications/move', json={'post_id':'a','direction':'down','scope':'all'})
+    assert r.status_code == 200 and r.json()['args'] == {'a':'a','b':'b'}
+
+
 def test_trigger_sync_process_contract(env, monkeypatch, tmp_path):
     api = sys.modules['pilotage_test_api']
     monkeypatch.setattr(api, 'data_dir', lambda: tmp_path / 'sync')

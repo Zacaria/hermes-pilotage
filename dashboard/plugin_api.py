@@ -1009,7 +1009,10 @@ def communications():
     snapshot = communication_json(data_dir() / 'communications.json', {})
     queue = communication_json(data_dir() / 'communications-queue.json', {})
     names = {p.slug: p.name for p in native_projects()}
-    posts = [dict(p, project_name=names.get(p.get('project')))
+    discarded = discarded_ids()
+    # Validated elsewhere (chat) or already scheduled: the post shows again, since the J-7 job will act on it.
+    posts = [dict(p, project_name=names.get(p.get('project')),
+                  discarded=p.get('id') in discarded and p.get('status') == 'draft' and not p.get('validated'))
              for p in snapshot.get('posts', []) if isinstance(p, dict)]
     items = [i for i in queue.get('items', []) if isinstance(i, dict)
              and (i.get('state') in ('pending', 'creating', 'failed', 'uncertain')
@@ -1025,6 +1028,10 @@ class CommunicationReview(BaseModel):
     expected: str
     text: str | None = None
     validate_post: bool = Field(False, alias='validate')
+
+
+class CommunicationPost(BaseModel):
+    post_id: str
 
 
 class CommunicationMove(BaseModel):
@@ -1060,6 +1067,33 @@ def communication_post(posts, post_id):
     if post is None:
         raise HTTPException(404, _tr('post_missing'))
     return post
+
+
+def discarded_ids():
+    ids = communication_json(data_dir() / 'discarded.json', {}).get('post_ids')
+    return set(ids) if isinstance(ids, list) else set()
+
+
+def set_discarded(post_id, value):
+    # Pilotage-only: the draft stays untouched in Buffer, so discarding is always reversible.
+    data_dir().mkdir(mode=0o700, parents=True, exist_ok=True)
+    lock_fd = os.open(data_dir() / 'communications-queue.lock', os.O_WRONLY | os.O_CREAT, 0o600)
+    with os.fdopen(lock_fd, 'w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        queue = communication_json(data_dir() / 'communications-queue.json', {'items': []})
+        if value and any(i.get('state') in ('pending', 'creating') and post_id in [(i.get('args') or {}).get(k) for k in ('a', 'b', 'post_id')]
+                         for i in queue.get('items', []) if isinstance(i, dict)):
+            raise HTTPException(409, _tr('post_pending'))
+        ids = [i for i in sorted(discarded_ids()) if i != post_id] + ([post_id] if value else [])
+        fd, tmp = tempfile.mkstemp(prefix='.discarded-', dir=data_dir())
+        try:
+            with os.fdopen(fd, 'w', encoding='utf-8') as out:
+                json.dump({'post_ids': ids}, out, ensure_ascii=False)
+            os.replace(tmp, data_dir() / 'discarded.json')
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+    return {'post_id': post_id, 'discarded': value}
 
 
 def due_time(post):
@@ -1116,6 +1150,8 @@ def review_communication(body: CommunicationReview):
     changed = new is not None and new != post.get('text')
     if body.validate_post and (post.get('status') != 'draft' or (post.get('validated') and not changed)):
         raise HTTPException(409, _tr('draft_only'))
+    if body.validate_post and body.post_id in discarded_ids():
+        raise HTTPException(409, _tr('post_discarded'))
     if not changed and not body.validate_post: raise HTTPException(400, _tr('no_change'))
     return enqueue_communication('review', {'post_id':body.post_id, 'expected':body.expected, 'text':new, 'validate':body.validate_post}, (body.post_id,))
 
@@ -1128,7 +1164,8 @@ def move_communication(body: CommunicationMove):
     now = time.time()
     if due is None or due <= now:
         raise HTTPException(409, _tr('no_future'))
-    candidates = sorted((p for p in posts if p.get('channel') == post.get('channel')
+    discarded = discarded_ids()
+    candidates = sorted((p for p in posts if p.get('channel') == post.get('channel') and p.get('id') not in discarded
                          and (body.scope == 'all' or p.get('project') == body.scope)
                          and (due_time(p) or 0) > now), key=due_time)
     index = next((i for i, p in enumerate(candidates) if p.get('id') == body.post_id), None)
@@ -1139,6 +1176,19 @@ def move_communication(body: CommunicationMove):
         raise HTTPException(409, _tr('first') if body.direction == 'up' else _tr('last'))
     neighbour = candidates[other]['id']
     return enqueue_communication('swap', {'a': body.post_id, 'b': neighbour}, (body.post_id, neighbour))
+
+
+@router.post('/communications/discard', dependencies=[Depends(lambda: require_module('communications'))])
+def discard_communication(body: CommunicationPost):
+    post = communication_post(communication_posts(), body.post_id)
+    if post.get('status') != 'draft' or post.get('validated'):
+        raise HTTPException(409, _tr('discard_draft_only'))
+    return set_discarded(body.post_id, True)
+
+
+@router.post('/communications/restore', dependencies=[Depends(lambda: require_module('communications'))])
+def restore_communication(body: CommunicationPost):
+    return set_discarded(body.post_id, False)
 
 
 @router.post('/communications/channel', dependencies=[Depends(lambda: require_module('communications'))])

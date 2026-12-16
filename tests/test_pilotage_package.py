@@ -12,7 +12,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.6.0'
+    assert version == '3.6.1'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -216,3 +216,11 @@ assert.equal(ctx.parts({done:0, me:0, blocked:0, new:0}), '');
 assert.equal(ctx.changed({}), 0);
 """
     subprocess.run(['node', '-e', script, str(PKG / "desktop" / "plugin.js")], check=True)
+
+
+def test_discarded_posts_leave_the_review_count():
+    js = (PKG / 'desktop' / 'plugin.js').read_text(encoding='utf-8')
+    assert "communications/discard" in js and "action('restore'" in js
+    assert "!p.discarded" in js.split('const comTodoCount', 1)[1].split('function useComTodo', 1)[0]  # foot badge
+    assert js.count("pilotage-com-todo") == 3  # the open list refreshes the badge after each change
+    assert "comDiscarded" in js and "comRestore" in js and "comDiscard" in js
