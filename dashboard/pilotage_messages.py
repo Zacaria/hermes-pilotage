@@ -17,6 +17,12 @@ MESSAGES = {
         'missing_data': 'Data unavailable', 'no_project': 'No project',
         'request_title': 'Request: {short}', 'request_heading': 'Request from {owner} ({source}{project}):',
         'request_project': ', project {name}', 'request_source': 'Pilotage form',
+        'counts_visites': 'Visits counted by Cloudflare Web Analytics on the product site.',
+        'counts_actions': 'Anonymous usage events sent by the product (POST /v1/usage).',
+        'counts_inscrits': 'Addresses confirmed on the interest list.',
+        'counts_prospects': 'Prospects followed in the CRM for this product.',
+        'counts_retours': 'Feedback received through the widget, spam excluded.',
+        'source_wa': 'Cloudflare Web Analytics', 'source_crm': 'CRM',
     },
     'fr': {
         'project_missing': 'Projet introuvable.', 'board_missing': 'Tableau introuvable.',
@@ -34,6 +40,12 @@ MESSAGES = {
         'missing_data': 'données indisponibles', 'no_project': 'Hors projet',
         'request_title': 'Demande : {short}', 'request_heading': 'Demande de {owner} ({source}{project}) :',
         'request_project': ', projet {name}', 'request_source': 'formulaire Pilotage',
+        'counts_visites': 'Visites comptées par Cloudflare Web Analytics sur le site du produit.',
+        'counts_actions': "Événements d'usage anonymes envoyés par le produit (POST /v1/usage).",
+        'counts_inscrits': "Adresses confirmées sur la liste d'intérêt.",
+        'counts_prospects': 'Prospects suivis dans le CRM pour ce produit.',
+        'counts_retours': 'Retours reçus par le widget, hors spam.',
+        'source_wa': 'Cloudflare Web Analytics', 'source_crm': 'CRM',
     },
 }
 

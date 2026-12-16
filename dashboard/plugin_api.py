@@ -392,8 +392,9 @@ def metrics(days: Annotated[int, Query(ge=1, le=30)] = 7):
             'boards': {b: summarize(g, now - days * 86400, now + 1) for b, g in sorted(boards.items())}}
 
 
-def history_items(projects, project=None):
-    """Read mapped deliveries from every active board, including parked projects."""
+def history_items(projects, selected=None):
+    """Read mapped deliveries from every active board, including parked projects.
+    `selected`: project ids to keep (None keeps every project)."""
     items = []
     for board in kb.list_boards(include_archived=False):
         slug_ = board['slug']
@@ -403,7 +404,7 @@ def history_items(projects, project=None):
         with closing(ro(path)) as conn:
             done = [(t, m) for t in kb.list_tasks(conn, include_archived=False)
                     if t.status == 'done' and t.completed_at and (m := mapping(t, slug_, projects))
-                    and (project is None or m.id == project.id)]
+                    and (selected is None or m.id in selected)]
             summaries = kb.latest_summaries(conn, [t.id for t, _ in done])
             profiles = {}
             for r in conn.execute("SELECT task_id, profile FROM task_runs WHERE profile IS NOT NULL"):
@@ -414,15 +415,22 @@ def history_items(projects, project=None):
 
 
 @router.get('/history')
-def history(weeks: Annotated[int, Query(ge=1, le=520)] = 1, project: str = ''):
+def history(day: Annotated[str, Query(pattern=r'^(\d{4}-\d{2}-\d{2})?$')] = '', project: str = ''):
+    """One day of deliveries (default: the latest day with any), plus the nearest earlier and
+    later days that have deliveries, for the panel's ← → arrows.
+    `project`: one slug or several, comma-separated (the panel's project picker)."""
     projects = native_projects()
-    selected = next((p for p in projects if p.slug == project), None) if project else None
-    if project and selected is None:
+    by_slug = {p.slug: p for p in projects}
+    slugs = [s.strip() for s in project.split(',') if s.strip()]
+    if any(s not in by_slug for s in slugs):
         raise HTTPException(404, _tr('project_missing'))
-    start = datetime.now(local_zone()).replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=7 * weeks - 1)
-    items = history_items(projects, selected)
-    return {'weeks': weeks, 'since': start.date().isoformat(), 'days': frise(items, start.timestamp()),
-            'more': any(i['task'].completed_at < start.timestamp() for i in items)}
+    selected = {by_slug[s].id for s in slugs} if slugs else None
+    days = frise(history_items(projects, selected))   # newest first
+    known = [d['day'] for d in days]
+    day = day or (known[0] if known else datetime.now(local_zone()).date().isoformat())
+    shown = next((d for d in days if d['day'] == day), {'day': day, 'items': [], 'who': []})
+    return {**shown, 'previous': next((d for d in known if d < day), None),
+            'next': next((d for d in reversed(known) if d > day), None)}
 
 
 # A project set aside leaves the overview (grid, « À toi », « À trier ») until its date or « Reprendre ».
@@ -775,7 +783,7 @@ def _products_data():
             key = p.slug if p else row['slug']
             entries.setdefault(key, {'native':p, 'manifest':manifests.get(key), 'row':None})['row'] = row
         usages = {r['project']:r for r in usage or []}; fbs = {r['project']:r for r in feedback or []}
-        jobs = {}
+        jobs = {}; labels = {}
         for key, entry in entries.items():
             p, m, row = entry['native'], entry['manifest'] or {}, entry['row'] or {}
             jobs[(key,'readme')] = pool.submit(lambda p=p: git_show(p.primary_path, 'README.md') if p and p.primary_path else None)
@@ -798,6 +806,7 @@ def _products_data():
                     r.update(source=spec['d1'])
                     if spec.get('label'): r['label'] = spec['label']
                     return r
+                if spec.get('label'): labels[(key,k)] = spec['label']
                 jobs[(key,k)] = pool.submit(safely, query_spec)
         result = []
         for key, entry in entries.items():
@@ -816,7 +825,19 @@ def _products_data():
                     custom = jobs[(key,k)].result()
                     if custom and k == 'retours' and 'missing' not in kpis[k]:
                         custom = dict(custom, week=custom['week']+kpis[k]['week'], before=custom['before']+kpis[k]['before'], source=custom['source']+' + '+config()['products']['feedback']['name'])
-                    kpis[k] = custom or missing(_tr('missing_data'))
+                    kpis[k] = custom or dict(missing(_tr('missing_data')), **({'label':labels[(key,k)]} if (key,k) in labels else {}))
+            # What each figure counts (Zacaria, 16/12: « sinon ça veut rien dire »). A product's own
+            # KPI carries its `description` from pilotage.json; without one the page shows its
+            # label and source, never a bare number.
+            feedback_name = config()['products']['feedback']['name']
+            defaults = {'visites':_tr('source_wa'), 'actions':feedback_name, 'inscrits':feedback_name, 'prospects':_tr('source_crm'), 'retours':feedback_name}
+            for k in kpis:
+                spec = (m.get('kpis') or {}).get(k) if (key,k) in jobs else None
+                if isinstance(spec, dict):
+                    source = str(spec.get('d1') or 'pilotage.json') + (' + ' + feedback_name if k == 'retours' else '')
+                    kpis[k]['about'] = {'counts':spec.get('description') or None, 'source':source}
+                else:
+                    kpis[k]['about'] = {'counts':_tr('counts_' + k), 'source':defaults[k]}
             readme = jobs[(key,'readme')].result()
             entry['product'] = {'slug':slug,'name':p.name if p else row['name'],'project':p.slug if p else None,'site':m.get('site') or row.get('site_url'), 'objective':objective(readme), 'mode':launch_mode(readme), 'kpis':kpis}
             entry['revenus'] = jobs[(key,'revenus')].result() if (key,'revenus') in jobs else None

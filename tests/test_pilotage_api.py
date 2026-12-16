@@ -134,28 +134,36 @@ def test_frise_keeps_every_delivery_of_a_day(env):
     assert 'more' not in day
 
 
-def test_history_window_filter_and_parked_project(env):
+def test_history_day_by_day_filter_and_parked_project(env):
+    # The History panel shows one day; its arrows step to the nearest day with deliveries.
     client, pid = env
     with projects_db.connect_closing() as conn:
         other = projects_db.create_project(conn, name='Autre', slug='autre')
     now = datetime.now(PARIS)
+    ten = (now - timedelta(days=10)).date().isoformat()
     with kbc.connect_closing(board='default') as conn:
         for title, project, date in [('Récent', pid, now), ('Ancien', pid, now - timedelta(days=10)), ('Autre', other, now)]:
             tid = kb.create_task(conn, title=title, project_id=project, assignee='builder')
             conn.execute("UPDATE tasks SET status='done', completed_at=? WHERE id=?", (int(date.timestamp()), tid))
     assert client.post('/projects/recipe-box/de-cote', json={'months': None}).status_code == 200
-    first = client.get('/history').json()
-    assert first['weeks'] == 1 and first['more'] is True
-    assert first['since'] == (now.date() - timedelta(days=6)).isoformat()
-    assert {i['text'] for d in first['days'] for i in d['items']} == {'Récent', 'Autre'}
-    recent = next(i for d in first['days'] for i in d['items'] if i['text'] == 'Récent')
+    latest = client.get('/history').json()
+    assert latest['day'] == now.date().isoformat() and latest['previous'] == ten and latest['next'] is None
+    assert {i['text'] for i in latest['items']} == {'Récent', 'Autre'}
+    recent = next(i for i in latest['items'] if i['text'] == 'Récent')
     assert recent['project'] == {'slug': 'recipe-box', 'name': 'Recipe Box'}
-    second = client.get('/history?weeks=2&project=recipe-box').json()
-    assert second['more'] is False
-    assert [i['text'] for d in second['days'] for i in d['items']] == ['Récent', 'Ancien']
+    older = client.get('/history?day=' + ten).json()
+    assert [i['text'] for i in older['items']] == ['Ancien']
+    assert older['previous'] is None and older['next'] == now.date().isoformat()
+    empty = client.get('/history?day=' + (now - timedelta(days=5)).date().isoformat()).json()
+    assert empty['items'] == [] and empty['previous'] == ten and empty['next'] == now.date().isoformat()
+    # The panel's project picker sends several slugs, comma-separated.
+    both = client.get('/history?day=' + now.date().isoformat() + '&project=recipe-box,autre').json()
+    assert {i['text'] for i in both['items']} == {'Récent', 'Autre'}
+    only_other = client.get('/history?project=autre').json()
+    assert [i['text'] for i in only_other['items']] == ['Autre'] and only_other['previous'] is None
     assert client.get('/history?project=inconnu').status_code == 404
-    assert client.get('/history?weeks=0').status_code == 422
-    assert client.get('/history?weeks=521').status_code == 422
+    assert client.get('/history?project=autre,inconnu').status_code == 404
+    assert client.get('/history?day=hier').status_code == 422
     assert client.get('/projects/recipe-box/frise').status_code == 404
 
 
@@ -310,7 +318,31 @@ def test_products_merge_and_compare_weeks(env, monkeypatch):
     assert products[0]['kpis']['retours']['before'] == 1
     assert products[0]['kpis']['inscrits']['total'] == 20
     assert products[1]['project'] is None
-    assert products[1]['kpis']['inscrits'] == {'week':2,'before':0,'total':3,'source':"liste d'intérêt feedback-db"}
+    assert {k: v for k, v in products[1]['kpis']['inscrits'].items() if k != 'about'} == {'week':2,'before':0,'total':3,'source':"liste d'intérêt feedback-db"}
+
+
+def test_every_figure_says_what_it_counts(env, monkeypatch):
+    # Zacaria, 16/12: « le compteur action diffère par projet … sinon ça veut rien dire ».
+    api = public_fixture(env, monkeypatch)
+    products = env[0].get('/products').json()['products']
+    own, alone = products
+    assert own['kpis']['actions']['about'] == {
+        'counts': "Événements d'usage anonymes envoyés par le produit (POST /v1/usage).", 'source': 'feedback-db'}
+    assert own['kpis']['visites']['about']['source'] == 'Cloudflare Web Analytics'
+    assert own['kpis']['retours']['about']['counts'].startswith('Retours reçus par le widget')
+    # A product's own KPI without `description`: label and source, never a silent figure.
+    assert own['kpis']['inscrits']['about'] == {'counts': None, 'source': 'calmly'}
+    # Missing figures still say what they would count.
+    assert alone['kpis']['actions']['about']['counts'].startswith("Événements d'usage")
+    assert alone['kpis']['prospects']['about']['counts']
+    # With `description`, that sentence is the definition.
+    manifest = {'project':'recipe-box', 'feedback':'bebe', 'site':'https://example.test', 'links':{},
+                'kpis':{'actions':{'d1':'calmly', 'sql':'SELECT 1', 'label':'cours terminés',
+                                   'description':'Cours dont completedAt tombe dans la période.'}}}
+    monkeypatch.setattr(api, 'git_show', lambda path, name: json.dumps(manifest) if name == 'pilotage.json' else '')
+    actions = env[0].get('/products').json()['products'][0]['kpis']['actions']
+    assert actions['label'] == 'cours terminés'
+    assert actions['about'] == {'counts': 'Cours dont completedAt tombe dans la période.', 'source': 'calmly'}
 
 
 def test_product_checks_cards_and_real_site_results(env, monkeypatch):
