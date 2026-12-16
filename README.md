@@ -6,7 +6,7 @@ A control page for the [Hermes Agent](https://hermes-agent.nousresearch.com/docs
 
 It reads the Kanban boards and native projects of your Hermes install. It keeps no tracker of its own.
 
-- **Waiting on you**: blocked cards that need your answer, one at a time, with Reply, Park and Abandon.
+- **Waiting on you**: blocked cards that need your answer, one at a time, with reply, park and abandon. Replies can include images, stored as card attachments.
 - **Queue**: host capacity, waiting cards and their reasons, silent workers and quota requeues, with read-only card details.
 - **Pace**: deliveries per day, idea-to-delivery time, time cards wait on you, retry rate, with 14-day trends.
 - **Projects**: one row per project with its in-progress, ready, blocked and delivered counts (1, 7, 14 or 30 days).
