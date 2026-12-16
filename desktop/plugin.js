@@ -103,14 +103,18 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       copy:'Copy « {value} »', copied:'Copied', copyFailed:'Could not copy', copyCard:'Copy {ref} (paste into Kanban)',
       running:'In progress', ready:'Ready', todo:'To do', review:'In review', blocked:'Blocked', triage:'To sort', scheduled:'Deferred', done:'Done',
       doneMessage:'Done.', parkMenu:'Set aside ▾', month1:'1 month', month3:'3 months', never:'Never', undated:'No date', resume:'Resume', abandon:'Abandon', reply:'Reply', more:'More', restart:'Restart', reassign:'Reassign', park:'Set aside', since:'since {time}',
-      replyPlaceholder:'Your reply goes back with the card', abandonPlaceholder:'Why abandon?', sendUnblock:'Send and unblock', confirmAbandon:'Confirm abandonment', chooseProfile:'Choose a profile'
+      replyPlaceholder:'Your reply goes back with the card', abandonPlaceholder:'Why abandon?', sendUnblock:'Send and unblock', confirmAbandon:'Confirm abandonment', chooseProfile:'Choose a profile',
+      request:'A request', requestQuestion:'A request?', requestOpen:'A request?', close:'Close', requestSent:'Request sent.', requestFollowup:'If more detail is needed, the question will appear in Waiting on you.', cardPrefix:'Card ', another:'Another', requestPlaceholder:'What would you like to change, in your own words', project:'Project', noProject:'No project', sending:'Sending…', send:'Send',
+      visits:'Visits', actions:'Actions', signups:'Sign-ups', prospects:'Prospects', feedback:'Feedback', aspectDone:'Done', aspectProgress:'In progress', missing:'Missing', notApplicable:'Not applicable', previousWeek:'last week: {value}', check:'To check', yes:'Yes', no:'No', next:'Next up', createCard:'Create card: {title}', cardCreated:'Card created · '
     },
     fr: {
       todayAt:'aujourd’hui, {time}', yesterday:'hier', today:'Aujourd’hui', Yesterday:'Hier', timeSeparator:' h ',
       copy:'Copier « {value} »', copied:'Copié', copyFailed:'Copie impossible', copyCard:'Copier {ref} (à coller dans le Kanban)',
       running:'En cours', ready:'Prête', todo:'À faire', review:'En revue', blocked:'Bloquée', triage:'À trier', scheduled:'Reportée', done:'Terminée',
       doneMessage:'C’est fait.', parkMenu:'Mettre de côté ▾', month1:'1 mois', month3:'3 mois', never:'Jamais', undated:'Sans date', resume:'Reprendre', abandon:'Abandonner', reply:'Répondre', more:'Plus', restart:'Relancer', reassign:'Réaffecter', park:'Mettre de côté', since:'depuis {time}',
-      replyPlaceholder:'Ta réponse, elle repart avec la carte', abandonPlaceholder:'Pourquoi abandonner ?', sendUnblock:'Envoyer et débloquer', confirmAbandon:'Confirmer l’abandon', chooseProfile:'Choisir un profil'
+      replyPlaceholder:'Ta réponse, elle repart avec la carte', abandonPlaceholder:'Pourquoi abandonner ?', sendUnblock:'Envoyer et débloquer', confirmAbandon:'Confirmer l’abandon', chooseProfile:'Choisir un profil',
+      request:'Une demande', requestQuestion:'Une demande\u00a0?', requestOpen:'Une demande ?', close:'Fermer', requestSent:'Demande envoyée.', requestFollowup:'Si une précision est nécessaire, la question arrivera dans « À toi ».', cardPrefix:'Carte ', another:'Une autre', requestPlaceholder:'Ce que tu veux voir changer, avec tes mots', project:'Projet', noProject:'Sans projet', sending:'Envoi…', send:'Envoyer',
+      visits:'Visites', actions:'Actions', signups:'Inscrits', prospects:'Prospects', feedback:'Retours', aspectDone:'Fait', aspectProgress:'En cours', missing:'Manque', notApplicable:'Sans objet', previousWeek:'sem. passée : {value}', check:'À vérifier', yes:'Oui', no:'Non', next:'Ensuite', createCard:'Créer la carte : {title}', cardCreated:'Carte créée · '
     }
   };
   function t(key, params = {}) {
@@ -222,18 +226,18 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
     }
     const close = () => { setOpen(false); setSent(null); setMessage(''); };
     return h('div',{className:'ask-fab'},
-      open && h('div',{className:'ask-panel',role:'dialog','aria-label':'Une demande'},
-        h('div',{className:'ask-head'},h('h3',null,'Une demande\u00a0?'),h('button',{type:'button',className:'ask-x','aria-label':'Fermer',onClick:close},'×')),
-        sent ? h('div',{className:'ask-sent',role:'status'},h('p',{className:'ok'},'Demande envoyée.'),h('p',null,text('Si une précision est nécessaire, la question arrivera dans « À toi ».')),
-            h('div',{className:'ask-row'},h('span',{className:'ask-card'},'Carte ',cardId(sent.board,sent.task_id)),button('Une autre',()=>setSent(null),'btn'))) :
+      open && h('div',{className:'ask-panel',role:'dialog','aria-label':t('request')},
+        h('div',{className:'ask-head'},h('h3',null,t('requestQuestion')),h('button',{type:'button',className:'ask-x','aria-label':t('close'),onClick:close},'×')),
+        sent ? h('div',{className:'ask-sent',role:'status'},h('p',{className:'ok'},t('requestSent')),h('p',null,text(t('requestFollowup'))),
+            h('div',{className:'ask-row'},h('span',{className:'ask-card'},t('cardPrefix'),cardId(sent.board,sent.task_id)),button(t('another'),()=>setSent(null),'btn'))) :
         h('div',{className:'ask-form'},
-          h('textarea',{value,autoFocus:true,disabled:pending,placeholder:'Ce que tu veux voir changer, avec tes mots',onChange:e=>setValue(e.target.value),onKeyDown:e=>{if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && value.trim()) send();}}),
-          h('select',{value:project,disabled:pending,onChange:e=>setProject(e.target.value),'aria-label':'Projet'},h('option',{value:''},'Sans projet'),...projects.map(p=>h('option',{key:p.slug,value:p.slug},text(p.name)))),
+          h('textarea',{value,autoFocus:true,disabled:pending,placeholder:t('requestPlaceholder'),onChange:e=>setValue(e.target.value),onKeyDown:e=>{if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && value.trim()) send();}}),
+          h('select',{value:project,disabled:pending,onChange:e=>setProject(e.target.value),'aria-label':t('project')},h('option',{value:''},t('noProject')),...projects.map(p=>h('option',{key:p.slug,value:p.slug},text(p.name)))),
           message && h('p',{className:'ask-err',role:'alert'},text(message)),
-          button(pending ? 'Envoi…' : 'Envoyer',send,'btn primary',pending || !value.trim()))),
-      h('button',{type:'button',className:'ask-open','aria-expanded':open,onClick:()=>open ? close() : setOpen(true)},open ? 'Fermer' : text('Une demande ?')));
+          button(pending ? t('sending') : t('send'),send,'btn primary',pending || !value.trim()))),
+      h('button',{type:'button',className:'ask-open','aria-expanded':open,onClick:()=>open ? close() : setOpen(true)},open ? t('close') : text(t('requestOpen'))));
   }
-  const metrics = [['visites','Visites'],['actions','Actions'],['inscrits','Inscrits'],['prospects','Prospects'],['retours','Retours']];
+  const metrics = [['visites','visits'],['actions','actions'],['inscrits','signups'],['prospects','prospects'],['retours','feedback']];
   function Aspect({item,slug,reload}) {
     const [busy,setBusy]=useState(false), [error,setError]=useState(''), [created,setCreated]=useState(null);
     async function create() {
@@ -241,13 +245,13 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       try { const result=await SDK.fetchJSON(API+'products/'+encodeURIComponent(slug)+'/card',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({aspect:item.key})}); setCreated(result); await reload(); }
       catch(e) {setError(readError(e));} finally {setBusy(false);}
     }
-    const states={ok:'Fait',encours:'En cours',manque:'Manque',na:'Sans objet'};
+    const states={ok:t('aspectDone'),encours:t('aspectProgress'),manque:t('missing'),na:t('notApplicable')};
     return h('article',{className:'op-aspect',id:'aspect-'+item.key},h('div',{className:'op-aspect-head'},h('span',{className:'op-ico'},icon(item.key)),h('h3',null,text(item.label)),h('span',{className:'op-state op-'+item.state},stateIcon(item.state),states[item.state])),h('p',null,text(item.summary)),
-      item.numbers.length>0 && h('div',{className:'op-numbers'},...item.numbers.map((n,i)=>h('div',{key:i,className:'op-number'},h('span',null,text(n.label)),h('strong',null,text(n.value)),n.before != null && h('small',null,text('sem. passée : '+n.before))))),
-      item.checks.length>0 && h('ul',{className:'op-checks'},...item.checks.map((c,i)=>h('li',{key:i},h('span',{'aria-label':c.ok === null ? 'À vérifier' : c.ok ? 'Oui' : 'Non'},c.ok === null ? '…' : c.ok ? '✓' : '✗'),' ',text(c.label),c.detail && h('small',null,' — ',text(c.detail))))),
-      item.cards.length>0 && h('div',{className:'op-next'},h('strong',null,'Ensuite'),h('ul',null,...item.cards.map(c=>h(NextCard,{key:c.board+c.task_id,card:c,label:CARD_STATUS[c.status] || CARD_STATUS.running,reload})))),
-      h('div',{className:'op-actions'},...item.links.map((l,i)=>h('a',{key:i,className:'btn',href:l.url,target:'_blank',rel:'noopener'},icon(linkIcon(l.label)),text(l.label))),item.create && !created && button('Créer la carte : '+item.create.title,create,'btn primary',busy)),
-      created && h('p',{role:'status',className:'op-created'},'Carte créée · ',cardId(created.board,created.task_id)),error && h('p',{role:'alert'},text(error)));
+      item.numbers.length>0 && h('div',{className:'op-numbers'},...item.numbers.map((n,i)=>h('div',{key:i,className:'op-number'},h('span',null,text(n.label)),h('strong',null,text(n.value)),n.before != null && h('small',null,text(t('previousWeek',{value:n.before})))))),
+      item.checks.length>0 && h('ul',{className:'op-checks'},...item.checks.map((c,i)=>h('li',{key:i},h('span',{'aria-label':c.ok === null ? t('check') : c.ok ? t('yes') : t('no')},c.ok === null ? '…' : c.ok ? '✓' : '✗'),' ',text(c.label),c.detail && h('small',null,' — ',text(c.detail))))),
+      item.cards.length>0 && h('div',{className:'op-next'},h('strong',null,t('next')),h('ul',null,...item.cards.map(c=>h(NextCard,{key:c.board+c.task_id,card:c,label:CARD_STATUS[c.status] || CARD_STATUS.running,reload})))),
+      h('div',{className:'op-actions'},...item.links.map((l,i)=>h('a',{key:i,className:'btn',href:l.url,target:'_blank',rel:'noopener'},icon(linkIcon(l.label)),text(l.label))),item.create && !created && button(t('createCard',{title:item.create.title}),create,'btn primary',busy)),
+      created && h('p',{role:'status',className:'op-created'},t('cardCreated'),cardId(created.board,created.task_id)),error && h('p',{role:'alert'},text(error)));
   }
   // One card of an aspect's « Ensuite »: its number copies to paste in the Kanban; when it waits on the owner,
   // he answers right here (same /reply as « À toi »: comment + unblock).
@@ -339,7 +343,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
           h('p',{className:'caption'},'7 derniers jours · comparés aux 7 précédents',h('span',{className:'board-legend'},' · – – : non mesuré'))),
         button('Actualiser',onRefresh,'btn',loading)),
       error && h('p',{role:'alert'},text(error)),
-      h('div',{className:'board-head','aria-hidden':true},h('span',null,'Produit'),...metrics.map(([key, label]) => h('span',{key},label))),
+      h('div',{className:'board-head','aria-hidden':true},h('span',null,'Produit'),...metrics.map(([key, label]) => h('span',{key},t(label)))),
       !products ? (error ? null : h('div',{className:'board-loading','aria-busy':true},...[0,1,2].map(i => h('div',{key:i,className:'board-row'},sk('70%','sk-title')))))
         : list.map(p => {
           const kpis = p.kpis || {}, none = !metrics.some(([key]) => measured(kpis[key]));
@@ -351,7 +355,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
             ...metrics.map(([key, label]) => {
               const k = kpis[key], ok = measured(k);
               return h('div',{className:'board-cell',key,'data-metric':key},
-                h('span',{className:'board-label' + (k && k.label ? ' board-custom' : '')},text((k && k.label) || label)),
+                h('span',{className:'board-label' + (k && k.label ? ' board-custom' : '')},text((k && k.label) || t(label))),
                 h(Flap,{value:ok ? k.week : null}),
                 h('small',{className:'board-prev'},!ok ? 'non mesuré' : k.before == null ? 'avant : non mesuré'
                   : [k.week > k.before ? '▲' : k.week < k.before ? '▼' : '=',h('span',{key:'w',className:'board-avant'},' avant'),' ' + k.before]));
