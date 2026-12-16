@@ -9,7 +9,7 @@ It reads the Kanban boards and native projects of your Hermes install. It keeps 
 - **Waiting on you**: blocked cards that need your answer, one at a time, with Reply, Park and Abandon.
 - **Pace**: deliveries per day, idea-to-delivery time, time cards wait on you, retry rate, with 14-day trends.
 - **Projects**: one row per project with its in-progress, ready, blocked and delivered counts (1, 7, 14 or 30 days).
-- **Latest news and History**: what shipped today and yesterday, and a side panel going back week by week.
+- **Latest news and History**: what shipped today and yesterday, and a side panel going back one day at a time, filtered by one or several projects.
 - **Optional modules**, off by default: a request form that files cards, a product board (analytics, feedback, uptime, security headers) and a Buffer communications planner.
 
 The page follows the Hermes app's theme (light or dark) and works down to a 390 px phone screen.
@@ -69,6 +69,33 @@ products:
 ```
 
 Tokens are never read from this file. Pilotage reads the variable named in `token_env` from the environment or from `~/.hermes/.env`.
+
+Each figure covers the last 7 days against the 7 before. Hover a figure to see what it counts; a project's page lists each figure with its definition, source and last read time. By default:
+
+| Figure | Counts | Source |
+| --- | --- | --- |
+| Visits | visits on the product site | Cloudflare Web Analytics |
+| Usage | anonymous usage events the product sends (`POST /v1/usage`) | feedback database |
+| Sign-ups | addresses confirmed on the interest list | feedback database |
+| Feedback | feedback received through the widget, spam excluded | feedback database |
+
+A product can replace a figure with its own query in a `pilotage.json` at the root of its repository. Give each one a `description`: one sentence saying what is counted. Without it, the project page shows the label and source and says the definition is missing.
+
+```json
+{
+  "project": "my-app",
+  "kpis": {
+    "actions": {
+      "label": "lessons completed",
+      "description": "Lessons whose completedAt falls in the period.",
+      "d1": "my-app-db",
+      "sql": "SELECT … AS week, … AS before, count(*) AS total FROM …"
+    }
+  }
+}
+```
+
+The keys are `actions`, `inscrits`, `prospects`, `retours` and `revenus`. The query gets the start of the last 7 days (`?1`) and of the 7 days before (`?2`) as Unix seconds, and returns `week`, `before` and optionally `total`.
 
 ### Communications
 
