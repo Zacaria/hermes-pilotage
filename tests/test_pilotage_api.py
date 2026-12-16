@@ -564,3 +564,13 @@ def test_english_try_and_approvals(env):
         assert api.approval(reply)
     for reply in ['yes but no', 'ok except this', 'approved however change this']:
         assert not api.approval(reply)
+
+def test_english_error_and_request_rule(env, monkeypatch, tmp_path):
+    config = tmp_path / 'english.yaml'
+    config.write_text('language: en\n')
+    monkeypatch.setenv('PILOTAGE_CONFIG', str(config))
+    client, _ = env
+    assert client.get('/history?project=missing').json()['detail'] == 'Project not found.'
+    api = sys.modules['pilotage_test_api']
+    assert api.t('feedback_rule').startswith('If the request is unclear')
+    assert api.t('missing_data') == 'Data unavailable'

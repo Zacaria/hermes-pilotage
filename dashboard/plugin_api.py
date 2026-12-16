@@ -35,6 +35,45 @@ router = APIRouter()
 def config():
     return load_config()[0]
 
+MESSAGES = {
+    'en': {
+        'project_missing': 'Project not found.', 'board_missing': 'Board not found.',
+        'card_missing': 'Card not found.', 'action_unavailable': 'This action is no longer available for this card.',
+        'card_running': 'This card is running and cannot be reassigned.', 'card_changed': 'The card changed; refresh the page.',
+        'profile_unknown': 'Unknown profile.', 'request_empty': 'Enter your request.', 'project_unknown': 'Unknown project.',
+        'reason_empty': 'Enter a reason.', 'post_missing': 'Post not found.', 'post_pending': 'A change is already in progress on this post.',
+        'text_empty': 'Text cannot be empty.', 'text_long': 'Text exceeds 3,000 characters.', 'text_x_long': 'X text exceeds 280 characters.',
+        'draft_only': 'Only an unvalidated draft can be validated.', 'no_change': 'No changes to save.',
+        'no_future': 'This post has no future date.', 'wrong_project': 'This post does not belong to this project.',
+        'first': 'Already first.', 'last': 'Already last.', 'channel_exists': 'This post is already on this channel.',
+        'channel_missing': 'This post does not exist on this channel.', 'aspect_unknown': 'Unknown aspect.',
+        'product_missing': 'Product not found.', 'product_project_missing': 'This product has no Hermes project.',
+        'feedback_rule': 'If the request is unclear, block it (`needs_input`) with one question; otherwise implement it.',
+        'missing_data': 'Data unavailable', 'no_project': 'No project',
+    },
+    'fr': {
+        'project_missing': 'Projet introuvable.', 'board_missing': 'Tableau introuvable.',
+        'card_missing': 'Carte introuvable.', 'action_unavailable': "Cette action n'est plus possible pour cette carte.",
+        'card_running': 'Cette carte est en cours et ne peut pas être réaffectée.', 'card_changed': 'La carte a changé ; actualise la page.',
+        'profile_unknown': 'Profil inconnu.', 'request_empty': 'Écris ta demande.', 'project_unknown': 'Projet inconnu.',
+        'reason_empty': 'Indique un motif.', 'post_missing': 'Post introuvable.', 'post_pending': 'Un changement est déjà en cours sur ce post.',
+        'text_empty': 'Le texte ne peut pas être vide.', 'text_long': 'Le texte dépasse 3 000 caractères.', 'text_x_long': 'Le texte X dépasse 280 caractères.',
+        'draft_only': 'Seul un brouillon non validé se valide.', 'no_change': 'Aucun changement à enregistrer.',
+        'no_future': "Ce post n'a pas de date future.", 'wrong_project': "Ce post n'appartient pas à ce projet.",
+        'first': 'Déjà en premier.', 'last': 'Déjà en dernier.', 'channel_exists': 'Ce post est déjà sur ce canal.',
+        'channel_missing': "Ce post n'existe pas sur ce canal.", 'aspect_unknown': 'Aspect inconnu.',
+        'product_missing': 'Produit introuvable.', 'product_project_missing': "Ce produit n'a pas de projet Hermes.",
+        'feedback_rule': "Si la demande est ambiguë, bloquer (`needs_input`) avec une seule question ; sinon l'implémenter.",
+        'missing_data': 'données indisponibles', 'no_project': 'Hors projet',
+    },
+}
+
+
+def t(key, **kw):
+    return MESSAGES.get(config()['language'], {}).get(key, MESSAGES['en'].get(key, key)).format(**kw)
+
+_tr = t
+
 def local_zone():
     return ZoneInfo(timezone_name(config()))
 
@@ -205,7 +244,7 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7):
                 groups[p.id].append(item)
             elif t.status in OPEN:
                 unassigned.append({'board': slug, 'task_id': t.id, 'title': readable(t.title), 'status': t.status})
-            pname = p.name if p else 'Hors projet'
+            pname = p.name if p else _tr('no_project')
             if p and p.id in aside:
                 if is_me(t):
                     aside_waiting[p.id] = aside_waiting.get(p.id, 0) + 1
@@ -372,7 +411,7 @@ def metrics(days: Annotated[int, Query(ge=1, le=30)] = 7):
     for key in facts:
         for f in facts[key]:
             p = f['project']
-            groups.setdefault((p.slug, p.name) if p else ('', 'Hors projet'), {k: [] for k in facts})[key].append(f)
+            groups.setdefault((p.slug, p.name) if p else ('', _tr('no_project')), {k: [] for k in facts})[key].append(f)
     projects = [dict(summarize(g, now - days * 86400, now + 1), slug=slug, name=name) for (slug, name), g in groups.items()]
     projects = sorted((p for p in projects if p['livraisons'] or p['attentes'] or p['essais']), key=lambda p: (-p['livraisons'], norm(p['name'])))
     boards = {}
@@ -410,7 +449,7 @@ def history(weeks: Annotated[int, Query(ge=1, le=520)] = 1, project: str = ''):
     projects = native_projects()
     selected = next((p for p in projects if p.slug == project), None) if project else None
     if project and selected is None:
-        raise HTTPException(404, 'Projet introuvable.')
+        raise HTTPException(404, _tr('project_missing'))
     start = datetime.now(local_zone()).replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=7 * weeks - 1)
     items = history_items(projects, selected)
     return {'weeks': weeks, 'since': start.date().isoformat(), 'days': frise(items, start.timestamp()),
@@ -441,7 +480,7 @@ class SetAside(BaseModel):
 def project_or_404(conn, slug):
     p = projects_db.get_project(conn, slug)
     if not p or p.archived:
-        raise HTTPException(404, 'Projet introuvable.')
+        raise HTTPException(404, _tr('project_missing'))
     return p
 
 
@@ -484,19 +523,19 @@ class Abandon(TaskBody):
 
 def perform(body, allowed, fn):
     if body.board not in {b['slug'] for b in kb.list_boards(include_archived=False)}:
-        raise HTTPException(404, 'Tableau introuvable.')
+        raise HTTPException(404, _tr('board_missing'))
     with kbc.connect_closing(board=body.board) as conn:
         t = kb.get_task(conn, body.task_id)
         if not t:
-            raise HTTPException(404, 'Carte introuvable.')
+            raise HTTPException(404, _tr('card_missing'))
         if t.status not in allowed:
-            raise HTTPException(409, "Cette action n'est plus possible pour cette carte.")
+            raise HTTPException(409, _tr('action_unavailable'))
         try:
             ok = fn(conn, t)
         except RuntimeError:
-            raise HTTPException(409, "Cette carte est en cours et ne peut pas être réaffectée.")
+            raise HTTPException(409, _tr('card_running'))
         if not ok:
-            raise HTTPException(409, "La carte a changé ; actualise la page.")
+            raise HTTPException(409, _tr('card_changed'))
         t = kb.get_task(conn, body.task_id)
         return {'ok':True, 'task':{'id':t.id, 'status':t.status, 'assignee':t.assignee}}
 
@@ -513,7 +552,7 @@ def reply(b: Reply):
 @router.post('/reassign')
 def reassign(b: Reassign):
     if b.assignee not in list_profile_names():
-        raise HTTPException(400, 'Profil inconnu.')
+        raise HTTPException(400, _tr('profile_unknown'))
     return perform(b, OPEN | {'scheduled'}, lambda c,t: kb.assign_task(c,t.id,b.assignee))
 
 
@@ -556,7 +595,7 @@ def workspace_path(project, slug):
 def create_request_card(text, project=None, source='formulaire Pilotage', idempotency_key=None) -> str:
     text = text.strip()
     if not text:
-        raise HTTPException(400, 'Écris ta demande.')
+        raise HTTPException(400, _tr('request_empty'))
     project_slug = project
     project = None
     if project_slug:
@@ -565,14 +604,14 @@ def create_request_card(text, project=None, source='formulaire Pilotage', idempo
             with closing(ro(path)) as conn:
                 project = projects_db.get_project(conn, project_slug)
         if not project:
-            raise HTTPException(400, 'Projet inconnu.')
+            raise HTTPException(400, _tr('project_unknown'))
     first = re.sub(r'\s+', ' ', text.splitlines()[0]).strip()
     short = first if len(first) <= 70 else first[:69].rsplit(' ', 1)[0] + '…'
     slug = norm(first).replace(' ', '-')[:40].strip('-') or 'demande'
     quote = '\n'.join('> ' + s for s in text.splitlines())
     settings = config()
     board = settings['requests']['board']
-    rule = settings['requests']['rule'] or FEEDBACK_RULE
+    rule = settings['requests']['rule'] or _tr('feedback_rule')
     owner = settings['owner']['name']
     worktree = workspace_path(project, slug)
     body = (f"**Next action:** {rule}\n\n**Outcome:** {readable(first)}\n\n"
@@ -593,7 +632,7 @@ def feedback(b: Feedback):
 @router.post('/abandon')
 def abandon(b: Abandon):
     if not b.reason.strip():
-        raise HTTPException(400, 'Indique un motif.')
+        raise HTTPException(400, _tr('reason_empty'))
     def action(c,t):
         kb.add_comment(c,t.id,author=config()['owner']['name'],body=f'Abandonné : {b.reason.strip()}')
         return kb.archive_task(c,t.id)
@@ -796,7 +835,7 @@ def _products_data():
             p, m, row = entry['native'], entry['manifest'] or {}, entry['row'] or {}
             slug = p.slug if p else row['slug']; feedback_slug = m.get('feedback') or row.get('slug')
             def batch(data, by, source):
-                if data is None or not feedback_slug: return missing('données indisponibles')
+                if data is None or not feedback_slug: return missing(_tr('missing_data'))
                 r = by.get(feedback_slug, {})
                 return {'week':r.get('week',0) or 0, 'before':r.get('before',0) or 0, 'source':source}
             kpis = {'visites': jobs[(key,'wa')].result() or missing('Web Analytics indisponible') if (key,'wa') in jobs else missing('pas de Web Analytics'),
@@ -808,7 +847,7 @@ def _products_data():
                     custom = jobs[(key,k)].result()
                     if custom and k == 'retours' and 'missing' not in kpis[k]:
                         custom = dict(custom, week=custom['week']+kpis[k]['week'], before=custom['before']+kpis[k]['before'], source=custom['source']+' + '+config()['products']['feedback']['name'])
-                    kpis[k] = custom or missing('données indisponibles')
+                    kpis[k] = custom or missing(_tr('missing_data'))
             readme = jobs[(key,'readme')].result()
             entry['product'] = {'slug':slug,'name':p.name if p else row['name'],'project':p.slug if p else None,'site':m.get('site') or row.get('site_url'), 'objective':objective(readme), 'mode':launch_mode(readme), 'kpis':kpis}
             entry['revenus'] = jobs[(key,'revenus')].result() if (key,'revenus') in jobs else None
@@ -885,7 +924,7 @@ def communication_posts():
 def communication_post(posts, post_id):
     post = next((p for p in posts if p.get('id') == post_id), None)
     if post is None:
-        raise HTTPException(404, 'Post introuvable.')
+        raise HTTPException(404, _tr('post_missing'))
     return post
 
 
@@ -909,7 +948,7 @@ def enqueue_communication(kind, args, check_ids=()):
             if item.get('state') in ('pending', 'creating'):
                 existing = item.get('args') or {}
                 if any(existing.get(key) in check_ids for key in ('a', 'b', 'post_id')):
-                    raise HTTPException(409, 'Un changement est déjà en cours sur ce post.')
+                    raise HTTPException(409, _tr('post_pending'))
         item = {'id': secrets.token_hex(6), 'kind': kind, 'args': args, 'created_at': time.time(),
                 'state': 'pending', 'attempts': 0, 'error': None, 'result': None}
         items.append(item)
@@ -937,13 +976,13 @@ def review_communication(body: CommunicationReview):
     post = communication_post(communication_posts(), body.post_id)
     new = body.text.strip() if body.text is not None else None
     if new is not None:
-        if not new: raise HTTPException(400, 'Le texte ne peut pas être vide.')
-        if len(new) > 3000: raise HTTPException(400, 'Le texte dépasse 3 000 caractères.')
-        if post.get('channel') == 'x' and len(new) > 280: raise HTTPException(400, 'Le texte X dépasse 280 caractères.')
+        if not new: raise HTTPException(400, _tr('text_empty'))
+        if len(new) > 3000: raise HTTPException(400, _tr('text_long'))
+        if post.get('channel') == 'x' and len(new) > 280: raise HTTPException(400, _tr('text_x_long'))
     changed = new is not None and new != post.get('text')
     if body.validate_post and (post.get('status') != 'draft' or (post.get('validated') and not changed)):
-        raise HTTPException(409, 'Seul un brouillon non validé se valide.')
-    if not changed and not body.validate_post: raise HTTPException(400, 'Aucun changement à enregistrer.')
+        raise HTTPException(409, _tr('draft_only'))
+    if not changed and not body.validate_post: raise HTTPException(400, _tr('no_change'))
     return enqueue_communication('review', {'post_id':body.post_id, 'expected':body.expected, 'text':new, 'validate':body.validate_post}, (body.post_id,))
 
 
@@ -954,16 +993,16 @@ def move_communication(body: CommunicationMove):
     due = due_time(post)
     now = time.time()
     if due is None or due <= now:
-        raise HTTPException(409, "Ce post n'a pas de date future.")
+        raise HTTPException(409, _tr('no_future'))
     candidates = sorted((p for p in posts if p.get('channel') == post.get('channel')
                          and (body.scope == 'all' or p.get('project') == body.scope)
                          and (due_time(p) or 0) > now), key=due_time)
     index = next((i for i, p in enumerate(candidates) if p.get('id') == body.post_id), None)
     if index is None:
-        raise HTTPException(409, "Ce post n'appartient pas à ce projet.")
+        raise HTTPException(409, _tr('wrong_project'))
     other = index + (-1 if body.direction == 'up' else 1)
     if other < 0 or other >= len(candidates):
-        raise HTTPException(409, 'Déjà en premier.' if body.direction == 'up' else 'Déjà en dernier.')
+        raise HTTPException(409, _tr('first') if body.direction == 'up' else _tr('last'))
     neighbour = candidates[other]['id']
     return enqueue_communication('swap', {'a': body.post_id, 'b': neighbour}, (body.post_id, neighbour))
 
@@ -974,12 +1013,12 @@ def channel_communication(body: CommunicationChannel):
     post = communication_post(posts, body.post_id)
     if body.action == 'add':
         if post.get('channel') == body.channel and not post.get('pair'):
-            raise HTTPException(409, 'Ce post est déjà sur ce canal.')
+            raise HTTPException(409, _tr('channel_exists'))
         return enqueue_communication('add_channel', {'post_id': body.post_id, 'channel': body.channel})
     target = post if post.get('channel') == body.channel else next(
         (p for p in posts if p.get('id') == post.get('pair') and p.get('channel') == body.channel), None)
     if target is None:
-        raise HTTPException(409, "Ce post n'existe pas sur ce canal.")
+        raise HTTPException(409, _tr('channel_missing'))
     return enqueue_communication('remove_channel', {'post_id': target['id']})
 
 
@@ -1122,12 +1161,12 @@ class AspectBody(BaseModel):
 
 @router.post('/products/{slug}/card', dependencies=[Depends(lambda: require_module('products'))])
 def create_aspect_card(slug: str, body: AspectBody):
-    if body.aspect not in ASPECTS: raise HTTPException(400,'Aspect inconnu.')
+    if body.aspect not in ASPECTS: raise HTTPException(400,_tr('aspect_unknown'))
     _, _, entries = _products_data()
     entry = next((e for e in entries if e['product']['slug'] == slug),None)
-    if not entry: raise HTTPException(404,'Produit introuvable.')
+    if not entry: raise HTTPException(404,_tr('product_missing'))
     project=entry['native']
-    if not project: raise HTTPException(400,"Ce produit n'a pas de projet Hermes.")
+    if not project: raise HTTPException(400,_tr('product_project_missing'))
     label, _, assignee, title, items = ASPECTS[body.aspect]; assignee=aspect_assignee(assignee); name=entry['product']['name']; title=title.format(name=name,de=de(name))
     extra = f" Écrire README `## Lancement` (mode A/B/C et pourquoi), proposer puis bloquer `needs_input` avec une question à {config()['owner']['name']}." if body.aspect == 'strategie' else ''
     text = f"**Next action:** {title}. Suivre le skill `public-product-launch` (items {items}).{extra}\n\n**Outcome:** Faire avancer l’aspect « {label} » {de(name)}.\n\n**Done when:** Les actions pertinentes sont réalisées et leur résultat vérifié.\n\nCréée depuis la page Pilotage de {name} (aspect {label})."
@@ -1141,7 +1180,7 @@ def create_aspect_card(slug: str, body: AspectBody):
 def product(slug: str):
     now, native, entries = _products_data()
     entry = next((e for e in entries if e['product']['slug'] == slug),None)
-    if not entry: raise HTTPException(404,'Produit introuvable.')
+    if not entry: raise HTTPException(404,_tr('product_missing'))
     p = entry['product']; m = entry['manifest'] or {}; row = entry['row'] or {}; fs = entry['feedback_slug']
     token = safely(lambda: get_env_value(config()['products']['cloudflare']['token_env']), '') or ''
     rawlinks = m.get('links') or {}; notes = m.get('notes') or {}
