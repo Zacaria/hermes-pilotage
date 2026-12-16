@@ -99,6 +99,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
   let config = cachedConfig();
   const I18N = {
     en: {
+      comScheduled:"Scheduled", comApprovedFull:"Approved · scheduled 7 days before its date", comReview:"To review", comImage:"Post image", comText:"Post text", comSync:"Syncing with Buffer…", comEdited:"Updated in Buffer. ", comValidated:"Approved: Buffer will schedule it 7 days before its date.", comSave:"Save to Buffer", comSaveApprove:"Save and approve", comApprove:"Approve", comCharactersOne:"{count} character", comCharactersOther:"{count} characters",
       rackRunningOne:'in progress', rackRunningOther:'in progress', rackReadyOne:'ready', rackReadyOther:'ready', rackBlockedOne:'blocked', rackBlockedOther:'blocked', rackDoneOne:'delivered', rackDoneOther:'delivered', rackInDays:' in {days} days', rackDelivered:'delivered {time}', rackNoDelivery:'no deliveries', rackQuestionOne:'1 question for you', rackQuestionOther:'{count} questions for you', rackSort:'To sort', rackUnassigned:'No project', rackParked:'Set aside', rackProjects:'Projects', rackAsOf:'status at {time}', rackOverview:'Overview', rackNews:'Departure board · Latest news →', rackDeliveredIn:'delivered in', rackPeriod:'Period counted for delivered cards', rackDays:'{days} d', rackWaiting:'Waiting on you', rackInProgress:'In progress', rackRecent:'Recently delivered', rackGrounded:'On the ground',
       todayAt:'today, {time}', yesterday:'yesterday', today:'Today', Yesterday:'Yesterday', timeSeparator:':',
       copy:'Copy "{value}"', copied:'Copied', copyFailed:'Could not copy', copyCard:'Copy {ref} (paste into Kanban)',
@@ -111,6 +112,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       versionAvailable:'Version {deployed} available (this page: {current}).', macTerminal:'In a Mac terminal:', commandCopied:'Command copied', copyCommand:'Copy command', thenReload:'then Cmd+R.', reloadPage:'Reload the page.', unmeasured:'not measured', figures:'Its figures', departures:'Departure board', lastSeven:'Last 7 days · compared with the previous 7', legend:' · – – : not measured', refresh:'Refresh', product:'Product', setAside:'set aside', nothingMeasured:'nothing measured', beforeUnmeasured:'before: not measured', before:' before'
     },
     fr: {
+      comScheduled:"Programmé", comApprovedFull:"Validé · part 7 j avant sa date", comReview:"À valider", comImage:"Visuel du post", comText:"Texte du post", comSync:"Synchro Buffer…", comEdited:"Corrigé dans Buffer. ", comValidated:"Validé : Buffer le programmera 7 jours avant sa date.", comSave:"Enregistrer dans Buffer", comSaveApprove:"Enregistrer et valider", comApprove:"Valider", comCharactersOne:"{count} caractères", comCharactersOther:"{count} caractères",
       rackRunningOne:'en cours', rackRunningOther:'en cours', rackReadyOne:'prête', rackReadyOther:'prêtes', rackBlockedOne:'bloquée', rackBlockedOther:'bloquées', rackDoneOne:'livrée', rackDoneOther:'livrées', rackInDays:' en {days} j', rackDelivered:'livré {time}', rackNoDelivery:'aucune livraison', rackQuestionOne:'1 question pour toi', rackQuestionOther:'{count} questions pour toi', rackSort:'À trier', rackUnassigned:'Hors projet', rackParked:'De côté', rackProjects:'Projets', rackAsOf:'situation à {time}', rackOverview:'Vue d’ensemble', rackNews:'Tableau des départs · Dernières nouvelles →', rackDeliveredIn:'livrées en', rackPeriod:'Période comptée pour les cartes livrées', rackDays:'{days} j', rackWaiting:'T’attendent', rackInProgress:'En cours', rackRecent:'Livré récemment', rackGrounded:'Au sol',
       todayAt:'aujourd’hui, {time}', yesterday:'hier', today:'Aujourd’hui', Yesterday:'Hier', timeSeparator:' h ',
       copy:'Copier « {value} »', copied:'Copié', copyFailed:'Copie impossible', copyCard:'Copier {ref} (à coller dans le Kanban)',
@@ -428,22 +430,22 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       } catch (e) { setError(readError(e)); } finally { setSending(false); }
     }
     const channel = post.channel === 'linkedin' ? 'LinkedIn' : 'X';
-    const date = post.due_at ? fmt(new Date(post.due_at),{weekday:'long',day:'numeric',month:'short'}) + ' · ' + fmt(new Date(post.due_at),{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}) : 'Sans date';
+    const date = post.due_at ? fmt(new Date(post.due_at),{weekday:'long',day:'numeric',month:'short'}) + ' · ' + fmt(new Date(post.due_at),{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}) : t('undated');
     const safe = url => typeof url === 'string' && url.startsWith('https://');
     return h('div',{className:'comms-overlay',onClick:e => { if (e.target === e.currentTarget) close(); }},
       h('div',{className:'comms-dialog',role:'dialog','aria-modal':'true','aria-labelledby':'comms-dialog-title'},
-        h('header',null,h('h2',{id:'comms-dialog-title'},[channel,text(post.project_name || post.tag || post.project || ''),date].filter(Boolean).join(' · ')),h('button',{type:'button',className:'btn','aria-label':'Fermer',onClick:close},'×')),
-        h('p',null,post.status === 'scheduled' ? 'Programmé' : approved ? 'Validé · part 7 j avant sa date' : 'À valider'),
-        ...(post.assets || []).filter(a => safe(a.url)).map((a,i) => a.type === 'image' ? h('img',{key:i,src:a.url,alt:'Visuel du post'}) : a.type === 'video' ? h('video',{key:i,controls:true,preload:'none',poster:safe(a.thumbnail) ? a.thumbnail : undefined,src:a.url}) : null),
-        h('textarea',{rows:12,value,onChange:e => setValue(e.target.value),'aria-label':'Texte du post'}),
-        h('p',{className:count > limit ? 'comms-counter over' : 'comms-counter'},post.channel === 'x' ? count + ' / 280' : count + ' caractères'),
-        pending && h('p',{role:'status'},'Synchro Buffer…'),
-        entry && entry.state === 'done' && h('p',{role:'status'},entry.result && entry.result.edited ? 'Corrigé dans Buffer. ' : '',entry.result && entry.result.validated ? 'Validé : Buffer le programmera 7 jours avant sa date.' : ''),
+        h('header',null,h('h2',{id:'comms-dialog-title'},[channel,text(post.project_name || post.tag || post.project || ''),date].filter(Boolean).join(' · ')),h('button',{type:'button',className:'btn','aria-label':t('close'),onClick:close},'×')),
+        h('p',null,post.status === 'scheduled' ? t('comScheduled') : approved ? t('comApprovedFull') : t('comReview')),
+        ...(post.assets || []).filter(a => safe(a.url)).map((a,i) => a.type === 'image' ? h('img',{key:i,src:a.url,alt:t('comImage')}) : a.type === 'video' ? h('video',{key:i,controls:true,preload:'none',poster:safe(a.thumbnail) ? a.thumbnail : undefined,src:a.url}) : null),
+        h('textarea',{rows:12,value,onChange:e => setValue(e.target.value),'aria-label':t('comText')}),
+        h('p',{className:count > limit ? 'comms-counter over' : 'comms-counter'},post.channel === 'x' ? count + ' / 280' : t(count > 1 ? 'comCharactersOther' : 'comCharactersOne',{count})),
+        pending && h('p',{role:'status'},t('comSync')),
+        entry && entry.state === 'done' && h('p',{role:'status'},entry.result && entry.result.edited ? t('comEdited') : '',entry.result && entry.result.validated ? t('comValidated') : ''),
         (error || (entry && (entry.state === 'failed' || entry.state === 'uncertain') && entry.error)) && h('p',{role:'alert'},text(error || entry.error)),
         h('div',{className:'comms-dialog-actions'},
-          h('button',{type:'button',className:'btn',disabled:pending || !changed || !valid,onClick:() => submit(false)},'Enregistrer dans Buffer'),
-          post.status === 'draft' && !approved && h('button',{type:'button',className:'btn',disabled:pending || !valid,onClick:() => submit(true)},changed ? 'Enregistrer et valider' : 'Valider'),
-          h('button',{type:'button',className:'btn',onClick:close},'Fermer'))));
+          h('button',{type:'button',className:'btn',disabled:pending || !changed || !valid,onClick:() => submit(false)},t('comSave')),
+          post.status === 'draft' && !approved && h('button',{type:'button',className:'btn',disabled:pending || !valid,onClick:() => submit(true)},changed ? t('comSaveApprove') : t('comApprove')),
+          h('button',{type:'button',className:'btn',onClick:close},t('close')))));
   }
   function Communications({scope, onPick}) {
     const [data,setData] = useState(null), [error,setError] = useState(''), [busy,setBusy] = useState('');
