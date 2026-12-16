@@ -35,3 +35,18 @@ def test_page_uses_the_host_theme_only():
     css = page.split("const CSS", 1)[1]
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b", css)
     assert "var(--ui-text-primary" in css
+
+
+def test_counted_words_agree_with_their_number():
+    # « 1 attempt out of 3 », not « 1 attempts »: the noun follows the number it counts,
+    # and no counted string hedges with « (s) ».
+    js = (PKG / "desktop" / "plugin.js").read_text()
+    assert "t('metricRetries' + plural(m.reprises)" in js
+    assert "t('metricWaitingSub' + plural(m.attentes)" in js
+    for lang in ("en", "fr"):
+        block = js.split(f"\n    {lang}: {{", 1)[1].split("\n    }", 1)[0]
+        keys = dict(re.findall(r"(\w+):[\"']((?:[^\"'\\]|\\.)*)[\"']", block))
+        for key, text in keys.items():
+            if key.endswith(("One", "Other")):
+                assert "(s)" not in text, (lang, key)
+        assert len(keys) > 100, lang
