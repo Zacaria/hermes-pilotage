@@ -99,6 +99,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
   let config = cachedConfig();
   const I18N = {
     en: {
+      metricDaysValue:"{value} d", metricDeliveries:"Deliveries", metricPerDay:"{value} / day", metricPerDayShort:"{value} / d", metricDeliveredIn:"{count} in {days} days", metricDeliveredOne:"card delivered", metricDeliveredOther:"cards delivered", metricCardOne:"card", metricCardOther:"cards", metricLeadTime:"Idea to delivery", metricLeadTimeSub:"median, from card creation to delivery", metricWaiting:"Waiting on you", metricWaitingSub:"median, across {count} answered", metricQuestionOne:"question", metricQuestionOther:"questions", metricRetry:"Retry rate", metricRetriesOne:"{reprises} attempt out of {essais} to retry", metricRetriesOther:"{reprises} attempts out of {essais} to retry", metricNoRetries:"no answered attempts", metricOutOf:"{reprises} out of {essais}", metricAria:"Deliveries, lead times, waiting and retries", metricPace:"PACE", metricOver:"over ", metricPeriod:"Period for the four figures", metricCurves:"14-day trends", metricByProject:"{label} by project", metricEmpty:"Nothing in this period.",
       historyWidth:"Panel width", historyBack:"Back", history:"History", historyProjects:"All projects", historyEmpty:"No deliveries in this period.", historyPrevious:"Previous week", historyStart:"Start of history",
       timelineEmpty:"Nothing delivered yesterday or today.", deliveriesOne:"{count} delivery", deliveriesOther:"{count} deliveries",
       comPlanned:"Planned communications", comSynchronize:"Sync", comNotSynced:"Not yet checked in Buffer", comSyncFailed:"Sync failed.", comEmpty:"No planned communications.", comFirst:"Already first", comLast:"Already last", comApprovedShort:"Approved · scheduled 7 days before", comNoDate:"no date", comRemove:"Remove", comSyncContinues:"Sync continues in the background.", comSyncAt:"Sync completed at {time}", comCheckedAt:"Checked in Buffer at {time}", comTodoOne:"{count} to review", comTodoOther:"{count} to review", comReviewCount:"To review ({count})", comMoveBefore:"Move before “{hook}”", comMoveAfter:"Move after “{hook}”", comRead:"Read “{hook}”", comRemoveConfirm:"Remove this post from {channel}? It becomes a draft in Buffer; nothing is deleted.",
@@ -115,6 +116,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       versionAvailable:'Version {deployed} available (this page: {current}).', macTerminal:'In a Mac terminal:', commandCopied:'Command copied', copyCommand:'Copy command', thenReload:'then Cmd+R.', reloadPage:'Reload the page.', unmeasured:'not measured', figures:'Its figures', departures:'Departure board', lastSeven:'Last 7 days · compared with the previous 7', legend:' · – – : not measured', refresh:'Refresh', product:'Product', setAside:'set aside', nothingMeasured:'nothing measured', beforeUnmeasured:'before: not measured', before:' before'
     },
     fr: {
+      metricDaysValue:"{value} j", metricDeliveries:"Livraisons", metricPerDay:"{value} / jour", metricPerDayShort:"{value} / j", metricDeliveredIn:"{count} en {days} j", metricDeliveredOne:"carte livrée", metricDeliveredOther:"cartes livrées", metricCardOne:"carte", metricCardOther:"cartes", metricLeadTime:"De l’idée à la livraison", metricLeadTimeSub:"médiane, de la carte créée à la carte livrée", metricWaiting:"Attente de toi", metricWaitingSub:"médiane, sur {count} répondues", metricQuestionOne:"question", metricQuestionOther:"questions", metricRetry:"Taux de reprise", metricRetriesOne:"{reprises} essai sur {essais} à reprendre", metricRetriesOther:"{reprises} essais sur {essais} à reprendre", metricNoRetries:"aucun essai répondu", metricOutOf:"{reprises} sur {essais}", metricAria:"Livraisons, délais, attente et reprises", metricPace:"LE RYTHME", metricOver:"sur ", metricPeriod:"Période des quatre chiffres", metricCurves:"courbes sur 14 j", metricByProject:"{label} par projet", metricEmpty:"Rien sur cette période.",
       historyWidth:"Largeur du panneau", historyBack:"Retour", history:"Historique", historyProjects:"Tous les projets", historyEmpty:"Aucune livraison sur cette période.", historyPrevious:"Semaine précédente", historyStart:"Début de l’historique",
       timelineEmpty:"Rien de livré hier ni aujourd’hui.", deliveriesOne:"{count} livraison", deliveriesOther:"{count} livraisons",
       comPlanned:"Communications prévues", comSynchronize:"Synchroniser", comNotSynced:"Pas encore relu dans Buffer", comSyncFailed:"Synchronisation impossible.", comEmpty:"Aucune communication prévue.", comFirst:"Déjà en premier", comLast:"Déjà en dernier", comApprovedShort:"Validé · part 7 j avant", comNoDate:"sans date", comRemove:"Retirer", comSyncContinues:"La synchro continue en arrière-plan.", comSyncAt:"Synchro terminée à {time}", comCheckedAt:"Relu dans Buffer à {time}", comTodoOne:"{count} à valider", comTodoOther:"{count} à valider", comReviewCount:"À valider ({count})", comMoveBefore:"Passer avant « {hook} »", comMoveAfter:"Passer après « {hook} »", comRead:"Lire « {hook} »", comRemoveConfirm:"Retirer ce post de {channel} ? Il redevient un brouillon dans Buffer, rien n’est supprimé.",
@@ -593,19 +595,19 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
   // The four figures above « À toi » (/metrics, docs/pilotage.md « La bande des quatre chiffres »):
   // each tile gives its value over the chosen window and a 14-day curve; a tap lists it by project.
   const METRIC_DAYS = [1, 7, 14, 30];
-  const num = (v, digits) => new Intl.NumberFormat('fr-FR', {maximumFractionDigits:digits == null ? 1 : digits}).format(v);
-  const duration = h_ => h_ == null ? '—' : h_ < 1 ? Math.max(1, Math.round(h_ * 60)) + ' min' : h_ < 48 ? num(h_) + ' h' : num(h_ / 24) + ' j';
+  const num = (v, digits) => new Intl.NumberFormat(config.language === 'fr' ? 'fr-FR' : 'en-GB', {maximumFractionDigits:digits == null ? 1 : digits}).format(v);
+  const duration = h_ => h_ == null ? '—' : h_ < 1 ? Math.max(1, Math.round(h_ * 60)) + ' min' : h_ < 48 ? num(h_) + ' h' : t('metricDaysValue',{value:num(h_ / 24)});
   const share = v => v == null ? '—' : Math.round(v * 100) + ' %';
   const many = (n, one, more) => num(n, 0) + ' ' + (n > 1 ? more : one);
   const METRICS = [
-    {key:'livraisons', label:'Livraisons', value:(m, d) => num(m.livraisons / d) + ' / jour', sub:(m, d) => many(m.livraisons, 'carte livrée', 'cartes livrées') + ' en ' + d + ' j',
-      curve:c => c.livraisons, row:(p, d) => [num(p.livraisons / d) + ' / j', many(p.livraisons, 'carte', 'cartes')], has:p => p.livraisons},
-    {key:'idee_livraison_h', label:'De l’idée à la livraison', value:m => duration(m.idee_livraison_h), sub:() => 'médiane, de la carte créée à la carte livrée',
-      curve:c => c.idee_livraison_h, row:p => [duration(p.idee_livraison_h), many(p.livraisons, 'carte', 'cartes')], has:p => p.livraisons},
-    {key:'attente_h', label:'Attente de toi', value:m => duration(m.attente_h), sub:m => 'médiane, sur ' + many(m.attentes, 'question', 'questions') + ' répondues',
-      curve:c => c.attente_h, row:p => [duration(p.attente_h), many(p.attentes, 'question', 'questions')], has:p => p.attentes},
-    {key:'reprise', label:'Taux de reprise', value:m => share(m.reprise), sub:m => m.essais ? num(m.reprises, 0) + ' essai' + (m.essais > 1 ? 's' : '') + ' sur ' + num(m.essais, 0) + ' à reprendre' : 'aucun essai répondu',
-      curve:c => c.reprise, row:p => [share(p.reprise), num(p.reprises, 0) + ' sur ' + num(p.essais, 0)], has:p => p.essais}
+    {key:'livraisons', label:'metricDeliveries', value:(m,d) => t('metricPerDay',{value:num(m.livraisons / d)}), sub:(m,d) => t('metricDeliveredIn',{count:many(m.livraisons,t('metricDeliveredOne'),t('metricDeliveredOther')),days:d}),
+      curve:c => c.livraisons, row:(p,d) => [t('metricPerDayShort',{value:num(p.livraisons / d)}), many(p.livraisons,t('metricCardOne'),t('metricCardOther'))], has:p => p.livraisons},
+    {key:'idee_livraison_h', label:'metricLeadTime', value:m => duration(m.idee_livraison_h), sub:() => t('metricLeadTimeSub'),
+      curve:c => c.idee_livraison_h, row:p => [duration(p.idee_livraison_h), many(p.livraisons,t('metricCardOne'),t('metricCardOther'))], has:p => p.livraisons},
+    {key:'attente_h', label:'metricWaiting', value:m => duration(m.attente_h), sub:m => t('metricWaitingSub',{count:many(m.attentes,t('metricQuestionOne'),t('metricQuestionOther'))}),
+      curve:c => c.attente_h, row:p => [duration(p.attente_h), many(p.attentes,t('metricQuestionOne'),t('metricQuestionOther'))], has:p => p.attentes},
+    {key:'reprise', label:'metricRetry', value:m => share(m.reprise), sub:m => m.essais ? t(m.essais > 1 ? 'metricRetriesOther' : 'metricRetriesOne',{reprises:num(m.reprises,0),essais:num(m.essais,0)}) : t('metricNoRetries'),
+      curve:c => c.reprise, row:p => [share(p.reprise), t('metricOutOf',{reprises:num(p.reprises,0),essais:num(p.essais,0)})], has:p => p.essais}
   ];
   function Curve({values, days}) {
     const W = 140, H = 36, known = values.filter(v => v != null), max = Math.max(...known, 0) || 1;
@@ -625,22 +627,22 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
     useEffect(() => { const runs = enter(box.current ? box.current.querySelectorAll('.pulse-tile') : [], 0.06); return () => runs && runs.forEach(r => r.cancel()); }, [metrics != null]);
     if (!metrics) return null;
     const w = metrics.window, shown = METRICS.find(m => m.key === open);
-    return h('section',{className:'pulse',ref:box,'aria-label':'Livraisons, délais, attente et reprises'},
-      h('div',{className:'pulse-head'},h('span',{className:'eyebrow'},'LE RYTHME'),
-        h('label',{className:'pulse-days'},'sur ',h('select',{value:String(days),onChange:e => onDays(Number(e.target.value)),title:'Période des quatre chiffres'},
-          ...METRIC_DAYS.map(d => h('option',{key:d,value:String(d)},d + ' j'))),h('small',null,'courbes sur 14 j'))),
+    return h('section',{className:'pulse',ref:box,'aria-label':t('metricAria')},
+      h('div',{className:'pulse-head'},h('span',{className:'eyebrow'},t('metricPace')),
+        h('label',{className:'pulse-days'},t('metricOver'),h('select',{value:String(days),onChange:e => onDays(Number(e.target.value)),title:t('metricPeriod')},
+          ...METRIC_DAYS.map(d => h('option',{key:d,value:String(d)},t('rackDays',{days:d})))),h('small',null,t('metricCurves')))),
       h('div',{className:'pulse-tiles'},...METRICS.map(m => h('button',{key:m.key,type:'button',className:'pulse-tile' + (open === m.key ? ' on' : ''),'aria-expanded':open === m.key,
           onClick:() => setOpen(open === m.key ? null : m.key)},
-        h('span',{className:'pulse-label'},text(m.label)),
+        h('span',{className:'pulse-label'},text(t(m.label))),
         h('b',{className:'pulse-value'},text(m.value(w, metrics.days))),
         h('small',{className:'pulse-sub'},text(m.sub(w, metrics.days))),
         h(Curve,{values:metrics.curve.map(m.curve),days:Math.min(metrics.days, 14)})))),
       shown && h('div',{className:'pulse-detail'},
-        h('h3',null,text(shown.label + ' par projet'),h('small',null,' · ' + metrics.days + ' j')),
+        h('h3',null,text(t('metricByProject',{label:t(shown.label)})),h('small',null,' · ' + t('rackDays',{days:metrics.days}))),
         ...metrics.projects.filter(shown.has).map(p => h('div',{key:p.slug || p.name,className:'pulse-row'},
           p.slug && onPick ? h('button',{type:'button',className:'news-project',onClick:() => onPick(p.slug)},text(p.name)) : h('span',{className:'news-project'},text(p.name)),
           ...shown.row(p, metrics.days).map((v, i) => h(i ? 'small' : 'b',{key:i},text(v))))),
-        !metrics.projects.some(shown.has) && h('p',{className:'none'},'Rien sur cette période.')));
+        !metrics.projects.some(shown.has) && h('p',{className:'none'},t('metricEmpty'))));
   }
   // `part`: a computer shows everything; a phone shows the question on the home screen ('deck')
   // and the board with the news on their own screen ('rest').
