@@ -99,6 +99,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
   let config = cachedConfig();
   const I18N = {
     en: {
+      historyWidth:"Panel width", historyBack:"Back", history:"History", historyProjects:"All projects", historyEmpty:"No deliveries in this period.", historyPrevious:"Previous week", historyStart:"Start of history",
       timelineEmpty:"Nothing delivered yesterday or today.", deliveriesOne:"{count} delivery", deliveriesOther:"{count} deliveries",
       comPlanned:"Planned communications", comSynchronize:"Sync", comNotSynced:"Not yet checked in Buffer", comSyncFailed:"Sync failed.", comEmpty:"No planned communications.", comFirst:"Already first", comLast:"Already last", comApprovedShort:"Approved · scheduled 7 days before", comNoDate:"no date", comRemove:"Remove", comSyncContinues:"Sync continues in the background.", comSyncAt:"Sync completed at {time}", comCheckedAt:"Checked in Buffer at {time}", comTodoOne:"{count} to review", comTodoOther:"{count} to review", comReviewCount:"To review ({count})", comMoveBefore:"Move before “{hook}”", comMoveAfter:"Move after “{hook}”", comRead:"Read “{hook}”", comRemoveConfirm:"Remove this post from {channel}? It becomes a draft in Buffer; nothing is deleted.",
       comScheduled:"Scheduled", comApprovedFull:"Approved · scheduled 7 days before its date", comReview:"To review", comImage:"Post image", comText:"Post text", comSync:"Syncing with Buffer…", comEdited:"Updated in Buffer. ", comValidated:"Approved: Buffer will schedule it 7 days before its date.", comSave:"Save to Buffer", comSaveApprove:"Save and approve", comApprove:"Approve", comCharactersOne:"{count} character", comCharactersOther:"{count} characters",
@@ -114,6 +115,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       versionAvailable:'Version {deployed} available (this page: {current}).', macTerminal:'In a Mac terminal:', commandCopied:'Command copied', copyCommand:'Copy command', thenReload:'then Cmd+R.', reloadPage:'Reload the page.', unmeasured:'not measured', figures:'Its figures', departures:'Departure board', lastSeven:'Last 7 days · compared with the previous 7', legend:' · – – : not measured', refresh:'Refresh', product:'Product', setAside:'set aside', nothingMeasured:'nothing measured', beforeUnmeasured:'before: not measured', before:' before'
     },
     fr: {
+      historyWidth:"Largeur du panneau", historyBack:"Retour", history:"Historique", historyProjects:"Tous les projets", historyEmpty:"Aucune livraison sur cette période.", historyPrevious:"Semaine précédente", historyStart:"Début de l’historique",
       timelineEmpty:"Rien de livré hier ni aujourd’hui.", deliveriesOne:"{count} livraison", deliveriesOther:"{count} livraisons",
       comPlanned:"Communications prévues", comSynchronize:"Synchroniser", comNotSynced:"Pas encore relu dans Buffer", comSyncFailed:"Synchronisation impossible.", comEmpty:"Aucune communication prévue.", comFirst:"Déjà en premier", comLast:"Déjà en dernier", comApprovedShort:"Validé · part 7 j avant", comNoDate:"sans date", comRemove:"Retirer", comSyncContinues:"La synchro continue en arrière-plan.", comSyncAt:"Synchro terminée à {time}", comCheckedAt:"Relu dans Buffer à {time}", comTodoOne:"{count} à valider", comTodoOther:"{count} à valider", comReviewCount:"À valider ({count})", comMoveBefore:"Passer avant « {hook} »", comMoveAfter:"Passer après « {hook} »", comRead:"Lire « {hook} »", comRemoveConfirm:"Retirer ce post de {channel} ? Il redevient un brouillon dans Buffer, rien n’est supprimé.",
       comScheduled:"Programmé", comApprovedFull:"Validé · part 7 j avant sa date", comReview:"À valider", comImage:"Visuel du post", comText:"Texte du post", comSync:"Synchro Buffer…", comEdited:"Corrigé dans Buffer. ", comValidated:"Validé : Buffer le programmera 7 jours avant sa date.", comSave:"Enregistrer dans Buffer", comSaveApprove:"Enregistrer et valider", comApprove:"Valider", comCharactersOne:"{count} caractères", comCharactersOther:"{count} caractères",
@@ -570,23 +572,23 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
     const filter = e => { setResult(null); setWeeks(1); setProject(e.target.value); };
     return h('div',{className:'history-overlay',onClick:e => { if (e.target === e.currentTarget && !drag.current) close(); }},
       h('div',{className:'history-panel',ref:panel,style:{'--history-width':width+'px'},role:'dialog','aria-modal':'true','aria-labelledby':'history-title',tabIndex:-1},
-        h('div',{className:'history-resize',role:'separator',tabIndex:0,'aria-orientation':'vertical','aria-label':'Largeur du panneau','aria-valuenow':Math.round(width),'aria-valuemin':420,'aria-valuemax':limit(),
+        h('div',{className:'history-resize',role:'separator',tabIndex:0,'aria-orientation':'vertical','aria-label':t('historyWidth'),'aria-valuenow':Math.round(width),'aria-valuemin':420,'aria-valuemax':limit(),
           onPointerDown:e => { drag.current = true; e.currentTarget.setPointerCapture(e.pointerId); document.body.style.userSelect = 'none'; },
           onPointerMove:e => { if (drag.current) updateWidth(innerWidth - e.clientX); },
           onPointerUp:e => { if (!drag.current) return; updateWidth(innerWidth - e.clientX); storage.set('historyWidth',widthRef.current); drag.current = false; document.body.style.userSelect = ''; },
           onPointerCancel:() => { drag.current = false; document.body.style.userSelect = ''; },
           onKeyDown:e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); storage.set('historyWidth',updateWidth(widthRef.current + (e.key === 'ArrowLeft' ? 20 : -20))); } }}),
-        h('header',{className:'history-header'},h('button',{type:'button',className:'btn history-back','aria-label':'Retour',onClick:close},'←'),h('h2',{id:'history-title'},'Historique'),
-          h('select',{'aria-label':'Projet',value:project,onChange:filter},h('option',{value:''},'Tous les projets'),...projects.map(p => h('option',{key:p.slug,value:p.slug},text(p.name)))),
-          h('button',{type:'button',className:'btn history-close','aria-label':'Fermer',onClick:close},'×')),
+        h('header',{className:'history-header'},h('button',{type:'button',className:'btn history-back','aria-label':t('historyBack'),onClick:close},'←'),h('h2',{id:'history-title'},t('history')),
+          h('select',{'aria-label':t('project'),value:project,onChange:filter},h('option',{value:''},t('historyProjects')),...projects.map(p => h('option',{key:p.slug,value:p.slug},text(p.name)))),
+          h('button',{type:'button',className:'btn history-close','aria-label':t('close'),onClick:close},'×')),
         h('div',{className:'history-body'},
           busy && !result && h('div',{'aria-busy':true},sk('80%','sk-title'),sk('65%','sk-title'),sk('90%','sk-title')),
           error && h('p',{role:'alert'},text(error)),
-          result && !result.days.length && h('p',{className:'none'},'Aucune livraison sur cette période.'),
-          result && result.days.map(d => h('div',{className:'timeline-day',key:d.day},h('h3',null,dayLabel(d.day).join(' · '),h('span',{className:'timeline-count'},' · ' + d.items.length + (d.items.length > 1 ? ' livraisons' : ' livraison'))),
+          result && !result.days.length && h('p',{className:'none'},t('historyEmpty')),
+          result && result.days.map(d => h('div',{className:'timeline-day',key:d.day},h('h3',null,dayLabel(d.day).join(' · '),h('span',{className:'timeline-count'},' · ' + t(d.items.length > 1 ? 'deliveriesOther' : 'deliveriesOne',{count:d.items.length}))),
             ...d.items.map((i,n) => h('div',{className:'timeline-line',key:i.board+i.task_id+n},!project && h('button',{type:'button',className:'news-project',onClick:() => { onPick(i.project.slug); close(); }},text(i.project.name)),h('span',{className:'timeline-text',title:i.text},text(i.text)),cardId(i.board,i.task_id))))),
-          result && result.more && button('Semaine précédente',() => setWeeks(w => Math.min(520,w+1)),'btn',busy || weeks >= 520),
-          result && !result.more && result.days.length > 0 && h('p',{className:'caption'},'Début de l’historique'))));
+          result && result.more && button(t('historyPrevious'),() => setWeeks(w => Math.min(520,w+1)),'btn',busy || weeks >= 520),
+          result && !result.more && result.days.length > 0 && h('p',{className:'caption'},t('historyStart')))));
   }
   // The four figures above « À toi » (/metrics, docs/pilotage.md « La bande des quatre chiffres »):
   // each tile gives its value over the chosen window and a 14-day curve; a tap lists it by project.
