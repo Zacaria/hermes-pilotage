@@ -11,6 +11,7 @@ It reads the Kanban boards and native projects of your Hermes install. It keeps 
 - **Pace**: deliveries per day, idea-to-delivery time, time cards wait on you, retry rate, with 14-day trends.
 - **Projects**: one row per project with its in-progress, ready, blocked and delivered counts (1, 7, 14 or 30 days).
 - **New thread**: in the Hermes app, a project's page opens a new Hermes session in the project's main folder, so it is filed under that project in the sidebar.
+- **Project page**: the objective on top (the measurable line of the `## Objective`/`## Objectif` section of the main folder's README, or « Objective to be defined » when that section has no figure), the project's 5 most recent Hermes threads (in the Hermes app only; a click opens one), and **New card**: a title and a text create a `triage` card on the project's board, linked to the project (the requests board when the project has none). Nothing is assigned or started.
 - **Latest news and History**: what shipped today and yesterday, and a side panel going back one day at a time, filtered by one or several projects.
 - **Optional modules**, off by default: a request form that files cards, a product board (analytics, feedback, uptime, security headers) and a Buffer communications planner.
 

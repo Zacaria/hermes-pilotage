@@ -363,7 +363,7 @@ def test_feedback_creates_builder_card_with_rule(env, tmp_path):
     assert '> Ajoute un export CSV\n> sur la page Pilotage' in t.body
     assert client.post('/feedback', json={'text': '  '}).status_code == 400
     assert client.post('/feedback', json={'text': 'x', 'project': 'absent'}).status_code == 400
-    assert {'slug': 'recipe-box', 'name': 'Recipe Box', 'path': ''} in client.get('/overview').json()['projects']
+    assert {'id': pid, 'slug': 'recipe-box', 'name': 'Recipe Box', 'path': ''} in client.get('/overview').json()['projects']
 
 
 def test_products_route_exists_and_handles_missing_token(env):
@@ -779,3 +779,76 @@ def test_projects_carry_the_folder_a_new_thread_opens_in(env, tmp_path):
         projects_db.create_project(conn, name='Atlas', slug='atlas', folders=[str(extra), str(main)], primary_path=str(main))
     projects = {p['slug']: p for p in client.get('/overview').json()['projects']}
     assert projects['atlas']['path'] == str(main)
+
+
+GOALS = {
+    'vision_then_stage': ("# X\n\n## Objectif\n\nCalmly fait comprendre l'IA aux grands débutants.\n\n"
+                          "**Palier en cours — avant le 31/03/2027 :** 50 personnes terminent un cours. Mesure : `npm run stats`.\n\n## Stack\nTanStack 1",
+                          {'target': 'Palier en cours — avant le 31/03/2027 : 50 personnes terminent un cours.', 'vision': "Calmly fait comprendre l'IA aux grands débutants."}),
+    'wrapped_first_line': ("## Objective\nGrow it: by the end of\nDecember 2026, three friends answer.\n",
+                           {'target': 'Grow it: by the end of December 2026, three friends answer.', 'vision': None}),
+    'numbered_stages': ("## Objective\n\nGet it used first.\n\n1. **Free phase:** 50 announcements by 31 March 2027.\n2. **Paid:** 10 €.\n",
+                        {'target': 'Free phase: 50 announcements by 31 March 2027.', 'vision': 'Get it used first.'}),
+    'no_figure': ("## Objectif\n\nDonner un site à chaque entreprise.\n", {'target': None, 'vision': 'Donner un site à chaque entreprise.'}),
+    'no_section': ('# Seul\n\nRien.', None),
+}
+
+
+@pytest.mark.parametrize('case', GOALS)
+def test_project_goal_reads_the_measurable_line(env, case):
+    readme, expected = GOALS[case]
+    assert sys.modules['pilotage_test_api'].project_goal(readme) == expected
+
+
+def test_project_detail_reads_the_primary_folder_readme(env, tmp_path):
+    client, _ = env
+    folder = tmp_path / 'atlas'
+    folder.mkdir()
+    (folder / 'README.md').write_text('# Atlas\n\n## Objectif\n\n20 cartes livrées avant le 1er mars 2027.\n', encoding='utf-8')
+    with projects_db.connect_closing() as conn:
+        projects_db.create_project(conn, name='Atlas', slug='atlas', primary_path=str(folder))
+    r = client.get('/projects/atlas')
+    assert r.status_code == 200, r.text
+    assert r.json()['objective'] == {'target': '20 cartes livrées avant le 1er mars 2027.', 'vision': None}
+    assert client.get('/projects/recipe-box').json()['objective'] is None
+    assert client.get('/projects/absent').status_code == 404
+
+
+def test_new_card_is_triage_on_the_project_board_with_nothing_started(env, tmp_path):
+    client, _ = env
+    from hermes_cli.kanban_db_boards import create_board
+    create_board('games')
+    real = tmp_path / 'game_repos' / 'drive_game'
+    (real / '.git').mkdir(parents=True)
+    (tmp_path / 'repos').mkdir()
+    (tmp_path / 'repos' / 'drive').symlink_to(real)
+    with projects_db.connect_closing() as conn:
+        pid = projects_db.create_project(conn, name='Drive', slug='drive-game', primary_path=str(real), board_slug='games')
+    r = client.post('/projects/drive-game/card', json={'title': '  Ajouter la pluie ', 'text': 'Sur le lac,\nle soir.'})
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out['board'] == 'games'
+    with kbc.connect_closing(board='games') as conn:
+        t = kb.get_task(conn, out['task_id'])
+    assert (t.title, t.body, t.status, t.assignee, t.project_id) == ('Ajouter la pluie', 'Sur le lac,\nle soir.', 'triage', None, pid)
+    assert t.created_by == 'Alex' and t.workspace_kind == 'worktree'
+    assert t.workspace_path.startswith(str(tmp_path / 'workspaces/drive/ajouter-la-pluie-'))
+    again = client.post('/projects/drive-game/card', json={'title': 'Ajouter la pluie', 'text': 'Sur le lac,\nle soir.'})
+    assert again.json()['task_id'] == out['task_id']
+    assert client.post('/projects/drive-game/card', json={'title': '  ', 'text': 'x'}).status_code == 400
+    assert client.post('/projects/absent/card', json={'title': 'x'}).status_code == 404
+
+
+def test_new_card_without_project_board_or_repo(env, tmp_path):
+    # No board of its own and no Git folder: the card goes to the requests board of the settings, as scratch.
+    client, pid = env
+    from hermes_cli.kanban_db_boards import create_board
+    board = sys.modules['pilotage_test_api'].config()['requests']['board']
+    if board != 'default':
+        create_board(board)
+    r = client.post('/projects/recipe-box/card', json={'title': 'Idée'})
+    assert r.status_code == 200, r.text
+    assert r.json()['board'] == board
+    with kbc.connect_closing(board=board) as conn:
+        t = kb.get_task(conn, r.json()['task_id'])
+    assert (t.status, t.assignee, t.project_id, t.workspace_kind) == ('triage', None, pid, 'scratch')

@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.4.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.5.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   let rest = null, storage = null, os = null;
   // The Electron client denies `target=_blank` popups: external links go through the host's
   // audited OS door (ctx.os.openExternal, else the preload bridge). In a browser, the link opens normally.
@@ -134,7 +134,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       queueTitle:'Queue', queueField:'{label}: ', queueSince:'since {time}', queueHeadline:'{running} workers out of {max} · {ready} cards waiting', queueFull:'{running} out of {max}: limit reached · {ready} cards waiting', queueReady:'Ready without a worker', queueStale:'No news for {hours}\u00a0h', queueSeen:'last seen {hours}\u00a0h ago', queueQuota:'Waiting for quota', queueEmpty:'Nothing is waiting.', queueOther:'other provider: {alias}', queueModel:'Model', queueAssignee:'Profile', queueCreated:'Created', queueStarted:'Started', queueHeartbeat:'Last heartbeat', queueParents:'Parents', queueFailure:'Last failure', queueBody:'Description', queueComments:'Last comments', queueKanban:'Open Kanban',
       pluginDescription:"Project status, public products, questions and timelines.",
       listEmpty:"Nothing here.", listNoProject:"Cards without a project.", listSteward:"{who} attaches them.", listIdeas:"Ideas left without a follow-up. Resume, set aside or abandon.", listUntil:"until {date}", listWaitingOne:"{count} question waiting", listWaitingOther:"{count} questions waiting", countWaiting:"waiting on you", countDeliveredOne:"delivered today", countDeliveredOther:"delivered today", countSort:"to sort",
-      offSite:"No site connected", offAdmin:"No admin page specified", offAnalytics:"No analytics connected", offLogs:"No logs specified", offDatabase:"No database specified", offUsers:"No users page specified", offRepo:"No remote repository", linkDatabase:"Database", linkUsers:"Users", linkRepo:"Repository", statusWaiting:"Waiting on your reply", statusProgress:"Moving", statusNone:"Nothing planned", projectNothing:"Nothing.", newThread:"New thread", newThreadTitle:"New Hermes session in {folder}", newThreadFailed:"Could not open a session: {error}", comTodoOne:"1 post to approve", comTodoOther:"{count} posts to approve", projectWaitingHere:"Waiting on you here ", projectNoWaiting:"Nothing is waiting on you on this project.", projectWork:"Work", projectOthers:"Waiting on someone else", projectCheckpoints:"Checkpoints", projectCheckpointsAria:"Checkpoints", projectRetry:"Retry", projectTimeline:"Timeline", projectPark:"Set this project aside", projectParkHelp:"It leaves Latest news; its questions remain in Waiting on you.", projectUnavailable:"{label} unavailable: {reason}", projectMissingSentinel:"Not yet specified",
+      offSite:"No site connected", offAdmin:"No admin page specified", offAnalytics:"No analytics connected", offLogs:"No logs specified", offDatabase:"No database specified", offUsers:"No users page specified", offRepo:"No remote repository", linkDatabase:"Database", linkUsers:"Users", linkRepo:"Repository", statusWaiting:"Waiting on your reply", statusProgress:"Moving", statusNone:"Nothing planned", projectNothing:"Nothing.", newThread:"New thread", newThreadTitle:"New Hermes session in {folder}", newThreadFailed:"Could not open a session: {error}", goal:"Objective", goalUndefined:"Objective to be defined", recentThreads:"Recent threads", noThreads:"No thread in this project yet.", threadsFailed:"Threads unavailable: {error}", threadUntitled:"Untitled thread", newCard:"New card", cardTitle:"Title", cardText:"Text (optional)", cardCreate:"Create the card", cardCreating:"Creating…", cardCreated:"Card created:", projectCardCreated:"Card created in triage on {board}. Nothing is assigned or started.", cancel2:"Cancel", comTodoOne:"1 post to approve", comTodoOther:"{count} posts to approve", projectWaitingHere:"Waiting on you here ", projectNoWaiting:"Nothing is waiting on you on this project.", projectWork:"Work", projectOthers:"Waiting on someone else", projectCheckpoints:"Checkpoints", projectCheckpointsAria:"Checkpoints", projectRetry:"Retry", projectTimeline:"Timeline", projectPark:"Set this project aside", projectParkHelp:"It leaves Latest news; its questions remain in Waiting on you.", projectUnavailable:"{label} unavailable: {reason}", projectMissingSentinel:"Not yet specified",
       overviewNext:"Next up", overviewNews:"Latest news", overviewHistory:"See history",
       metricDaysValue:"{value} d", metricDeliveries:"Deliveries", metricPerDay:"{value} / day", metricPerDayShort:"{value} / d", metricDeliveredIn:"{count} in {days} days", metricDeliveredOne:"card delivered", metricDeliveredOther:"cards delivered", metricCardOne:"card", metricCardOther:"cards", metricLeadTime:"Idea to delivery", metricLeadTimeSub:"median, from card creation to delivery", metricWaiting:"Waiting on you", metricWaitingSubOne:"median, across {count} answered", metricWaitingSubOther:"median, across {count} answered", metricQuestionOne:"question", metricQuestionOther:"questions", metricRetry:"Retry rate", metricRetriesOne:"{reprises} attempt out of {essais} to retry", metricRetriesOther:"{reprises} attempts out of {essais} to retry", metricNoRetries:"no answered attempts", metricOutOf:"{reprises} out of {essais}", metricAria:"Deliveries, lead times, waiting and retries", metricPace:"PACE", metricOver:"over ", metricPeriod:"Period for the four figures", metricCurves:"14-day trends", metricByProject:"{label} by project", metricEmpty:"Nothing in this period.",
       historyWidth:"Panel width", historyBack:"Back", history:"History", historyProjects:"All projects", historyEmpty:"No deliveries in this period.", historyPrevious:"Previous day", historyNext:"Next day", historySearch:"Search projects", historyClear:"Clear projects", historyMany:"{count} projects", definitionMissing:"No definition in the product’s pilotage.json", figureSource:"Source: {source} · last 7 days compared with the previous 7 · read at {time}",
@@ -156,7 +156,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       queueTitle:'File', queueField:'{label} : ', queueSince:'depuis {time}', queueHeadline:'{running} workers sur {max} · {ready} cartes attendent', queueFull:'{running} sur {max} : limite atteinte · {ready} cartes attendent', queueReady:'Prêtes sans worker', queueStale:'Sans nouvelles depuis {hours}\u00a0h', queueSeen:'dernier signe il y a {hours}\u00a0h', queueQuota:'En attente de quota', queueEmpty:'Rien n’attend.', queueOther:'autre fournisseur : {alias}', queueModel:'Modèle', queueAssignee:'Profil', queueCreated:'Créée', queueStarted:'Démarrée', queueHeartbeat:'Dernier signe', queueParents:'Cartes parentes', queueFailure:'Dernier échec', queueBody:'Description', queueComments:'Derniers commentaires', queueKanban:'Ouvrir le Kanban',
       pluginDescription:"Ça en est où ? Produits publics, ce qui attend ta réponse, les projets et leur frise.",
       listEmpty:"Rien ici.", listNoProject:"Des cartes sans projet.", listSteward:"{who} les rattache.", listIdeas:"Des idées restées sans suite. Reprendre, mettre de côté ou abandonner.", listUntil:"jusqu’au {date}", listWaitingOne:"{count} question en attente", listWaitingOther:"{count} questions en attente", countWaiting:"t’attendent", countDeliveredOne:"livrée aujourd’hui", countDeliveredOther:"livrées aujourd’hui", countSort:"à trier",
-      offSite:"Pas de site branché", offAdmin:"Pas d’admin déclarée", offAnalytics:"Pas d’analytics branché", offLogs:"Pas de logs déclarés", offDatabase:"Pas de base déclarée", offUsers:"Pas de page utilisateurs déclarée", offRepo:"Pas de dépôt distant", linkDatabase:"Base de données", linkUsers:"Utilisateurs", linkRepo:"Dépôt", statusWaiting:"Attend ta réponse", statusProgress:"Avance", statusNone:"Rien de prévu", projectNothing:"Rien.", newThread:"Nouveau thread", newThreadTitle:"Nouvelle session Hermes dans {folder}", newThreadFailed:"Impossible d'ouvrir une session : {error}", comTodoOne:"1 post à valider", comTodoOther:"{count} posts à valider", projectWaitingHere:"Ce qui t’attend ici ", projectNoWaiting:"Rien n’attend de toi sur ce projet.", projectWork:"Le travail", projectOthers:"Attend quelqu’un d’autre", projectCheckpoints:"Les points de contrôle", projectCheckpointsAria:"Points de contrôle", projectRetry:"Réessayer", projectTimeline:"La frise", projectPark:"Mettre ce projet de côté", projectParkHelp:"Il quitte les Dernières nouvelles ; ses questions restent dans « À toi ».", projectUnavailable:"{label} indisponible : {reason}", projectMissingSentinel:"Pas encore renseigné",
+      offSite:"Pas de site branché", offAdmin:"Pas d’admin déclarée", offAnalytics:"Pas d’analytics branché", offLogs:"Pas de logs déclarés", offDatabase:"Pas de base déclarée", offUsers:"Pas de page utilisateurs déclarée", offRepo:"Pas de dépôt distant", linkDatabase:"Base de données", linkUsers:"Utilisateurs", linkRepo:"Dépôt", statusWaiting:"Attend ta réponse", statusProgress:"Avance", statusNone:"Rien de prévu", projectNothing:"Rien.", newThread:"Nouveau thread", newThreadTitle:"Nouvelle session Hermes dans {folder}", newThreadFailed:"Impossible d'ouvrir une session : {error}", goal:"Objectif", goalUndefined:"Objectif à définir", recentThreads:"Threads récents", noThreads:"Aucun thread dans ce projet pour l’instant.", threadsFailed:"Threads indisponibles : {error}", threadUntitled:"Thread sans titre", newCard:"Nouvelle carte", cardTitle:"Titre", cardText:"Texte (facultatif)", cardCreate:"Créer la carte", cardCreating:"Création…", cardCreated:"Carte créée :", projectCardCreated:"Carte créée en triage sur {board}. Rien n’est assigné ni lancé.", cancel2:"Annuler", comTodoOne:"1 post à valider", comTodoOther:"{count} posts à valider", projectWaitingHere:"Ce qui t’attend ici ", projectNoWaiting:"Rien n’attend de toi sur ce projet.", projectWork:"Le travail", projectOthers:"Attend quelqu’un d’autre", projectCheckpoints:"Les points de contrôle", projectCheckpointsAria:"Points de contrôle", projectRetry:"Réessayer", projectTimeline:"La frise", projectPark:"Mettre ce projet de côté", projectParkHelp:"Il quitte les Dernières nouvelles ; ses questions restent dans « À toi ».", projectUnavailable:"{label} indisponible : {reason}", projectMissingSentinel:"Pas encore renseigné",
       overviewNext:"Juste après", overviewNews:"Dernières nouvelles", overviewHistory:"Voir l’historique",
       metricDaysValue:"{value} j", metricDeliveries:"Livraisons", metricPerDay:"{value} / jour", metricPerDayShort:"{value} / j", metricDeliveredIn:"{count} en {days} j", metricDeliveredOne:"carte livrée", metricDeliveredOther:"cartes livrées", metricCardOne:"carte", metricCardOther:"cartes", metricLeadTime:"De l’idée à la livraison", metricLeadTimeSub:"médiane, de la carte créée à la carte livrée", metricWaiting:"Attente de toi", metricWaitingSubOne:"médiane, sur {count} répondue", metricWaitingSubOther:"médiane, sur {count} répondues", metricQuestionOne:"question", metricQuestionOther:"questions", metricRetry:"Taux de reprise", metricRetriesOne:"{reprises} essai sur {essais} à reprendre", metricRetriesOther:"{reprises} essais sur {essais} à reprendre", metricNoRetries:"aucun essai répondu", metricOutOf:"{reprises} sur {essais}", metricAria:"Livraisons, délais, attente et reprises", metricPace:"LE RYTHME", metricOver:"sur ", metricPeriod:"Période des quatre chiffres", metricCurves:"courbes sur 14 j", metricByProject:"{label} par projet", metricEmpty:"Rien sur cette période.",
       historyWidth:"Largeur du panneau", historyBack:"Retour", history:"Historique", historyProjects:"Tous les projets", historyEmpty:"Aucune livraison sur cette période.", historyPrevious:"Jour précédent", historyNext:"Jour suivant", historySearch:"Rechercher un projet", historyClear:"Effacer les projets", historyMany:"{count} projets", definitionMissing:"Définition absente du pilotage.json du produit", figureSource:"Source : {source} · 7 derniers jours comparés aux 7 précédents · lu à {time}",
@@ -785,6 +785,75 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       h('button',{type:'button',className:'btn new-thread-btn',disabled:busy,title:t('newThreadTitle',{folder:folder.split('/').filter(Boolean).pop() || folder}),onClick:open},icon('thread'),t('newThread')),
       error && h('span',{className:'new-thread-error',role:'alert'},error));
   }
+  // Objective: the measurable line of the README's ## Objective section, never invented.
+  function ProjectGoal({slug}) {
+    const [goal, setGoal] = useState(undefined);
+    useEffect(() => {
+      let live = true; setGoal(undefined);
+      SDK.fetchJSON(API + 'projects/' + encodeURIComponent(slug)).then(r => live && setGoal(r.objective || null), () => live && setGoal(null));
+      return () => { live = false; };
+    }, [slug]);
+    if (goal === undefined) return null;
+    const target = goal && goal.target, vision = goal && goal.vision;
+    return h('section',{className:'goal' + (target ? '' : ' goal-none')},
+      h('h2',null,icon('strategie'),t('goal')),
+      h('p',{className:'goal-target'},target ? text(target) : t('goalUndefined')),
+      vision && h('p',{className:'goal-vision'},text(vision)));
+  }
+  // The project's last Desktop sessions, from the same projects.project_sessions call as the sidebar.
+  function sessionRows(node) {
+    const out = new Map();
+    (function walk(v) {
+      if (Array.isArray(v)) return v.forEach(walk);
+      if (!v || typeof v !== 'object') return;
+      if (typeof v.id === 'string' && ('last_active' in v || 'started_at' in v)) { if (!out.has(v.id)) out.set(v.id, v); return; }
+      Object.values(v).forEach(walk);
+    })(node);
+    const at = s => s.last_active || s.started_at || 0;
+    return [...out.values()].filter(s => !s.parent_session_id).sort((a, b) => at(b) - at(a));
+  }
+  function RecentThreads({projectId}) {
+    const [rows, setRows] = useState(null), [error, setError] = useState('');
+    useEffect(() => {
+      if (!projectId || !canOpenSessions()) return undefined;
+      let live = true; setRows(null); setError('');
+      host.request('projects.project_sessions', {project_id:projectId, limit:20})
+        .then(r => live && setRows(sessionRows(r && r.project).slice(0, 5)), e => live && setError(readError(e)));
+      return () => { live = false; };
+    }, [projectId]);
+    if (!projectId || !canOpenSessions()) return null;
+    const open = id => Promise.resolve(host.openSession(id)).catch(e => setError(t('threadsFailed',{error:readError(e)})));
+    return h('section',{className:'section threads'},
+      h('h2',null,icon('thread'),t('recentThreads')),
+      error ? h('p',{className:'none'},t('threadsFailed',{error})) :
+      !rows ? null : rows.length === 0 ? h('p',{className:'none'},t('noThreads')) :
+      h('ul',{className:'thread-list'},...rows.map(s => h('li',{key:s.id},
+        h('button',{type:'button',className:'thread-row',onClick:() => open(s.id)},
+          h('time',null,when(s.last_active || s.started_at)),
+          h('span',null,text(s.title || s.preview || t('threadUntitled'))))))));
+  }
+  // New card: a triage card on the project's board, linked to the project; nothing assigned or started.
+  function NewCardForm({slug, onClose, reload}) {
+    const [title, setTitle] = useState(''), [body, setBody] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState(''), [made, setMade] = useState(null);
+    async function create() {
+      setBusy(true); setError('');
+      try {
+        const r = await SDK.fetchJSON(API + 'projects/' + encodeURIComponent(slug) + '/card', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title, text:body})});
+        setMade(r); setTitle(''); setBody('');
+        if (reload) reload();
+      } catch (e) { setError(readError(e)); }
+      finally { setBusy(false); }
+    }
+    return h('section',{className:'new-card',role:'dialog','aria-label':t('newCard')},
+      made ? h('div',{role:'status'},h('p',{className:'ok'},t('projectCardCreated',{board:boardNames[made.board] || made.board})),
+          h('div',{className:'new-card-actions'},cardId(made.board, made.task_id),button(t('another'),() => setMade(null),'btn'),button(t('close'),onClose,'btn ghost'))) :
+      h('div',{className:'new-card-form'},
+        h('input',{type:'text',value:title,autoFocus:true,disabled:busy,maxLength:200,placeholder:t('cardTitle'),'aria-label':t('cardTitle'),onChange:e => setTitle(e.target.value)}),
+        h('textarea',{value:body,disabled:busy,rows:4,placeholder:t('cardText'),'aria-label':t('cardText'),onChange:e => setBody(e.target.value),
+          onKeyDown:e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && title.trim()) create(); }}),
+        error && h('p',{className:'ask-err',role:'alert'},text(error)),
+        h('div',{className:'new-card-actions'},button(busy ? t('cardCreating') : t('cardCreate'),create,'btn primary',busy || !title.trim()),button(t('cancel2'),onClose,'btn ghost',busy))));
+  }
   function ProjectPane({slug, data, products, loading, productError, onRefresh, reload, onBack, onHistory, generatedAt}) {
     const OFF = {site:t('offSite'),admin:t('offAdmin'),analytics:t('offAnalytics'),logs:t('offLogs'),
       database:t('offDatabase'),users:t('offUsers'),repo:t('offRepo')};
@@ -800,7 +869,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     useEffect(() => { if (isProduct) load(); }, [isProduct, load]);
     const name = (p && p.name) || (parked && parked.name) || (detail && detail.name) || slug, status = (p && p.status) || 'rien';
     const waiting = data.a_toi.filter(i => i.project === name), others = ((p && p.attend) || []).filter(a => !a.me);
-    const objective = (p && p.objective) || (detail && detail.objective);
+    const native = (data.projects || []).find(x => x.slug === slug) || {}, [cardOpen, setCardOpen] = useState(false);
     const lines = items => items && items.length
       ? items.map(i => h('p',{className:'card-line',key:i.board + i.task_id},h('span',null,text(i.text)),cardId(i.board, i.task_id)))
       : h('p',{className:'none'},t('projectNothing'));
@@ -809,8 +878,13 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         h('button',{type:'button',className:'pane-back','aria-label':t('historyProjects'),onClick:onBack},'←'),
         h('h1',null,text(name)),
         h('span',{className:'pane-status is-' + status},stateIcon(status),parked ? t('rackParked') : STATUS[status]),
-        h(NewThread,{folder:((data.projects || []).find(x => x.slug === slug) || {}).path})),
-      objective && h('p',{className:'op-objective'},text(objective)),
+        h('span',{className:'pane-actions'},
+          h(NewThread,{folder:native.path}),
+          h('button',{type:'button',className:'btn new-card-btn','aria-expanded':cardOpen,onClick:() => setCardOpen(!cardOpen)},icon('plus'),t('newCard')))),
+      cardOpen && h(NewCardForm,{slug, reload, onClose:() => setCardOpen(false)}),
+      h(ProjectGoal,{slug}),
+      p && p.objective && h('p',{className:'op-objective'},text(p.objective)),
+      h(RecentThreads,{projectId:native.id}),
       detail && h('div',{className:'op-links'},...LINKS.map(([key, label]) => {
         const link = (detail.links && detail.links[key]) || {}, picto = ICONS[key] ? icon(key) : null;
         const reason = link.missing && link.missing !== I18N.fr.projectMissingSentinel ? link.missing : OFF[key];
@@ -1001,7 +1075,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 .pilotage .rack-foot{position:sticky;bottom:0;z-index:2;margin:auto -16px 0 -20px;padding:8px 16px 12px 20px;background:var(--bg);border-top:1px solid var(--line-strong)}
 .pilotage .rack-groups+.rack-foot{margin-top:auto}
 .pilotage .strip-foot{justify-content:flex-start;border-bottom:0;color:var(--ink);font-weight:600}.pilotage .strip-foot .ico{opacity:.85}.pilotage .strip-foot-label{flex:1 1 auto;min-width:0}.pilotage .strip-foot .strip-badge{order:0}
-.pilotage .new-thread{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}.pilotage .new-thread-btn{white-space:nowrap}.pilotage .new-thread-error{flex-basis:100%;color:var(--red);font-size:12px}
+.pilotage .new-thread{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}.pilotage .pane-actions{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}.pilotage .new-card-btn{white-space:nowrap}.pilotage .new-card{margin:0 0 16px;padding:14px;border:1px solid var(--line-strong);border-radius:var(--r-card);background:var(--raised)}.pilotage .new-card-form{display:grid;gap:8px}.pilotage .new-card input{width:100%;min-height:44px;padding:8px 10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line-strong)}.pilotage .new-card textarea{display:block;width:100%;resize:vertical;padding:8px 10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line-strong)}.pilotage .new-card-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.pilotage .new-card .ok{margin:0 0 10px}.pilotage .goal{margin:0 0 18px;padding:12px 14px;border-left:3px solid var(--amber);background:var(--panel);border-radius:var(--r-chip)}.pilotage .goal h2{display:flex;align-items:center;gap:6px;margin:0 0 4px;color:var(--muted);font:600 10px/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase}.pilotage .goal h2 .ico{width:12px;height:12px}.pilotage .goal-target{margin:0;font-size:17px;font-weight:600;line-height:1.4;overflow-wrap:anywhere;max-width:850px}.pilotage .goal-none{border-left-color:var(--line-strong)}.pilotage .goal-none .goal-target{color:var(--muted);font-weight:500}.pilotage .goal-vision{margin:6px 0 0;color:var(--muted);font-size:13px;max-width:850px}.pilotage .threads h2{display:flex;align-items:center;gap:6px}.pilotage .thread-list{list-style:none;margin:0;padding:0}.pilotage .thread-list li{border-bottom:1px solid var(--line-soft)}.pilotage .thread-row{display:grid;grid-template-columns:150px minmax(0,1fr);gap:2px 12px;align-items:center;width:100%;padding:8px 6px;border:0;background:transparent;color:inherit;font:inherit;text-align:left;border-radius:var(--r-chip)}.pilotage .thread-row:hover{background:var(--hover)}.pilotage .thread-row time{color:var(--amber);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pilotage .thread-row span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:899px){.pilotage .thread-row{grid-template-columns:1fr}.pilotage .thread-row span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.pilotage .pane-actions{flex-basis:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.pilotage .pane-actions .new-thread{display:contents}.pilotage .pane-actions .btn{justify-content:center;padding-left:8px;padding-right:8px}.pilotage .goal-target{font-size:15px}}.pilotage .new-thread-btn{white-space:nowrap}.pilotage .new-thread-error{flex-basis:100%;color:var(--red);font-size:12px}
 @media(max-width:899px){.pilotage .rack-foot{order:5;margin:0 -16px;padding:8px 16px calc(10px + env(safe-area-inset-bottom))}.pilotage .rack-groups+.rack-foot{margin-top:0}}
 `;
   const CSS_HISTORY = `

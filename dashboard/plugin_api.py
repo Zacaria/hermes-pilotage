@@ -5,6 +5,7 @@ import os
 import re
 import sys
 import tempfile
+import hashlib
 import secrets
 import sqlite3
 import time
@@ -274,7 +275,7 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7):
     big.sort(key=lambda pair: ({'toi':0,'avance':1,'rien':2}[pair[1]['status']], -pair[0]))
     others.sort(key=lambda pair: -pair[0])
     return {'generated_at':now, 'version':deployed_version(), 'done_days':done_days, 'a_toi':asks, 'a_trier':triage, 'projets':[p for _,p in big], 'autres':[p for _,p in others], 'hors_projet':unassigned, 'boards':boards, 'profiles':list_profile_names(),
-            'projects':sorted(({'slug':p.slug, 'name':p.name, 'path':primary_folder(p)} for p in projects), key=lambda p: norm(p['name'])),
+            'projects':sorted(({'id':p.id, 'slug':p.slug, 'name':p.name, 'path':primary_folder(p)} for p in projects), key=lambda p: norm(p['name'])),
             'de_cote':sorted(({'slug':p.slug, 'name':p.name, 'until':aside[p.id]['until'], 'since':aside[p.id]['since'], 'attend':aside_waiting.get(p.id, 0)}
                               for p in projects if p.id in aside), key=lambda p: norm(p['name']))}
 
@@ -501,6 +502,67 @@ def take_back(slug: str):
     return {'ok': True, 'slug': p.slug}
 
 
+def project_ro(slug):
+    path = projects_db.projects_db_path()
+    project = None
+    if path.exists():
+        with closing(ro(path)) as conn:
+            project = projects_db.get_project(conn, slug)
+    if not project or project.archived:
+        raise HTTPException(404, _tr('project_missing'))
+    return project
+
+
+def readme_text(folder):
+    if not folder:
+        return None
+    text = git_show(folder, 'README.md')
+    if text is None:
+        try:
+            text = (Path(folder) / 'README.md').read_text(encoding='utf-8')
+        except (OSError, UnicodeDecodeError):
+            return None
+    return text
+
+
+def project_board(project):
+    """The board a new card goes to: the project's own board, else the requests board of the settings."""
+    return project.board_slug or config()['requests']['board']
+
+
+@router.get('/projects/{slug}')
+def project_detail(slug: str):
+    p = project_ro(slug)
+    return {'slug': p.slug, 'name': p.name, 'objective': project_goal(readme_text(primary_folder(p)))}
+
+
+class NewCard(BaseModel):
+    title: str = Field(max_length=200)
+    text: str = Field(default='', max_length=20000)
+
+
+@router.post('/projects/{slug}/card')
+def new_card(slug: str, b: NewCard):
+    """A triage card on the project's board, linked to the project. Nothing is assigned or started."""
+    title, text = re.sub(r'\s+', ' ', b.title).strip(), b.text.strip()
+    if not title:
+        raise HTTPException(400, _tr('card_title_empty'))
+    p = project_ro(slug)
+    board = project_board(p)
+    settings = config()['requests']
+    folder = Path(primary_folder(p)) if primary_folder(p) else None
+    repos = Path(settings['repos_root']).expanduser() if settings['repos_root'] else None
+    repo = repo_name(folder, repos)
+    worktree = (str(Path(settings['workspace_root']).expanduser() / repo / f"{norm(title).replace(' ', '-')[:40].strip('-') or 'carte'}-{secrets.token_hex(3)}")
+                if repo and settings['workspace_root'] else None)
+    key = 'pilotage-card:' + p.slug + ':' + hashlib.sha1((title + '\n' + text).encode()).hexdigest()[:16]
+    with kbc.connect_closing(board=board) as conn:
+        tid = kb.create_task(conn, title=title, body=text or None, created_by=config()['owner']['name'], triage=True,
+                             workspace_kind='worktree' if worktree else 'scratch', workspace_path=worktree,
+                             board=board, project_id=p.id, idempotency_key=key)
+    return {'ok': True, 'board': board, 'task_id': tid}
+
+
 class TaskBody(BaseModel):
     board: str
     task_id: str
@@ -576,13 +638,25 @@ class Feedback(BaseModel):
     project: str | None = None
 
 
+def repo_name(primary, repos):
+    """The name under ``repos_root`` of the project's Git folder, symlinks included (drive -> driving_playground)."""
+    if not primary or not repos or not (primary / '.git').exists():
+        return None
+    if primary.parent == repos:
+        return primary.name
+    try:
+        return next((e.name for e in repos.iterdir() if e.is_symlink() and e.resolve() == primary.resolve()), None)
+    except OSError:
+        return None
+
+
 def workspace_path(project, slug):
     settings = config()['requests']
     if not settings['workspace_root']:
         return None
     primary = Path(project.primary_path) if project and project.primary_path else None
     repos = Path(settings['repos_root']).expanduser() if settings['repos_root'] else None
-    repo = primary.name if primary and repos and primary.parent == repos and (primary / '.git').exists() else settings['default_repo']
+    repo = repo_name(primary, repos) or settings['default_repo']
     if not repo:
         return None
     return str(Path(settings['workspace_root']).expanduser() / repo / f'{slug}-{secrets.token_hex(3)}')
@@ -658,12 +732,39 @@ def git_show(path, filename):
     return None
 
 
-def objective(readme):
+def objective_paragraphs(readme):
+    """The README's ``## Objective``/``## Objectif`` section as cleaned paragraphs (list items apart)."""
     match = re.search(r'^## (?:Objective|Objectif)\s*$(.*?)(?=^## |\Z)', readme or '', re.M | re.S)
     if not match:
+        return []
+    paras, cur = [], []
+    for raw in match.group(1).splitlines():
+        s = raw.strip()
+        if s.startswith('```') or s.startswith('#'):
+            break
+        item = re.match(r'^(?:[-*+]|\d+[.)])\s+', s)
+        if (not s or item) and cur:
+            paras.append(' '.join(cur)); cur = []
+        if s:
+            cur.append(s[item.end():] if item else s)
+    if cur:
+        paras.append(' '.join(cur))
+    return [x for x in (readable(re.sub(r'\*\*|__', '', p)) for p in paras) if x]
+
+
+def objective(readme):
+    paras = objective_paragraphs(readme)
+    return paras[0] if paras else None
+
+
+def project_goal(readme):
+    """What the project page shows: the measurable line (first paragraph with a figure) and the
+    sentence above it when the section opens with a vision. No figure: target is None."""
+    paras = objective_paragraphs(readme)
+    if not paras:
         return None
-    lines = [s.strip() for s in match.group(1).splitlines() if s.strip()]
-    return readable(lines[0]) if lines else None
+    target = next((p for p in paras if re.search(r'\d', p)), None)
+    return {'target': target, 'vision': paras[0] if paras[0] != target else None}
 
 
 def launch_mode(readme):

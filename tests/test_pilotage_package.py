@@ -12,7 +12,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.4.0'
+    assert version == '3.5.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -133,9 +133,25 @@ def test_new_thread_uses_the_public_sdk_and_hides_without_it():
     # (host.request + host.openSession), never the raw window bridge, and renders nothing
     # when the host cannot open sessions or the project has no folder.
     js = (PKG / "desktop" / "plugin.js").read_text()
-    block = js.split("function NewThread(", 1)[1].split("function ProjectPane(", 1)[0]
+    block = js.split("function NewThread(", 1)[1].split("function ProjectGoal(", 1)[0]
     assert "host.request('session.create', {cwd:folder, cwd_explicit:true})" in block
     assert "host.openSession(" in block
     assert "if (!folder || !canOpenSessions()) return null;" in block
     assert "hermesDesktop" not in block
     assert "h(NewThread,{folder:" in js
+
+
+def test_project_pane_shows_goal_recent_threads_and_new_card():
+    # 3.5: the project page reads its goal from the API, lists the last 5 Desktop sessions of
+    # the native project through the plugin SDK (hidden outside Desktop) and creates triage cards.
+    js = (PKG / "desktop" / "plugin.js").read_text()
+    threads = js.split("function RecentThreads(", 1)[1].split("function NewCardForm(", 1)[0]
+    assert "host.request('projects.project_sessions', {project_id:projectId" in threads
+    assert ".slice(0, 5)" in threads and "host.openSession(" in threads
+    assert "if (!projectId || !canOpenSessions()) return null;" in threads
+    assert "hermesDesktop" not in threads
+    form = js.split("function NewCardForm(", 1)[1].split("function ProjectPane(", 1)[0]
+    assert "API + 'projects/' + encodeURIComponent(slug) + '/card'" in form
+    assert "goalUndefined:\"Objectif à définir\"" in js
+    for part in ("h(ProjectGoal,{slug})", "h(RecentThreads,{projectId:native.id})", "h(NewCardForm,{slug,"):
+        assert part in js
