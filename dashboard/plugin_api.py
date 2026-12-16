@@ -1,4 +1,6 @@
 """Live, storage-free Pilotage view of native Hermes projects and Kanban."""
+import base64
+import binascii
 import fcntl
 import json
 import os
@@ -643,8 +645,14 @@ class TaskBody(BaseModel):
     board: str
     task_id: str
 
+class ReplyImage(BaseModel):
+    name: str = Field(max_length=200)
+    type: str
+    data: str
+
 class Reply(TaskBody):
     text: str
+    images: list[ReplyImage] = Field(default_factory=list, max_length=4)
 
 class Reassign(TaskBody):
     assignee: str
@@ -677,9 +685,36 @@ def perform(body, allowed, fn):
 
 @router.post('/reply')
 def reply(b: Reply):
+    decoded = []
+    for image in b.images:
+        if image.type not in ('image/png', 'image/jpeg', 'image/gif', 'image/webp'):
+            raise HTTPException(400, _tr('image_type'))
+        encoded = image.data.split(',', 1)[1] if image.data.startswith('data:') and ',' in image.data else image.data
+        if len(encoded) > ((10 * 1024 * 1024 + 2) // 3) * 4:
+            raise HTTPException(400, _tr('image_large'))
+        try:
+            data = base64.b64decode(encoded, validate=True)
+            kb._safe_attachment_name(image.name)
+        except (ValueError, binascii.Error):
+            raise HTTPException(400, _tr('image_data'))
+        if len(data) > 10 * 1024 * 1024:
+            raise HTTPException(400, _tr('image_large'))
+        valid = {'image/png': data.startswith(b'\x89PNG'), 'image/jpeg': data.startswith(b'\xff\xd8\xff'),
+                 'image/gif': data.startswith(b'GIF8'), 'image/webp': len(data) >= 12 and data[:4] == b'RIFF' and data[8:12] == b'WEBP'}
+        if not valid[image.type]:
+            raise HTTPException(400, _tr('image_data'))
+        decoded.append((image, data))
     def action(c,t):
-        if b.text.strip():
-            kb.add_comment(c,t.id,author=config()['owner']['name'],body=b.text.strip())
+        owner = config()['owner']['name']
+        lines = [b.text.strip()] if b.text.strip() else []
+        for image, data in decoded:
+            attachment_id = kb.store_attachment_bytes(c, t.id, image.name, data, content_type=image.type, uploaded_by=owner, board=b.board, max_bytes=10 * 1024 * 1024)
+            attachment = kb.get_attachment(c, attachment_id)
+            if not attachment:
+                raise RuntimeError('attachment missing after storage')
+            lines.append(_tr('image_attached', name=attachment.filename, path=attachment.stored_path))
+        if lines:
+            kb.add_comment(c,t.id,author=owner,body='\n'.join(lines))
         return kb.unblock_task(c,t.id)
     return perform(b, {'blocked'}, action)
 

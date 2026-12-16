@@ -12,7 +12,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.7.4'
+    assert version == '3.8.1'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -320,7 +320,7 @@ cleanup(); assert.equal(listeners.length, 0);
     subprocess.run(['node', '-e', script, str(PKG / "desktop" / "plugin.js")], check=True)
 
 def test_page_fills_the_pane_without_wide_margins():
-    # 3.7.4: « padding beaucoup trop grand en bas et sur les côtés ». The page reaches the bottom of the
+    # 3.8.1: « padding beaucoup trop grand en bas et sur les côtés ». The page reaches the bottom of the
     # host pane, uses its full width, and keeps at most 24 px under the last block.
     js = (PKG / "desktop" / "plugin.js").read_text()
     css = (PKG / "dashboard" / "dist" / "style.css").read_text()
