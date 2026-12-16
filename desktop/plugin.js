@@ -145,6 +145,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
     const value = I18N[config.language][key] ?? I18N.en[key] ?? key;
     return value.replace(/\{(\w+)\}/g, (match, name) => Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match);
   }
+  const plural = n => (config.language === 'fr' ? n > 1 : n !== 1) ? 'Other' : 'One';
   const typo = s => config.language === 'fr' ? String(s == null ? '' : s).replace(/\s*([:;?!€%\u00bb])/g, '\u00a0$1') : String(s == null ? '' : s);
   const text = s => typo(s);
   const fmt = (date, options) => new Intl.DateTimeFormat(config.language === 'fr' ? 'fr-FR' : 'en-GB', Object.assign({timeZone:config.timezone}, options)).format(date);
@@ -395,7 +396,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
   const DONE_DAYS = [1, 7, 14, 30];
   function stateCounts(p, days) {
     if (!p.counts) return null;
-    const title = STATE_COUNTS.map(([k, key]) => p.counts[k] + ' ' + t(key + (p.counts[k] > 1 ? 'Other' : 'One')) + (k === 'done' ? t('rackInDays',{days}) : '')).join(' · ');
+    const title = STATE_COUNTS.map(([k, key]) => p.counts[k] + ' ' + t(key + ('' + plural(p.counts[k]))) + (k === 'done' ? t('rackInDays',{days}) : '')).join(' · ');
     return h('span',{className:'strip-counts',title,'aria-label':title},
       ...STATE_COUNTS.map(([k]) => h('span',{key:k,className:'sc sc-' + k + (p.counts[k] ? '' : ' zero')},icon(k),p.counts[k])));
   }
@@ -407,7 +408,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
         'aria-current':selected === '#projet/' + p.slug ? 'page' : undefined,onClick:() => onSelect('#projet/' + p.slug)},
       h('span',{className:'strip-text'},h('strong',null,text(p.name)),
         h('small',null,p.last_delivery ? t('rackDelivered',{time:when(p.last_delivery.at)}) : t('rackNoDelivery')),stateCounts(p, data.done_days || doneDays)),
-      mine(p) > 0 && h('b',{className:'strip-badge',title:t(mine(p) > 1 ? 'rackQuestionOther' : 'rackQuestionOne',{count:mine(p)})},mine(p)));
+      mine(p) > 0 && h('b',{className:'strip-badge',title:t('rackQuestion' + plural(mine(p)),{count:mine(p)})},mine(p)));
     const of = key => list.filter(p => situation(p) === key);
     const lists = [['trier',t('rackSort'),data.a_trier.length],['hors',t('rackUnassigned'),data.hors_projet.length],['cote',t('rackParked'),parked.length],...(config.modules.communications ? [['communications','Communications',null]] : [])];
     return h('nav',{className:'rack',ref:box,'aria-label':t('rackProjects')},
@@ -454,7 +455,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
         h('p',null,post.status === 'scheduled' ? t('comScheduled') : approved ? t('comApprovedFull') : t('comReview')),
         ...(post.assets || []).filter(a => safe(a.url)).map((a,i) => a.type === 'image' ? h('img',{key:i,src:a.url,alt:t('comImage')}) : a.type === 'video' ? h('video',{key:i,controls:true,preload:'none',poster:safe(a.thumbnail) ? a.thumbnail : undefined,src:a.url}) : null),
         h('textarea',{rows:12,value,onChange:e => setValue(e.target.value),'aria-label':t('comText')}),
-        h('p',{className:count > limit ? 'comms-counter over' : 'comms-counter'},post.channel === 'x' ? count + ' / 280' : t(count > 1 ? 'comCharactersOther' : 'comCharactersOne',{count})),
+        h('p',{className:count > limit ? 'comms-counter over' : 'comms-counter'},post.channel === 'x' ? count + ' / 280' : t('comCharacters' + plural(count),{count})),
         pending && h('p',{role:'status'},t('comSync')),
         entry && entry.state === 'done' && h('p',{role:'status'},entry.result && entry.result.edited ? t('comEdited') : '',entry.result && entry.result.validated ? t('comValidated') : ''),
         (error || (entry && (entry.state === 'failed' || entry.state === 'uncertain') && entry.error)) && h('p',{role:'alert'},text(error || entry.error)),
@@ -551,7 +552,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
     return h('div',{className:'timeline'},...keys.map(day => {
       const d = byDay[day];
       return h('div',{className:'timeline-day',key:day},
-        h('h3',null,dayLabel(day).join(' · '),h('span',{className:'timeline-count'},d.items.length > 5 ? ' · ' + t(d.items.length > 1 ? 'deliveriesOther' : 'deliveriesOne',{count:d.items.length}) : '')),
+        h('h3',null,dayLabel(day).join(' · '),h('span',{className:'timeline-count'},d.items.length > 5 ? ' · ' + t('deliveries' + plural(d.items.length),{count:d.items.length}) : '')),
         ...d.items.slice(0, 5).map((i, n) => h('div',{className:'timeline-line',key:i.board + i.task_id + n},
           onPick && h('button',{type:'button',className:'news-project',onClick:() => onPick(i.project.slug)},text(i.project.name)),
           h('span',{className:'timeline-text',title:i.text},text(i.text)),
@@ -595,7 +596,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
           busy && !result && h('div',{'aria-busy':true},sk('80%','sk-title'),sk('65%','sk-title'),sk('90%','sk-title')),
           error && h('p',{role:'alert'},text(error)),
           result && !result.days.length && h('p',{className:'none'},t('historyEmpty')),
-          result && result.days.map(d => h('div',{className:'timeline-day',key:d.day},h('h3',null,dayLabel(d.day).join(' · '),h('span',{className:'timeline-count'},' · ' + t(d.items.length > 1 ? 'deliveriesOther' : 'deliveriesOne',{count:d.items.length}))),
+          result && result.days.map(d => h('div',{className:'timeline-day',key:d.day},h('h3',null,dayLabel(d.day).join(' · '),h('span',{className:'timeline-count'},' · ' + t('deliveries' + plural(d.items.length),{count:d.items.length}))),
             ...d.items.map((i,n) => h('div',{className:'timeline-line',key:i.board+i.task_id+n},!project && h('button',{type:'button',className:'news-project',onClick:() => { onPick(i.project.slug); close(); }},text(i.project.name)),h('span',{className:'timeline-text',title:i.text},text(i.text)),cardId(i.board,i.task_id))))),
           result && result.more && button(t('historyPrevious'),() => setWeeks(w => Math.min(520,w+1)),'btn',busy || weeks >= 520),
           result && !result.more && result.days.length > 0 && h('p',{className:'caption'},t('historyStart')))));
@@ -606,7 +607,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
   const num = (v, digits) => new Intl.NumberFormat(config.language === 'fr' ? 'fr-FR' : 'en-GB', {maximumFractionDigits:digits == null ? 1 : digits}).format(v);
   const duration = h_ => h_ == null ? '—' : h_ < 1 ? Math.max(1, Math.round(h_ * 60)) + ' min' : h_ < 48 ? num(h_) + ' h' : t('metricDaysValue',{value:num(h_ / 24)});
   const share = v => v == null ? '—' : Math.round(v * 100) + ' %';
-  const many = (n, one, more) => num(n, 0) + ' ' + (n > 1 ? more : one);
+  const many = (n, one, more) => num(n, 0) + ' ' + (plural(n) === 'Other' ? more : one);
   const METRICS = [
     {key:'livraisons', label:'metricDeliveries', value:(m,d) => t('metricPerDay',{value:num(m.livraisons / d)}), sub:(m,d) => t('metricDeliveredIn',{count:many(m.livraisons,t('metricDeliveredOne'),t('metricDeliveredOther')),days:d}),
       curve:c => c.livraisons, row:(p,d) => [t('metricPerDayShort',{value:num(p.livraisons / d)}), many(p.livraisons,t('metricCardOne'),t('metricCardOther'))], has:p => p.livraisons},
@@ -614,7 +615,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       curve:c => c.idee_livraison_h, row:p => [duration(p.idee_livraison_h), many(p.livraisons,t('metricCardOne'),t('metricCardOther'))], has:p => p.livraisons},
     {key:'attente_h', label:'metricWaiting', value:m => duration(m.attente_h), sub:m => t('metricWaitingSub',{count:many(m.attentes,t('metricQuestionOne'),t('metricQuestionOther'))}),
       curve:c => c.attente_h, row:p => [duration(p.attente_h), many(p.attentes,t('metricQuestionOne'),t('metricQuestionOther'))], has:p => p.attentes},
-    {key:'reprise', label:'metricRetry', value:m => share(m.reprise), sub:m => m.essais ? t(m.essais > 1 ? 'metricRetriesOther' : 'metricRetriesOne',{reprises:num(m.reprises,0),essais:num(m.essais,0)}) : t('metricNoRetries'),
+    {key:'reprise', label:'metricRetry', value:m => share(m.reprise), sub:m => m.essais ? t('metricRetries' + plural(m.essais),{reprises:num(m.reprises,0),essais:num(m.essais,0)}) : t('metricNoRetries'),
       curve:c => c.reprise, row:p => [share(p.reprise), t('metricOutOf',{reprises:num(p.reprises,0),essais:num(p.essais,0)})], has:p => p.essais}
   ];
   function Curve({values, days}) {
@@ -743,7 +744,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
         : kind === 'cote' ? h('section',{className:'section'},
           parked.length ? parked.map(p => h('div',{className:'parked-row',key:p.slug},
             h('strong',null,text(p.name)),
-            h('span',null,(p.until ? t('listUntil',{date:dayLabel(p.until).pop()}) : t('comNoDate')) + ' · ' + t((p.attend || 0) > 1 ? 'listWaitingOther' : 'listWaitingOne',{count:p.attend || 0})),
+            h('span',null,(p.until ? t('listUntil',{date:dayLabel(p.until).pop()}) : t('comNoDate')) + ' · ' + t('listWaiting' + plural((p.attend || 0)),{count:p.attend || 0})),
             h(ProjectPark,{slug:p.slug,parked:true,reload}))) : empty)
           : h('section',{className:'section'},h('p',{className:'caption'},t('listIdeas')),
             data.a_trier.length ? data.a_trier.map(i => h(Row,{key:i.board + i.task_id,item:i,triage:true,profiles:data.profiles,reload})) : empty));
@@ -836,7 +837,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       ? h('div',{className:'load-error'},h('p',{role:'alert'},text(error)),button(t('projectRetry'),reload,'btn primary')) : h(Skeleton));
     boardNames = data.boards || {};
     const today = dayKey(new Date(data.generated_at * 1000)), delivered = data.projets.reduce((n, p) => n + (p.frise || []).filter(d => d.day === today).reduce((m, d) => m + d.items.length, 0), 0);
-    const counts = [[data.a_toi.length,t('countWaiting')],[data.projets.reduce((n, p) => n + p.en_cours.length, 0),t('rackRunningOther')],[delivered,t(delivered > 1 ? 'countDeliveredOther' : 'countDeliveredOne')],[data.a_trier.length,t('countSort')]];
+    const counts = [[data.a_toi.length,t('countWaiting')],[data.projets.reduce((n, p) => n + p.en_cours.length, 0),t('rackRunningOther')],[delivered,t('countDelivered' + plural(delivered))],[data.a_trier.length,t('countSort')]];
     const asked = sel.startsWith('#projet/') ? decodeURIComponent(sel.slice(8)) : '';
     const slug = asked && (data.projets.some(p => p.slug === asked) || (data.de_cote || []).some(p => p.slug === asked) || (data.projects || []).some(p => p.slug === asked)) ? asked : '';
     const list = sel.startsWith('#liste/') && (sel !== '#liste/communications' || settings.modules.communications) ? sel.slice(7) : '', open = slug || list || (narrow && sel === '#ensemble' ? 'ensemble' : '');
