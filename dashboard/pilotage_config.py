@@ -1,4 +1,4 @@
-"""Read Pilotage settings without exposing credentials or caching stale files."""
+"""Read Pilotage settings without exposing credentials; re-read whenever the file changes."""
 from copy import deepcopy
 import os
 from pathlib import Path
@@ -54,9 +54,25 @@ def _merge(default, supplied, warnings, prefix=''):
     return result
 
 
+_cache = {}
+
+
 def load_config():
-    warnings = []
+    """Settings and warnings, re-read only when the file changes (callers ask several hundred times per request)."""
     path = Path(os.environ.get('PILOTAGE_CONFIG') or home() / 'pilotage.yaml').expanduser()
+    try:
+        stat = path.stat()
+        key = (str(path), stat.st_mtime_ns, stat.st_size)
+    except OSError:
+        key = (str(path), None, None)
+    if _cache.get('key') != key:
+        _cache.update(key=key, value=_read(path))
+    config, warnings = _cache['value']
+    return deepcopy(config), list(warnings)
+
+
+def _read(path):
+    warnings = []
     try:
         raw = yaml.safe_load(path.read_text(encoding='utf-8'))
     except FileNotFoundError:

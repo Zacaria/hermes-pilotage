@@ -37,3 +37,17 @@ def test_wrong_types_and_missing_required_keys(monkeypatch, tmp_path):
     assert not config['requests']['enabled']
     assert not config['products']['enabled']
     assert warnings
+
+
+def test_edits_apply_on_the_next_read_and_callers_get_copies(monkeypatch, tmp_path):
+    import os
+    path = tmp_path / 'settings.yaml'
+    path.write_text('language: en\n', encoding='utf-8')
+    monkeypatch.setenv('PILOTAGE_CONFIG', str(path))
+    module = load_module()
+    config, _ = module.load_config()
+    config['owner']['authors'].append('intruder')
+    assert module.load_config()[0]['owner']['authors'] == ['user', 'desktop']
+    path.write_text('language: fr\n', encoding='utf-8')
+    os.utime(path, ns=(1, 1))
+    assert module.load_config()[0]['language'] == 'fr'
