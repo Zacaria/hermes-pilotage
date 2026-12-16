@@ -23,10 +23,9 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   }
   // Pictos come from the host's icon set (sdk.icons, Pixelarticons in the Hermes v1 shell);
   // inline Lucide paths remain for brand logos and older clients (ISC, https://lucide.dev).
+  // LinkedIn and X show the text marks « in » and « 𝕏 » instead (channelMark).
   const ICONS = {
     'refresh-cw':'<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
-    linkedin:'<path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6z"/><rect width="4" height="12" x="2" y="9"/><circle cx="4" cy="4" r="2"/>',
-    twitter:'<path d="M22 4s-.7 2.1-2 3.4c1.6 10-9.4 17.3-18 11.6 2.2.1 4.4-.6 6-2C3 15.5.5 9.6 3 5c2.2 2.6 5.6 4.1 9 4-.9-4.2 4-6.6 7-3.8 1.1 0 3-1.2 3-1.2z"/>',
     facebook:'<path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>',
     instagram:'<rect width="20" height="20" x="2" y="2" rx="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><path d="M17.5 6.5h.01"/>',
     edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/>',
@@ -94,6 +93,8 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   }
   function icon(name, cls) { return h(Ico, {name, cls}); }
   const linkIcon = label => LINK_ICONS[String(label).toLowerCase()] || 'out';
+  const CHANNEL_MARKS = {linkedin:'in', x:'\u{1D54F}'};
+  const channelMark = c => CHANNEL_MARKS[c] ? h('b',{className:'channel-mark','aria-hidden':true},CHANNEL_MARKS[c]) : icon(c === 'facebook' || c === 'instagram' ? c : 'acquisition');
   // Motion: one helper, so every scene animation honours reduced motion the same way
   // (slower, opacity only, never a flash).
   const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -560,7 +561,6 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const groups = {};
     posts.forEach(p => { const day = p.due_at ? dayKey(new Date(p.due_at)) : ''; (groups[day] || (groups[day] = [])).push(p); });
     const channel = c => ({linkedin:'LinkedIn',x:'X',facebook:'Facebook',instagram:'Instagram'}[c] || c);
-    const channelIcon = c => ({linkedin:'linkedin',x:'twitter',facebook:'facebook',instagram:'instagram'}[c] || 'acquisition');
     const movePosts = scoped.filter(p => p.due_at && Date.parse(p.due_at) >= now).sort((a,b) => Date.parse(a.due_at) - Date.parse(b.due_at));
     return h('section',{className:'section communications'},scope !== 'all' && h('h2',null,t('comPlanned')),
       h('div',{className:'comms-toolbar'},h('button',{type:'button',className:'btn',disabled:syncing,onClick:manualSync},icon('refresh-cw'),t('comSynchronize')),
@@ -584,12 +584,12 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
             onClick:() => action('move',{post_id:p.id,direction,scope},p.id)},icon(direction === 'up' ? 'up' : 'down'));
           return h('div',{className:'comms-row',key:p.id,'data-post-id':p.id,'data-channel':p.channel,'data-project':p.project || ''},
             h('span',{className:'comms-time'},p.due_at ? fmt(new Date(p.due_at),{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}) : '—'),
-            h('span',{className:'comms-channel comms-' + p.channel},icon(channelIcon(p.channel)),' ',channel(p.channel)),
+            h('span',{className:'comms-channel comms-' + p.channel},channelMark(p.channel),' ',channel(p.channel)),
             scope === 'all' && p.project && h('button',{type:'button',className:'comms-project',disabled,onClick:() => onPick(p.project)},text(p.project_name || p.tag || p.project)),
             h('button',{type:'button',className:'comms-hook',title:p.hook,'aria-label':t('comRead',{hook:p.hook}),onClick:() => setSelected(p)},icon('edit'),text(p.hook)),
             h('span',{className:'comms-status' + (todo(p) ? ' comms-todo' : '')},p.status === 'scheduled' ? t('comScheduled') : p.validated ? t('comApprovedShort') : t('comReview')),
-            pair ? h('span',{className:'comms-pair'},icon(channelIcon(pair.channel)),channel(pair.channel) + ' · ' + (pair.due_at ? fmt(new Date(pair.due_at),{day:'numeric',month:'short'}) : t('comNoDate'))) :
-              h('button',{type:'button',className:'btn',disabled,onClick:() => action('channel',{post_id:p.id,channel:other,action:'add'},p.id)},icon('plus'),icon(channelIcon(other)),channel(other)),
+            pair ? h('span',{className:'comms-pair'},channelMark(pair.channel),channel(pair.channel) + ' · ' + (pair.due_at ? fmt(new Date(pair.due_at),{day:'numeric',month:'short'}) : t('comNoDate'))) :
+              h('button',{type:'button',className:'btn',disabled,onClick:() => action('channel',{post_id:p.id,channel:other,action:'add'},p.id)},icon('plus'),channelMark(other),channel(other)),
             (p.validated || p.status === 'scheduled') && h('button',{type:'button',className:'btn',disabled,onClick:() => { if (window.confirm(t('comRemoveConfirm',{channel:channel(p.channel)}))) action('channel',{post_id:p.id,channel:p.channel,action:'remove'},p.id); }},icon('minus'),t('comRemove')),
             h('span',{className:'comms-moves'},move('up',prev),move('down',next)), syncing && h('span',{className:'comms-sync',role:'status'},t('comSync')));
         }))));
@@ -1049,7 +1049,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 .pilotage .comms-row{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);padding:7px 0;max-width:100%}
 .pilotage .comms-time,.pilotage .comms-channel,.pilotage .comms-status,.pilotage .comms-pair{white-space:nowrap;font-size:10px}
 .pilotage .comms-channel,.pilotage .comms-pair,.pilotage .comms-status{border:1px solid var(--line);padding:4px}
-.pilotage .comms-channel b{color:var(--amber)}
+.pilotage .channel-mark{color:var(--amber);font-weight:700}.pilotage .comms-pair .channel-mark,.pilotage .btn .channel-mark{margin-right:6px}
 .pilotage .comms-hook{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:40px;text-align:left;border:0;background:transparent;color:inherit}
 .pilotage .comms-status.comms-todo{border-color:var(--amber);color:var(--amber)}
 .pilotage .comms-toolbar,.pilotage .comms-dialog-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}

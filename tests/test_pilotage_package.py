@@ -82,7 +82,7 @@ const fragment = src.slice(src.indexOf('  const HOST ='), src.indexOf('  const l
 let state, effect, observer, disconnected = false;
 const root = {dataset:{}};
 const sdk = {icons:{RefreshCw:'host-refresh'}, PixelIcon:'pixel'};
-const ctx = {sdk, document:{documentElement:root}, ICONS:{minus:'path-minus', linkedin:'brand', out:'out'},
+const ctx = {sdk, document:{documentElement:root}, ICONS:{minus:'path-minus', facebook:'brand', out:'out'},
   h:(type, props) => ({type, props}),
   useState:init => [state === undefined ? (state = init()) : state, v => {state = v}],
   useEffect:fn => {if (!effect) effect = fn},
@@ -94,7 +94,7 @@ root.dataset.shell='portal'; observer.cb();
 assert.equal(ctx.render({name:'minus'}).type, 'pixel');
 assert.equal(ctx.render({name:'minus'}).props.name, 'minus');
 assert.equal(ctx.render({name:'refresh-cw'}).type, 'host-refresh');
-assert.equal(ctx.render({name:'linkedin'}).props.dangerouslySetInnerHTML.__html, 'brand');
+assert.equal(ctx.render({name:'facebook'}).props.dangerouslySetInnerHTML.__html, 'brand');
 delete sdk.PixelIcon; assert.equal(ctx.render({name:'minus'}).type, 'svg');
 cleanup(); assert(disconnected);
 """
@@ -114,6 +114,33 @@ def test_counted_words_agree_with_their_number():
             if key.endswith(("One", "Other")):
                 assert "(s)" not in text, (lang, key)
         assert len(keys) > 100, lang
+
+
+def test_linkedin_and_x_show_their_text_marks():
+    # Owner, 16/12: « ceux de linkedin et X étaient bien, remets les » — the 3.0.1 bold « in » / « 𝕏 »
+    # on the channel chip, the twin-post chip and the « + LinkedIn / + X » button; other networks keep a picto.
+    import shutil, subprocess
+    import pytest
+    if not shutil.which('node'):
+        pytest.skip('node unavailable')
+    js = (PKG / "desktop" / "plugin.js").read_text()
+    assert "channelIcon" not in js and "twitter:" not in js and "linkedin:'<path" not in js
+    comms = js.split("function Communications(", 1)[1].split("\n  function ", 1)[0]
+    assert comms.count("channelMark(") == 3
+    script = r"""
+const fs = require('fs'), vm = require('vm'), assert = require('assert');
+const src = fs.readFileSync(process.argv[1], 'utf8');
+const line = src.split('\n').filter(l => /const (CHANNEL_MARKS|channelMark) =/.test(l)).join('\n');
+const ctx = {h:(type, props, ...kids) => ({type, props, kids}), icon:name => ({icon:name})};
+vm.runInNewContext(line + '\nthis.mark=channelMark;', ctx);
+assert.deepEqual(ctx.mark('linkedin').kids, ['in']);
+assert.deepEqual(ctx.mark('x').kids, ['\u{1D54F}']);
+assert.equal(ctx.mark('x').type, 'b');
+assert.equal(ctx.mark('x').props['aria-hidden'], true);
+assert.deepEqual(ctx.mark('facebook'), {icon:'facebook'});
+assert.deepEqual(ctx.mark('instagram'), {icon:'instagram'});
+"""
+    subprocess.run(['node', '-e', script, str(PKG / "desktop" / "plugin.js")], check=True)
 
 
 def test_communications_sits_at_the_foot_of_the_column():
