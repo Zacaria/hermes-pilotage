@@ -770,7 +770,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 .pilotage .comms-row .btn{min-width:40px;min-height:40px;padding:5px;font-size:10px;white-space:nowrap}
 .pilotage .comms-moves{display:flex;gap:2px}.pilotage .comms-sync{color:var(--amber);font-size:10px;flex:none}
 .pilotage:has(.communications) .ask-fab{position:static;display:flex;justify-content:flex-end;margin:0 18px 18px}
-@media(max-width:899px){.pilotage .comms-row{flex-wrap:wrap}.pilotage .comms-hook{order:1;flex:0 0 100%;white-space:nowrap}.pilotage .comms-status,.pilotage .comms-pair,.pilotage .comms-row>.btn,.pilotage .comms-moves,.pilotage .comms-sync{order:2}}
+@media(max-width:899px){.pilotage .comms-row{flex-wrap:wrap}.pilotage .comms-hook{order:1;flex:0 0 100%;white-space:normal;overflow-wrap:anywhere}.pilotage .comms-status,.pilotage .comms-pair,.pilotage .comms-row>.btn,.pilotage .comms-moves,.pilotage .comms-sync{order:2}}
 `;
 
 export default {
