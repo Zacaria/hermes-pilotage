@@ -19,10 +19,10 @@ def test_move_selects_same_channel_and_project(env, monkeypatch):
     monkeypatch.setattr(api, 'trigger_sync', lambda: None)
     now = datetime.now(timezone.utc)
     posts = [dict(id=id, channel=channel, project=project, due_at=(now + timedelta(days=day)).isoformat())
-             for id, channel, project, day in [('a','x','bebe-bonjour',1), ('b','linkedin','bebe-bonjour',2), ('c','x','other',3), ('d','x','bebe-bonjour',4)]]
+             for id, channel, project, day in [('a','x','recipe-box',1), ('b','linkedin','recipe-box',2), ('c','x','other',3), ('d','x','recipe-box',4)]]
     api.data_dir().mkdir(parents=True, exist_ok=True)
     (api.data_dir() / 'communications.json').write_text(json.dumps({'posts': posts}))
-    r = env[0].post('/communications/move', json={'post_id':'a', 'direction':'down', 'scope':'bebe-bonjour'})
+    r = env[0].post('/communications/move', json={'post_id':'a', 'direction':'down', 'scope':'recipe-box'})
     assert r.status_code == 200, r.text
     assert r.json()['args'] == {'a':'a', 'b':'d'}
     assert env[0].post('/communications/move', json={'post_id':'a', 'direction':'up', 'scope':'all'}).status_code == 409
@@ -105,14 +105,14 @@ def test_channel_add_remove_pair(comm):
 def test_get_recent_completed_and_project_names(comm):
     client, api, _, snapshot = comm
     import time
-    snapshot([post_item('a', 1, project='bebe-bonjour')])
+    snapshot([post_item('a', 1, project='recipe-box')])
     now = time.time()
     items = [dict(id=s, state=s) for s in ('pending','creating','failed','uncertain')]
     items += [dict(id='new',state='done',completed_at=now-20), dict(id='old',state='done',completed_at=now-700),
               dict(id='legacy',state='done',created_at=now-30)]
     (api.data_dir() / 'communications-queue.json').write_text(json.dumps({'items':items}))
     data = client.get('/communications').json()
-    assert data['posts'][0]['project_name'] == 'Bébé Bonjour'
+    assert data['posts'][0]['project_name'] == 'Recipe Box'
     assert [i['id'] for i in data['items']] == ['pending','creating','failed','uncertain','new','legacy']
 
 

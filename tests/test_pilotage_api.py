@@ -46,7 +46,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(delegation_context, 'kanban_path_is_fenced', isolated_fence)
     kb.init_db(board='default')
     with projects_db.connect_closing() as conn:
-        pid = projects_db.create_project(conn, name='Bébé Bonjour', slug='recipe-box', description='Un objectif')
+        pid = projects_db.create_project(conn, name='Recipe Box', slug='recipe-box', description='Un objectif')
     path = Path(__file__).resolve().parents[1] / 'dashboard/plugin_api.py'
     spec = importlib.util.spec_from_file_location('pilotage_test_api', path)
     module = importlib.util.module_from_spec(spec)
@@ -100,7 +100,7 @@ def test_project_lines_carry_card_ids(env):
 def test_project_mapping_id_and_tenant(env):
     client, pid = env
     direct = create(project_id=pid, initial_status='ready')
-    tenant = create(tenant='bébé bonjour campagne', initial_status='ready')
+    tenant = create(tenant='recipe box campaign', initial_status='ready')
     data = client.get('/overview').json()
     assert len(data['projets']) == 1
     assert len(data['projets'][0]['ensuite']) == 2
@@ -143,20 +143,20 @@ def test_history_window_filter_and_parked_project(env):
         for title, project, date in [('Récent', pid, now), ('Ancien', pid, now - timedelta(days=10)), ('Autre', other, now)]:
             tid = kb.create_task(conn, title=title, project_id=project, assignee='builder')
             conn.execute("UPDATE tasks SET status='done', completed_at=? WHERE id=?", (int(date.timestamp()), tid))
-    assert client.post('/projects/bebe-bonjour/de-cote', json={'months': None}).status_code == 200
+    assert client.post('/projects/recipe-box/de-cote', json={'months': None}).status_code == 200
     first = client.get('/history').json()
     assert first['weeks'] == 1 and first['more'] is True
     assert first['since'] == (now.date() - timedelta(days=6)).isoformat()
     assert {i['text'] for d in first['days'] for i in d['items']} == {'Récent', 'Autre'}
     recent = next(i for d in first['days'] for i in d['items'] if i['text'] == 'Récent')
-    assert recent['project'] == {'slug': 'recipe-box', 'name': 'Bébé Bonjour'}
-    second = client.get('/history?weeks=2&project=bebe-bonjour').json()
+    assert recent['project'] == {'slug': 'recipe-box', 'name': 'Recipe Box'}
+    second = client.get('/history?weeks=2&project=recipe-box').json()
     assert second['more'] is False
     assert [i['text'] for d in second['days'] for i in d['items']] == ['Récent', 'Ancien']
     assert client.get('/history?project=inconnu').status_code == 404
     assert client.get('/history?weeks=0').status_code == 422
     assert client.get('/history?weeks=521').status_code == 422
-    assert client.get('/projects/bebe-bonjour/frise').status_code == 404
+    assert client.get('/projects/recipe-box/frise').status_code == 404
 
 
 def test_park_triage(env):
@@ -265,7 +265,7 @@ def test_feedback_creates_builder_card_with_rule(env, tmp_path):
     assert '> Ajoute un export CSV\n> sur la page Pilotage' in t.body
     assert client.post('/feedback', json={'text': '  '}).status_code == 400
     assert client.post('/feedback', json={'text': 'x', 'project': 'absent'}).status_code == 400
-    assert {'slug': 'recipe-box', 'name': 'Bébé Bonjour'} in client.get('/overview').json()['projects']
+    assert {'slug': 'recipe-box', 'name': 'Recipe Box'} in client.get('/overview').json()['projects']
 
 
 def test_products_route_exists_and_handles_missing_token(env):
@@ -278,7 +278,7 @@ def test_products_route_exists_and_handles_missing_token(env):
 def public_fixture(env, monkeypatch):
     from types import SimpleNamespace
     api = sys.modules['pilotage_test_api']
-    p = SimpleNamespace(id=env[1], slug='recipe-box', name='Bébé Bonjour', primary_path='/synthetic', board_slug='default')
+    p = SimpleNamespace(id=env[1], slug='recipe-box', name='Recipe Box', primary_path='/synthetic', board_slug='default')
     monkeypatch.setattr(api, 'native_projects', lambda:[p])
     manifest = {'project':p.slug, 'feedback':'bebe', 'site':'https://example.test', 'legal':['/legal'], 'links':{},
                 'kpis':{'inscrits':{'d1':'calmly', 'sql':'SELECT 1', 'label':'inscriptions'}}}
@@ -319,7 +319,7 @@ def test_product_checks_cards_and_real_site_results(env, monkeypatch):
     competitor = create(title='Étudier les concurrents', project_id=env[1])
     with kbc.connect_closing(board='default') as conn:
         conn.execute("UPDATE tasks SET status='done' WHERE id IN (?,?)", (audit, competitor))
-    response = env[0].get('/products/bebe-bonjour')
+    response = env[0].get('/products/recipe-box')
     assert response.status_code == 200, response.text
     aspects = {x['key']:x for x in response.json()['aspects']}
     assert aspects['strategie']['state'] == 'encours'
@@ -332,7 +332,7 @@ def test_product_checks_cards_and_real_site_results(env, monkeypatch):
     api = sys.modules['pilotage_test_api']
     previous = api.git_show
     monkeypatch.setattr(api, 'git_show', lambda path, name: previous(path, name) if name != 'README.md' else '## Objectif\n100 utilisateurs.\n## Lancement\nMode C — Je la fais : on construit tout de suite.')
-    product = env[0].get('/products/bebe-bonjour').json()
+    product = env[0].get('/products/recipe-box').json()
     assert product['mode']['mode'] == 'C'
     assert next(a for a in product['aspects'] if a['key'] == 'strategie')['state'] == 'ok'
 
@@ -373,16 +373,16 @@ def test_create_aspect_card_and_idempotence(env, monkeypatch, tmp_path):
     create_board('work')
     public_fixture(env, monkeypatch)
     client, pid = env
-    r = client.post('/products/bebe-bonjour/card',json={'aspect':'usage'})
+    r = client.post('/products/recipe-box/card',json={'aspect':'usage'})
     assert r.status_code == 200, r.text
     result=r.json()
     assert result['board'] == 'work'
-    assert client.post('/products/bebe-bonjour/card',json={'aspect':'usage'}).json()['task_id'] == result['task_id']
+    assert client.post('/products/recipe-box/card',json={'aspect':'usage'}).json()['task_id'] == result['task_id']
     with kbc.connect_closing(board='work') as conn:
         t=kb.get_task(conn,result['task_id'])
         assert t.project_id == pid and t.assignee == 'builder' and t.workspace_kind == 'worktree'
-        assert t.workspace_path.startswith(str(tmp_path / 'workspaces/example-repo/bebe-bonjour-'))
-    assert client.post('/products/bebe-bonjour/card',json={'aspect':'bad'}).status_code == 400
+        assert t.workspace_path.startswith(str(tmp_path / 'workspaces/example-repo/recipe-box-'))
+    assert client.post('/products/recipe-box/card',json={'aspect':'bad'}).status_code == 400
     assert client.post('/products/seul/card',json={'aspect':'usage'}).status_code == 400
 
 
@@ -391,12 +391,12 @@ def test_crm_card_is_listed_even_for_another_project(env, monkeypatch):
     api=public_fixture(env,monkeypatch)
     t=SimpleNamespace(id=api.config()['products']['crm']['card'],title='Make the CRM the single source',status='todo',assignee='builder',completed_at=None,started_at=None,created_at=1)
     monkeypatch.setattr(api,'crm_card',lambda:('work',t))
-    aspect=next(a for a in env[0].get('/products/bebe-bonjour').json()['aspects'] if a['key']=='prospects')
+    aspect=next(a for a in env[0].get('/products/recipe-box').json()['aspects'] if a['key']=='prospects')
     assert aspect['state'] == 'encours'
     assert aspect['cards'][0]['task_id'] == api.config()['products']['crm']['card']
     assert aspect['create'] is None
     t.status='done'
-    aspect=next(a for a in env[0].get('/products/bebe-bonjour').json()['aspects'] if a['key']=='prospects')
+    aspect=next(a for a in env[0].get('/products/recipe-box').json()['aspects'] if a['key']=='prospects')
     assert next(c for c in aspect['checks'] if c['label']=='CRM multi-projet')['ok'] is True
 
 
@@ -418,7 +418,7 @@ def test_product_extra_queries_select_only_counts(env, monkeypatch):
             return [dict(row) for row in db.execute(sql,params)]
         return original(token,database,sql,params)
     monkeypatch.setattr(api,'d1_query',capture)
-    response=env[0].get('/products/bebe-bonjour')
+    response=env[0].get('/products/recipe-box')
     assert response.status_code == 200
     aspects={x['key']:x for x in response.json()['aspects']}
     assert {'label':'Source : forum','value':2} in aspects['acquisition']['numbers']
@@ -435,7 +435,7 @@ def test_product_extra_queries_select_only_counts(env, monkeypatch):
 def test_summaries_state_real_facts_in_french(env, monkeypatch):
     api = public_fixture(env, monkeypatch)
     assert api.de('Impôts Trading') == 'd’Impôts Trading' and api.de('Calmly') == 'de Calmly'
-    aspects = {x['key']:x for x in env[0].get('/products/bebe-bonjour').json()['aspects']}
+    aspects = {x['key']:x for x in env[0].get('/products/recipe-box').json()['aspects']}
     assert 'visite' in aspects['acquisition']['summary'] and 'pas encore de campagne' in aspects['acquisition']['summary']
     assert aspects['securite']['summary'].startswith('Pas encore d’audit, pages en erreur : /legal')
 
@@ -447,16 +447,16 @@ def test_project_set_aside_hides_it_and_its_asks_until_resumed(env):
         assert kb.block_task(conn, tid, reason='Que décides-tu ?', kind='needs_input')
     data = client.get('/overview').json()
     assert data['projets'][0]['slug'] == 'recipe-box' and data['a_toi']
-    r = client.post('/projects/bebe-bonjour/de-cote', json={'months': 3})
+    r = client.post('/projects/recipe-box/de-cote', json={'months': 3})
     assert r.status_code == 200, r.text
     data = client.get('/overview').json()
     assert not data['projets'] and not data['a_toi']
     side = data['de_cote'][0]
-    assert (side['slug'], side['name'], side['attend']) == ('recipe-box', 'Bébé Bonjour', 1)
+    assert (side['slug'], side['name'], side['attend']) == ('recipe-box', 'Recipe Box', 1)
     assert side['until'] == (datetime.now(PARIS).date() + timedelta(days=91)).isoformat()
     with kbc.connect_closing(board='default') as conn:
         assert kb.get_task(conn, tid).status == 'blocked'  # cards are left untouched
-    assert client.post('/projects/bebe-bonjour/reprendre').status_code == 200
+    assert client.post('/projects/recipe-box/reprendre').status_code == 200
     data = client.get('/overview').json()
     assert data['projets'] and data['a_toi'] and not data['de_cote']
 
@@ -465,7 +465,7 @@ def test_project_set_aside_expires_and_rejects_unknown(env):
     client, pid = env
     create(project_id=pid, initial_status='ready')
     assert client.post('/projects/inconnu/de-cote', json={'months': None}).status_code == 404
-    assert client.post('/projects/bebe-bonjour/de-cote', json={'months': None}).status_code == 200
+    assert client.post('/projects/recipe-box/de-cote', json={'months': None}).status_code == 200
     assert client.get('/overview').json()['de_cote'][0]['until'] is None
     with projects_db.connect_closing() as conn, projects_db.write_txn(conn):
         conn.execute("UPDATE project_meta SET value=? WHERE key=?", (json.dumps({'until': '2020-01-01', 'since': 0}), 'pilotage:de-cote:' + pid))

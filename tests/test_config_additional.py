@@ -44,7 +44,7 @@ def test_gatus_unconfigured_no_fetch_or_link(env, monkeypatch, tmp_path):
     (tmp_path / 'pilotage.yaml').write_text(yaml.safe_dump(settings))
     calls=[]
     monkeypatch.setattr(api, 'gatus_fetch', lambda: calls.append(True) or [])
-    result=env[0].get('/products/bebe-bonjour')
+    result=env[0].get('/products/recipe-box')
     assert result.status_code == 200
     aspect = next(a for a in result.json()['aspects'] if a['key'] == 'supervision')
     assert 'non configuré' in aspect['summary']
