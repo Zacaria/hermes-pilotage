@@ -9,7 +9,7 @@ import { host, ROUTES_AREA, SIDEBAR_NAV_AREA } from '@hermes/plugin-sdk'
 import { createElement as h, useCallback, useEffect, useRef, useState } from 'react'
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '2.7.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.0.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   let rest = null, storage = null, os = null;
   // The Electron client denies `target=_blank` popups: external links go through the host's
   // audited OS door (ctx.os.openExternal, else the preload bridge). In a browser, the link opens normally.
@@ -83,10 +83,24 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
   const sk = (w, cls) => h('i',{className:'sk' + (cls ? ' ' + cls : ''),style:w ? {width:w} : null,'aria-hidden':true},h('b',{className:'sk-glint'}));
   // ctx.rest takes the path under /api/plugins/pilotage and an object body; it throws `Error("409: …")`.
   const SDK = {fetchJSON: (url, opts) => rest(url.slice(API.length - 1), opts && opts.body ? {method: opts.method, body: JSON.parse(opts.body)} : {})};
-  const typo = s => String(s == null ? '' : s).replace(/\s*([:;?!€%»])/g, '\u00a0$1');
+  const defaultConfig = () => ({language:'en', timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', owner:'user', modules:{requests:false,products:false,communications:false}});
+  function normalizeConfig(value) {
+    const defaults = defaultConfig(), raw = value && typeof value === 'object' ? value : {};
+    let timezone = typeof raw.timezone === 'string' ? raw.timezone : defaults.timezone;
+    try { new Intl.DateTimeFormat('en-GB',{timeZone:timezone}); } catch (_) { timezone = defaults.timezone; }
+    const modules = raw.modules && typeof raw.modules === 'object' ? raw.modules : {};
+    return {language:raw.language === 'fr' ? 'fr' : 'en', timezone, owner:typeof raw.owner === 'string' ? raw.owner : defaults.owner,
+      modules:{requests:modules.requests === true,products:modules.products === true,communications:modules.communications === true}};
+  }
+  function cachedConfig() {
+    try { const value = localStorage.getItem('pilotage:config'); return value ? normalizeConfig(JSON.parse(value)) : defaultConfig(); }
+    catch (_) { return defaultConfig(); }
+  }
+  let config = cachedConfig();
+  const typo = s => config.language === 'fr' ? String(s == null ? '' : s).replace(/\s*([:;?!€%»])/g, '\u202f$1') : String(s == null ? '' : s);
   const text = s => typo(s);
-  const fmt = (date, options) => new Intl.DateTimeFormat('fr-FR', Object.assign({timeZone:'Europe/Paris'}, options)).format(date);
-  const dayKey = date => new Intl.DateTimeFormat('en-CA', {timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
+  const fmt = (date, options) => new Intl.DateTimeFormat(config.language === 'fr' ? 'fr-FR' : 'en-GB', Object.assign({timeZone:config.timezone}, options)).format(date);
+  const dayKey = date => new Intl.DateTimeFormat('en-CA', {timeZone:config.timezone,year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
   function dayDistance(date) {
     const today = Date.parse(dayKey(new Date()) + 'T00:00:00Z');
     return Math.round((today - Date.parse(dayKey(date) + 'T00:00:00Z')) / 86400000);
@@ -214,7 +228,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       h('div',{className:'op-actions'},...item.links.map((l,i)=>h('a',{key:i,className:'btn',href:l.url,target:'_blank',rel:'noopener'},icon(linkIcon(l.label)),text(l.label))),item.create && !created && button('Créer la carte : '+item.create.title,create,'btn primary',busy)),
       created && h('p',{role:'status',className:'op-created'},'Carte créée · ',cardId(created.board,created.task_id)),error && h('p',{role:'alert'},text(error)));
   }
-  // One card of an aspect's « Ensuite »: its number copies to paste in the Kanban; when it waits on Zacaria,
+  // One card of an aspect's « Ensuite »: its number copies to paste in the Kanban; when it waits on the owner,
   // he answers right here (same /reply as « À toi »: comment + unblock).
   function NextCard({card, label, reload}) {
     const [open,setOpen]=useState(false),[value,setValue]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
@@ -346,7 +360,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
         h('small',null,p.last_delivery ? 'livré ' + when(p.last_delivery.at) : 'aucune livraison'),stateCounts(p, data.done_days || doneDays)),
       mine(p) > 0 && h('b',{className:'strip-badge',title:mine(p) > 1 ? mine(p) + ' questions pour toi' : '1 question pour toi'},mine(p)));
     const of = key => list.filter(p => situation(p) === key);
-    const lists = [['trier','À trier',data.a_trier.length],['hors','Hors projet',data.hors_projet.length],['cote','De côté',parked.length],['communications','Communications',null]];
+    const lists = [['trier','À trier',data.a_trier.length],['hors','Hors projet',data.hors_projet.length],['cote','De côté',parked.length],...(config.modules.communications ? [['communications','Communications',null]] : [])];
     return h('nav',{className:'rack',ref:box,'aria-label':'Projets'},
       h('header',{className:'rack-header'},h('h1',null,'Pilotage'),
         h('span',null,'v' + VERSION + ' · situation à ' + fmt(new Date(data.generated_at * 1000),{hour:'numeric',minute:'2-digit'}).replace(':',' h '))),
@@ -605,7 +619,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       part === 'rest' ? h('header',{className:'pane-bar'},
         h('button',{type:'button',className:'pane-back','aria-label':'Tous les projets',onClick:onBack},'←'),h('h1',null,'Vue d’ensemble')) : pulse,
       part === 'rest' ? null : deck,
-      h(Board,{products,loading,error:productError,onPick,onRefresh,parked}),
+      config.modules.products && h(Board,{products,loading,error:productError,onPick,onRefresh,parked}),
       h('section',{className:'section news-section'},h('h2',null,'Dernières nouvelles'),
         h(Timeline,{projects:data.projets.filter(p => !parked.some(x => x.slug === p.slug)),onPick}),button('Voir l’historique',() => onHistory(''),'btn')));
   }
@@ -614,7 +628,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
     database:'Pas de base déclarée',users:'Pas de page utilisateurs déclarée',repo:'Pas de dépôt distant'};
   const LINKS = [['site','Site'],['admin','Admin'],['analytics','Analytics'],['logs','Logs'],['database','Base de données'],['users','Utilisateurs'],['repo','Dépôt']];
   const STATUS = {toi:'Attend ta réponse',avance:'Avance',rien:'Rien de prévu'};
-  // Everything about one project in one place: what waits for Zacaria, its figures, the work,
+  // Everything about one project in one place: what waits for the owner, its figures, the work,
   // the checkpoints (public products only), its history, and « Mettre de côté » last.
   function ProjectPane({slug, data, products, loading, productError, onRefresh, reload, onBack, onHistory}) {
     const parked = (data.de_cote || []).find(x => x.slug === slug);
@@ -649,7 +663,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
         h('h2',null,'Ce qui t’attend ici ',h('span',{className:'count'},waiting.length)),
         waiting.length ? waiting.map(i => h(Row,{key:i.board + i.task_id,item:i,profiles:data.profiles,reload}))
           : h('p',{className:'none'},'Rien n’attend de toi sur ce projet.')),
-      h(Board,{products,loading,error:productError,onRefresh,only:slug,parked:data.de_cote}),
+      config.modules.products && h(Board,{products,loading,error:productError,onRefresh,only:slug,parked:data.de_cote}),
       h('section',{className:'section'},h('h2',null,'Le travail'),
         h('div',{className:'work'},
           h('div',null,h('h3',null,'En cours'),lines(p && p.en_cours)),
@@ -661,7 +675,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
             : h('div',null,
               h('nav',{className:'op-index','aria-label':'Points de contrôle'},...detail.aspects.map(a => h('a',{href:'#aspect-' + a.key,key:a.key,className:'op-chip op-' + a.state},icon(a.key),text(a.label)))),
               h('div',{className:'op-grid'},...detail.aspects.map(a => h(Aspect,{key:a.key,item:a,slug,reload:load}))))),
-      h(Communications,{scope:slug}),
+      config.modules.communications && h(Communications,{scope:slug}),
       h('section',{className:'section'},h('h2',null,'La frise'),
         h(Timeline,{projects:p ? [p] : []}),button('Voir l’historique',() => onHistory(slug),'btn')),
       h('section',{className:'section op-park'},
@@ -696,6 +710,19 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
         h('div',{className:'section'},sk('30%','sk-title'),sk('95%','sk-title'),sk('95%','sk-title'))));
   }
   function Body() {
+    const [settings, setSettings] = useState(() => config), [configReady, setConfigReady] = useState(false);
+    useEffect(() => {
+      let live = true;
+      SDK.fetchJSON(API + 'config').then(value => {
+        if (!live) return;
+        config = normalizeConfig(value);
+        try { localStorage.setItem('pilotage:config', JSON.stringify(config)); } catch (_) {}
+        setSettings(config);
+      }).catch(() => {
+        if (live) { config = defaultConfig(); setSettings(config); }
+      }).finally(() => { if (live) setConfigReady(true); });
+      return () => { live = false; };
+    }, []);
     const [sel, setSel] = useState(() => storage.get('page','') || ''), [data, setData] = useState(null), [error, setError] = useState('');
     const [history, setHistory] = useState(null);
     const [products, setProducts] = useState(null), [productError, setProductError] = useState(''), [loading, setLoading] = useState(false);
@@ -741,18 +768,20 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
     const loadMetrics = useCallback(async () => {
       try { setMetrics(await SDK.fetchJSON(API + 'metrics?days=' + metricDays)); } catch (e) { setMetrics(null); }
     }, [metricDays]);
-    useEffect(() => { loadMetrics(); const timer = setInterval(loadMetrics, 300000); return () => clearInterval(timer); }, [loadMetrics]);
+    useEffect(() => { if (!configReady) return; loadMetrics(); const timer = setInterval(loadMetrics, 300000); return () => clearInterval(timer); }, [configReady, loadMetrics]);
     const loadProducts = useCallback(async () => {
+      if (!settings.modules.products) return;
       setLoading(true);
       try { const d = await SDK.fetchJSON(API + 'products'); setProducts(d.products); setProductError(''); }
       catch (e) { setProductError(readError(e)); } finally { setLoading(false); }
-    }, []);
+    }, [settings.modules.products]);
     useEffect(() => {
+      if (!configReady) return;
       reload(); loadProducts();
       // Refresh every minute, unless a reply is being written.
       const timer = setInterval(() => { if (!Array.from(document.querySelectorAll('.pilotage textarea')).some(a => a === document.activeElement || a.value.trim())) reload(); }, 60000);
       return () => clearInterval(timer);
-    }, [reload, loadProducts]);
+    }, [configReady, reload, loadProducts]);
     useEffect(() => { const runs = enter(pane.current ? pane.current.children : []); return () => runs && runs.forEach(r => r.cancel()); }, [sel, data != null]);
     if (!data) return h('div',{className:'pilotage'},error
       ? h('div',{className:'load-error'},h('p',{role:'alert'},text(error)),button('Réessayer',reload,'btn primary')) : h(Skeleton));
@@ -761,7 +790,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
     const counts = [[data.a_toi.length,'t’attendent'],[data.projets.reduce((n, p) => n + p.en_cours.length, 0),'en cours'],[delivered,'livrées aujourd’hui'],[data.a_trier.length,'à trier']];
     const asked = sel.startsWith('#projet/') ? decodeURIComponent(sel.slice(8)) : '';
     const slug = asked && (data.projets.some(p => p.slug === asked) || (data.de_cote || []).some(p => p.slug === asked) || (data.projects || []).some(p => p.slug === asked)) ? asked : '';
-    const list = sel.startsWith('#liste/') ? sel.slice(7) : '', open = slug || list || (narrow && sel === '#ensemble' ? 'ensemble' : '');
+    const list = sel.startsWith('#liste/') && (sel !== '#liste/communications' || settings.modules.communications) ? sel.slice(7) : '', open = slug || list || (narrow && sel === '#ensemble' ? 'ensemble' : '');
     const common = {data,products,loading,productError,onPick:s => select('#projet/' + s),onHistory:s => setHistory({project:s}),onRefresh:loadProducts,reload,metrics,metricDays,onMetricDays:pickMetricDays};
     return h('div',{className:'pilotage' + (open ? ' has-selection' : '')},
       h(VersionBanner,{deployed:data.version}),
@@ -772,7 +801,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
           slug ? h(ProjectPane,Object.assign({key:slug,slug,onBack:() => select('')}, common))
             : list ? h(ListPane,{key:list,kind:list,data,reload,onPick:common.onPick,onBack:() => select('')})
               : h(Overview,Object.assign({part:!narrow ? 'all' : open ? 'rest' : 'deck',onBack:() => select('')}, common)))),
-      h(Ask,{projects:data.projects || [],reload}),
+      settings.modules.requests && h(Ask,{projects:data.projects || [],reload}),
       history && h(HistoryPanel,{initialProject:history.project,projects:data.projects || [],close:() => setHistory(null),onPick:common.onPick}));
   }
   // The Webapp page is a pane, not the document: Pilotage scrolls inside it.
