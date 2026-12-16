@@ -12,7 +12,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.7.0'
+    assert version == '3.7.1'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -239,3 +239,15 @@ def test_quick_search_wiring():
     for key in ("'ArrowDown'", "'ArrowUp'", "'Enter'", "'Escape'"):
         assert key in js
     assert "role:'listbox'" in js and "'aria-activedescendant'" in js
+
+
+def test_catalog_surfaces_only_sdk_doors_and_hermes_secrets():
+    # 3.7.1 (catalog rules 8 and 11): the desktop page reaches the OS only through ctx.os,
+    # never the raw window.hermesDesktop bridge, and the API reads its Cloudflare token
+    # through Hermes's secret scope, not a .env read.
+    js = (PKG / "desktop" / "plugin.js").read_text()
+    assert "hermesDesktop" not in js
+    assert "os.openExternal(href)" in js and "os.writeClipboard(value)" in js
+    api = (PKG / "dashboard" / "plugin_api.py").read_text()
+    assert "get_env_value" not in api
+    assert "from agent.secret_scope import get_secret" in api

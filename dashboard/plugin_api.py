@@ -31,7 +31,7 @@ from hermes_cli.sqlite_util import write_txn
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pilotage_config import load_config, timezone_name, home as config_home
 import pilotage_queue
-from hermes_cli.config import get_env_value
+from agent.secret_scope import get_secret
 
 router = APIRouter()
 
@@ -957,7 +957,7 @@ def missing(reason):
 
 def _products_data():
     now = int(time.time()); start = now - WEEK
-    token = safely(lambda: get_env_value(config()['products']['cloudflare']['token_env']), '') or ''
+    token = safely(lambda: get_secret(config()['products']['cloudflare']['token_env']), '') or ''
     native = native_projects()
     with ThreadPoolExecutor(max_workers=32) as pool:
         manifests_f = {p.slug:pool.submit(read_manifest, p) for p in native}
@@ -1430,7 +1430,7 @@ def product(slug: str):
     entry = next((e for e in entries if e['product']['slug'] == slug),None)
     if not entry: raise HTTPException(404,_tr('product_missing'))
     p = entry['product']; m = entry['manifest'] or {}; row = entry['row'] or {}; fs = entry['feedback_slug']
-    token = safely(lambda: get_env_value(config()['products']['cloudflare']['token_env']), '') or ''
+    token = safely(lambda: get_secret(config()['products']['cloudflare']['token_env']), '') or ''
     rawlinks = m.get('links') or {}; notes = m.get('notes') or {}
     urls = {'site':p['site'], **{k:rawlinks.get(k) for k in ('admin','database','logs','users','analytics','repo')}}
     urls['analytics'] = urls['analytics'] or row.get('analytics_url'); urls['repo'] = urls['repo'] or remote_url(entry['native'])

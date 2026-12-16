@@ -10,16 +10,15 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.7.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.7.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
   let rest = null, storage = null, os = null;
   // The Electron client denies `target=_blank` popups: external links go through the host's
-  // audited OS door (ctx.os.openExternal, else the preload bridge). In a browser, the link opens normally.
+  // audited OS door (ctx.os.openExternal). Without that door (a browser), the link opens normally.
   function openOutside(e, a) {
-    const href = a.getAttribute('href') || '', bridge = window.hermesDesktop;
-    if (!/^https?:\/\//i.test(href) || !bridge || typeof bridge.openExternal !== 'function') return;
+    const href = a.getAttribute('href') || '';
+    if (!/^https?:\/\//i.test(href) || !os || typeof os.openExternal !== 'function') return;
     e.preventDefault();
-    const viaOs = os && typeof os.openExternal === 'function' ? os.openExternal(href) : Promise.resolve(false);
-    viaOs.then(ok => ok ? null : bridge.openExternal(href)).catch(() => {});
+    Promise.resolve(os.openExternal(href)).then(ok => ok === false ? window.open(href, '_blank', 'noopener') : null).catch(() => {});
   }
   // Pictos come from the host's icon set (sdk.icons, Pixelarticons in the Hermes v1 shell);
   // inline Lucide paths remain for brand logos and older clients (ISC, https://lucide.dev).
@@ -214,11 +213,10 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   let boardNames = {};
   const ref = (board, id) => id + ' · ' + (boardNames[board] || board);
   // The client's Kanban has no deep link to a card: a click on the card number copies it,
-  // to paste in the Kanban's search. Desktop bridge first, then the browser clipboard,
+  // to paste in the Kanban's search. The host's OS door (ctx.os) first, then the browser clipboard,
   // then a selection copy (plain http pages have no navigator.clipboard).
   async function copyText(value) {
-    const bridge = window.hermesDesktop;
-    try { if (bridge && typeof bridge.writeClipboard === 'function' && await bridge.writeClipboard(value) !== false) return true; } catch (e) {}
+    try { if (os && typeof os.writeClipboard === 'function' && await os.writeClipboard(value) !== false) return true; } catch (e) {}
     try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(value); return true; } } catch (e) {}
     const area = document.createElement('textarea');
     area.value = value; area.setAttribute('readonly', ''); area.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
@@ -369,7 +367,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i]||0) !== (y[i]||0)) return (x[i]||0) > (y[i]||0); } return false; };
   function VersionBanner({deployed}) {
     if (!deployed || !newer(deployed, VERSION)) return null;
-    const desktop = !!window.hermesDesktop;
+    const desktop = /Electron/i.test(navigator.userAgent || '');
     return h('div',{className:'version-banner',role:'status'},icon('ready','st'),h('span',null,text(t('versionAvailable',{deployed,current:VERSION}))),
       desktop ? [h('span',{key:'t',className:'vb-step'},t('macTerminal')),h(CopyButton,{key:'c',value:'hermes plugins update pilotage',cls:'btn vb-copy',done:t('commandCopied'),title:t('copyCommand')}),h('span',{key:'r',className:'vb-step'},text(t('thenReload')))]
         : h('span',{className:'vb-step'},t('reloadPage')));

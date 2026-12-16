@@ -75,7 +75,7 @@ products:
     url: http://gatus.local:8080
 ```
 
-Tokens are never read from this file. Pilotage reads the variable named in `token_env` from the environment or from `~/.hermes/.env`.
+Tokens are never read from this file. Pilotage asks Hermes for the secret named in `token_env` (the active profile's `.env`, or the environment).
 
 Each figure covers the last 7 days against the 7 before. Hover a figure to see what it counts; a project's page lists each figure with its definition, source and last read time. By default:
 
