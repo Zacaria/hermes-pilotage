@@ -21,7 +21,7 @@ from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from hermes_cli import kanban_db as kb, kanban_db_connect as kbc, projects_db
 from hermes_cli.profiles import list_profile_names
 from hermes_cli.sqlite_util import write_txn
@@ -789,8 +789,15 @@ def communications():
                   or (i.get('state') == 'done'
                       and isinstance(i.get('completed_at', i.get('created_at')), (int, float))
                       and i.get('completed_at', i.get('created_at')) >= time.time() - 600))]
-    return {'posts': posts, 'synced_at': snapshot.get('synced_at'),
+    return {'posts': posts, 'synced_at': snapshot.get('synced_at'), 'attempted_at': snapshot.get('attempted_at'),
             'error': snapshot.get('error'), 'items': items}
+
+
+class CommunicationReview(BaseModel):
+    post_id: str
+    expected: str
+    text: str | None = None
+    validate_post: bool = Field(False, alias='validate')
 
 
 class CommunicationMove(BaseModel):
@@ -862,6 +869,28 @@ def enqueue_communication(kind, args, check_ids=()):
                 os.unlink(tmp)
     trigger_sync()
     return item
+
+
+@router.post('/communications/sync')
+def sync_communications():
+    requested_at = time.time()
+    trigger_sync()
+    return {'requested_at': requested_at}
+
+
+@router.post('/communications/review')
+def review_communication(body: CommunicationReview):
+    post = communication_post(communication_posts(), body.post_id)
+    new = body.text.strip() if body.text is not None else None
+    if new is not None:
+        if not new: raise HTTPException(400, 'Le texte ne peut pas être vide.')
+        if len(new) > 3000: raise HTTPException(400, 'Le texte dépasse 3 000 caractères.')
+        if post.get('channel') == 'x' and len(new) > 280: raise HTTPException(400, 'Le texte X dépasse 280 caractères.')
+    changed = new is not None and new != post.get('text')
+    if body.validate_post and (post.get('status') != 'draft' or (post.get('validated') and not changed)):
+        raise HTTPException(409, 'Seul un brouillon non validé se valide.')
+    if not changed and not body.validate_post: raise HTTPException(400, 'Aucun changement à enregistrer.')
+    return enqueue_communication('review', {'post_id':body.post_id, 'expected':body.expected, 'text':new, 'validate':body.validate_post}, (body.post_id,))
 
 
 @router.post('/communications/move')

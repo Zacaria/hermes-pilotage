@@ -116,6 +116,19 @@ def test_get_recent_completed_and_project_names(comm):
     assert [i['id'] for i in data['items']] == ['pending','creating','failed','uncertain','new','legacy']
 
 
+def test_review_and_manual_sync(comm):
+    client, api, calls, snapshot = comm
+    snapshot([dict(post_item('a', 1), status='draft', validated=False, text='old'), dict(post_item('s', 1), status='scheduled', validated=False, text='s')])
+    assert client.post('/communications/review', json={'post_id':'missing','expected':'x','validate':True}).status_code == 404
+    assert client.post('/communications/review', json={'post_id':'a','expected':'old'}).status_code == 400
+    assert client.post('/communications/review', json={'post_id':'s','expected':'s','validate':True}).status_code == 409
+    assert client.post('/communications/review', json={'post_id':'a','expected':'old','text':'x'*281}).status_code == 400
+    r = client.post('/communications/review', json={'post_id':'a','expected':'old','text':'new','validate':True})
+    assert r.status_code == 200 and r.json()['kind'] == 'review' and calls == [True]
+    r = client.post('/communications/sync')
+    assert r.status_code == 200 and isinstance(r.json()['requested_at'], (int,float)) and len(calls) == 2
+
+
 def test_trigger_sync_process_contract(env, monkeypatch, tmp_path):
     api = sys.modules['pilotage_test_api']
     monkeypatch.setattr(api, 'DATA_DIR', tmp_path / 'sync')

@@ -25,7 +25,11 @@ class Buffer:
             return {'edges':[{'node': copy.deepcopy(p)} for p in posts], 'pageInfo': {'hasNextPage': False}}
         if name == 'edit_post':
             if self.fail: raise RuntimeError('failure')
-            p = self.posts[args['postId']]; p['dueAt'] = args['dueAt']; p['status'] = 'draft' if args['saveToDraft'] else 'scheduled'; return {}
+            p = self.posts[args['postId']]
+            if 'mode' in args:
+                p['dueAt'] = args['dueAt']; p['status'] = 'draft' if args['saveToDraft'] else 'scheduled'
+            if 'text' in args: p['text'] = args['text']
+            return {}
         if name == 'create_post':
             p = {'id':'new', 'channelId':args['channelId'], 'status':'draft', 'dueAt':args['dueAt'], 'text':args['text'], 'tags':[]}; self.posts['new']=p; return {'id':'new'}
         raise AssertionError(name)
@@ -116,6 +120,55 @@ def test_snapshot_failure_keeps_posts(env):
     s.main(['--snapshot-only'], buffer=failure, now=NOW)
     saved = json.loads((env/'communications.json').read_text())
     assert saved['posts'] == [{'id':'old'}] and saved['error']
+
+def test_review_edit_and_retry(env):
+    b = Buffer(post('a', status='scheduled', text='old'))
+    queue(env, 'review', {'post_id':'a', 'expected':'old', 'text':'new', 'validate':False}); run(b)
+    assert item(env)['state'] == 'done'
+    assert [a for n,a in b.calls if n == 'edit_post'] == [{'postId':'a','text':'new','saveToDraft':False}]
+    assert b.posts['a']['status'] == 'scheduled' and b.posts['a']['dueAt'] == '2026-01-03T08:00:00Z'
+    queue(env, 'review', {'post_id':'a', 'expected':'old', 'text':'new', 'validate':False}); run(b)
+    assert item(env)['state'] == 'done' and sum(n == 'edit_post' for n,a in b.calls) == 1
+
+
+def test_review_refusals_and_validation(env):
+    b = Buffer(post('a', text='changed'), post('x', 'x'), post('s', status='scheduled'))
+    for args in [dict(post_id='a', expected='old', text='new'), dict(post_id='s', expected='s', validate=True), dict(post_id='x', expected='x', text='x'*281)]:
+        queue(env, 'review', args); run(b); assert item(env)['state'] == 'failed'
+    queue(env, 'review', dict(post_id='a', expected='changed', validate=True)); run(b)
+    assert item(env)['state'] == 'done' and 'a' in s.validations()['validated_post_ids']
+
+
+def test_snapshot_assets_and_attempt(env):
+    p = post('a'); p['assets'] = [{'type':'video','source':'https://example.com/v','thumbnail':'https://example.com/t'}, {'type':'image','source':'http://bad'}]
+    s.main(['--snapshot-only'], buffer=Buffer(p), now=NOW)
+    snap = json.loads((env/'communications.json').read_text())
+    assert snap['attempted_at'] == NOW.timestamp()
+    assert snap['posts'][0]['assets'] == [{'type':'video','url':'https://example.com/v','thumbnail':'https://example.com/t'}]
+    s.main(['--snapshot-only'], buffer=lambda *a: (_ for _ in ()).throw(RuntimeError()), now=NOW)
+    assert json.loads((env/'communications.json').read_text())['attempted_at'] == NOW.timestamp()
+
+
+def test_review_verifies_buffer_readback(env):
+    class BadBuffer(Buffer):
+        def __call__(self, name, args):
+            result = super().__call__(name, args)
+            if name == 'edit_post': self.posts['a']['dueAt'] = '2026-01-05T08:00:00Z'
+            return result
+    b = BadBuffer(post('a', text='old'))
+    queue(env, 'review', {'post_id':'a', 'expected':'old', 'text':'new', 'validate':True})
+    run(b)
+    assert item(env)['state'] == 'pending' and not s.validations()['validated_post_ids']
+    run(b)
+    assert item(env)['state'] != 'done' and not s.validations()['validated_post_ids']
+
+
+def test_snapshot_setup_failure_attempt(env, monkeypatch):
+    monkeypatch.setattr(s, 'buffer_caller', lambda: (_ for _ in ()).throw(RuntimeError()))
+    assert s.main(['--snapshot-only'], now=NOW) == 1
+    saved = json.loads((env/'communications.json').read_text())
+    assert saved['attempted_at'] == NOW.timestamp() and saved['error']
+
 
 def test_lock(env):
     with (env/'buffer-sync.lock').open('w') as f:

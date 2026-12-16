@@ -9,7 +9,7 @@ import { host, ROUTES_AREA, SIDEBAR_NAV_AREA } from '@hermes/plugin-sdk'
 import { createElement as h, useCallback, useEffect, useRef, useState } from 'react'
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '2.4.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '2.5.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   let rest = null, storage = null, os = null;
   // The Electron client denies `target=_blank` popups: external links go through the host's
   // audited OS door (ctx.os.openExternal, else the preload bridge). In a browser, the link opens normally.
@@ -366,10 +366,44 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
         h('div',{className:'rack-group rack-lists'},...lists.filter(([id, , n]) => n || id === 'trier' || id === 'communications').map(([id, label, n]) =>
           h('button',{type:'button',key:id,className:'strip strip-list','aria-current':selected === '#liste/' + id ? 'page' : undefined,onClick:() => onSelect('#liste/' + id)},label,n != null && h('b',null,n))))));
   }
+  function CommunicationDialog({post, items, close, load}) {
+    const [value,setValue] = useState(post.text || ''), [expected,setExpected] = useState(post.text || ''), [request,setRequest] = useState(null), [sending,setSending] = useState(false), [error,setError] = useState(''), [approved,setApproved] = useState(!!post.validated);
+    useEffect(() => { const esc = e => { if (e.key === 'Escape') close(); }; window.addEventListener('keydown',esc); return () => window.removeEventListener('keydown',esc); }, [close]);
+    const entry = request && items.find(i => i.id === request.id);
+    const pending = sending || items.some(i => ['pending','creating'].includes(i.state) && ['a','b','post_id'].some(k => (i.args || {})[k] === post.id)) || (request && (!entry || entry.state === 'pending' || entry.state === 'creating'));
+    useEffect(() => { if (entry && entry.state === 'done') { if (entry.result && entry.result.edited) { setExpected(request.text); setValue(request.text); } if (entry.result && entry.result.validated) setApproved(true); } }, [entry && entry.state, request]);
+    const trimmed = value.trim(), changed = value !== expected, count = Array.from(value).length, limit = post.channel === 'x' ? 280 : 3000, valid = !!trimmed && Array.from(trimmed).length <= limit;
+    async function submit(validate) {
+      setSending(true); setError(''); setRequest(null);
+      try {
+        const body = {post_id:post.id,expected,text:changed ? trimmed : null,validate};
+        const item = await SDK.fetchJSON(API + 'communications/review',{method:'POST',body:JSON.stringify(body)});
+        setRequest({id:item.id,text:trimmed}); await load();
+      } catch (e) { setError(readError(e)); } finally { setSending(false); }
+    }
+    const channel = post.channel === 'linkedin' ? 'LinkedIn' : 'X';
+    const date = post.due_at ? fmt(new Date(post.due_at),{weekday:'long',day:'numeric',month:'short'}) + ' · ' + fmt(new Date(post.due_at),{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}) : 'Sans date';
+    const safe = url => typeof url === 'string' && url.startsWith('https://');
+    return h('div',{className:'comms-overlay',onClick:e => { if (e.target === e.currentTarget) close(); }},
+      h('div',{className:'comms-dialog',role:'dialog','aria-modal':'true','aria-labelledby':'comms-dialog-title'},
+        h('header',null,h('h2',{id:'comms-dialog-title'},text([channel,post.project_name || post.tag || post.project,date].filter(Boolean).join(' · '))),h('button',{type:'button',className:'btn','aria-label':'Fermer',onClick:close},'×')),
+        h('p',null,post.status === 'scheduled' ? 'Programmé' : approved ? 'Validé · part 7 j avant sa date' : 'À valider'),
+        ...(post.assets || []).filter(a => safe(a.url)).map((a,i) => a.type === 'image' ? h('img',{key:i,src:a.url,alt:'Visuel du post'}) : a.type === 'video' ? h('video',{key:i,controls:true,preload:'none',poster:safe(a.thumbnail) ? a.thumbnail : undefined,src:a.url}) : null),
+        h('textarea',{rows:12,value,onChange:e => setValue(e.target.value),'aria-label':'Texte du post'}),
+        h('p',{className:count > limit ? 'comms-counter over' : 'comms-counter'},post.channel === 'x' ? count + ' / 280' : count + ' caractères'),
+        pending && h('p',{role:'status'},'Synchro Buffer…'),
+        entry && entry.state === 'done' && h('p',{role:'status'},entry.result && entry.result.edited ? 'Corrigé dans Buffer. ' : '',entry.result && entry.result.validated ? 'Validé : Buffer le programmera 7 jours avant sa date.' : ''),
+        (error || (entry && (entry.state === 'failed' || entry.state === 'uncertain') && entry.error)) && h('p',{role:'alert'},text(error || entry.error)),
+        h('div',{className:'comms-dialog-actions'},
+          h('button',{type:'button',className:'btn',disabled:pending || !changed || !valid,onClick:() => submit(false)},'Enregistrer dans Buffer'),
+          post.status === 'draft' && !approved && h('button',{type:'button',className:'btn',disabled:pending || !valid,onClick:() => submit(true)},changed ? 'Enregistrer et valider' : 'Valider'),
+          h('button',{type:'button',className:'btn',onClick:close},'Fermer'))));
+  }
   function Communications({scope, onPick}) {
     const [data,setData] = useState(null), [error,setError] = useState(''), [busy,setBusy] = useState('');
+    const [onlyTodo,setOnlyTodo] = useState(false), [selected,setSelected] = useState(null), [syncing,setSyncing] = useState(false), [syncMessage,setSyncMessage] = useState('');
     const load = useCallback(async () => {
-      try { setData(await SDK.fetchJSON(API + 'communications')); setError(''); }
+      try { const result = await SDK.fetchJSON(API + 'communications'); setData(result); setError(''); return result; }
       catch (e) { setError(readError(e)); }
     }, []);
     useEffect(() => { load(); }, [load]);
@@ -381,24 +415,47 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       try { await SDK.fetchJSON(API + 'communications/' + path,{method:'POST',body:JSON.stringify(body)}); await load(); }
       catch (e) { setError(readError(e)); } finally { setBusy(''); }
     }
+    async function manualSync() {
+      setSyncing(true); setSyncMessage('');
+      try {
+        const {requested_at} = await SDK.fetchJSON(API + 'communications/sync',{method:'POST',body:'{}'});
+        const end = Date.now() + 90000;
+        while (Date.now() < end) {
+          await new Promise(resolve => setTimeout(resolve,2000));
+          const result = await load();
+          if (result && result.attempted_at >= requested_at) {
+            setSyncMessage(result.error || ('Synchro terminée à ' + fmt(new Date(result.attempted_at * 1000),{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})));
+            return;
+          }
+        }
+        setSyncMessage('La synchro continue en arrière-plan.');
+      } catch (e) { setError(readError(e)); } finally { setSyncing(false); }
+    }
     const all = (data && data.posts) || [], now = Date.now();
-    const posts = all.filter(p => (scope === 'all' || p.project === scope) && (!p.due_at || Date.parse(p.due_at) >= now))
+    const scoped = all.filter(p => scope === 'all' || p.project === scope), todo = p => p.status === 'draft' && !p.validated;
+    const todoCount = scoped.filter(todo).length;
+    const posts = scoped.filter(p => (!onlyTodo || todo(p)) && (todo(p) || !p.due_at || Date.parse(p.due_at) >= now))
       .sort((a,b) => (a.due_at ? Date.parse(a.due_at) : Infinity) - (b.due_at ? Date.parse(b.due_at) : Infinity));
     const touched = (i,id) => ['a','b','post_id'].some(k => (i.args || {})[k] === id);
     const failures = items.filter(i => i.state === 'failed' || i.state === 'uncertain');
-    if (scope !== 'all' && !posts.length && !error) return null;
+    if (scope !== 'all' && !scoped.length && !error && !syncing && !selected) return null;
     const groups = {};
     posts.forEach(p => { const day = p.due_at ? dayKey(new Date(p.due_at)) : ''; (groups[day] || (groups[day] = [])).push(p); });
     const channel = c => c === 'linkedin' ? 'LinkedIn' : 'X';
+    const movePosts = scoped.filter(p => p.due_at && Date.parse(p.due_at) >= now).sort((a,b) => Date.parse(a.due_at) - Date.parse(b.due_at));
     return h('section',{className:'section communications'},scope !== 'all' && h('h2',null,'Communications prévues'),
-      data && data.synced_at && h('p',{className:'caption'},'Relu dans Buffer il y a ' + Math.max(0,Math.floor((now / 1000 - data.synced_at) / 60)) + ' min'),
+      h('div',{className:'comms-toolbar'},h('button',{type:'button',className:'btn',disabled:syncing,onClick:manualSync},'Synchroniser'),
+        h('span',{className:'caption'},(data && data.synced_at ? 'Relu dans Buffer à ' + fmt(new Date(data.synced_at * 1000),{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}) : 'Pas encore relu dans Buffer') + ' · ' + todoCount + ' à valider'),
+        h('button',{type:'button',className:'btn','aria-pressed':onlyTodo,onClick:() => setOnlyTodo(!onlyTodo)},'À valider (' + todoCount + ')')),
+      syncMessage && h('p',{role:data && data.error === syncMessage ? 'alert' : 'status'},text(syncMessage)),
+      selected && h(CommunicationDialog,{post:selected,items,close:() => setSelected(null),load}),
       (error || (data && data.error)) && h('p',{role:'alert'},text(error || data.error)),
       ...failures.map(i => { const p = all.find(p => touched(i,p.id)); return h('p',{role:'alert',key:i.id},text((p ? p.hook + ' : ' : '') + (i.error || 'Synchronisation impossible.'))); }),
       data && !posts.length && h('p',{className:'none'},'Aucune communication prévue.'),
       ...Object.keys(groups).sort((a,b) => !a ? 1 : !b ? -1 : a.localeCompare(b)).map(day => h('div',{className:'comms-day',key:day || 'none'},
         h('h3',null,day ? dayLabel(day).join(' · ') : 'Sans date'),
         ...groups[day].map(p => {
-          const peers = posts.filter(x => x.channel === p.channel && x.due_at), index = peers.findIndex(x => x.id === p.id);
+          const peers = movePosts.filter(x => x.channel === p.channel), index = peers.findIndex(x => x.id === p.id);
           const prev = index > 0 ? peers[index - 1] : null, next = index >= 0 ? peers[index + 1] : null;
           const pair = all.find(x => x.id === p.pair), other = p.channel === 'linkedin' ? 'x' : 'linkedin';
           const syncing = items.some(i => (i.state === 'pending' || i.state === 'creating') && touched(i,p.id));
@@ -410,8 +467,8 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
             h('span',{className:'comms-time'},p.due_at ? fmt(new Date(p.due_at),{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}) : '—'),
             h('span',{className:'comms-channel comms-' + p.channel},h('b',{'aria-hidden':true},p.channel === 'linkedin' ? 'in' : '𝕏'),' ',channel(p.channel)),
             scope === 'all' && p.project && h('button',{type:'button',className:'comms-project',disabled,onClick:() => onPick(p.project)},text(p.project_name || p.tag || p.project)),
-            h('span',{className:'comms-hook',title:p.hook},text(p.hook)),
-            h('span',{className:'comms-status'},p.status === 'scheduled' ? 'Programmé' : p.validated ? 'Validé · part 7 j avant' : 'À valider'),
+            h('button',{type:'button',className:'comms-hook',title:p.hook,'aria-label':'Lire « ' + p.hook + ' »',onClick:() => setSelected(p)},text(p.hook)),
+            h('span',{className:'comms-status' + (todo(p) ? ' comms-todo' : '')},p.status === 'scheduled' ? 'Programmé' : p.validated ? 'Validé · part 7 j avant' : 'À valider'),
             pair ? h('span',{className:'comms-pair'},channel(pair.channel) + ' · ' + (pair.due_at ? fmt(new Date(pair.due_at),{day:'numeric',month:'short'}) : 'sans date')) :
               h('button',{type:'button',className:'btn',disabled,onClick:() => action('channel',{post_id:p.id,channel:other,action:'add'},p.id)},'+ ' + channel(other)),
             (p.validated || p.status === 'scheduled') && h('button',{type:'button',className:'btn',disabled,onClick:() => { if (window.confirm('Retirer ce post de ' + channel(p.channel) + ' ? Il redevient un brouillon dans Buffer, rien n’est supprimé.')) action('channel',{post_id:p.id,channel:p.channel,action:'remove'},p.id); }},'Retirer'),
@@ -697,12 +754,23 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 .pilotage .comms-time,.pilotage .comms-channel,.pilotage .comms-status,.pilotage .comms-pair{white-space:nowrap;font-size:10px}
 .pilotage .comms-channel,.pilotage .comms-pair,.pilotage .comms-status{border:1px solid var(--line);padding:4px}
 .pilotage .comms-channel b{color:var(--amber)}
-.pilotage .comms-hook{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pilotage .comms-hook{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:40px;text-align:left;border:0;background:transparent;color:inherit}
+.pilotage .comms-status.comms-todo{border-color:var(--amber);color:var(--amber)}
+.pilotage .comms-toolbar,.pilotage .comms-dialog-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pilotage .comms-toolbar button,.pilotage .comms-dialog button{min-height:40px}
+.pilotage .comms-toolbar [aria-pressed=true]{border-color:var(--amber);color:var(--amber)}
+.pilotage .comms-overlay{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px}
+.pilotage .comms-dialog{background:var(--raised);border:1px solid var(--line-strong);box-shadow:var(--shadow);border-radius:12px;width:100%;max-width:640px;max-height:90vh;overflow:auto;padding:20px}
+.pilotage .comms-dialog header{display:flex;justify-content:space-between;align-items:start;gap:12px}.pilotage .comms-dialog h2{font-size:20px}
+.pilotage .comms-dialog img,.pilotage .comms-dialog video{display:block;width:100%;max-height:280px;object-fit:contain;margin:12px 0}
+.pilotage .comms-dialog textarea{display:block;width:100%;resize:vertical;color:var(--ink);background:var(--bg);border:1px solid var(--line-strong);padding:10px}
+.pilotage .comms-counter.over{color:var(--amber)}
+@media(max-width:500px){.pilotage .comms-overlay{padding:0}.pilotage .comms-dialog{width:100%;height:100%;max-height:100vh;border-radius:0}}
 .pilotage .comms-project{min-height:40px;max-width:100px;border:0;background:transparent;color:var(--amber);text-align:left;overflow:hidden;text-overflow:ellipsis}
 .pilotage .comms-row .btn{min-width:40px;min-height:40px;padding:5px;font-size:10px;white-space:nowrap}
 .pilotage .comms-moves{display:flex;gap:2px}.pilotage .comms-sync{color:var(--amber);font-size:10px;flex:none}
 .pilotage:has(.communications) .ask-fab{position:static;display:flex;justify-content:flex-end;margin:0 18px 18px}
-@media(max-width:899px){.pilotage .comms-row{flex-wrap:wrap}.pilotage .comms-hook{order:1;flex:0 0 100%;white-space:normal;overflow-wrap:anywhere}.pilotage .comms-status,.pilotage .comms-pair,.pilotage .comms-row>.btn,.pilotage .comms-moves,.pilotage .comms-sync{order:2}}
+@media(max-width:899px){.pilotage .comms-row{flex-wrap:wrap}.pilotage .comms-hook{order:1;flex:0 0 100%;white-space:nowrap}.pilotage .comms-status,.pilotage .comms-pair,.pilotage .comms-row>.btn,.pilotage .comms-moves,.pilotage .comms-sync{order:2}}
 `;
 
 export default {

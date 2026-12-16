@@ -177,6 +177,32 @@ class Refusal(Exception): pass
 
 def process(item, buffer, generator, now):
     args = item['args']; kind = item['kind']
+    if kind == 'review':
+        p = get(buffer, args['post_id']); new = args.get('text')
+        if new is not None:
+            new = new.strip()
+            if not new: raise Refusal('Le texte ne peut pas être vide.')
+            if len(new) > 3000: raise Refusal('Le texte dépasse 3 000 caractères.')
+            if p.get('channelId') == CHANNELS['x'] and len(new) > 280: raise Refusal('Le texte X dépasse 280 caractères.')
+        if not (new is not None and p.get('text') == new) and p.get('text') != args['expected']:
+            raise Refusal('Le post a changé dans Buffer : relis-le avant de corriger.')
+        status = p.get('status')
+        if status not in ('draft', 'scheduled'): raise Refusal('Ce post ne peut pas être corrigé.')
+        if args.get('validate') and status != 'draft': raise Refusal('Seul un brouillon se valide.')
+        before = args.get('_review_before')
+        if before and (p.get('status') != before['status'] or p.get('channelId') != before['channelId'] or parse_date(p.get('dueAt')) != parse_date(before['dueAt'])):
+            raise RuntimeError('Vérification Buffer impossible.')
+        edited = new is not None and new != p.get('text')
+        if edited:
+            if not before:
+                args['_review_before'] = {'status':status, 'channelId':p.get('channelId'), 'dueAt':p.get('dueAt')}
+                update_item(item)
+            call(buffer, 'edit_post', {'postId':p['id'], 'text':new, 'saveToDraft':status == 'draft'})
+            after = get(buffer, p['id'])
+            if (after.get('text') != new or after.get('status') != status or after.get('channelId') != p.get('channelId') or parse_date(after.get('dueAt')) != parse_date(p.get('dueAt'))):
+                raise RuntimeError('Vérification Buffer impossible.')
+        if args.get('validate'): set_validated(p['id'], True)
+        return {'post_id':p['id'], 'edited':edited or (new is not None and new != args['expected']), 'validated':bool(args.get('validate'))}
     if kind == 'swap':
         a, b = get(buffer, args['a']), get(buffer, args['b'])
         if a['channelId'] != b['channelId'] or any(p['status'] not in ('draft','scheduled') for p in (a,b)):
@@ -253,8 +279,9 @@ def snapshot(buffer, now):
         if not channel: continue
         text = p.get('text') or ''; tags = p.get('tags') or []; tag = tags[0].get('name') if tags else None
         hook = next((line.strip() for line in text.splitlines() if line.strip()), '')[:140]
-        rows.append({'id':p['id'], 'channel':channel, 'status':p['status'], 'validated':p['id'] in valid, 'due_at':utc(parse_date(p.get('dueAt'))), 'hook':hook, 'text':text, 'tag':tag, 'project':PROJECTS.get(tag), 'pair':mapping.get(p['id'])})
-    write(D/'communications.json', {'synced_at':now.timestamp(), 'error':None, 'posts':rows})
+        assets = [{'type':a.get('type') or 'other', 'url':a['source'], 'thumbnail':a.get('thumbnail') if isinstance(a.get('thumbnail'), str) and a['thumbnail'].startswith('https://') else None} for a in (p.get('assets') or []) if isinstance(a, dict) and isinstance(a.get('source'), str) and a['source'].startswith('https://')]
+        rows.append({'id':p['id'], 'channel':channel, 'status':p['status'], 'validated':p['id'] in valid, 'due_at':utc(parse_date(p.get('dueAt'))), 'hook':hook, 'text':text, 'tag':tag, 'project':PROJECTS.get(tag), 'pair':mapping.get(p['id']), 'assets':assets})
+    write(D/'communications.json', {'synced_at':now.timestamp(), 'attempted_at':now.timestamp(), 'error':None, 'posts':rows})
 
 
 def main(argv=None, buffer=None, model=None, now=None):
@@ -268,7 +295,7 @@ def main(argv=None, buffer=None, model=None, now=None):
                     buffer = buffer_caller()
                 except Exception:
                     previous = read(D/'communications.json', {})
-                    previous['error'] = 'Impossible de synchroniser Buffer.'
+                    previous['error'] = 'Impossible de synchroniser Buffer.'; previous['attempted_at'] = now.timestamp()
                     write(D/'communications.json', previous)
                     log({'id':'snapshot','kind':'snapshot'}, 'failed')
                     return 1
@@ -301,7 +328,7 @@ def main(argv=None, buffer=None, model=None, now=None):
             try: snapshot(buffer, now)
             except Exception:
                 previous = read(D/'communications.json', {})
-                previous['error'] = 'Impossible de synchroniser Buffer.'; write(D/'communications.json', previous)
+                previous['error'] = 'Impossible de synchroniser Buffer.'; previous['attempted_at'] = now.timestamp(); write(D/'communications.json', previous)
                 log({'id':'snapshot','kind':'snapshot'}, 'failed')
             else: log({'id':'snapshot','kind':'snapshot'}, 'done')
     except BlockingIOError: return 0
