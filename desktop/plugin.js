@@ -99,6 +99,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
   let config = cachedConfig();
   const I18N = {
     en: {
+      rackRunningOne:'in progress', rackRunningOther:'in progress', rackReadyOne:'ready', rackReadyOther:'ready', rackBlockedOne:'blocked', rackBlockedOther:'blocked', rackDoneOne:'delivered', rackDoneOther:'delivered', rackInDays:' in {days} days', rackDelivered:'delivered {time}', rackNoDelivery:'no deliveries', rackQuestionOne:'1 question for you', rackQuestionOther:'{count} questions for you', rackSort:'To sort', rackUnassigned:'No project', rackParked:'Set aside', rackProjects:'Projects', rackAsOf:'status at {time}', rackOverview:'Overview', rackNews:'Departure board · Latest news →', rackDeliveredIn:'delivered in', rackPeriod:'Period counted for delivered cards', rackDays:'{days} d', rackWaiting:'Waiting on you', rackInProgress:'In progress', rackRecent:'Recently delivered', rackGrounded:'On the ground',
       todayAt:'today, {time}', yesterday:'yesterday', today:'Today', Yesterday:'Yesterday', timeSeparator:':',
       copy:'Copy "{value}"', copied:'Copied', copyFailed:'Could not copy', copyCard:'Copy {ref} (paste into Kanban)',
       running:'In progress', ready:'Ready', todo:'To do', review:'In review', blocked:'Blocked', triage:'To sort', scheduled:'Deferred', done:'Done',
@@ -110,6 +111,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       versionAvailable:'Version {deployed} available (this page: {current}).', macTerminal:'In a Mac terminal:', commandCopied:'Command copied', copyCommand:'Copy command', thenReload:'then Cmd+R.', reloadPage:'Reload the page.', unmeasured:'not measured', figures:'Its figures', departures:'Departure board', lastSeven:'Last 7 days · compared with the previous 7', legend:' · – – : not measured', refresh:'Refresh', product:'Product', setAside:'set aside', nothingMeasured:'nothing measured', beforeUnmeasured:'before: not measured', before:' before'
     },
     fr: {
+      rackRunningOne:'en cours', rackRunningOther:'en cours', rackReadyOne:'prête', rackReadyOther:'prêtes', rackBlockedOne:'bloquée', rackBlockedOther:'bloquées', rackDoneOne:'livrée', rackDoneOther:'livrées', rackInDays:' en {days} j', rackDelivered:'livré {time}', rackNoDelivery:'aucune livraison', rackQuestionOne:'1 question pour toi', rackQuestionOther:'{count} questions pour toi', rackSort:'À trier', rackUnassigned:'Hors projet', rackParked:'De côté', rackProjects:'Projets', rackAsOf:'situation à {time}', rackOverview:'Vue d’ensemble', rackNews:'Tableau des départs · Dernières nouvelles →', rackDeliveredIn:'livrées en', rackPeriod:'Période comptée pour les cartes livrées', rackDays:'{days} j', rackWaiting:'T’attendent', rackInProgress:'En cours', rackRecent:'Livré récemment', rackGrounded:'Au sol',
       todayAt:'aujourd’hui, {time}', yesterday:'hier', today:'Aujourd’hui', Yesterday:'Hier', timeSeparator:' h ',
       copy:'Copier « {value} »', copied:'Copié', copyFailed:'Copie impossible', copyCard:'Copier {ref} (à coller dans le Kanban)',
       running:'En cours', ready:'Prête', todo:'À faire', review:'En revue', blocked:'Bloquée', triage:'À trier', scheduled:'Reportée', done:'Terminée',
@@ -371,11 +373,11 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
   const situation = p => p.status === 'toi' ? 'toi' : p.en_cours.length ? 'cours'
     : p.last_delivery && dayDistance(new Date(p.last_delivery.at * 1000)) < 7 ? 'livre' : 'sol';
   // Cards of a project by state, as /overview counts them (delivered: over `done_days`, adjustable).
-  const STATE_COUNTS = [['running','en cours','en cours'],['ready','prêtes','prête'],['blocked','bloquées','bloquée'],['done','livrées','livrée']];
+  const STATE_COUNTS = [['running','rackRunning'],['ready','rackReady'],['blocked','rackBlocked'],['done','rackDone']];
   const DONE_DAYS = [1, 7, 14, 30];
   function stateCounts(p, days) {
     if (!p.counts) return null;
-    const title = STATE_COUNTS.map(([k, many, one]) => p.counts[k] + ' ' + (p.counts[k] > 1 ? many : one) + (k === 'done' ? ' en ' + days + ' j' : '')).join(' · ');
+    const title = STATE_COUNTS.map(([k, key]) => p.counts[k] + ' ' + t(key + (p.counts[k] > 1 ? 'Other' : 'One')) + (k === 'done' ? t('rackInDays',{days}) : '')).join(' · ');
     return h('span',{className:'strip-counts',title,'aria-label':title},
       ...STATE_COUNTS.map(([k]) => h('span',{key:k,className:'sc sc-' + k + (p.counts[k] ? '' : ' zero')},icon(k),p.counts[k])));
   }
@@ -386,25 +388,25 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
     const strip = p => h('button',{key:p.slug,type:'button',className:'strip','data-slug':p.slug,
         'aria-current':selected === '#projet/' + p.slug ? 'page' : undefined,onClick:() => onSelect('#projet/' + p.slug)},
       h('span',{className:'strip-text'},h('strong',null,text(p.name)),
-        h('small',null,p.last_delivery ? 'livré ' + when(p.last_delivery.at) : 'aucune livraison'),stateCounts(p, data.done_days || doneDays)),
-      mine(p) > 0 && h('b',{className:'strip-badge',title:mine(p) > 1 ? mine(p) + ' questions pour toi' : '1 question pour toi'},mine(p)));
+        h('small',null,p.last_delivery ? t('rackDelivered',{time:when(p.last_delivery.at)}) : t('rackNoDelivery')),stateCounts(p, data.done_days || doneDays)),
+      mine(p) > 0 && h('b',{className:'strip-badge',title:t(mine(p) > 1 ? 'rackQuestionOther' : 'rackQuestionOne',{count:mine(p)})},mine(p)));
     const of = key => list.filter(p => situation(p) === key);
-    const lists = [['trier','À trier',data.a_trier.length],['hors','Hors projet',data.hors_projet.length],['cote','De côté',parked.length],...(config.modules.communications ? [['communications','Communications',null]] : [])];
-    return h('nav',{className:'rack',ref:box,'aria-label':'Projets'},
+    const lists = [['trier',t('rackSort'),data.a_trier.length],['hors',t('rackUnassigned'),data.hors_projet.length],['cote',t('rackParked'),parked.length],...(config.modules.communications ? [['communications','Communications',null]] : [])];
+    return h('nav',{className:'rack',ref:box,'aria-label':t('rackProjects')},
       h('header',{className:'rack-header'},h('h1',null,'Pilotage'),
-        h('span',null,'v' + VERSION + ' · situation à ' + fmt(new Date(data.generated_at * 1000),{hour:'numeric',minute:'2-digit'}).replace(':',' h '))),
+        h('span',null,'v' + VERSION + ' · ' + t('rackAsOf',{time:formatTime(new Date(data.generated_at * 1000))}))),
       h('button',{type:'button',className:'strip strip-home','aria-current':!selected && !narrow ? 'page' : undefined,onClick:() => onSelect(narrow ? '#ensemble' : '')},
-        h('strong',null,'Vue d’ensemble'),
+        h('strong',null,t('rackOverview')),
         h('span',{className:'rack-counts'},...counts.map(([n, label]) => h('span',{key:label},h('b',null,n),h('small',null,label)))),
-        h('span',{className:'strip-more'},'Tableau des départs · Dernières nouvelles →')),
+        h('span',{className:'strip-more'},t('rackNews'))),
       data.done_days && h('div',{className:'rack-legend'},
-        ...STATE_COUNTS.slice(0, 3).map(([k, label]) => h('span',{key:k,className:'sc sc-' + k},icon(k),label)),
-        h('label',{className:'sc sc-done'},icon('done'),'livrées en',
-          h('select',{value:String(doneDays),onChange:e => onDoneDays(Number(e.target.value)),title:'Période comptée pour les cartes livrées'},
-            ...DONE_DAYS.map(d => h('option',{key:d,value:String(d)},d + ' j'))))),
+        ...STATE_COUNTS.slice(0, 3).map(([k, label]) => h('span',{key:k,className:'sc sc-' + k},icon(k),t(label + 'Other'))),
+        h('label',{className:'sc sc-done'},icon('done'),t('rackDeliveredIn'),
+          h('select',{value:String(doneDays),onChange:e => onDoneDays(Number(e.target.value)),title:t('rackPeriod')},
+            ...DONE_DAYS.map(d => h('option',{key:d,value:String(d)},t('rackDays',{days:d})))))),
       h('div',{className:'rack-groups'},
         // On a phone only what is moving stays open; the rest unfolds on a tap.
-        ...[['toi','T’attendent'],['cours','En cours'],['livre','Livré récemment',narrow],['sol','Au sol',true]].map(([key, label, fold]) => !of(key).length ? null
+        ...[['toi',t('rackWaiting')],['cours',t('rackInProgress')],['livre',t('rackRecent'),narrow],['sol',t('rackGrounded'),true]].map(([key, label, fold]) => !of(key).length ? null
           : fold ? h('details',{key,className:'rack-group rack-' + key},h('summary',null,label + ' · ' + of(key).length),...of(key).map(strip))
             : h('div',{key,className:'rack-group rack-' + key},h('h2',null,label),...of(key).map(strip))),
         h('div',{className:'rack-group rack-lists'},...lists.filter(([id, , n]) => n || id === 'trier' || id === 'communications').map(([id, label, n]) =>
