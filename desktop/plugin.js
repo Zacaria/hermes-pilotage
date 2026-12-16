@@ -100,12 +100,13 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
   const I18N = {
     en: {
       todayAt:'today, {time}', yesterday:'yesterday', today:'Today', Yesterday:'Yesterday', timeSeparator:':',
-      copy:'Copy « {value} »', copied:'Copied', copyFailed:'Could not copy', copyCard:'Copy {ref} (paste into Kanban)',
+      copy:'Copy "{value}"', copied:'Copied', copyFailed:'Could not copy', copyCard:'Copy {ref} (paste into Kanban)',
       running:'In progress', ready:'Ready', todo:'To do', review:'In review', blocked:'Blocked', triage:'To sort', scheduled:'Deferred', done:'Done',
       doneMessage:'Done.', parkMenu:'Set aside ▾', month1:'1 month', month3:'3 months', never:'Never', undated:'No date', resume:'Resume', abandon:'Abandon', reply:'Reply', more:'More', restart:'Restart', reassign:'Reassign', park:'Set aside', since:'since {time}',
       replyPlaceholder:'Your reply goes back with the card', abandonPlaceholder:'Why abandon?', sendUnblock:'Send and unblock', confirmAbandon:'Confirm abandonment', chooseProfile:'Choose a profile',
       request:'A request', requestQuestion:'A request?', requestOpen:'A request?', close:'Close', requestSent:'Request sent.', requestFollowup:'If more detail is needed, the question will appear in Waiting on you.', cardPrefix:'Card ', another:'Another', requestPlaceholder:'What would you like to change, in your own words', project:'Project', noProject:'No project', sending:'Sending…', send:'Send',
-      visits:'Visits', actions:'Actions', signups:'Sign-ups', prospects:'Prospects', feedback:'Feedback', aspectDone:'Done', aspectProgress:'In progress', missing:'Missing', notApplicable:'Not applicable', previousWeek:'last week: {value}', check:'To check', yes:'Yes', no:'No', next:'Next up', createCard:'Create card: {title}', cardCreated:'Card created · '
+      visits:'Visits', actions:'Actions', signups:'Sign-ups', prospects:'Prospects', feedback:'Feedback', aspectDone:'Done', aspectProgress:'In progress', missing:'Missing', notApplicable:'Not applicable', previousWeek:'last week: {value}', check:'To check', yes:'Yes', no:'No', next:'Next up', createCard:'Create card: {title}', cardCreated:'Card created · ',
+      replySent:'Reply sent, the card is moving again.', waitingReply:'Waiting on you', cancel:'Cancel', restartRequired:'This section will appear after Hermes restarts.', readFailed:'Could not load.', oneAtATime:'ONE AT A TIME', waitingOnYou:'Waiting on you ', seeOne:'One at a time', seeAll:'See all', noneWaiting:'Nothing is waiting on you.', previous:'← Previous', nextCard:'Next →'
     },
     fr: {
       todayAt:'aujourd’hui, {time}', yesterday:'hier', today:'Aujourd’hui', Yesterday:'Hier', timeSeparator:' h ',
@@ -114,7 +115,8 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       doneMessage:'C’est fait.', parkMenu:'Mettre de côté ▾', month1:'1 mois', month3:'3 mois', never:'Jamais', undated:'Sans date', resume:'Reprendre', abandon:'Abandonner', reply:'Répondre', more:'Plus', restart:'Relancer', reassign:'Réaffecter', park:'Mettre de côté', since:'depuis {time}',
       replyPlaceholder:'Ta réponse, elle repart avec la carte', abandonPlaceholder:'Pourquoi abandonner ?', sendUnblock:'Envoyer et débloquer', confirmAbandon:'Confirmer l’abandon', chooseProfile:'Choisir un profil',
       request:'Une demande', requestQuestion:'Une demande\u00a0?', requestOpen:'Une demande ?', close:'Fermer', requestSent:'Demande envoyée.', requestFollowup:'Si une précision est nécessaire, la question arrivera dans « À toi ».', cardPrefix:'Carte ', another:'Une autre', requestPlaceholder:'Ce que tu veux voir changer, avec tes mots', project:'Projet', noProject:'Sans projet', sending:'Envoi…', send:'Envoyer',
-      visits:'Visites', actions:'Actions', signups:'Inscrits', prospects:'Prospects', feedback:'Retours', aspectDone:'Fait', aspectProgress:'En cours', missing:'Manque', notApplicable:'Sans objet', previousWeek:'sem. passée : {value}', check:'À vérifier', yes:'Oui', no:'Non', next:'Ensuite', createCard:'Créer la carte : {title}', cardCreated:'Carte créée · '
+      visits:'Visites', actions:'Actions', signups:'Inscrits', prospects:'Prospects', feedback:'Retours', aspectDone:'Fait', aspectProgress:'En cours', missing:'Manque', notApplicable:'Sans objet', previousWeek:'sem. passée : {value}', check:'À vérifier', yes:'Oui', no:'Non', next:'Ensuite', createCard:'Créer la carte : {title}', cardCreated:'Carte créée · ',
+      replySent:'Réponse envoyée, la carte repart.', waitingReply:'Attend ta réponse', cancel:'Annuler', restartRequired:'Cette partie s’affichera au prochain redémarrage de Hermes.', readFailed:'Lecture impossible.', oneAtATime:'UNE CHOSE À LA FOIS', waitingOnYou:'À toi ', seeOne:'Une à la fois', seeAll:'Tout voir', noneWaiting:'Rien n’attend de toi.', previous:'← Précédente', nextCard:'Suivante →'
     }
   };
   function t(key, params = {}) {
@@ -260,23 +262,23 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
     const waiting=card.status==='blocked';
     async function send() {
       setBusy(true);setMessage('');
-      try {await SDK.fetchJSON(API+'reply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board:card.board,task_id:card.task_id,text:value})});setValue('');setOpen(false);setMessage('Réponse envoyée, la carte repart.');await reload();}
+      try {await SDK.fetchJSON(API+'reply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board:card.board,task_id:card.task_id,text:value})});setValue('');setOpen(false);setMessage(t('replySent'));await reload();}
       catch(e){setMessage(readError(e));} finally {setBusy(false);}
     }
     return h('li',{className:'next-card'+(waiting ? ' waiting' : '')},
-      h('div',{className:'next-line'},h('span',{className:'next-title'},text(card.title)),h('span',{className:'next-meta'},h('small',{className:'next-status'},stateIcon(waiting ? 'toi' : CARD_STATUS[card.status] ? card.status : 'running'),text(waiting ? 'Attend ta réponse' : label)),cardId(card.board,card.task_id))),
-      waiting && !open && button('Répondre',()=>setOpen(true),'btn primary next-reply',busy),
-      open && h('div',{className:'reply'},h('textarea',{value,autoFocus:true,disabled:busy,placeholder:'Ta réponse, elle repart avec la carte',onChange:e=>setValue(e.target.value)}),button('Envoyer et débloquer',send,'btn primary',busy || !value.trim()),button('Annuler',()=>setOpen(false),'btn ghost',busy)),
+      h('div',{className:'next-line'},h('span',{className:'next-title'},text(card.title)),h('span',{className:'next-meta'},h('small',{className:'next-status'},stateIcon(waiting ? 'toi' : CARD_STATUS[card.status] ? card.status : 'running'),text(waiting ? t('waitingReply') : label)),cardId(card.board,card.task_id))),
+      waiting && !open && button(t('reply'),()=>setOpen(true),'btn primary next-reply',busy),
+      open && h('div',{className:'reply'},h('textarea',{value,autoFocus:true,disabled:busy,placeholder:t('replyPlaceholder'),onChange:e=>setValue(e.target.value)}),button(t('sendUnblock'),send,'btn primary',busy || !value.trim()),button(t('cancel'),()=>setOpen(false),'btn ghost',busy)),
       message && h('p',{className:'feedback',role:'status'},text(message)));
   }
   function readError(e) {
     const message=String((e && e.message) || '');
-    return /\b404\b/.test(message) ? 'Cette partie s’affichera au prochain redémarrage de Hermes.' : message || 'Lecture impossible.';
+    return /\b404\b/.test(message) ? t('restartRequired') : message || t('readFailed');
   }
   function ProjectPark({slug,parked,reload,compact=false}) {
     const [error,setError]=useState(''),[busy,setBusy]=useState(false);
     async function run(months) {setBusy(true);setError('');try {await SDK.fetchJSON(API+'projects/'+encodeURIComponent(slug)+'/'+(parked?'reprendre':'de-cote'),{method:'POST',body:JSON.stringify(parked?{}:{months})});await reload();}catch(e){setError(readError(e));}finally{setBusy(false);}}
-    return h('div',{className:'park'},parked?button('Reprendre',()=>run(null),'btn',busy):h(Menu,{label:compact?'⋯':'Mettre de côté ▾',ariaLabel:compact?'Mettre de côté':undefined,disabled:busy},button('1 mois',()=>run(1)),button('3 mois',()=>run(3)),button('Sans date',()=>run(null))),error&&h('p',{role:'alert'},text(error)));
+    return h('div',{className:'park'},parked?button(t('resume'),()=>run(null),'btn',busy):h(Menu,{label:compact?'⋯':t('parkMenu'),ariaLabel:compact?t('park'):undefined,disabled:busy},button(t('month1'),()=>run(1)),button(t('month3'),()=>run(3)),button(t('undated'),()=>run(null))),error&&h('p',{role:'alert'},text(error)));
   }
   function Deck({items,profiles,reload,jump}) {
     const [index,setIndex]=useState(0),[all,setAll]=useState(false),frame=useRef(null);
@@ -289,11 +291,11 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
     useEffect(()=>{const runs=frame.current ? enter(frame.current.querySelectorAll('.deck-body,.deck-count b')) : null;return()=>runs&&runs.forEach(r=>r.cancel());},[shown,all]);
     const pad=n=>String(n).padStart(2,'0');
     let x=null;
-    return h('section',{className:'section deck-section'},h('div',{className:'section-head'},h('div',null,h('div',{className:'eyebrow'},'UNE CHOSE À LA FOIS'),h('h2',null,'À toi ',h('span',{className:'count'},items.length))),items.length>1&&button(all?'Une à la fois':'Tout voir',()=>setAll(!all),'btn')),
-      !current?h('p',{className:'none'},'Rien n’attend de toi.'):all?h('div',{className:'compact-list'},...items.map((item,i)=>h('button',{key:item.board+item.task_id,type:'button',onClick:()=>{setIndex(i);setAll(false);}},h('span',{className:'ptag'},text(item.project)),' ',text(item.title || item.question)))):
+    return h('section',{className:'section deck-section'},h('div',{className:'section-head'},h('div',null,h('div',{className:'eyebrow'},t('oneAtATime')),h('h2',null,t('waitingOnYou'),h('span',{className:'count'},items.length))),items.length>1&&button(all?t('seeOne'):t('seeAll'),()=>setAll(!all),'btn')),
+      !current?h('p',{className:'none'},t('noneWaiting')):all?h('div',{className:'compact-list'},...items.map((item,i)=>h('button',{key:item.board+item.task_id,type:'button',onClick:()=>{setIndex(i);setAll(false);}},h('span',{className:'ptag'},text(item.project)),' ',text(item.title || item.question)))):
       h('div',{className:'deck',ref:frame,onTouchStart:e=>{x=e.touches[0].clientX;},onTouchEnd:e=>{if(x!==null && Math.abs(e.changedTouches[0].clientX-x)>50)move(e.changedTouches[0].clientX<x?1:-1);}},
         h(Row,{key:shown,item:current,profiles,reload,deck:true}),
-        h('div',{className:'deck-nav'},button('← Précédente',()=>move(-1),'btn',items.length<2),h('span',{className:'deck-count','aria-live':'polite'},h('b',null,pad(at+1)),' / '+pad(items.length)),button('Suivante →',()=>move(1),'btn',items.length<2))));
+        h('div',{className:'deck-nav'},button(t('previous'),()=>move(-1),'btn',items.length<2),h('span',{className:'deck-count','aria-live':'polite'},h('b',null,pad(at+1)),' / '+pad(items.length)),button(t('nextCard'),()=>move(1),'btn',items.length<2))));
   }
   // The page compares itself with the version deployed on the VM (overview.version). A client that
   // runs an older copy says so, with the one command that updates it.
