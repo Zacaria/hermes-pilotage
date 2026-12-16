@@ -3,7 +3,7 @@
   "label": "Pilotage",
   "description": "Ça en est où ? — demandes, projets et frise, lus en direct dans le Kanban",
   "icon": "Activity",
-  "version": "1.2.3",
+  "version": "2.0.0",
   "tab": {"path": "/pilotage", "position": "before:chat"},
   "entry": "dist/index.js",
   "css": "dist/style.css",
