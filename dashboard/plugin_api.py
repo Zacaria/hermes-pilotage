@@ -116,7 +116,7 @@ def line(body, label):
 
 def essential(title):
     """What tells a card apart from its neighbours: its title, without the tail every try card shares."""
-    return re.sub(r'[\s,;:—-]*(?:et\s+|puis\s+)?dire oui ou quoi changer\W*$', '', readable(title), flags=re.I) or readable(title)
+    return re.sub(r'[\s,;:—-]*(?:(?:(?:et|puis)\s+)?dire oui ou quoi changer|(?:(?:and|then)\s+)?say yes or what to change)\W*$', '', readable(title), flags=re.I) or readable(title)
 
 
 def is_me(t):
@@ -253,10 +253,10 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7):
 
 # Delivery metrics (docs/pilotage.md, « La bande des quatre chiffres »). Every rule is a
 # constant here so another installation can redefine what a question, a try or an approval is.
-QUESTION_TITLE = re.compile(r'^\s*(?:(?:Dire|Regarder|Valider|Essayer|[ÉE]couter|Tester|Choisir|D[ée]cider|R[ée]pondre)\b|Lancer «)', re.I)
-TRY_TITLE = re.compile(r'quoi changer|^\s*(?:Regarder|Essayer|[ÉE]couter|Revoir|Lancer «|Faire d[ée]filer)\b.*\bdire\b', re.I)
-APPROVAL = re.compile(r"^\W*(?:oui|ok|okay|d'accord|nickel|c'est nickel|parfait|top|super|go|valid[ée]e?|je valide|ça me va|c'est bon|on garde)\b", re.I)
-RESERVE = re.compile(r'\b(?:mais|par contre|sauf|cependant|sauf que|en revanche|à part)\b', re.I)
+QUESTION_TITLE = re.compile(r'^\s*(?:(?:Dire|Regarder|Valider|Essayer|[ÉE]couter|Tester|Choisir|D[ée]cider|R[ée]pondre|Say|Look at|Watch|Review|Validate|Try|Listen|Test|Choose|Decide|Answer)\b|Lancer «)', re.I)
+TRY_TITLE = re.compile(r'quoi changer|what to change|^\s*(?:Regarder|Essayer|[ÉE]couter|Revoir|Lancer «|Faire d[ée]filer)\b.*\bdire\b', re.I)
+APPROVAL = re.compile(r"^\W*(?:oui|ok|okay|d'accord|nickel|c'est nickel|parfait|top|super|go|valid[ée]e?|je valide|ça me va|c'est bon|on garde|yes|lgtm|approved|looks good)\b", re.I)
+RESERVE = re.compile(r'\b(?:mais|par contre|sauf|cependant|sauf que|en revanche|à part|but|except|however)\b', re.I)
 HUMAN_BLOCK_END = ('unblocked', 'completed', 'archived', 'claimed', 'specified', 'promoted', 'promoted_manual')
 METRIC_DAYS = (1, 7, 14, 30)
 CURVE_DAYS = 14

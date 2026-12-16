@@ -548,3 +548,19 @@ def test_neutral_aspect_roles_use_configured_assignees(env):
     assert api.aspect_assignee("strategy") == "cyril"
     assert api.aspect_assignee("growth") == "marketing"
     assert api.aspect_assignee("build") == "builder"
+
+@pytest.mark.parametrize("title", ["Say yes", "Look at the demo", "Watch the clip", "Review the page", "Validate the build", "Try the app", "Listen to audio", "Test the build", "Choose a mode", "Decide on price", "Answer the question"])
+def test_english_question_titles(env, title):
+    api = sys.modules['pilotage_test_api']
+    assert api.QUESTION_TITLE.match(title)
+
+
+def test_english_try_and_approvals(env):
+    api = sys.modules['pilotage_test_api']
+    title = 'Watch the clip and say yes or what to change'
+    assert api.TRY_TITLE.search(title)
+    assert api.essential(title) == 'Watch the clip'
+    for reply in ['yes', 'ok', 'lgtm', 'approved', 'looks good', 'go']:
+        assert api.approval(reply)
+    for reply in ['yes but no', 'ok except this', 'approved however change this']:
+        assert not api.approval(reply)
