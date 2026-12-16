@@ -46,7 +46,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(delegation_context, 'kanban_path_is_fenced', isolated_fence)
     kb.init_db(board='default')
     with projects_db.connect_closing() as conn:
-        pid = projects_db.create_project(conn, name='Bébé Bonjour', slug='bebe-bonjour', description='Un objectif')
+        pid = projects_db.create_project(conn, name='Bébé Bonjour', slug='recipe-box', description='Un objectif')
     path = Path(__file__).resolve().parents[1] / 'dashboard/plugin_api.py'
     spec = importlib.util.spec_from_file_location('pilotage_test_api', path)
     module = importlib.util.module_from_spec(spec)
@@ -149,7 +149,7 @@ def test_history_window_filter_and_parked_project(env):
     assert first['since'] == (now.date() - timedelta(days=6)).isoformat()
     assert {i['text'] for d in first['days'] for i in d['items']} == {'Récent', 'Autre'}
     recent = next(i for d in first['days'] for i in d['items'] if i['text'] == 'Récent')
-    assert recent['project'] == {'slug': 'bebe-bonjour', 'name': 'Bébé Bonjour'}
+    assert recent['project'] == {'slug': 'recipe-box', 'name': 'Bébé Bonjour'}
     second = client.get('/history?weeks=2&project=bebe-bonjour').json()
     assert second['more'] is False
     assert [i['text'] for d in second['days'] for i in d['items']] == ['Récent', 'Ancien']
@@ -253,7 +253,7 @@ def test_feedback_creates_builder_card_with_rule(env, tmp_path):
     from hermes_cli.kanban_db_boards import create_board
     create_board('work')
     text = "Ajoute un export CSV\nsur la page Pilotage"
-    r = client.post('/feedback', json={'text': text, 'project': 'bebe-bonjour'})
+    r = client.post('/feedback', json={'text': text, 'project': 'recipe-box'})
     assert r.status_code == 200, r.text
     tid = r.json()['task_id']
     with kbc.connect_closing(board='work') as conn:
@@ -265,7 +265,7 @@ def test_feedback_creates_builder_card_with_rule(env, tmp_path):
     assert '> Ajoute un export CSV\n> sur la page Pilotage' in t.body
     assert client.post('/feedback', json={'text': '  '}).status_code == 400
     assert client.post('/feedback', json={'text': 'x', 'project': 'absent'}).status_code == 400
-    assert {'slug': 'bebe-bonjour', 'name': 'Bébé Bonjour'} in client.get('/overview').json()['projects']
+    assert {'slug': 'recipe-box', 'name': 'Bébé Bonjour'} in client.get('/overview').json()['projects']
 
 
 def test_products_route_exists_and_handles_missing_token(env):
@@ -278,7 +278,7 @@ def test_products_route_exists_and_handles_missing_token(env):
 def public_fixture(env, monkeypatch):
     from types import SimpleNamespace
     api = sys.modules['pilotage_test_api']
-    p = SimpleNamespace(id=env[1], slug='bebe-bonjour', name='Bébé Bonjour', primary_path='/synthetic', board_slug='default')
+    p = SimpleNamespace(id=env[1], slug='recipe-box', name='Bébé Bonjour', primary_path='/synthetic', board_slug='default')
     monkeypatch.setattr(api, 'native_projects', lambda:[p])
     manifest = {'project':p.slug, 'feedback':'bebe', 'site':'https://example.test', 'legal':['/legal'], 'links':{},
                 'kpis':{'inscrits':{'d1':'calmly', 'sql':'SELECT 1', 'label':'inscriptions'}}}
@@ -304,7 +304,7 @@ def test_products_merge_and_compare_weeks(env, monkeypatch):
     response = env[0].get('/products')
     assert response.status_code == 200
     products = response.json()['products']
-    assert [p['slug'] for p in products] == ['bebe-bonjour','seul']
+    assert [p['slug'] for p in products] == ['recipe-box','seul']
     assert products[0]['kpis']['visites']['before'] == 6
     assert products[0]['kpis']['actions']['week'] == 4
     assert products[0]['kpis']['retours']['before'] == 1
@@ -353,12 +353,12 @@ def test_shared_request_card_idempotence_and_source(env):
     from hermes_cli.kanban_db_boards import create_board
     create_board('work')
     api = sys.modules['pilotage_test_api']
-    kwargs = dict(project='bebe-bonjour', source='formulaire CRM canal B', idempotency_key='canal-b-request:synthetic')
+    kwargs = dict(project='recipe-box', source='CRM intake form', idempotency_key='crm-request:synthetic')
     tid = api.create_request_card('Une demande fictive', **kwargs)
     assert api.create_request_card('Une demande fictive', **kwargs) == tid
     with kbc.connect_closing(board='work') as conn:
         task = kb.get_task(conn, tid)
-        assert 'formulaire CRM canal B' in task.body
+        assert 'CRM intake form' in task.body
         assert task.project_id == env[1]
 
 @pytest.mark.parametrize('line,mode', [('Mode A — tester', 'A'), ('Mode B', 'B'), ('Mode C', 'C'), ("Tester l'idée", 'A'), ('Rassembler des prospects', 'B'), ('Je la fais', 'C')])
@@ -389,7 +389,7 @@ def test_create_aspect_card_and_idempotence(env, monkeypatch, tmp_path):
 def test_crm_card_is_listed_even_for_another_project(env, monkeypatch):
     from types import SimpleNamespace
     api=public_fixture(env,monkeypatch)
-    t=SimpleNamespace(id=api.config()['products']['crm']['card'],title='Faire du CRM canal B le CRM unique',status='todo',assignee='builder',completed_at=None,started_at=None,created_at=1)
+    t=SimpleNamespace(id=api.config()['products']['crm']['card'],title='Make the CRM the single source',status='todo',assignee='builder',completed_at=None,started_at=None,created_at=1)
     monkeypatch.setattr(api,'crm_card',lambda:('work',t))
     aspect=next(a for a in env[0].get('/products/bebe-bonjour').json()['aspects'] if a['key']=='prospects')
     assert aspect['state'] == 'encours'
@@ -446,13 +446,13 @@ def test_project_set_aside_hides_it_and_its_asks_until_resumed(env):
     with kbc.connect_closing(board='default') as conn:
         assert kb.block_task(conn, tid, reason='Que décides-tu ?', kind='needs_input')
     data = client.get('/overview').json()
-    assert data['projets'][0]['slug'] == 'bebe-bonjour' and data['a_toi']
+    assert data['projets'][0]['slug'] == 'recipe-box' and data['a_toi']
     r = client.post('/projects/bebe-bonjour/de-cote', json={'months': 3})
     assert r.status_code == 200, r.text
     data = client.get('/overview').json()
     assert not data['projets'] and not data['a_toi']
     side = data['de_cote'][0]
-    assert (side['slug'], side['name'], side['attend']) == ('bebe-bonjour', 'Bébé Bonjour', 1)
+    assert (side['slug'], side['name'], side['attend']) == ('recipe-box', 'Bébé Bonjour', 1)
     assert side['until'] == (datetime.now(PARIS).date() + timedelta(days=91)).isoformat()
     with kbc.connect_closing(board='default') as conn:
         assert kb.get_task(conn, tid).status == 'blocked'  # cards are left untouched
@@ -540,7 +540,7 @@ def test_metrics_four_figures(env):
     assert (w['essais'], w['reprises'], w['reprise']) == (3, 2, 0.67)
     assert w['attente_h'] == 3.0 and w['attentes'] == 1
     assert len(data['curve']) == 14 and data['curve'][-1]['livraisons'] >= 2
-    assert data['projects'][0]['slug'] == 'bebe-bonjour'
+    assert data['projects'][0]['slug'] == 'recipe-box'
     assert client.get('/metrics?days=31').status_code == 422
 
 def test_neutral_aspect_roles_use_configured_assignees(env):
