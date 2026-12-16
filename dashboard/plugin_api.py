@@ -217,6 +217,138 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7):
                               for p in projects if p.id in aside), key=lambda p: norm(p['name']))}
 
 
+# Delivery metrics (docs/pilotage.md, « La bande des quatre chiffres »). Every rule is a
+# constant here so another installation can redefine what a question, a try or an approval is.
+QUESTION_TITLE = re.compile(r'^\s*(?:(?:Dire|Regarder|Valider|Essayer|[ÉE]couter|Tester|Choisir|D[ée]cider|R[ée]pondre)\b|Lancer «)', re.I)
+TRY_TITLE = re.compile(r'quoi changer|^\s*(?:Regarder|Essayer|[ÉE]couter|Revoir|Lancer «|Faire d[ée]filer)\b.*\bdire\b', re.I)
+APPROVAL = re.compile(r"^\W*(?:oui|ok|okay|d'accord|nickel|c'est nickel|parfait|top|super|go|valid[ée]e?|je valide|ça me va|c'est bon|on garde)\b", re.I)
+RESERVE = re.compile(r'\b(?:mais|par contre|sauf|cependant|sauf que|en revanche|à part)\b', re.I)
+OWNER_AUTHORS = {a.strip().lower() for a in os.environ.get('PILOTAGE_OWNER_AUTHORS', 'zacaria,desktop,user').split(',') if a.strip()}
+HUMAN_BLOCK_END = ('unblocked', 'completed', 'archived', 'claimed', 'specified', 'promoted', 'promoted_manual')
+METRIC_DAYS = (1, 7, 14, 30)
+CURVE_DAYS = 14
+
+
+def median(values):
+    values = sorted(values)
+    if not values:
+        return None
+    mid = len(values) // 2
+    return values[mid] if len(values) % 2 else (values[mid - 1] + values[mid]) / 2
+
+
+def question_card(t, created_blocked):
+    """A card that asks Zacaria something rather than delivers work."""
+    return t.id in created_blocked or t.assignee in (None, 'default') or bool(QUESTION_TITLE.match(t.title or ''))
+
+
+def approval(text):
+    """« oui », « OK, tu peux maintenant… » approve; « ok mais … » or any other answer asks for rework."""
+    text = (text or '').strip()
+    return bool(APPROVAL.match(text)) and not RESERVE.search(text)
+
+
+def human_waits(conn):
+    """Spans a card spent blocked on Zacaria (any kind but dependency/transient, cards created
+    blocked included), each as (task_id, start, end) with end None while still waiting."""
+    spans, open_ = [], {}
+    for r in conn.execute("SELECT task_id, kind, payload, created_at FROM task_events WHERE kind IN ('blocked',%s) ORDER BY id"
+                          % ','.join('?' * len(HUMAN_BLOCK_END)), HUMAN_BLOCK_END):
+        tid = r['task_id']
+        if r['kind'] == 'blocked':
+            try:
+                kind = (json.loads(r['payload'] or '{}') or {}).get('kind')
+            except (ValueError, TypeError, AttributeError):
+                kind = None
+            if tid not in open_ and kind not in ('dependency', 'transient'):
+                open_[tid] = r['created_at']
+        elif tid in open_:
+            spans.append((tid, open_.pop(tid), r['created_at']))
+    return spans + [(tid, start, None) for tid, start in open_.items()]
+
+
+def metric_facts(now):
+    """One fact per delivery, wait and try, with its time, project and board."""
+    path = projects_db.projects_db_path()
+    projects = []
+    if path.exists():
+        with closing(ro(path)) as conn:
+            projects = projects_db.list_projects(conn, include_archived=False)
+    facts = {'deliveries': [], 'waits': [], 'tries': []}
+    since = now - (CURVE_DAYS + max(METRIC_DAYS)) * 86400
+    for board in kb.list_boards(include_archived=False):
+        slug = board['slug']
+        path = kb.kanban_home() / 'kanban.db' if slug == 'default' else kb.board_dir(slug) / 'kanban.db'
+        if not path.exists():
+            continue
+        with closing(ro(path)) as conn:
+            tasks = {t.id: t for t in kb.list_tasks(conn, include_archived=False)}
+            created_blocked = {r['task_id'] for r in conn.execute("SELECT task_id FROM task_events WHERE kind='blocked' AND payload LIKE '%\"initial_status\"%'")}
+            waits = human_waits(conn)
+            children = {r['parent_id'] for r in conn.execute('SELECT parent_id FROM task_links')}
+            answers = {}
+            for r in conn.execute('SELECT task_id, author, body FROM task_comments WHERE created_at >= ?', (since - 30 * 86400,)):
+                if r['author'].lower() in OWNER_AUTHORS:
+                    answers.setdefault(r['task_id'], []).append(r['body'])
+        for t in tasks.values():
+            if t.status != 'done' or not t.completed_at or t.completed_at < since:
+                continue
+            p = mapping(t, slug, projects)
+            base = {'at': t.completed_at, 'project': p, 'board': slug, 'task_id': t.id}
+            if not question_card(t, created_blocked):
+                facts['deliveries'].append(dict(base, lead=t.completed_at - (t.created_at or t.completed_at)))
+            elif TRY_TITLE.search(t.title or '') and (t.id in answers or t.id in children):
+                # His comments decide; with none (answered in chat), a follow-up card means rework.
+                said = answers.get(t.id)
+                rework = any(not approval(a) for a in said) if said else True
+                facts['tries'].append(dict(base, rework=rework))
+        for tid, start, end in waits:
+            t = tasks.get(tid)
+            if t and end and end >= since:
+                p = mapping(t, slug, projects)
+                facts['waits'].append({'at': end, 'project': p, 'board': slug, 'task_id': tid, 'wait': end - start})
+    return facts
+
+
+def summarize(facts, start, end):
+    """The four figures over [start, end): deliveries, median idea→delivery and wait (hours), rework share."""
+    pick = lambda key: [f for f in facts[key] if start <= f['at'] < end]
+    deliveries, waits, tries = pick('deliveries'), pick('waits'), pick('tries')
+    hours = lambda v: None if v is None else round(v / 3600, 1)
+    return {'livraisons': len(deliveries),
+            'idee_livraison_h': hours(median([f['lead'] for f in deliveries])),
+            'attente_h': hours(median([f['wait'] for f in waits])),
+            'reprise': round(sum(f['rework'] for f in tries) / len(tries), 2) if tries else None,
+            'essais': len(tries), 'reprises': sum(f['rework'] for f in tries), 'attentes': len(waits)}
+
+
+@router.get('/metrics')
+def metrics(days: Annotated[int, Query(ge=1, le=30)] = 7):
+    now = int(time.time())
+    facts = metric_facts(now)
+    today = datetime.now(PARIS).replace(hour=0, minute=0, second=0, microsecond=0)
+    curve = []
+    for back in range(CURVE_DAYS - 1, -1, -1):
+        day = today - timedelta(days=back)
+        start, end = int(day.timestamp()), int((day + timedelta(days=1)).timestamp())
+        curve.append(dict(summarize(facts, start, end), day=day.date().isoformat()))
+    window = summarize(facts, now - days * 86400, now + 1)
+    groups = {}
+    for key in facts:
+        for f in facts[key]:
+            p = f['project']
+            groups.setdefault((p.slug, p.name) if p else ('', 'Hors projet'), {k: [] for k in facts})[key].append(f)
+    projects = [dict(summarize(g, now - days * 86400, now + 1), slug=slug, name=name) for (slug, name), g in groups.items()]
+    projects = sorted((p for p in projects if p['livraisons'] or p['attentes'] or p['essais']), key=lambda p: (-p['livraisons'], norm(p['name'])))
+    boards = {}
+    for key in facts:
+        for f in facts[key]:
+            boards.setdefault(f['board'], {k: [] for k in facts})[key].append(f)
+    return {'generated_at': now, 'days': days, 'window': dict(window, par_jour=round(window['livraisons'] / days, 1)),
+            'curve': curve, 'projects': projects,
+            'boards': {b: summarize(g, now - days * 86400, now + 1) for b, g in sorted(boards.items())}}
+
+
 @router.get('/projects/{slug}/frise')
 def project_frise(slug: str):
     """A project's whole history; the overview keeps only its last 14 days."""

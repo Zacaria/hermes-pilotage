@@ -465,3 +465,46 @@ def test_overview_counts_cards_by_state_per_project(env):
     assert wide['done_days'] == 30
     assert wide['projets'][0]['counts']['done'] == 2
     assert client.get('/overview?done_days=0').status_code == 422
+
+
+def test_metrics_four_figures(env):
+    # La bande des quatre chiffres (docs/pilotage.md): deliveries without question cards,
+    # median idea→delivery, median wait on Zacaria, rework share of answered tries.
+    client, pid = env
+    now = int(time.time())
+    hour = 3600
+    def done(title, created_hours_ago, done_hours_ago, **kwargs):
+        tid = create(title=title, project_id=pid, initial_status='ready', **kwargs)
+        with kbc.connect_closing(board='default') as conn:
+            kb.complete_task(conn, tid, summary='ok')
+            conn.execute('UPDATE tasks SET created_at=?, completed_at=? WHERE id=?',
+                         (now - created_hours_ago * hour, now - done_hours_ago * hour, tid))
+        return tid
+    done('Livrer A', 3, 1, assignee='builder')
+    done('Livrer B', 6, 2, assignee='builder')
+    done('Livrer C', 40, 30, assignee='builder')
+    done('Livrer vieux', 400, 300, assignee='builder')      # outside 7 days
+    done('Dire quel prix', 5, 1, assignee='builder')         # question title
+    done('Une question', 5, 1, assignee='default')           # question assignee
+    yes = done('Regarder X et dire oui ou quoi changer', 2, 1, assignee='builder')
+    redo = done('Essayer Y et dire oui ou quoi changer', 2, 1, assignee='builder')
+    nuance = done('Regarder Z et dire oui ou quoi changer', 2, 1, assignee='builder')
+    with kbc.connect_closing(board='default') as conn:
+        kb.add_comment(conn, yes, 'zacaria', 'OK, tu peux maintenant faire la suite')
+        kb.add_comment(conn, redo, 'zacaria', 'Le bouton est trop petit')
+        kb.add_comment(conn, nuance, 'zacaria', 'ok mais le titre déborde')
+    waiting = create(title='Attendre', project_id=pid, assignee='builder', initial_status='ready')
+    with kbc.connect_closing(board='default') as conn:
+        kb.block_task(conn, waiting, reason='Quel nom ?', kind='needs_input')
+        kb.unblock_task(conn, waiting)
+        rows = conn.execute("SELECT id, kind FROM task_events WHERE task_id=? AND kind IN ('blocked','unblocked') ORDER BY id", (waiting,)).fetchall()
+        conn.execute('UPDATE task_events SET created_at=? WHERE id=?', (now - 5 * hour, rows[0][0]))
+        conn.execute('UPDATE task_events SET created_at=? WHERE id=?', (now - 2 * hour, rows[1][0]))
+    data = client.get('/metrics?days=7').json()
+    w = data['window']
+    assert (w['livraisons'], w['idee_livraison_h']) == (3, 4.0)   # A, B, C; questions and tries left out
+    assert (w['essais'], w['reprises'], w['reprise']) == (3, 2, 0.67)
+    assert w['attente_h'] == 3.0 and w['attentes'] == 1
+    assert len(data['curve']) == 14 and data['curve'][-1]['livraisons'] >= 2
+    assert data['projects'][0]['slug'] == 'bebe-bonjour'
+    assert client.get('/metrics?days=31').status_code == 422
