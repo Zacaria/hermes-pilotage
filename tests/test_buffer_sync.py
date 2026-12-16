@@ -5,7 +5,7 @@ from datetime import datetime, timezone, timedelta
 import pytest
 import importlib.util
 from pathlib import Path
-spec = importlib.util.spec_from_file_location('buffer_sync', Path(__file__).resolve().parents[1] / 'plugins/pilotage/buffer_sync.py')
+spec = importlib.util.spec_from_file_location('buffer_sync', Path(__file__).resolve().parents[1] / 'buffer_sync.py')
 s = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(s)
 

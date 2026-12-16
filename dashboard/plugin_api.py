@@ -20,14 +20,36 @@ from pathlib import Path
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from hermes_cli import kanban_db as kb, kanban_db_connect as kbc, projects_db
 from hermes_cli.profiles import list_profile_names
 from hermes_cli.sqlite_util import write_txn
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from pilotage_config import load_config, timezone_name, home as config_home
+from hermes_cli.config import get_env_value
+
 router = APIRouter()
-PARIS = ZoneInfo('Europe/Paris')
+
+def config():
+    return load_config()[0]
+
+def local_zone():
+    return ZoneInfo(timezone_name(config()))
+
+def require_module(name):
+    if not config()[name]['enabled']:
+        raise HTTPException(404, f'{name} is disabled')
+
+@router.get('/config')
+def config_endpoint():
+    settings, warnings = load_config()
+    return {'version': deployed_version(), 'language': settings['language'],
+            'timezone': timezone_name(settings), 'owner': settings['owner']['name'],
+            'modules': {name: settings[name]['enabled'] for name in ('requests', 'products', 'communications')},
+            'warnings': warnings}
+
 OPEN = {'running', 'ready', 'todo', 'review', 'blocked', 'triage'}
 
 
@@ -126,7 +148,7 @@ def frise(items, since=0):
         t = i['task']
         if t.completed_at < since:
             continue
-        day = datetime.fromtimestamp(t.completed_at, PARIS).date().isoformat()
+        day = datetime.fromtimestamp(t.completed_at, local_zone()).date().isoformat()
         group = days.setdefault(day, {'day': day, 'items': [], 'who': set()})
         item = {k: v for k, v in delivery(i).items() if k != 'at'}
         if 'project' in i:
@@ -151,7 +173,7 @@ def state_counts(items, since):
 @router.get('/overview')
 def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7):
     now = int(time.time())
-    today = datetime.now(PARIS).date()
+    today = datetime.now(local_zone()).date()
     path = projects_db.projects_db_path()
     if path.exists():
         with closing(ro(path)) as conn:
@@ -235,7 +257,6 @@ QUESTION_TITLE = re.compile(r'^\s*(?:(?:Dire|Regarder|Valider|Essayer|[ÉE]coute
 TRY_TITLE = re.compile(r'quoi changer|^\s*(?:Regarder|Essayer|[ÉE]couter|Revoir|Lancer «|Faire d[ée]filer)\b.*\bdire\b', re.I)
 APPROVAL = re.compile(r"^\W*(?:oui|ok|okay|d'accord|nickel|c'est nickel|parfait|top|super|go|valid[ée]e?|je valide|ça me va|c'est bon|on garde)\b", re.I)
 RESERVE = re.compile(r'\b(?:mais|par contre|sauf|cependant|sauf que|en revanche|à part)\b', re.I)
-OWNER_AUTHORS = {a.strip().lower() for a in os.environ.get('PILOTAGE_OWNER_AUTHORS', 'zacaria,desktop,user').split(',') if a.strip()}
 HUMAN_BLOCK_END = ('unblocked', 'completed', 'archived', 'claimed', 'specified', 'promoted', 'promoted_manual')
 METRIC_DAYS = (1, 7, 14, 30)
 CURVE_DAYS = 14
@@ -250,7 +271,7 @@ def median(values):
 
 
 def question_card(t, created_blocked):
-    """A card that asks Zacaria something rather than delivers work."""
+    """A card that asks the owner something rather than delivers work."""
     return t.id in created_blocked or t.assignee in (None, 'default') or bool(QUESTION_TITLE.match(t.title or ''))
 
 
@@ -261,7 +282,7 @@ def approval(text):
 
 
 def human_waits(conn):
-    """Spans a card spent blocked on Zacaria (any kind but dependency/transient, cards created
+    """Spans a card spent blocked on the owner (any kind but dependency/transient, cards created
     blocked included), each as (task_id, start, end) with end None while still waiting."""
     spans, open_ = [], {}
     for r in conn.execute("SELECT task_id, kind, payload, created_at FROM task_events WHERE kind IN ('blocked',%s) ORDER BY id"
@@ -287,6 +308,8 @@ def metric_facts(now):
         with closing(ro(path)) as conn:
             projects = projects_db.list_projects(conn, include_archived=False)
     facts = {'deliveries': [], 'waits': [], 'tries': []}
+    owner = config()['owner']
+    owner_authors = {a.strip().lower() for a in owner['authors'] + [owner['name']]}
     since = now - (CURVE_DAYS + max(METRIC_DAYS)) * 86400
     for board in kb.list_boards(include_archived=False):
         slug = board['slug']
@@ -300,7 +323,7 @@ def metric_facts(now):
             children = {r['parent_id'] for r in conn.execute('SELECT parent_id FROM task_links')}
             answers = {}
             for r in conn.execute('SELECT task_id, author, body FROM task_comments WHERE created_at >= ?', (since - 30 * 86400,)):
-                if r['author'].lower() in OWNER_AUTHORS:
+                if r['author'].lower() in owner_authors:
                     answers.setdefault(r['task_id'], []).append(r['body'])
         for t in tasks.values():
             if t.status != 'done' or not t.completed_at or t.completed_at < since:
@@ -338,7 +361,7 @@ def summarize(facts, start, end):
 def metrics(days: Annotated[int, Query(ge=1, le=30)] = 7):
     now = int(time.time())
     facts = metric_facts(now)
-    today = datetime.now(PARIS).replace(hour=0, minute=0, second=0, microsecond=0)
+    today = datetime.now(local_zone()).replace(hour=0, minute=0, second=0, microsecond=0)
     curve = []
     for back in range(CURVE_DAYS - 1, -1, -1):
         day = today - timedelta(days=back)
@@ -388,7 +411,7 @@ def history(weeks: Annotated[int, Query(ge=1, le=520)] = 1, project: str = ''):
     selected = next((p for p in projects if p.slug == project), None) if project else None
     if project and selected is None:
         raise HTTPException(404, 'Projet introuvable.')
-    start = datetime.now(PARIS).replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=7 * weeks - 1)
+    start = datetime.now(local_zone()).replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=7 * weeks - 1)
     items = history_items(projects, selected)
     return {'weeks': weeks, 'since': start.date().isoformat(), 'days': frise(items, start.timestamp()),
             'more': any(i['task'].completed_at < start.timestamp() for i in items)}
@@ -424,7 +447,7 @@ def project_or_404(conn, slug):
 
 @router.post('/projects/{slug}/de-cote')
 def put_aside(slug: str, b: SetAside):
-    until = (datetime.now(PARIS).date() + timedelta(days=30 if b.months == 1 else 91)).isoformat() if b.months else None
+    until = (datetime.now(local_zone()).date() + timedelta(days=30 if b.months == 1 else 91)).isoformat() if b.months else None
     with projects_db.connect_closing() as conn:
         p = project_or_404(conn, slug)
         with write_txn(conn):
@@ -482,7 +505,7 @@ def perform(body, allowed, fn):
 def reply(b: Reply):
     def action(c,t):
         if b.text.strip():
-            kb.add_comment(c,t.id,author='Zacaria',body=b.text.strip())
+            kb.add_comment(c,t.id,author=config()['owner']['name'],body=b.text.strip())
         return kb.unblock_task(c,t.id)
     return perform(b, {'blocked'}, action)
 
@@ -496,22 +519,20 @@ def reassign(b: Reassign):
 
 @router.post('/resume')
 def resume(b: TaskBody):
-    return perform(b, {'triage','scheduled'}, lambda c,t: kb.specify_triage_task(c,t.id,author='Zacaria') if t.status == 'triage' else kb.unblock_task(c,t.id))
+    return perform(b, {'triage','scheduled'}, lambda c,t: kb.specify_triage_task(c,t.id,author=config()['owner']['name']) if t.status == 'triage' else kb.unblock_task(c,t.id))
 
 
 @router.post('/park')
 def park(b: Park):
     def action(c,t):
-        if t.status == 'triage' and not kb.specify_triage_task(c,t.id,author='Zacaria'):
+        if t.status == 'triage' and not kb.specify_triage_task(c,t.id,author=config()['owner']['name']):
             return False
-        date = datetime.now(PARIS).date() + timedelta(days=30 if b.months == 1 else 91)
+        date = datetime.now(local_zone()).date() + timedelta(days=30 if b.months == 1 else 91)
         reason = f"Mis de côté jusqu'au {date.isoformat()}" if b.months else 'Mis de côté sans date'
         return kb.schedule_task(c,t.id,reason=reason)
     return perform(b, {'triage','blocked','todo','ready'}, action)
 
 
-FEEDBACK_BOARD = 'personal-projects'
-WORKSPACES, REPOS = Path('/srv/workspaces'), Path('/home/user/repos')
 FEEDBACK_RULE = "Si la demande est ambiguë, bloquer (`needs_input`) avec une seule question ; sinon l'implémenter."
 
 
@@ -521,9 +542,15 @@ class Feedback(BaseModel):
 
 
 def workspace_path(project, slug):
+    settings = config()['requests']
+    if not settings['workspace_root']:
+        return None
     primary = Path(project.primary_path) if project and project.primary_path else None
-    repo = primary.name if primary and primary.parent == REPOS and (primary / '.git').exists() else 'havesome-hermes'
-    return str(WORKSPACES / repo / f'{slug}-{secrets.token_hex(3)}')
+    repos = Path(settings['repos_root']).expanduser() if settings['repos_root'] else None
+    repo = primary.name if primary and repos and primary.parent == repos and (primary / '.git').exists() else settings['default_repo']
+    if not repo:
+        return None
+    return str(Path(settings['workspace_root']).expanduser() / repo / f'{slug}-{secrets.token_hex(3)}')
 
 
 def create_request_card(text, project=None, source='formulaire Pilotage', idempotency_key=None) -> str:
@@ -543,19 +570,24 @@ def create_request_card(text, project=None, source='formulaire Pilotage', idempo
     short = first if len(first) <= 70 else first[:69].rsplit(' ', 1)[0] + '…'
     slug = norm(first).replace(' ', '-')[:40].strip('-') or 'demande'
     quote = '\n'.join('> ' + s for s in text.splitlines())
-    body = (f"**Next action:** {FEEDBACK_RULE}\n\n**Outcome:** {readable(first)}\n\n"
-            f"**Demande de Zacaria ({source}{', projet ' + project.name if project else ''}) :**\n\n{quote}\n")
-    with kbc.connect_closing(board=FEEDBACK_BOARD) as conn:
-        tid = kb.create_task(conn, title=f'Demande : {short}', body=body, assignee='builder', created_by='Zacaria',
-                             workspace_kind='worktree', workspace_path=workspace_path(project, slug),
-                             board=FEEDBACK_BOARD, project_id=project.id if project else '', idempotency_key=idempotency_key)
+    settings = config()
+    board = settings['requests']['board']
+    rule = settings['requests']['rule'] or FEEDBACK_RULE
+    owner = settings['owner']['name']
+    worktree = workspace_path(project, slug)
+    body = (f"**Next action:** {rule}\n\n**Outcome:** {readable(first)}\n\n"
+            f"**Demande de {owner} ({source}{', projet ' + project.name if project else ''}) :**\n\n{quote}\n")
+    with kbc.connect_closing(board=board) as conn:
+        tid = kb.create_task(conn, title=f'Demande : {short}', body=body, assignee=settings['requests']['assignee'], created_by=owner,
+                             workspace_kind='worktree' if worktree else 'scratch', workspace_path=worktree,
+                             board=board, project_id=project.id if project else '', idempotency_key=idempotency_key)
     return tid
 
 
-@router.post('/feedback')
+@router.post('/feedback', dependencies=[Depends(lambda: require_module('requests'))])
 def feedback(b: Feedback):
     tid = create_request_card(b.text, project=b.project)
-    return {'ok': True, 'board': FEEDBACK_BOARD, 'task_id': tid}
+    return {'ok': True, 'board': config()['requests']['board'], 'task_id': tid}
 
 
 @router.post('/abandon')
@@ -563,15 +595,13 @@ def abandon(b: Abandon):
     if not b.reason.strip():
         raise HTTPException(400, 'Indique un motif.')
     def action(c,t):
-        kb.add_comment(c,t.id,author='Zacaria',body=f'Abandonné : {b.reason.strip()}')
+        kb.add_comment(c,t.id,author=config()['owner']['name'],body=f'Abandonné : {b.reason.strip()}')
         return kb.archive_task(c,t.id)
     return perform(b, OPEN - {'running'} | {'scheduled'}, action)
 
 
 # Public-product reads are request-local: no state or customer text is retained.
-CF_ACCOUNT = 'CLOUDFLARE_ACCOUNT_ID'
 CF_API = 'https://api.cloudflare.com/client/v4'
-FEEDBACK_DB = 'FEEDBACK_D1_DATABASE_ID'
 WEEK = 7 * 86400
 WA_QUERY = '''query($a:String!,$s:String!,$f:Time!,$u:Time!,$pf:Time!){viewer{accounts(filter:{accountTag:$a}){
  now:rumPageloadEventsAdaptiveGroups(limit:1,filter:{siteTag:$s,datetime_geq:$f,datetime_lt:$u}){sum{visits}}
@@ -627,14 +657,14 @@ def d1_query(token, database, sql, params=()):
     # Manifest queries are read-only even when a repository contains a bad manifest.
     if not re.match(r'^\s*select\b', sql, re.I) or ';' in sql.rstrip().rstrip(';'):
         raise ValueError('requête non autorisée')
-    data = cf_request(token, f'/accounts/{CF_ACCOUNT}/d1/database/{database}/query', {'sql':sql, 'params':list(params)})
+    data = cf_request(token, f"/accounts/{config()['products']['cloudflare']['account_id']}/d1/database/{database}/query", {'sql':sql, 'params':list(params)})
     if not data['result'][0].get('success', True):
         raise RuntimeError('D1 indisponible')
     return data['result'][0]['results']
 
 
 def database_names(token):
-    return {r['name']: r['uuid'] for r in cf_request(token, f'/accounts/{CF_ACCOUNT}/d1/database?per_page=100')['result']}
+    return {r['name']: r['uuid'] for r in cf_request(token, f"/accounts/{config()['products']['cloudflare']['account_id']}/d1/database?per_page=100")['result']}
 
 
 def site_tag(url):
@@ -644,7 +674,7 @@ def site_tag(url):
 
 def wa_query(token, tag, start, end):
     iso = lambda t: datetime.fromtimestamp(t, timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
-    data = cf_request(token, '/graphql', {'query':WA_QUERY, 'variables':{'a':CF_ACCOUNT, 's':tag, 'f':iso(start), 'u':iso(end), 'pf':iso(start-WEEK)}})
+    data = cf_request(token, '/graphql', {'query':WA_QUERY, 'variables':{'a':config()['products']['cloudflare']['account_id'], 's':tag, 'f':iso(start), 'u':iso(end), 'pf':iso(start-WEEK)}})
     account = data['data']['viewer']['accounts'][0]
     return {'week':sum(x['sum']['visits'] for x in account['now']), 'before':sum(x['sum']['visits'] for x in account['before']), 'source':'Cloudflare Web Analytics'}
 
@@ -659,7 +689,9 @@ def http_fetch(url):
 
 
 def gatus_fetch():
-    status, body, _ = http_fetch('http://gatus.local:8082/api/v1/endpoints/statuses')
+    url = config()['products']['gatus']['url']
+    if not url: return []
+    status, body, _ = http_fetch(url.rstrip('/') + '/api/v1/endpoints/statuses')
     if status != 200:
         return []
     try:
@@ -712,14 +744,14 @@ def missing(reason):
 
 def _products_data():
     now = int(time.time()); start = now - WEEK
-    token = safely(lambda: (Path.home() / '.config/havesome-feedback/review-token').read_text().strip(), '')
+    token = safely(lambda: get_env_value(config()['products']['cloudflare']['token_env']), '') or ''
     native = native_projects()
     with ThreadPoolExecutor(max_workers=32) as pool:
         manifests_f = {p.slug:pool.submit(read_manifest, p) for p in native}
-        rows_f = pool.submit(safely, lambda:d1_query(token, FEEDBACK_DB, "SELECT slug,name,hermes_project,repo,site_url,analytics_url,releases_repo,enabled FROM projects WHERE enabled=1 AND slug!='demo'"))
-        usage_f = pool.submit(safely, lambda:d1_query(token, FEEDBACK_DB, 'SELECT project, SUM(CASE WHEN created_at > ?1 THEN 1 ELSE 0 END) AS week, SUM(CASE WHEN created_at <= ?1 AND created_at > ?2 THEN 1 ELSE 0 END) AS before, SUM(CASE WHEN created_at > ?3 THEN 1 ELSE 0 END) AS recent FROM usage_events WHERE created_at > ?3 AND created_at <= ?4 GROUP BY project', (start,start-WEEK,now-30*86400,now)))
-        fb_f = pool.submit(safely, lambda:d1_query(token, FEEDBACK_DB, "SELECT project, SUM(CASE WHEN created_at > ?1 THEN 1 ELSE 0 END) AS week, SUM(CASE WHEN created_at <= ?1 THEN 1 ELSE 0 END) AS before FROM feedback WHERE status != 'spam' AND created_at > ?2 AND created_at <= ?3 GROUP BY project", (start,start-WEEK,now)))
-        interest_f = pool.submit(safely, lambda:d1_query(token, FEEDBACK_DB, 'SELECT project, SUM(CASE WHEN confirmed_at > ?1 THEN 1 ELSE 0 END) AS week, SUM(CASE WHEN confirmed_at <= ?1 AND confirmed_at > ?2 THEN 1 ELSE 0 END) AS before, COUNT(*) AS total FROM interest WHERE confirmed_at IS NOT NULL GROUP BY project', (start,start-WEEK)))
+        rows_f = pool.submit(safely, lambda:d1_query(token, config()['products']['feedback']['database_id'], "SELECT slug,name,hermes_project,repo,site_url,analytics_url,releases_repo,enabled FROM projects WHERE enabled=1 AND slug!='demo'"))
+        usage_f = pool.submit(safely, lambda:d1_query(token, config()['products']['feedback']['database_id'], 'SELECT project, SUM(CASE WHEN created_at > ?1 THEN 1 ELSE 0 END) AS week, SUM(CASE WHEN created_at <= ?1 AND created_at > ?2 THEN 1 ELSE 0 END) AS before, SUM(CASE WHEN created_at > ?3 THEN 1 ELSE 0 END) AS recent FROM usage_events WHERE created_at > ?3 AND created_at <= ?4 GROUP BY project', (start,start-WEEK,now-30*86400,now)))
+        fb_f = pool.submit(safely, lambda:d1_query(token, config()['products']['feedback']['database_id'], "SELECT project, SUM(CASE WHEN created_at > ?1 THEN 1 ELSE 0 END) AS week, SUM(CASE WHEN created_at <= ?1 THEN 1 ELSE 0 END) AS before FROM feedback WHERE status != 'spam' AND created_at > ?2 AND created_at <= ?3 GROUP BY project", (start,start-WEEK,now)))
+        interest_f = pool.submit(safely, lambda:d1_query(token, config()['products']['feedback']['database_id'], 'SELECT project, SUM(CASE WHEN confirmed_at > ?1 THEN 1 ELSE 0 END) AS week, SUM(CASE WHEN confirmed_at <= ?1 AND confirmed_at > ?2 THEN 1 ELSE 0 END) AS before, COUNT(*) AS total FROM interest WHERE confirmed_at IS NOT NULL GROUP BY project', (start,start-WEEK)))
         names_f = pool.submit(safely, lambda:database_names(token), {})
         manifests = {slug:f.result() for slug,f in manifests_f.items()}
         rows, usage, feedback, names = rows_f.result(), usage_f.result(), fb_f.result(), names_f.result()
@@ -768,14 +800,14 @@ def _products_data():
                 r = by.get(feedback_slug, {})
                 return {'week':r.get('week',0) or 0, 'before':r.get('before',0) or 0, 'source':source}
             kpis = {'visites': jobs[(key,'wa')].result() or missing('Web Analytics indisponible') if (key,'wa') in jobs else missing('pas de Web Analytics'),
-                    'actions':batch(usage,usages,'havesome-feedback'),
-                    'inscrits':dict(week=interests[feedback_slug]['week'] or 0, before=interests[feedback_slug]['before'] or 0, total=interests[feedback_slug]['total'], source="liste d'intérêt havesome-feedback") if feedback_slug in interests else missing("pas d'inscrit sur une liste d'intérêt"),
-                    'prospects':missing('CRM pas encore par projet'), 'retours':batch(feedback,fbs,'havesome-feedback')}
+                    'actions':batch(usage,usages,config()['products']['feedback']['name']),
+                    'inscrits':dict(week=interests[feedback_slug]['week'] or 0, before=interests[feedback_slug]['before'] or 0, total=interests[feedback_slug]['total'], source="liste d'intérêt " + config()['products']['feedback']['name']) if feedback_slug in interests else missing("pas d'inscrit sur une liste d'intérêt"),
+                    'prospects':missing('CRM pas encore par projet'), 'retours':batch(feedback,fbs,config()['products']['feedback']['name'])}
             for k in ('actions','inscrits','prospects','retours'):
                 if (key,k) in jobs:
                     custom = jobs[(key,k)].result()
                     if custom and k == 'retours' and 'missing' not in kpis[k]:
-                        custom = dict(custom, week=custom['week']+kpis[k]['week'], before=custom['before']+kpis[k]['before'], source=custom['source']+' + havesome-feedback')
+                        custom = dict(custom, week=custom['week']+kpis[k]['week'], before=custom['before']+kpis[k]['before'], source=custom['source']+' + '+config()['products']['feedback']['name'])
                     kpis[k] = custom or missing('données indisponibles')
             readme = jobs[(key,'readme')].result()
             entry['product'] = {'slug':slug,'name':p.name if p else row['name'],'project':p.slug if p else None,'site':m.get('site') or row.get('site_url'), 'objective':objective(readme), 'mode':launch_mode(readme), 'kpis':kpis}
@@ -787,8 +819,8 @@ def _products_data():
     return now, native, result
 
 
-# Buffer's relay writes this snapshot outside the profile-specific HERMES_HOME.
-DATA_DIR = Path.home() / '.hermes' / 'pilotage'
+def data_dir():
+    return Path(config()['communications']['data_dir'] or config_home() / 'pilotage').expanduser()
 
 
 def communication_json(path, default):
@@ -799,10 +831,10 @@ def communication_json(path, default):
         return default
 
 
-@router.get('/communications')
+@router.get('/communications', dependencies=[Depends(lambda: require_module('communications'))])
 def communications():
-    snapshot = communication_json(DATA_DIR / 'communications.json', {})
-    queue = communication_json(DATA_DIR / 'communications-queue.json', {})
+    snapshot = communication_json(data_dir() / 'communications.json', {})
+    queue = communication_json(data_dir() / 'communications-queue.json', {})
     names = {p.slug: p.name for p in native_projects()}
     posts = [dict(p, project_name=names.get(p.get('project')))
              for p in snapshot.get('posts', []) if isinstance(p, dict)]
@@ -836,18 +868,18 @@ class CommunicationChannel(BaseModel):
 
 def trigger_sync():
     try:
-        DATA_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
-        fd = os.open(DATA_DIR / 'buffer-sync.log', os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        data_dir().mkdir(mode=0o700, parents=True, exist_ok=True)
+        fd = os.open(data_dir() / 'buffer-sync.log', os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
         with os.fdopen(fd, 'ab') as log:
             subprocess.Popen([sys.executable, str(Path(__file__).resolve().parent.parent / 'buffer_sync.py')],
                              start_new_session=True, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-                             env=dict(os.environ, HERMES_HOME=str(Path.home() / '.hermes')))
+                             env=dict(os.environ, PILOTAGE_DATA_DIR=str(data_dir())))
     except OSError:
         pass  # The relay cron will retry.
 
 
 def communication_posts():
-    return [p for p in communication_json(DATA_DIR / 'communications.json', {}).get('posts', []) if isinstance(p, dict)]
+    return [p for p in communication_json(data_dir() / 'communications.json', {}).get('posts', []) if isinstance(p, dict)]
 
 
 def communication_post(posts, post_id):
@@ -866,11 +898,11 @@ def due_time(post):
 
 
 def enqueue_communication(kind, args, check_ids=()):
-    DATA_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
-    lock_fd = os.open(DATA_DIR / 'communications-queue.lock', os.O_WRONLY | os.O_CREAT, 0o600)
+    data_dir().mkdir(mode=0o700, parents=True, exist_ok=True)
+    lock_fd = os.open(data_dir() / 'communications-queue.lock', os.O_WRONLY | os.O_CREAT, 0o600)
     with os.fdopen(lock_fd, 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        path = DATA_DIR / 'communications-queue.json'
+        path = data_dir() / 'communications-queue.json'
         queue = communication_json(path, {'items': []})
         items = queue.setdefault('items', [])
         for item in items:
@@ -881,7 +913,7 @@ def enqueue_communication(kind, args, check_ids=()):
         item = {'id': secrets.token_hex(6), 'kind': kind, 'args': args, 'created_at': time.time(),
                 'state': 'pending', 'attempts': 0, 'error': None, 'result': None}
         items.append(item)
-        fd, tmp = tempfile.mkstemp(prefix='.communications-queue-', dir=DATA_DIR)
+        fd, tmp = tempfile.mkstemp(prefix='.communications-queue-', dir=data_dir())
         try:
             with os.fdopen(fd, 'w', encoding='utf-8') as out:
                 json.dump(queue, out, ensure_ascii=False)
@@ -893,14 +925,14 @@ def enqueue_communication(kind, args, check_ids=()):
     return item
 
 
-@router.post('/communications/sync')
+@router.post('/communications/sync', dependencies=[Depends(lambda: require_module('communications'))])
 def sync_communications():
     requested_at = time.time()
     trigger_sync()
     return {'requested_at': requested_at}
 
 
-@router.post('/communications/review')
+@router.post('/communications/review', dependencies=[Depends(lambda: require_module('communications'))])
 def review_communication(body: CommunicationReview):
     post = communication_post(communication_posts(), body.post_id)
     new = body.text.strip() if body.text is not None else None
@@ -915,7 +947,7 @@ def review_communication(body: CommunicationReview):
     return enqueue_communication('review', {'post_id':body.post_id, 'expected':body.expected, 'text':new, 'validate':body.validate_post}, (body.post_id,))
 
 
-@router.post('/communications/move')
+@router.post('/communications/move', dependencies=[Depends(lambda: require_module('communications'))])
 def move_communication(body: CommunicationMove):
     posts = communication_posts()
     post = communication_post(posts, body.post_id)
@@ -936,7 +968,7 @@ def move_communication(body: CommunicationMove):
     return enqueue_communication('swap', {'a': body.post_id, 'b': neighbour}, (body.post_id, neighbour))
 
 
-@router.post('/communications/channel')
+@router.post('/communications/channel', dependencies=[Depends(lambda: require_module('communications'))])
 def channel_communication(body: CommunicationChannel):
     posts = communication_posts()
     post = communication_post(posts, body.post_id)
@@ -951,7 +983,7 @@ def channel_communication(body: CommunicationChannel):
     return enqueue_communication('remove_channel', {'post_id': target['id']})
 
 
-@router.get('/products')
+@router.get('/products', dependencies=[Depends(lambda: require_module('products'))])
 def products():
     now, _, entries = _products_data()
     return {'generated_at':now, 'products':[e['product'] for e in entries]}
@@ -978,7 +1010,6 @@ ASPECTS = {
     'supervision': ('Supervision', r'gatus|surveill|monitor|sauvegarde|backup|alerte', 'builder', 'Surveiller {name} (Gatus, alertes, sauvegardes)', '11'),
     'revenus': ('Revenus', r'payant|paiement|stripe|prix|tarif|revenu|vente', 'marketing', 'Préparer le passage au payant {de}', '18'),
 }
-ADMIN = 'https://havesome-feedback.havesomecode.io/admin'
 STATUS_FR = {'running':'en cours','ready':'prête','todo':'à faire','review':'en revue','blocked':'bloquée','triage':'à trier','scheduled':'reportée','done':'terminée'}
 
 
@@ -988,34 +1019,35 @@ def de(name):
 
 def when_text(ts):
     try:
-        return datetime.fromisoformat(str(ts).replace('Z', '+00:00')).astimezone(PARIS).strftime('%d/%m %H h %M')
+        return datetime.fromisoformat(str(ts).replace('Z', '+00:00')).astimezone(local_zone()).strftime('%d/%m %H h %M')
     except (TypeError, ValueError):
         return '—'
 
 
 def plural(n, word):
     return f"{n} {word}{'s' if isinstance(n, int) and n > 1 else ''}"
-CRM_ID = 't_067cd215'
 
 
 def aspect_matches(key, task):
     title = norm(task.title)
     if re.search(ASPECTS[key][1], title): return True
-    if key == 'acquisition' and task.assignee == 'marketing' and not re.search(ASPECTS['prospects'][1], title): return True
+    if key == 'acquisition' and task.assignee == (config()['products']['marketing_assignee'] or config()['products']['assignee']) and not re.search(ASPECTS['prospects'][1], title): return True
     return key == 'securite' and task.assignee == 'reviewer'
 
 
 def crm_card():
-    if FEEDBACK_BOARD not in {b['slug'] for b in kb.list_boards(include_archived=False)}: return None
-    with kbc.connect_closing(board=FEEDBACK_BOARD) as conn:
-        t = kb.get_task(conn, CRM_ID)
-        return (FEEDBACK_BOARD, t) if t else None
+    crm = config()['products']['crm']
+    board, card = crm['board'], crm['card']
+    if not board or not card or board not in {b['slug'] for b in kb.list_boards(include_archived=False)}: return None
+    with kbc.connect_closing(board=board) as conn:
+        t = kb.get_task(conn, card)
+        return (board, t) if t else None
 
 
 def referrers(token, tag, start, end):
     iso = lambda t: datetime.fromtimestamp(t, timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     query = '''query($a:String!,$s:String!,$f:Time!,$u:Time!){viewer{accounts(filter:{accountTag:$a}){rumPageloadEventsAdaptiveGroups(limit:5,orderBy:[sum_visits_DESC],filter:{siteTag:$s,datetime_geq:$f,datetime_lt:$u}){sum{visits} dimensions{refererHost}}}}}'''
-    data = cf_request(token, '/graphql', {'query':query,'variables':{'a':CF_ACCOUNT,'s':tag,'f':iso(start),'u':iso(end)}})
+    data = cf_request(token, '/graphql', {'query':query,'variables':{'a':config()['products']['cloudflare']['account_id'],'s':tag,'f':iso(start),'u':iso(end)}})
     return [dict(label=x['dimensions']['refererHost'],value=x['sum']['visits']) for x in data['data']['viewer']['accounts'][0]['rumPageloadEventsAdaptiveGroups'] if x['dimensions']['refererHost']][:3]
 
 
@@ -1031,7 +1063,8 @@ def aspects(entry, cards, endpoints, home, paths, extra, urls, crm):
     latest = max(results,key=lambda x:x.get('timestamp',''),default=None)
     out = []
     for key,(label,pattern,assignee,title,items) in ASPECTS.items():
-        matches = [(b,t) for b,t in all_cards if (key == 'prospects' and crm and t.id == CRM_ID) or (not (crm and t.id == CRM_ID) and aspect_matches(key,t))]
+        assignee = aspect_assignee(assignee)
+        matches = [(b,t) for b,t in all_cards if (key == 'prospects' and crm and t.id == config()['products']['crm']['card']) or (not (crm and t.id == config()['products']['crm']['card']) and aspect_matches(key,t))]
         opened = sorted((x for x in matches if x[1].status in OPEN | {'scheduled'}),key=lambda x:activity(x[1]),reverse=True)
         done = sorted((x for x in matches if x[1].status == 'done'),key=lambda x:activity(x[1]),reverse=True)
         display = (opened + done[:2])[:5]
@@ -1053,15 +1086,15 @@ def aspects(entry, cards, endpoints, home, paths, extra, urls, crm):
         elif key == 'acquisition':
             metric('Visites',k['visites']); numbers.extend(extra.get('sources') or []); numbers.extend(extra.get('referrers') or [])
             check('Balise analytics sur la page',beacon); check('sitemap.xml',paths.get('/sitemap.xml') == 200); check('llms.txt',paths.get('/llms.txt') == 200)
-            campaign=[x for x in matches if re.search(r'campagne|acquisition|post|linkedin|reddit|communiquer',norm(x[1].title)) or x[1].assignee == 'marketing']; cardcheck('Campagne',campaign)
+            campaign=[x for x in matches if re.search(r'campagne|acquisition|post|linkedin|reddit|communiquer',norm(x[1].title)) or x[1].assignee == (config()['products']['marketing_assignee'] or config()['products']['assignee'])]; cardcheck('Campagne',campaign)
             visits=k['visites'].get('week',0) or 0; state='ok' if any(t.status == 'done' for _,t in campaign) and visits else 'encours' if any(t.status in OPEN | {'scheduled'} for _,t in campaign) or visits else 'manque'; last=next((t for _,t in sorted(campaign,key=lambda x:(x[1].status != 'done',activity(x[1])),reverse=True)),None); summary=plural(visits,'visite')+' cette semaine ; '+(f'campagne {STATUS_FR.get(last.status,last.status)} : {readable(last.title)}.' if last else 'pas encore de campagne.')
             addlink('Analytics',urls.get('analytics')); addlink('Site',p['site'])
         elif key == 'usage':
-            metric('Actions',k['actions']); numbers.extend(extra.get('events') or []); check('Balise',beacon); check('Événements reçus sur 30 jours',entry['usage_recent']); state='ok' if entry['usage_recent'] else 'manque'; summary=plural(k['actions'].get('week',0),'action')+' cette semaine.' if entry['usage_recent'] else 'Aucune action reçue depuis 30 jours.' if entry['usage_recent'] is False else 'Actions illisibles pour le moment.'; addlink('Retours',ADMIN); addlink('Analytics',urls.get('analytics'))
+            metric('Actions',k['actions']); numbers.extend(extra.get('events') or []); check('Balise',beacon); check('Événements reçus sur 30 jours',entry['usage_recent']); state='ok' if entry['usage_recent'] else 'manque'; summary=plural(k['actions'].get('week',0),'action')+' cette semaine.' if entry['usage_recent'] else 'Aucune action reçue depuis 30 jours.' if entry['usage_recent'] is False else 'Actions illisibles pour le moment.'; addlink('Retours',config()['products']['feedback']['admin_url']); addlink('Analytics',urls.get('analytics'))
         elif key == 'retours':
-            metric('Retours',k['retours']); numbers.append(dict(label='À traiter',value=extra.get('feedback','—'))); check('Widget sur le site',widget); check('Projet dans havesome-feedback',bool(row)); check('Dans la revue du lundi',bool(row)); state='ok' if widget and row else 'encours' if widget or row else 'manque'; summary=plural(k['retours'].get('week',0),'retour')+f" cette semaine, {extra.get('feedback','—')} à traiter."+('' if widget else ' Widget absent du site.'); addlink('Retours',ADMIN)
+            metric('Retours',k['retours']); numbers.append(dict(label='À traiter',value=extra.get('feedback','—'))); check('Widget sur le site',widget); check('Projet dans ' + config()['products']['feedback']['name'],bool(row)); check('Dans la revue du lundi',bool(row)); state='ok' if widget and row else 'encours' if widget or row else 'manque'; summary=plural(k['retours'].get('week',0),'retour')+f" cette semaine, {extra.get('feedback','—')} à traiter."+('' if widget else ' Widget absent du site.'); addlink('Retours',config()['products']['feedback']['admin_url'])
         elif key == 'prospects':
-            confirmed=extra.get('interest') or {}; numbers.append(dict(label='Inscrits confirmés',value=confirmed.get('total','—'))); numbers.append(dict(label='Confirmés cette semaine',value=confirmed.get('week') or 0 if confirmed else '—')); numbers.extend(extra.get('utm') or []); check("Liste d'intérêt ouverte",bool(confirmed['any']) if 'any' in confirmed else None); check('CRM multi-projet',crm[1].status == 'done' if crm else False); state='ok' if crm and crm[1].status == 'done' and (confirmed.get('total') or 0) else 'encours' if (confirmed.get('total') or 0) or opened else 'manque'; summary=plural(confirmed.get('total',0) or 0,'inscrit')+' confirmé'+('s' if (confirmed.get('total') or 0) > 1 else '')+' ; CRM multi-projet '+(STATUS_FR.get(crm[1].status,crm[1].status) if crm else 'introuvable')+'.'; addlink('CRM','https://crm.example.com'); addlink('Retours',ADMIN)
+            confirmed=extra.get('interest') or {}; numbers.append(dict(label='Inscrits confirmés',value=confirmed.get('total','—'))); numbers.append(dict(label='Confirmés cette semaine',value=confirmed.get('week') or 0 if confirmed else '—')); numbers.extend(extra.get('utm') or []); check("Liste d'intérêt ouverte",bool(confirmed['any']) if 'any' in confirmed else None); check('CRM multi-projet',crm[1].status == 'done' if crm else False); state='ok' if crm and crm[1].status == 'done' and (confirmed.get('total') or 0) else 'encours' if (confirmed.get('total') or 0) or opened else 'manque'; summary=plural(confirmed.get('total',0) or 0,'inscrit')+' confirmé'+('s' if (confirmed.get('total') or 0) > 1 else '')+' ; CRM multi-projet '+(STATUS_FR.get(crm[1].status,crm[1].status) if crm else 'introuvable')+'.'; addlink('CRM',config()['products']['crm']['url']); addlink('Retours',config()['products']['feedback']['admin_url'])
         elif key == 'securite':
             audits=[x for x in matches if x[1].assignee == 'reviewer' or re.search(r'audit|securite|security',norm(x[1].title))]; cardcheck('Audit de sécurité',audits)
             for path in m.get('legal') or []: check(path,paths.get(path) == 200)
@@ -1069,7 +1102,7 @@ def aspects(entry, cards, endpoints, home, paths, extra, urls, crm):
             state='ok' if any(t.status == 'done' for _,t in audits) and all(paths.get(path) == 200 for path in m.get('legal') or []) else 'encours' if any(t.status in OPEN | {'scheduled'} for _,t in audits) or any(paths.get(path) == 200 for path in m.get('legal') or []) else 'manque'; fails=[path for path in m.get('legal') or [] if paths.get(path) != 200]; audit_done=any(t.status == 'done' for _,t in audits); summary=('Audit fait' if audit_done else 'Audit en cours' if any(t.status in OPEN | {'scheduled'} for _,t in audits) else 'Pas encore d’audit')+(f", pages en erreur : {', '.join(fails)}" if fails else ', pages légales en ligne' if m.get('legal') else ', pages légales non déclarées')+('' if headers.get('strict-transport-security') else ', HSTS absent')+'.'; addlink('Dépôt',urls.get('repo'))
         elif key == 'supervision':
             if results: numbers.append(dict(label='Disponibilité',value=f"{round(100*sum(bool(x.get('success')) for x in results)/len(results))} %"))
-            numbers.append(dict(label='Dernier contrôle',value=when_text(latest.get('timestamp')) if latest else '—')); check('Check Gatus actif',bool(latest and latest.get('success'))); cardcheck('Sauvegardes',[(b,t) for b,t in matches if re.search(r'sauvegarde|backup',norm(t.title))]); state='ok' if latest and latest.get('success') else 'encours' if endpoint else 'manque'; summary='Le site répond au contrôle Gatus.' if state == 'ok' else 'Le contrôle Gatus échoue.' if endpoint else 'Pas de contrôle Gatus.'; addlink('Gatus','http://gatus.local:8082'); addlink('Logs',urls.get('logs'))
+            numbers.append(dict(label='Dernier contrôle',value=when_text(latest.get('timestamp')) if latest else '—')); check('Check Gatus actif',bool(latest and latest.get('success'))); cardcheck('Sauvegardes',[(b,t) for b,t in matches if re.search(r'sauvegarde|backup',norm(t.title))]); state='ok' if latest and latest.get('success') else 'encours' if endpoint else 'manque'; summary='Le site répond au contrôle Gatus.' if state == 'ok' else 'Le contrôle Gatus échoue.' if endpoint else 'Pas de contrôle Gatus.' if config()['products']['gatus']['url'] else 'Gatus non configuré.'; addlink('Gatus',config()['products']['gatus']['url']); addlink('Logs',urls.get('logs'))
         else:
             revenue=entry.get('revenus');
             if revenue: metric('Revenus',revenue)
@@ -1078,11 +1111,16 @@ def aspects(entry, cards, endpoints, home, paths, extra, urls, crm):
     return out
 
 
+def aspect_assignee(role):
+    products = config()['products']
+    return (products['marketing_assignee'] or products['assignee']) if role == 'marketing' else products['assignee'] if role == 'builder' else role
+
+
 class AspectBody(BaseModel):
     aspect: str
 
 
-@router.post('/products/{slug}/card')
+@router.post('/products/{slug}/card', dependencies=[Depends(lambda: require_module('products'))])
 def create_aspect_card(slug: str, body: AspectBody):
     if body.aspect not in ASPECTS: raise HTTPException(400,'Aspect inconnu.')
     _, _, entries = _products_data()
@@ -1090,29 +1128,32 @@ def create_aspect_card(slug: str, body: AspectBody):
     if not entry: raise HTTPException(404,'Produit introuvable.')
     project=entry['native']
     if not project: raise HTTPException(400,"Ce produit n'a pas de projet Hermes.")
-    label, _, assignee, title, items = ASPECTS[body.aspect]; name=entry['product']['name']; title=title.format(name=name,de=de(name))
-    extra = " Écrire README `## Lancement` (mode A/B/C et pourquoi), proposer puis bloquer `needs_input` avec une question à Zacaria." if body.aspect == 'strategie' else ''
+    label, _, assignee, title, items = ASPECTS[body.aspect]; assignee=aspect_assignee(assignee); name=entry['product']['name']; title=title.format(name=name,de=de(name))
+    extra = f" Écrire README `## Lancement` (mode A/B/C et pourquoi), proposer puis bloquer `needs_input` avec une question à {config()['owner']['name']}." if body.aspect == 'strategie' else ''
     text = f"**Next action:** {title}. Suivre le skill `public-product-launch` (items {items}).{extra}\n\n**Outcome:** Faire avancer l’aspect « {label} » {de(name)}.\n\n**Done when:** Les actions pertinentes sont réalisées et leur résultat vérifié.\n\nCréée depuis la page Pilotage de {name} (aspect {label})."
-    with kbc.connect_closing(board=FEEDBACK_BOARD) as conn:
-        tid=kb.create_task(conn,title=title,body=text,assignee=assignee,created_by='Zacaria',project_id=project.id,workspace_kind='worktree',workspace_path=workspace_path(project,slug),board=FEEDBACK_BOARD,idempotency_key=f'pilotage-aspect:{slug}:{body.aspect}')
-    return {'ok':True,'board':FEEDBACK_BOARD,'task_id':tid}
+    board = config()['products']['board']
+    worktree = workspace_path(project,slug)
+    with kbc.connect_closing(board=board) as conn:
+        tid=kb.create_task(conn,title=title,body=text,assignee=assignee,created_by=config()['owner']['name'],project_id=project.id,workspace_kind='worktree' if worktree else 'scratch',workspace_path=worktree,board=board,idempotency_key=f'pilotage-aspect:{slug}:{body.aspect}')
+    return {'ok':True,'board':board,'task_id':tid}
 
-@router.get('/products/{slug}')
+@router.get('/products/{slug}', dependencies=[Depends(lambda: require_module('products'))])
 def product(slug: str):
     now, native, entries = _products_data()
     entry = next((e for e in entries if e['product']['slug'] == slug),None)
     if not entry: raise HTTPException(404,'Produit introuvable.')
     p = entry['product']; m = entry['manifest'] or {}; row = entry['row'] or {}; fs = entry['feedback_slug']
-    token = safely(lambda: (Path.home() / '.config/havesome-feedback/review-token').read_text().strip(), '')
+    token = safely(lambda: get_env_value(config()['products']['cloudflare']['token_env']), '') or ''
     rawlinks = m.get('links') or {}; notes = m.get('notes') or {}
     urls = {'site':p['site'], **{k:rawlinks.get(k) for k in ('admin','database','logs','users','analytics','repo')}}
     urls['analytics'] = urls['analytics'] or row.get('analytics_url'); urls['repo'] = urls['repo'] or remote_url(entry['native'])
     paths = list(dict.fromkeys((m.get('legal') or []) + ['/sitemap.xml','/llms.txt']))
-    def query(sql, params): return d1_query(token,FEEDBACK_DB,sql,params)
+    def query(sql, params): return d1_query(token,config()['products']['feedback']['database_id'],sql,params)
     def rows(sql, params, prefix): return [dict(label=prefix+str(r['name']),value=r['n']) for r in query(sql,params)]
     with ThreadPoolExecutor(max_workers=16) as pool:
         home = pool.submit(safely,lambda:http_fetch(p['site']),(None,'',{})) if p['site'] else None
-        gatus = pool.submit(safely,gatus_fetch,[]); crm = pool.submit(safely,crm_card)
+        gatus = pool.submit(safely,gatus_fetch,[]) if config()['products']['gatus']['url'] else None
+        crm = pool.submit(safely,crm_card)
         legal = [(path,pool.submit(safely,lambda path=path:http_fetch(urllib.parse.urljoin(p['site'].rstrip('/')+'/',path)),(None,'',{}))) for path in paths] if p['site'] else []
         jobs={}
         if fs:
@@ -1124,6 +1165,6 @@ def product(slug: str):
         tag=site_tag(urls['analytics'])
         if tag: jobs['referrers']=pool.submit(safely,lambda:referrers(token,tag,now-WEEK,now),[])
         cards=project_cards(native,entry['native'])
-        data=aspects(entry,cards,gatus.result(),home.result() if home else (None,'',{}),{path:f.result()[0] for path,f in legal},{key:f.result() for key,f in jobs.items()},urls,crm.result())
+        data=aspects(entry,cards,gatus.result() if gatus else [],home.result() if home else (None,'',{}),{path:f.result()[0] for path,f in legal},{key:f.result() for key,f in jobs.items()},urls,crm.result())
     links = {k:({'url':v} if v else {'missing':notes.get(k) or 'Pas encore renseigné'}) for k,v in urls.items()}
     return {**p,'links':links,'aspects':data}

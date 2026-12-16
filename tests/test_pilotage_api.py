@@ -20,6 +20,18 @@ def env(tmp_path, monkeypatch):
     home = tmp_path / '.hermes'
     home.mkdir()
     monkeypatch.setenv('HERMES_HOME', str(home))
+    import yaml
+    config = {'language': 'fr', 'timezone': 'Europe/Paris',
+              'owner': {'name': 'Zacaria', 'authors': ['zacaria', 'desktop', 'user']},
+              'requests': {'enabled': True, 'board': 'personal-projects', 'assignee': 'builder',
+                           'workspace_root': str(tmp_path / 'workspaces'), 'repos_root': str(tmp_path / 'repos'), 'default_repo': 'example-repo'},
+              'products': {'enabled': True, 'board': 'personal-projects', 'assignee': 'builder', 'marketing_assignee': 'marketing',
+                           'feedback': {'name': 'havesome-feedback'}, 'gatus': {'url': 'https://status.example.test'},
+                           'crm': {'board': 'personal-projects', 'card': 't_067cd215'}},
+              'communications': {'enabled': True, 'organization_id': 'fake-org', 'channels': {'x': 'fake-channel'}}}
+    config_path = tmp_path / 'pilotage.yaml'
+    config_path.write_text(yaml.safe_dump(config), encoding='utf-8')
+    monkeypatch.setenv('PILOTAGE_CONFIG', str(config_path))
     for name in ('HERMES_KANBAN_DB', 'HERMES_KANBAN_HOME', 'HERMES_KANBAN_BOARD'):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(Path, 'home', lambda: tmp_path)
@@ -35,7 +47,7 @@ def env(tmp_path, monkeypatch):
     kb.init_db(board='default')
     with projects_db.connect_closing() as conn:
         pid = projects_db.create_project(conn, name='Bébé Bonjour', slug='bebe-bonjour', description='Un objectif')
-    path = Path(__file__).resolve().parents[1] / 'plugins/pilotage/dashboard/plugin_api.py'
+    path = Path(__file__).resolve().parents[1] / 'dashboard/plugin_api.py'
     spec = importlib.util.spec_from_file_location('pilotage_test_api', path)
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
@@ -236,7 +248,7 @@ def test_readable_drops_ids_and_hash_residue(env):
     assert api.readable('Aremon main @ 1a2b3c4 is pushed') == 'Aremon main is pushed'
 
 
-def test_feedback_creates_builder_card_with_rule(env):
+def test_feedback_creates_builder_card_with_rule(env, tmp_path):
     client, pid = env
     from hermes_cli.kanban_db_boards import create_board
     create_board('personal-projects')
@@ -248,7 +260,7 @@ def test_feedback_creates_builder_card_with_rule(env):
         t = kb.get_task(conn, tid)
     assert t.assignee == 'builder' and t.status in ('ready', 'todo')
     assert t.project_id == pid and t.workspace_kind == 'worktree'
-    assert t.workspace_path.startswith('/srv/workspaces/havesome-hermes/ajoute-un-export-csv-')
+    assert t.workspace_path.startswith(str(tmp_path / 'workspaces/example-repo/ajoute-un-export-csv-'))
     assert "Si la demande est ambiguë, bloquer (`needs_input`) avec une seule question ; sinon l'implémenter." in t.body
     assert '> Ajoute un export CSV\n> sur la page Pilotage' in t.body
     assert client.post('/feedback', json={'text': '  '}).status_code == 400
@@ -356,7 +368,7 @@ def test_launch_mode(env, line, mode):
     assert api.launch_mode('## Lancement\n') is None
 
 
-def test_create_aspect_card_and_idempotence(env, monkeypatch):
+def test_create_aspect_card_and_idempotence(env, monkeypatch, tmp_path):
     from hermes_cli.kanban_db_boards import create_board
     create_board('personal-projects')
     public_fixture(env, monkeypatch)
@@ -369,7 +381,7 @@ def test_create_aspect_card_and_idempotence(env, monkeypatch):
     with kbc.connect_closing(board='personal-projects') as conn:
         t=kb.get_task(conn,result['task_id'])
         assert t.project_id == pid and t.assignee == 'builder' and t.workspace_kind == 'worktree'
-        assert t.workspace_path.startswith('/srv/workspaces/havesome-hermes/bebe-bonjour-')
+        assert t.workspace_path.startswith(str(tmp_path / 'workspaces/example-repo/bebe-bonjour-'))
     assert client.post('/products/bebe-bonjour/card',json={'aspect':'bad'}).status_code == 400
     assert client.post('/products/seul/card',json={'aspect':'usage'}).status_code == 400
 
@@ -377,11 +389,11 @@ def test_create_aspect_card_and_idempotence(env, monkeypatch):
 def test_crm_card_is_listed_even_for_another_project(env, monkeypatch):
     from types import SimpleNamespace
     api=public_fixture(env,monkeypatch)
-    t=SimpleNamespace(id=api.CRM_ID,title='Faire du CRM canal B le CRM unique',status='todo',assignee='builder',completed_at=None,started_at=None,created_at=1)
+    t=SimpleNamespace(id=api.config()['products']['crm']['card'],title='Faire du CRM canal B le CRM unique',status='todo',assignee='builder',completed_at=None,started_at=None,created_at=1)
     monkeypatch.setattr(api,'crm_card',lambda:('personal-projects',t))
     aspect=next(a for a in env[0].get('/products/bebe-bonjour').json()['aspects'] if a['key']=='prospects')
     assert aspect['state'] == 'encours'
-    assert aspect['cards'][0]['task_id'] == api.CRM_ID
+    assert aspect['cards'][0]['task_id'] == api.config()['products']['crm']['card']
     assert aspect['create'] is None
     t.status='done'
     aspect=next(a for a in env[0].get('/products/bebe-bonjour').json()['aspects'] if a['key']=='prospects')
@@ -463,7 +475,7 @@ def test_project_set_aside_expires_and_rejects_unknown(env):
 
 def test_overview_reports_the_deployed_version(env):
     client, _ = env
-    manifest = json.loads((Path(__file__).resolve().parents[1] / 'plugins/pilotage/dashboard/manifest.json').read_text())
+    manifest = json.loads((Path(__file__).resolve().parents[1] / 'dashboard/manifest.json').read_text())
     assert client.get('/overview').json()['version'] == manifest['version']
 
 
