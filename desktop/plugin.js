@@ -99,6 +99,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
   let config = cachedConfig();
   const I18N = {
     en: {
+      offSite:"No site connected", offAdmin:"No admin page specified", offAnalytics:"No analytics connected", offLogs:"No logs specified", offDatabase:"No database specified", offUsers:"No users page specified", offRepo:"No remote repository", linkDatabase:"Database", linkUsers:"Users", linkRepo:"Repository", statusWaiting:"Waiting on your reply", statusProgress:"Moving", statusNone:"Nothing planned", projectNothing:"Nothing.", projectWaitingHere:"Waiting on you here ", projectNoWaiting:"Nothing is waiting on you on this project.", projectWork:"Work", projectOthers:"Waiting on someone else", projectCheckpoints:"Checkpoints", projectCheckpointsAria:"Checkpoints", projectRetry:"Retry", projectTimeline:"Timeline", projectPark:"Set this project aside", projectParkHelp:"It leaves Latest news; its questions remain in Waiting on you.", projectUnavailable:"{label} unavailable: {reason}", projectMissingSentinel:"Pas encore renseigné",
       overviewNext:"Next up", overviewNews:"Latest news", overviewHistory:"See history",
       metricDaysValue:"{value} d", metricDeliveries:"Deliveries", metricPerDay:"{value} / day", metricPerDayShort:"{value} / d", metricDeliveredIn:"{count} in {days} days", metricDeliveredOne:"card delivered", metricDeliveredOther:"cards delivered", metricCardOne:"card", metricCardOther:"cards", metricLeadTime:"Idea to delivery", metricLeadTimeSub:"median, from card creation to delivery", metricWaiting:"Waiting on you", metricWaitingSub:"median, across {count} answered", metricQuestionOne:"question", metricQuestionOther:"questions", metricRetry:"Retry rate", metricRetriesOne:"{reprises} attempt out of {essais} to retry", metricRetriesOther:"{reprises} attempts out of {essais} to retry", metricNoRetries:"no answered attempts", metricOutOf:"{reprises} out of {essais}", metricAria:"Deliveries, lead times, waiting and retries", metricPace:"PACE", metricOver:"over ", metricPeriod:"Period for the four figures", metricCurves:"14-day trends", metricByProject:"{label} by project", metricEmpty:"Nothing in this period.",
       historyWidth:"Panel width", historyBack:"Back", history:"History", historyProjects:"All projects", historyEmpty:"No deliveries in this period.", historyPrevious:"Previous week", historyStart:"Start of history",
@@ -117,6 +118,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       versionAvailable:'Version {deployed} available (this page: {current}).', macTerminal:'In a Mac terminal:', commandCopied:'Command copied', copyCommand:'Copy command', thenReload:'then Cmd+R.', reloadPage:'Reload the page.', unmeasured:'not measured', figures:'Its figures', departures:'Departure board', lastSeven:'Last 7 days · compared with the previous 7', legend:' · – – : not measured', refresh:'Refresh', product:'Product', setAside:'set aside', nothingMeasured:'nothing measured', beforeUnmeasured:'before: not measured', before:' before'
     },
     fr: {
+      offSite:"Pas de site branché", offAdmin:"Pas d’admin déclarée", offAnalytics:"Pas d’analytics branché", offLogs:"Pas de logs déclarés", offDatabase:"Pas de base déclarée", offUsers:"Pas de page utilisateurs déclarée", offRepo:"Pas de dépôt distant", linkDatabase:"Base de données", linkUsers:"Utilisateurs", linkRepo:"Dépôt", statusWaiting:"Attend ta réponse", statusProgress:"Avance", statusNone:"Rien de prévu", projectNothing:"Rien.", projectWaitingHere:"Ce qui t’attend ici ", projectNoWaiting:"Rien n’attend de toi sur ce projet.", projectWork:"Le travail", projectOthers:"Attend quelqu’un d’autre", projectCheckpoints:"Les points de contrôle", projectCheckpointsAria:"Points de contrôle", projectRetry:"Réessayer", projectTimeline:"La frise", projectPark:"Mettre ce projet de côté", projectParkHelp:"Il quitte les Dernières nouvelles ; ses questions restent dans « À toi ».", projectUnavailable:"{label} indisponible : {reason}", projectMissingSentinel:"Pas encore renseigné",
       overviewNext:"Juste après", overviewNews:"Dernières nouvelles", overviewHistory:"Voir l’historique",
       metricDaysValue:"{value} j", metricDeliveries:"Livraisons", metricPerDay:"{value} / jour", metricPerDayShort:"{value} / j", metricDeliveredIn:"{count} en {days} j", metricDeliveredOne:"carte livrée", metricDeliveredOther:"cartes livrées", metricCardOne:"carte", metricCardOther:"cartes", metricLeadTime:"De l’idée à la livraison", metricLeadTimeSub:"médiane, de la carte créée à la carte livrée", metricWaiting:"Attente de toi", metricWaitingSub:"médiane, sur {count} répondues", metricQuestionOne:"question", metricQuestionOther:"questions", metricRetry:"Taux de reprise", metricRetriesOne:"{reprises} essai sur {essais} à reprendre", metricRetriesOther:"{reprises} essais sur {essais} à reprendre", metricNoRetries:"aucun essai répondu", metricOutOf:"{reprises} sur {essais}", metricAria:"Livraisons, délais, attente et reprises", metricPace:"LE RYTHME", metricOver:"sur ", metricPeriod:"Période des quatre chiffres", metricCurves:"courbes sur 14 j", metricByProject:"{label} par projet", metricEmpty:"Rien sur cette période.",
       historyWidth:"Largeur du panneau", historyBack:"Retour", history:"Historique", historyProjects:"Tous les projets", historyEmpty:"Aucune livraison sur cette période.", historyPrevious:"Semaine précédente", historyStart:"Début de l’historique",
@@ -667,10 +669,10 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
         h(Timeline,{projects:data.projets.filter(p => !parked.some(x => x.slug === p.slug)),onPick}),button(t('overviewHistory'),() => onHistory(''),'btn')));
   }
   // Why a project link is off, when its pilotage.json has no note for it.
-  const OFF = {site:'Pas de site branché',admin:'Pas d’admin déclarée',analytics:'Pas d’analytics branché',logs:'Pas de logs déclarés',
-    database:'Pas de base déclarée',users:'Pas de page utilisateurs déclarée',repo:'Pas de dépôt distant'};
-  const LINKS = [['site','Site'],['admin','Admin'],['analytics','Analytics'],['logs','Logs'],['database','Base de données'],['users','Utilisateurs'],['repo','Dépôt']];
-  const STATUS = {toi:'Attend ta réponse',avance:'Avance',rien:'Rien de prévu'};
+  const OFF = {site:t('offSite'),admin:t('offAdmin'),analytics:t('offAnalytics'),logs:t('offLogs'),
+    database:t('offDatabase'),users:t('offUsers'),repo:t('offRepo')};
+  const LINKS = [['site','Site'],['admin','Admin'],['analytics','Analytics'],['logs','Logs'],['database',t('linkDatabase')],['users',t('linkUsers')],['repo',t('linkRepo')]];
+  const STATUS = {toi:t('statusWaiting'),avance:t('statusProgress'),rien:t('statusNone')};
   // Everything about one project in one place: what waits for the owner, its figures, the work,
   // the checkpoints (public products only), its history, and « Mettre de côté » last.
   function ProjectPane({slug, data, products, loading, productError, onRefresh, reload, onBack, onHistory}) {
@@ -687,42 +689,42 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
     const objective = (p && p.objective) || (detail && detail.objective);
     const lines = items => items && items.length
       ? items.map(i => h('p',{className:'card-line',key:i.board + i.task_id},h('span',null,text(i.text)),cardId(i.board, i.task_id)))
-      : h('p',{className:'none'},'Rien.');
+      : h('p',{className:'none'},t('projectNothing'));
     return h('div',{className:'project-pane'},
       h('header',{className:'pane-bar'},
-        h('button',{type:'button',className:'pane-back','aria-label':'Tous les projets',onClick:onBack},'←'),
+        h('button',{type:'button',className:'pane-back','aria-label':t('historyProjects'),onClick:onBack},'←'),
         h('h1',null,text(name)),
-        h('span',{className:'pane-status is-' + status},stateIcon(status),parked ? 'De côté' : STATUS[status])),
+        h('span',{className:'pane-status is-' + status},stateIcon(status),parked ? t('rackParked') : STATUS[status])),
       objective && h('p',{className:'op-objective'},text(objective)),
       detail && h('div',{className:'op-links'},...LINKS.map(([key, label]) => {
         const link = (detail.links && detail.links[key]) || {}, picto = ICONS[key] ? icon(key) : null;
-        const reason = link.missing && link.missing !== 'Pas encore renseigné' ? link.missing : OFF[key];
+        const reason = link.missing && link.missing !== t('projectMissingSentinel') ? link.missing : OFF[key];
         return link.url ? h('a',{key,className:'btn',href:link.url,target:'_blank',rel:'noopener'},picto,label)
-          : h('button',{key,type:'button',className:'btn op-muted','aria-disabled':'true',title:reason,'aria-label':label + ' indisponible : ' + reason,
+          : h('button',{key,type:'button',className:'btn op-muted','aria-disabled':'true',title:reason,'aria-label':t('projectUnavailable',{label,reason}),
               'aria-pressed':why && why.key === key,onClick:() => setWhy(why && why.key === key ? null : {key, label, reason})},picto,h('span',null,label));
       })),
       detail && why && h('p',{className:'op-why',role:'status'},h('b',null,text(why.label + ' : ')),text(/[.!?…]$/.test(why.reason) ? why.reason : why.reason + '.')),
       h('section',{className:'section pane-waiting'},
-        h('h2',null,'Ce qui t’attend ici ',h('span',{className:'count'},waiting.length)),
+        h('h2',null,t('projectWaitingHere'),h('span',{className:'count'},waiting.length)),
         waiting.length ? waiting.map(i => h(Row,{key:i.board + i.task_id,item:i,profiles:data.profiles,reload}))
-          : h('p',{className:'none'},'Rien n’attend de toi sur ce projet.')),
+          : h('p',{className:'none'},t('projectNoWaiting'))),
       config.modules.products && h(Board,{products,loading,error:productError,onRefresh,only:slug,parked:data.de_cote}),
-      h('section',{className:'section'},h('h2',null,'Le travail'),
+      h('section',{className:'section'},h('h2',null,t('projectWork')),
         h('div',{className:'work'},
-          h('div',null,h('h3',null,'En cours'),lines(p && p.en_cours)),
-          h('div',null,h('h3',null,'Ensuite'),lines(p && p.ensuite)),
-          others.length > 0 && h('div',null,h('h3',null,'Attend quelqu’un d’autre'),lines(others)))),
-      isProduct && h('section',{className:'section'},h('h2',null,'Les points de contrôle'),
-        error ? h('p',{role:'alert'},text(error),' ',button('Réessayer',load,'btn'))
+          h('div',null,h('h3',null,t('running')),lines(p && p.en_cours)),
+          h('div',null,h('h3',null,t('next')),lines(p && p.ensuite)),
+          others.length > 0 && h('div',null,h('h3',null,t('projectOthers')),lines(others)))),
+      isProduct && h('section',{className:'section'},h('h2',null,t('projectCheckpoints')),
+        error ? h('p',{role:'alert'},text(error),' ',button(t('projectRetry'),load,'btn'))
           : !detail ? h('div',{className:'op-skeleton','aria-busy':true},sk('80%','sk-title'),sk('60%','sk-title'),sk('70%','sk-title'))
             : h('div',null,
-              h('nav',{className:'op-index','aria-label':'Points de contrôle'},...detail.aspects.map(a => h('a',{href:'#aspect-' + a.key,key:a.key,className:'op-chip op-' + a.state},icon(a.key),text(a.label)))),
+              h('nav',{className:'op-index','aria-label':t('projectCheckpointsAria')},...detail.aspects.map(a => h('a',{href:'#aspect-' + a.key,key:a.key,className:'op-chip op-' + a.state},icon(a.key),text(a.label)))),
               h('div',{className:'op-grid'},...detail.aspects.map(a => h(Aspect,{key:a.key,item:a,slug,reload:load}))))),
       config.modules.communications && h(Communications,{scope:slug}),
-      h('section',{className:'section'},h('h2',null,'La frise'),
-        h(Timeline,{projects:p ? [p] : []}),button('Voir l’historique',() => onHistory(slug),'btn')),
+      h('section',{className:'section'},h('h2',null,t('projectTimeline')),
+        h(Timeline,{projects:p ? [p] : []}),button(t('overviewHistory'),() => onHistory(slug),'btn')),
       h('section',{className:'section op-park'},
-        h('div',null,h('h2',null,'Mettre ce projet de côté'),h('p',{className:'caption'},'Il quitte les Dernières nouvelles ; ses questions restent dans « À toi ».')),
+        h('div',null,h('h2',null,t('projectPark')),h('p',{className:'caption'},t('projectParkHelp'))),
         h(ProjectPark,{slug,parked:!!parked,reload})));
   }
   function ListPane({kind, data, reload, onBack, onPick}) {
