@@ -12,7 +12,7 @@ It reads the Kanban boards and native projects of your Hermes install. It keeps 
 - **Latest news and History**: what shipped today and yesterday, and a side panel going back one day at a time, filtered by one or several projects.
 - **Optional modules**, off by default: a request form that files cards, a product board (analytics, feedback, uptime, security headers) and a Buffer communications planner.
 
-The page follows the Hermes app's theme (light or dark) and works down to a 390 px phone screen.
+The page follows the Hermes app's theme (light or dark) and works down to a 390 px phone screen. Its corners and pictograms come from the Hermes client, following Hermes v1's shape and icon set.
 
 | Light | Project | Phone |
 | --- | --- | --- |
