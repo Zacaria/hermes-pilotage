@@ -33,12 +33,12 @@ def test_owner_config_and_card(env):
     data = client.get('/config').json()
     assert data['language'] == 'fr'
     assert all(data['modules'].values())
-    create_board('personal-projects')
+    create_board('work')
     response = client.post('/feedback', json={'text':'A configured request'})
     assert response.status_code == 200, response.text
-    with kbc.connect_closing(board='personal-projects') as conn:
+    with kbc.connect_closing(board='work') as conn:
         task = kb.get_task(conn, response.json()['task_id'])
-        assert task.assignee == 'builder' and task.created_by == 'Zacaria'
+        assert task.assignee == 'builder' and task.created_by == 'Alex'
 
 
 def test_invalid_yaml(env, monkeypatch, tmp_path):

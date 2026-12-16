@@ -22,12 +22,12 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv('HERMES_HOME', str(home))
     import yaml
     config = {'language': 'fr', 'timezone': 'Europe/Paris',
-              'owner': {'name': 'Zacaria', 'authors': ['zacaria', 'desktop', 'user']},
-              'requests': {'enabled': True, 'board': 'personal-projects', 'assignee': 'builder',
+              'owner': {'name': 'Alex', 'authors': ['alex', 'desktop', 'user']},
+              'requests': {'enabled': True, 'board': 'work', 'assignee': 'builder',
                            'workspace_root': str(tmp_path / 'workspaces'), 'repos_root': str(tmp_path / 'repos'), 'default_repo': 'example-repo'},
-              'products': {'enabled': True, 'board': 'personal-projects', 'assignee': 'builder', 'marketing_assignee': 'marketing', 'strategy_assignee': 'cyril',
-                           'feedback': {'name': 'havesome-feedback'}, 'gatus': {'url': 'https://status.example.test'},
-                           'crm': {'board': 'personal-projects', 'card': 't_067cd215'}},
+              'products': {'enabled': True, 'board': 'work', 'assignee': 'builder', 'marketing_assignee': 'marketing', 'strategy_assignee': 'planner',
+                           'feedback': {'name': 'feedback-db'}, 'gatus': {'url': 'https://status.example.test'},
+                           'crm': {'board': 'work', 'card': 't_crm00001'}},
               'communications': {'enabled': True, 'organization_id': 'fake-org', 'channels': {'x': 'fake-channel'}}}
     config_path = tmp_path / 'pilotage.yaml'
     config_path.write_text(yaml.safe_dump(config), encoding='utf-8')
@@ -83,7 +83,7 @@ def test_blocked_reason_and_dependency_exclusion(env):
 
 
 def test_project_lines_carry_card_ids(env):
-    # « Dernières nouvelles » lists the cards waiting on Zacaria with their copyable number.
+    # « Dernières nouvelles » lists the cards waiting on Alex with their copyable number.
     client, pid = env
     ask = create(project_id=pid, title='Choisir le nom', initial_status='ready')
     run = create(project_id=pid, title='Construire la page', initial_status='ready')
@@ -188,7 +188,7 @@ def test_reply_comments_and_unblocks(env):
     assert r.json()['task']['status'] != 'blocked'
     with kbc.connect_closing(board='default') as conn:
         row = conn.execute('SELECT author, body FROM task_comments WHERE task_id=?', (tid,)).fetchone()
-        assert tuple(row) == ('Zacaria', 'Oui, allons-y')
+        assert tuple(row) == ('Alex', 'Oui, allons-y')
 
 
 def test_abandon_archives_with_reason(env):
@@ -251,12 +251,12 @@ def test_readable_drops_ids_and_hash_residue(env):
 def test_feedback_creates_builder_card_with_rule(env, tmp_path):
     client, pid = env
     from hermes_cli.kanban_db_boards import create_board
-    create_board('personal-projects')
+    create_board('work')
     text = "Ajoute un export CSV\nsur la page Pilotage"
     r = client.post('/feedback', json={'text': text, 'project': 'bebe-bonjour'})
     assert r.status_code == 200, r.text
     tid = r.json()['task_id']
-    with kbc.connect_closing(board='personal-projects') as conn:
+    with kbc.connect_closing(board='work') as conn:
         t = kb.get_task(conn, tid)
     assert t.assignee == 'builder' and t.status in ('ready', 'todo')
     assert t.project_id == pid and t.workspace_kind == 'worktree'
@@ -310,7 +310,7 @@ def test_products_merge_and_compare_weeks(env, monkeypatch):
     assert products[0]['kpis']['retours']['before'] == 1
     assert products[0]['kpis']['inscrits']['total'] == 20
     assert products[1]['project'] is None
-    assert products[1]['kpis']['inscrits'] == {'week':2,'before':0,'total':3,'source':"liste d'intérêt havesome-feedback"}
+    assert products[1]['kpis']['inscrits'] == {'week':2,'before':0,'total':3,'source':"liste d'intérêt feedback-db"}
 
 
 def test_product_checks_cards_and_real_site_results(env, monkeypatch):
@@ -351,12 +351,12 @@ def test_missing_cloudflare_keeps_manifest_product(env, monkeypatch):
 
 def test_shared_request_card_idempotence_and_source(env):
     from hermes_cli.kanban_db_boards import create_board
-    create_board('personal-projects')
+    create_board('work')
     api = sys.modules['pilotage_test_api']
     kwargs = dict(project='bebe-bonjour', source='formulaire CRM canal B', idempotency_key='canal-b-request:synthetic')
     tid = api.create_request_card('Une demande fictive', **kwargs)
     assert api.create_request_card('Une demande fictive', **kwargs) == tid
-    with kbc.connect_closing(board='personal-projects') as conn:
+    with kbc.connect_closing(board='work') as conn:
         task = kb.get_task(conn, tid)
         assert 'formulaire CRM canal B' in task.body
         assert task.project_id == env[1]
@@ -370,15 +370,15 @@ def test_launch_mode(env, line, mode):
 
 def test_create_aspect_card_and_idempotence(env, monkeypatch, tmp_path):
     from hermes_cli.kanban_db_boards import create_board
-    create_board('personal-projects')
+    create_board('work')
     public_fixture(env, monkeypatch)
     client, pid = env
     r = client.post('/products/bebe-bonjour/card',json={'aspect':'usage'})
     assert r.status_code == 200, r.text
     result=r.json()
-    assert result['board'] == 'personal-projects'
+    assert result['board'] == 'work'
     assert client.post('/products/bebe-bonjour/card',json={'aspect':'usage'}).json()['task_id'] == result['task_id']
-    with kbc.connect_closing(board='personal-projects') as conn:
+    with kbc.connect_closing(board='work') as conn:
         t=kb.get_task(conn,result['task_id'])
         assert t.project_id == pid and t.assignee == 'builder' and t.workspace_kind == 'worktree'
         assert t.workspace_path.startswith(str(tmp_path / 'workspaces/example-repo/bebe-bonjour-'))
@@ -390,7 +390,7 @@ def test_crm_card_is_listed_even_for_another_project(env, monkeypatch):
     from types import SimpleNamespace
     api=public_fixture(env,monkeypatch)
     t=SimpleNamespace(id=api.config()['products']['crm']['card'],title='Faire du CRM canal B le CRM unique',status='todo',assignee='builder',completed_at=None,started_at=None,created_at=1)
-    monkeypatch.setattr(api,'crm_card',lambda:('personal-projects',t))
+    monkeypatch.setattr(api,'crm_card',lambda:('work',t))
     aspect=next(a for a in env[0].get('/products/bebe-bonjour').json()['aspects'] if a['key']=='prospects')
     assert aspect['state'] == 'encours'
     assert aspect['cards'][0]['task_id'] == api.config()['products']['crm']['card']
@@ -503,7 +503,7 @@ def test_overview_counts_cards_by_state_per_project(env):
 
 def test_metrics_four_figures(env):
     # La bande des quatre chiffres (docs/pilotage.md): deliveries without question cards,
-    # median idea→delivery, median wait on Zacaria, rework share of answered tries.
+    # median idea→delivery, median wait on Alex, rework share of answered tries.
     client, pid = env
     now = int(time.time())
     hour = 3600
@@ -524,9 +524,9 @@ def test_metrics_four_figures(env):
     redo = done('Essayer Y et dire oui ou quoi changer', 2, 1, assignee='builder')
     nuance = done('Regarder Z et dire oui ou quoi changer', 2, 1, assignee='builder')
     with kbc.connect_closing(board='default') as conn:
-        kb.add_comment(conn, yes, 'zacaria', 'OK, tu peux maintenant faire la suite')
-        kb.add_comment(conn, redo, 'zacaria', 'Le bouton est trop petit')
-        kb.add_comment(conn, nuance, 'zacaria', 'ok mais le titre déborde')
+        kb.add_comment(conn, yes, 'alex', 'OK, tu peux maintenant faire la suite')
+        kb.add_comment(conn, redo, 'alex', 'Le bouton est trop petit')
+        kb.add_comment(conn, nuance, 'alex', 'ok mais le titre déborde')
     waiting = create(title='Attendre', project_id=pid, assignee='builder', initial_status='ready')
     with kbc.connect_closing(board='default') as conn:
         kb.block_task(conn, waiting, reason='Quel nom ?', kind='needs_input')
@@ -545,7 +545,7 @@ def test_metrics_four_figures(env):
 
 def test_neutral_aspect_roles_use_configured_assignees(env):
     api = sys.modules['pilotage_test_api']
-    assert api.aspect_assignee("strategy") == "cyril"
+    assert api.aspect_assignee("strategy") == "planner"
     assert api.aspect_assignee("growth") == "marketing"
     assert api.aspect_assignee("build") == "builder"
 
