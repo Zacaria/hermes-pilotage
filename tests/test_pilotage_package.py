@@ -12,7 +12,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.5.0'
+    assert version == '3.6.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -182,3 +182,37 @@ def test_project_pane_shows_goal_recent_threads_and_new_card():
     assert "goalUndefined:\"Objectif à définir\"" in js
     for part in ("h(ProjectGoal,{slug})", "h(RecentThreads,{projectId:native.id})", "h(NewCardForm,{slug,"):
         assert part in js
+
+
+def test_since_last_visit_lives_in_local_storage():
+    # 3.6: the last visit is kept by the page (plugin storage), moves on after 60 s on the page or
+    # when it closes (never at opening), is sent as /overview?since=, and « Tout marquer comme vu »
+    # moves it to the data on screen. The banner and the pills say only the kinds that changed.
+    import shutil, subprocess
+    import pytest
+    js = (PKG / "desktop" / "plugin.js").read_text()
+    body = js.split("function Body(", 1)[1].split("function Page(", 1)[0]
+    assert "storage.get('lastVisit', 0)" in body and "const VISIT_DWELL = 60000;" in js
+    assert "setTimeout(save, VISIT_DWELL)" in body and "'pagehide', save" in body
+    assert "'&since=' + since.current" in body
+    assert "h(VisitBanner,{data,visit,onSeen:markSeen})" in body
+    assert "visitSeen:'Tout marquer comme vu'" in js and "visitOnly:'Seulement ce qui a changé'" in js
+    rack = js.split("function Rack(", 1)[1].split("function CommunicationDialog(", 1)[0]
+    assert "pill(p)" in rack and "(!filtering || changed(p))" in rack
+    if not shutil.which('node'):
+        pytest.skip('node unavailable')
+    script = r"""
+const fs = require('fs'), vm = require('vm'), assert = require('assert');
+const src = fs.readFileSync(process.argv[1], 'utf8');
+const block = src.split('  const changed = p =>')[1].split('  function visitLabel(')[0];
+const fr = {visitDoneOne:'{count} livrée', visitDoneOther:'{count} livrées', visitMeOne:'{count} en attente de toi', visitMeOther:'{count} en attente de toi', visitBlockedOne:'{count} bloquée', visitBlockedOther:'{count} bloquées', visitNewOne:'{count} nouvelle', visitNewOther:'{count} nouvelles'};
+const ctx = {plural:n => n > 1 ? 'Other' : 'One', t:(k, p) => fr[k].replace('{count}', p.count)};
+vm.runInNewContext('const changed = p =>' + block + '\nthis.totals=visitTotals;this.parts=changeParts;this.changed=changed;', ctx);
+const data = {projets:[{changes:{done:3, blocked:2, me:2, new:0, total:5}}, {}], autres:[{changes:{done:1, blocked:1, me:0, new:1, total:3}}]};
+const totals = ctx.totals(data);
+assert.deepEqual(JSON.parse(JSON.stringify(totals)), {done:4, me:2, blocked:1, new:1});
+assert.equal(ctx.parts(totals), '4 livrées, 2 en attente de toi, 1 bloquée, 1 nouvelle');
+assert.equal(ctx.parts({done:0, me:0, blocked:0, new:0}), '');
+assert.equal(ctx.changed({}), 0);
+"""
+    subprocess.run(['node', '-e', script, str(PKG / "desktop" / "plugin.js")], check=True)

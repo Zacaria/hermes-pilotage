@@ -623,6 +623,33 @@ def test_overview_counts_cards_by_state_per_project(env):
     assert client.get('/overview?done_days=0').status_code == 422
 
 
+def test_overview_changes_since_last_visit(env):
+    # 3.6: each project says what changed since `since` (the page's last visit): cards delivered,
+    # blocked or created since then, each card counted once; `me` = blocked ones waiting on the owner.
+    client, pid = env
+    now = int(time.time())
+    visit = now - 3600
+    with kbc.connect_closing(board='default') as conn:
+        ids = {name: kb.create_task(conn, title=name, project_id=pid) for name in
+               ('shipped', 'asked', 'dep', 'fresh', 'oldask', 'olddone', 'running')}
+        for name in ids:
+            conn.execute("UPDATE tasks SET created_at=? WHERE id=?", (now - 86400, ids[name]))
+        conn.execute("UPDATE tasks SET created_at=? WHERE id=?", (now - 60, ids['fresh']))
+        conn.execute("UPDATE tasks SET status='running' WHERE id=?", (ids['running'],))
+        conn.execute("UPDATE tasks SET status='done', completed_at=? WHERE id=?", (now - 600, ids['shipped']))
+        conn.execute("UPDATE tasks SET status='done', completed_at=? WHERE id=?", (now - 7200, ids['olddone']))
+        for name, kind, at in (('asked', 'needs_input', now - 300), ('dep', 'dependency', now - 200), ('oldask', 'needs_input', now - 7200)):
+            conn.execute("UPDATE tasks SET status='blocked', block_kind=? WHERE id=?", (kind, ids[name]))
+            conn.execute("INSERT INTO task_events (task_id, kind, payload, created_at) VALUES (?, 'blocked', '{}', ?)", (ids[name], at))
+    project = client.get(f'/overview?since={visit}').json()['projets'][0]
+    assert project['changes'] == {'done': 1, 'blocked': 2, 'me': 1, 'new': 1, 'total': 4}
+    # Marking everything as seen moves `since` to now: nothing has changed any more.
+    assert client.get(f'/overview?since={now + 1}').json()['projets'][0]['changes']['total'] == 0
+    # No visit recorded yet: no changes are reported.
+    assert 'changes' not in client.get('/overview').json()['projets'][0]
+    assert client.get('/overview?since=-1').status_code == 422
+
+
 def test_metrics_four_figures(env):
     # La bande des quatre chiffres (docs/pilotage.md): deliveries without question cards,
     # median idea→delivery, median wait on Alex, rework share of answered tries.

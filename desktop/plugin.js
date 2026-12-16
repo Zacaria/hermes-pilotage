@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.5.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.6.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   let rest = null, storage = null, os = null;
   // The Electron client denies `target=_blank` popups: external links go through the host's
   // audited OS door (ctx.os.openExternal, else the preload bridge). In a browser, the link opens normally.
@@ -143,6 +143,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       comPlanned:"Planned communications", comSynchronize:"Sync", comNotSynced:"Not yet checked in Buffer", comSyncFailed:"Sync failed.", comEmpty:"No planned communications.", comFirst:"Already first", comLast:"Already last", comApprovedShort:"Approved · scheduled 7 days before", comNoDate:"no date", comRemove:"Remove", comSyncContinues:"Sync continues in the background.", comSyncAt:"Sync completed at {time}", comCheckedAt:"Checked in Buffer at {time}", comTodoOne:"{count} to review", comTodoOther:"{count} to review", comReviewCount:"To review ({count})", comMoveBefore:"Move before “{hook}”", comMoveAfter:"Move after “{hook}”", comRead:"Read “{hook}”", comRemoveConfirm:"Remove this post from {channel}? It becomes a draft in Buffer; nothing is deleted.",
       comScheduled:"Scheduled", comApprovedFull:"Approved · scheduled 7 days before its date", comReview:"To review", comImage:"Post image", comText:"Post text", comSync:"Syncing with Buffer…", comEdited:"Updated in Buffer. ", comValidated:"Approved: Buffer will schedule it 7 days before its date.", comSave:"Save to Buffer", comSaveApprove:"Save and approve", comApprove:"Approve", comCharactersOne:"{count} character", comCharactersOther:"{count} characters",
       rackRunningOne:'in progress', rackRunningOther:'in progress', rackReadyOne:'ready', rackReadyOther:'ready', rackBlockedOne:'blocked', rackBlockedOther:'blocked', rackDoneOne:'delivered', rackDoneOther:'delivered', rackInDays:' in {days} days', rackDelivered:'delivered {time}', rackNoDelivery:'no deliveries', rackQuestionOne:'1 question for you', rackQuestionOther:'{count} questions for you', rackSort:'To sort', rackUnassigned:'No project', rackParked:'Set aside', rackProjects:'Projects', rackAsOf:'status at {time}', configWarnings:'pilotage.yaml ignored:', rackOverview:'Overview', rackNews:'Departure board · Latest news →', rackDeliveredIn:'delivered in', rackPeriod:'Period counted for delivered cards', rackDays:'{days} d', rackWaiting:'Waiting on you', rackInProgress:'In progress', rackRecent:'Recently delivered', rackGrounded:'On the ground',
+      visitToday:'Since your visit today {time}', visitYesterday:'Since your visit yesterday {time}', visitDay:'Since your visit on {date}, {time}', visitDoneOne:'{count} delivered', visitDoneOther:'{count} delivered', visitMeOne:'{count} waiting on you', visitMeOther:'{count} waiting on you', visitBlockedOne:'{count} blocked', visitBlockedOther:'{count} blocked', visitNewOne:'{count} new', visitNewOther:'{count} new', visitSeen:'Mark all as seen', visitPill:'{parts} since your visit', visitOnly:'Only what changed', visitNothing:'Nothing changed since your visit.',
       todayAt:'today, {time}', yesterday:'yesterday', today:'Today', Yesterday:'Yesterday', timeSeparator:':',
       copy:'Copy "{value}"', copied:'Copied', copyFailed:'Could not copy', copyCard:'Copy {ref} (paste into Kanban)',
       running:'In progress', ready:'Ready', todo:'To do', review:'In review', blocked:'Blocked', triage:'To sort', scheduled:'Deferred', done:'Done',
@@ -165,6 +166,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       comPlanned:"Communications prévues", comSynchronize:"Synchroniser", comNotSynced:"Pas encore relu dans Buffer", comSyncFailed:"Synchronisation impossible.", comEmpty:"Aucune communication prévue.", comFirst:"Déjà en premier", comLast:"Déjà en dernier", comApprovedShort:"Validé · part 7 j avant", comNoDate:"sans date", comRemove:"Retirer", comSyncContinues:"La synchro continue en arrière-plan.", comSyncAt:"Synchro terminée à {time}", comCheckedAt:"Relu dans Buffer à {time}", comTodoOne:"{count} à valider", comTodoOther:"{count} à valider", comReviewCount:"À valider ({count})", comMoveBefore:"Passer avant « {hook} »", comMoveAfter:"Passer après « {hook} »", comRead:"Lire « {hook} »", comRemoveConfirm:"Retirer ce post de {channel} ? Il redevient un brouillon dans Buffer, rien n’est supprimé.",
       comScheduled:"Programmé", comApprovedFull:"Validé · part 7 j avant sa date", comReview:"À valider", comImage:"Visuel du post", comText:"Texte du post", comSync:"Synchro Buffer…", comEdited:"Corrigé dans Buffer. ", comValidated:"Validé : Buffer le programmera 7 jours avant sa date.", comSave:"Enregistrer dans Buffer", comSaveApprove:"Enregistrer et valider", comApprove:"Valider", comCharactersOne:"{count} caractère", comCharactersOther:"{count} caractères",
       rackRunningOne:'en cours', rackRunningOther:'en cours', rackReadyOne:'prête', rackReadyOther:'prêtes', rackBlockedOne:'bloquée', rackBlockedOther:'bloquées', rackDoneOne:'livrée', rackDoneOther:'livrées', rackInDays:' en {days} j', rackDelivered:'livré {time}', rackNoDelivery:'aucune livraison', rackQuestionOne:'1 question pour toi', rackQuestionOther:'{count} questions pour toi', rackSort:'À trier', rackUnassigned:'Hors projet', rackParked:'De côté', rackProjects:'Projets', rackAsOf:'situation à {time}', configWarnings:'pilotage.yaml ignoré :', rackOverview:'Vue d’ensemble', rackNews:'Tableau des départs · Dernières nouvelles →', rackDeliveredIn:'livrées en', rackPeriod:'Période comptée pour les cartes livrées', rackDays:'{days} j', rackWaiting:'T’attendent', rackInProgress:'En cours', rackRecent:'Livré récemment', rackGrounded:'Au sol',
+      visitToday:'Depuis ta visite d’aujourd’hui {time}', visitYesterday:'Depuis ta visite d’hier {time}', visitDay:'Depuis ta visite du {date}, {time}', visitDoneOne:'{count} livrée', visitDoneOther:'{count} livrées', visitMeOne:'{count} en attente de toi', visitMeOther:'{count} en attente de toi', visitBlockedOne:'{count} bloquée', visitBlockedOther:'{count} bloquées', visitNewOne:'{count} nouvelle', visitNewOther:'{count} nouvelles', visitSeen:'Tout marquer comme vu', visitPill:'{parts} depuis ta visite', visitOnly:'Seulement ce qui a changé', visitNothing:'Rien n’a changé depuis ta visite.',
       todayAt:'aujourd’hui, {time}', yesterday:'hier', today:'Aujourd’hui', Yesterday:'Hier', timeSeparator:' h ',
       copy:'Copier « {value} »', copied:'Copié', copyFailed:'Copie impossible', copyCard:'Copier {ref} (à coller dans le Kanban)',
       running:'En cours', ready:'Prête', todo:'À faire', review:'En revue', blocked:'Bloquée', triage:'À trier', scheduled:'Reportée', done:'Terminée',
@@ -424,6 +426,34 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       only && list.map(p => h('dl',{className:'figures-list',key:p.slug},...metrics.map(([key,label]) => { const k=(p.kpis || {})[key] || {}, about=k.about || {}; return h('div',{key},h('dt',null,text(k.label || t(label))),h('dd',null,h('span',{className:about.counts ? '' : 'figure-muted'},text(about.counts || t('definitionMissing'))),h('small',{className:'figure-muted'},text(t('figureSource',{source:about.source || '—',time:generatedAt ? formatTime(new Date(generatedAt * 1000)) : '—'}))))); }))));
   }
   const mine = p => (p.attend || []).filter(a => a.me).length;
+  // 3.6 « Depuis ta dernière visite ». The visit time lives in the page's local storage, never on the
+  // server; /overview?since= returns per project the cards delivered, blocked or created since then.
+  const VISIT_DWELL = 60000;
+  const changed = p => (p.changes && p.changes.total) || 0;
+  const visitTotals = data => [...(data.projets || []), ...(data.autres || [])].reduce((sum, p) => {
+    const c = p.changes || {};
+    return {done:sum.done + (c.done || 0), me:sum.me + (c.me || 0), blocked:sum.blocked + (c.blocked || 0) - (c.me || 0), new:sum.new + (c.new || 0)};
+  }, {done:0, me:0, blocked:0, new:0});
+  // « 4 livrées, 2 en attente de toi »: only the kinds that changed, each counted word agreeing with its number.
+  const changeParts = c => [['done','visitDone'],['me','visitMe'],['blocked','visitBlocked'],['new','visitNew']]
+    .filter(([k]) => c[k] > 0).map(([k, key]) => t(key + plural(c[k]), {count:c[k]})).join(', ');
+  function visitLabel(ts) {
+    const date = new Date(ts * 1000), diff = dayDistance(date), time = formatTime(date);
+    return diff === 0 ? t('visitToday',{time}) : diff === 1 ? t('visitYesterday',{time}) : t('visitDay',{date:fmt(date,{weekday:'long',day:'numeric',month:'short'}),time});
+  }
+  function VisitBanner({data, visit, onSeen}) {
+    if (!visit) return null;
+    const totals = visitTotals(data), parts = changeParts(totals);
+    if (!parts) return null;
+    return h('div',{className:'visit-banner',role:'status'},
+      h('span',null,text(t('queueField',{label:visitLabel(visit)}) + parts)),
+      button(t('visitSeen'),onSeen,'btn visit-seen'));
+  }
+  const pill = p => {
+    if (!changed(p)) return null;
+    const c = p.changes, label = t('visitPill',{parts:changeParts({done:c.done, me:c.me, blocked:c.blocked - c.me, new:c.new})});
+    return h('span',{className:'strip-new',title:label,'aria-label':label},'+' + c.total);
+  };
   // Where a project stands, in the order the rack shows it.
   const situation = p => p.status === 'toi' ? 'toi' : p.en_cours.length ? 'cours'
     : p.last_delivery && dayDistance(new Date(p.last_delivery.at * 1000)) < 7 ? 'livre' : 'sol';
@@ -447,14 +477,15 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     }, [enabled, stamp]);
     return count;
   }
-  function Rack({data, selected, onSelect, counts, narrow, doneDays, onDoneDays}) {
+  function Rack({data, selected, onSelect, counts, narrow, doneDays, onDoneDays, visit, onlyChanged, onOnlyChanged}) {
     const box = useRef(null);
     useEffect(() => { const runs = enter(box.current ? box.current.querySelectorAll('.strip') : [], 0.03); return () => runs && runs.forEach(r => r.cancel()); }, []);
-    const parked = data.de_cote || [], list = data.projets.filter(p => !parked.some(x => x.slug === p.slug));
+    const parked = data.de_cote || [], filtering = !!visit && onlyChanged;
+    const list = data.projets.filter(p => !parked.some(x => x.slug === p.slug) && (!filtering || changed(p)));
     const strip = p => h('button',{key:p.slug,type:'button',className:'strip','data-slug':p.slug,
         'aria-current':selected === '#projet/' + p.slug ? 'page' : undefined,onClick:() => onSelect('#projet/' + p.slug)},
       h('span',{className:'strip-text'},h('strong',null,text(p.name)),
-        h('small',null,p.last_delivery ? t('rackDelivered',{time:when(p.last_delivery.at)}) : t('rackNoDelivery')),stateCounts(p, data.done_days || doneDays)),
+        h('small',null,p.last_delivery ? t('rackDelivered',{time:when(p.last_delivery.at)}) : t('rackNoDelivery')),stateCounts(p, data.done_days || doneDays),pill(p)),
       mine(p) > 0 && h('b',{className:'strip-badge',title:t('rackQuestion' + plural(mine(p)),{count:mine(p)})},mine(p)));
     const of = key => list.filter(p => situation(p) === key);
     const lists = [['trier',t('rackSort'),data.a_trier.length],['hors',t('rackUnassigned'),data.hors_projet.length],['cote',t('rackParked'),parked.length]];
@@ -472,6 +503,8 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         h('label',{className:'sc sc-done'},icon('done'),t('rackDeliveredIn'),
           h('select',{value:String(doneDays),onChange:e => onDoneDays(Number(e.target.value)),title:t('rackPeriod')},
             ...DONE_DAYS.map(d => h('option',{key:d,value:String(d)},t('rackDays',{days:d})))))),
+      visit ? h('label',{className:'visit-only'},h('input',{type:'checkbox',checked:onlyChanged,onChange:e => onOnlyChanged(e.target.checked)}),t('visitOnly')) : null,
+      filtering && !list.length ? h('p',{className:'visit-nothing'},text(t('visitNothing'))) : null,
       h('div',{className:'rack-groups'},
         // On a phone only what is moving stays open; the rest unfolds on a tap.
         ...[['toi',t('rackWaiting')],['cours',t('rackInProgress')],['livre',t('rackRecent'),narrow],['sol',t('rackGrounded'),true]].map(([key, label, fold]) => !of(key).length ? null
@@ -966,6 +999,20 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const [metrics, setMetrics] = useState(null), [metricDays, setMetricDays] = useState(() => METRIC_DAYS.includes(Number(storage.get('metricDays', 7))) ? Number(storage.get('metricDays', 7)) : 7);
     const pickMetricDays = d => { setMetricDays(d); storage.set('metricDays', d); };
     const home = useRef(0), pane = useRef(null), narrow = useNarrow();
+    // The visit shown stays fixed for this session; the stored one moves on after VISIT_DWELL on the
+    // page or when it closes, to the time of the last data displayed (server clock, like the cards).
+    const [visit, setVisit] = useState(() => Number(storage.get('lastVisit', 0)) || 0), shown = useRef(0), since = useRef(visit);
+    const [onlyChanged, setOnlyChanged] = useState(() => storage.get('onlyChanged', false) === true);
+    const pickOnlyChanged = on => { setOnlyChanged(on); storage.set('onlyChanged', on); };
+    shown.current = data ? data.generated_at : 0;
+    useEffect(() => {
+      const save = () => { if (shown.current) storage.set('lastVisit', shown.current); };
+      const hidden = () => { if (document.visibilityState === 'hidden') save(); };
+      const timer = setTimeout(save, VISIT_DWELL);
+      window.addEventListener('pagehide', save); document.addEventListener('visibilitychange', hidden);
+      return () => { clearTimeout(timer); window.removeEventListener('pagehide', save); document.removeEventListener('visibilitychange', hidden); save(); };
+    }, []);
+    const markSeen = () => { if (!data) return; since.current = data.generated_at; setVisit(data.generated_at); storage.set('lastVisit', data.generated_at); reload(); };
     // Pilotage scrolls inside the Webapp pane; a plain document (tests, a bare tab) scrolls the window.
     const scroller = () => { const root = document.querySelector('.pilotage-scroll'); return root && getComputedStyle(root).overflowY !== 'visible' ? root : null; };
     const select = next => {
@@ -997,7 +1044,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       return () => { watch && watch.disconnect(); window.removeEventListener('resize', fit); };
     }, []);
     const reload = useCallback(async () => {
-      try { setData(await SDK.fetchJSON(API + 'overview?done_days=' + doneDays)); setError(''); } catch (e) { setError(readError(e)); }
+      try { setData(await SDK.fetchJSON(API + 'overview?done_days=' + doneDays + (since.current ? '&since=' + since.current : ''))); setError(''); } catch (e) { setError(readError(e)); }
     }, [doneDays]);
     // The four figures load on their own: an older API without /metrics simply shows no band.
     const loadMetrics = useCallback(async () => {
@@ -1029,9 +1076,10 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const common = {data,products,generatedAt,loading,productError,onPick:s => select('#projet/' + s),onHistory:s => setHistory({project:s}),onRefresh:loadProducts,reload,metrics,metricDays,onMetricDays:pickMetricDays};
     return h('div',{className:'pilotage' + (open ? ' has-selection' : '')},
       h(VersionBanner,{deployed:data.version}),
+      h(VisitBanner,{data,visit,onSeen:markSeen}),
       error && h('p',{className:'stale',role:'alert'},text(error)),
       h('div',{className:'shell'},
-        h(Rack,{data,selected:open ? sel : '',onSelect:select,counts,narrow,doneDays,onDoneDays:pickDoneDays}),
+        h(Rack,{data,selected:open ? sel : '',onSelect:select,counts,narrow,doneDays,onDoneDays:pickDoneDays,visit,onlyChanged,onOnlyChanged:pickOnlyChanged}),
         h('main',{className:'pane',ref:pane},
           slug ? h(ProjectPane,Object.assign({key:slug,slug,onBack:() => select('')}, common))
             : list ? h(ListPane,{key:list,kind:list,data,reload,onPick:common.onPick,onBack:() => select('')})
@@ -1078,6 +1126,15 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 .pilotage .new-thread{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}.pilotage .pane-actions{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}.pilotage .new-card-btn{white-space:nowrap}.pilotage .new-card{margin:0 0 16px;padding:14px;border:1px solid var(--line-strong);border-radius:var(--r-card);background:var(--raised)}.pilotage .new-card-form{display:grid;gap:8px}.pilotage .new-card input{width:100%;min-height:44px;padding:8px 10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line-strong)}.pilotage .new-card textarea{display:block;width:100%;resize:vertical;padding:8px 10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line-strong)}.pilotage .new-card-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.pilotage .new-card .ok{margin:0 0 10px}.pilotage .goal{margin:0 0 18px;padding:12px 14px;border-left:3px solid var(--amber);background:var(--panel);border-radius:var(--r-chip)}.pilotage .goal h2{display:flex;align-items:center;gap:6px;margin:0 0 4px;color:var(--muted);font:600 10px/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase}.pilotage .goal h2 .ico{width:12px;height:12px}.pilotage .goal-target{margin:0;font-size:17px;font-weight:600;line-height:1.4;overflow-wrap:anywhere;max-width:850px}.pilotage .goal-none{border-left-color:var(--line-strong)}.pilotage .goal-none .goal-target{color:var(--muted);font-weight:500}.pilotage .goal-vision{margin:6px 0 0;color:var(--muted);font-size:13px;max-width:850px}.pilotage .threads h2{display:flex;align-items:center;gap:6px}.pilotage .thread-list{list-style:none;margin:0;padding:0}.pilotage .thread-list li{border-bottom:1px solid var(--line-soft)}.pilotage .thread-row{display:grid;grid-template-columns:150px minmax(0,1fr);gap:2px 12px;align-items:center;width:100%;padding:8px 6px;border:0;background:transparent;color:inherit;font:inherit;text-align:left;border-radius:var(--r-chip)}.pilotage .thread-row:hover{background:var(--hover)}.pilotage .thread-row time{color:var(--amber);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pilotage .thread-row span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:899px){.pilotage .thread-row{grid-template-columns:1fr}.pilotage .thread-row span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.pilotage .pane-actions{flex-basis:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.pilotage .pane-actions .new-thread{display:contents}.pilotage .pane-actions .btn{justify-content:center;padding-left:8px;padding-right:8px}.pilotage .goal-target{font-size:15px}}.pilotage .new-thread-btn{white-space:nowrap}.pilotage .new-thread-error{flex-basis:100%;color:var(--red);font-size:12px}
 @media(max-width:899px){.pilotage .rack-foot{order:5;margin:0 -16px;padding:8px 16px calc(10px + env(safe-area-inset-bottom))}.pilotage .rack-groups+.rack-foot{margin-top:0}}
 `;
+  // 3.6: what changed since the last visit.
+  const CSS_VISIT = `
+.pilotage .visit-banner{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:14px auto 0;max-width:1500px;padding:8px 14px;border:1px solid var(--line-strong);border-radius:var(--r-card);background:var(--raised);font-size:13px}
+.pilotage .visit-banner>span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}.pilotage .visit-seen{min-height:36px;white-space:nowrap}
+.pilotage .strip-new{justify-self:start;margin-top:4px;padding:1px 7px;border:1px solid var(--amber);border-radius:var(--r-round);background:var(--accent-soft);color:var(--amber);font:700 11px/1.4 var(--mono)}
+.pilotage .visit-only{order:4;display:flex;align-items:center;gap:8px;min-height:36px;margin:0 0 6px;padding-left:12px;color:var(--muted);font-size:12px;cursor:pointer}.pilotage .visit-only input{margin:0;accent-color:var(--amber)}
+.pilotage .visit-nothing{order:4;margin:4px 0 10px;padding-left:12px;color:var(--muted);font-size:12px}
+@media(max-width:899px){.pilotage .visit-banner{margin:12px 16px 0}}
+`;
   const CSS_HISTORY = `
 .pilotage .history-header .history-close{height:36px;min-height:36px;max-height:36px;padding:0 12px}.pilotage .news-section .history-open{margin-top:12px}
 .pilotage .figures-list{margin:18px 0 0}.pilotage .figures-list>div{padding:9px 0;border-top:1px solid var(--line)}.pilotage .figures-list dt{font-weight:700}.pilotage .figures-list dd{margin:2px 0 0}.pilotage .figure-muted,.pilotage .board-source{color:var(--muted)}.pilotage .figures-list small,.pilotage .board-source{display:block;font-size:11px}.pilotage .board-source{overflow-wrap:anywhere}
@@ -1103,7 +1160,7 @@ export default {
     storage = ctx.storage;
     const style = document.createElement('style');
     style.dataset.plugin = 'pilotage';
-    style.textContent = CSS + CSS_COMMS + CSS_HISTORY + CSS_FOOT + `
+    style.textContent = CSS + CSS_COMMS + CSS_HISTORY + CSS_FOOT + CSS_VISIT + `
 .pilotage .queue-section{min-width:0}.pilotage .queue-meter{width:100%;height:8px;background:var(--line);border-radius:var(--r-chip);overflow:hidden}.pilotage .queue-meter span{display:block;height:100%;background:var(--ink)}
 .pilotage .queue-chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.pilotage .queue-section h3{margin:18px 0 8px}.pilotage .queue-row{min-width:0;border-top:1px solid var(--line);padding:10px 0}.pilotage .queue-row-button{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;color:inherit;cursor:pointer}.pilotage .queue-row-button span{min-width:0}.pilotage .queue-row-button b,.pilotage .queue-row-button small{display:block;overflow-wrap:anywhere}.pilotage .queue-command{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0 0 28px}.pilotage .queue-command code{min-width:0;flex:1 1 100%;overflow-wrap:anywhere}.pilotage .queue-chip{display:inline-flex;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-chip)}.pilotage .queue-sheet{border-radius:var(--r-card);overflow-wrap:anywhere}.pilotage .queue-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pilotage .queue-status>*{margin:0}.pilotage .queue-pre{white-space:pre-wrap;overflow-wrap:anywhere}
 `;

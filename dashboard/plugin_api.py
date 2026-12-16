@@ -186,6 +186,23 @@ def state_counts(items, since):
             'done': sum(i['task'].status == 'done' and (i['task'].completed_at or 0) >= since for i in items)}
 
 
+def changes(items, since):
+    """What changed in a project since the page's last visit: cards delivered, blocked or created
+    since `since`, each card counted once (delivered first, then blocked, then new). `me` counts
+    the blocked ones that wait on the owner."""
+    out = {'done': 0, 'blocked': 0, 'me': 0, 'new': 0}
+    for i in items:
+        t = i['task']
+        if t.status == 'done' and (t.completed_at or 0) >= since:
+            out['done'] += 1
+        elif t.status == 'blocked' and i['blocked_at'] >= since:
+            out['blocked'] += 1
+            out['me'] += is_me(t)
+        elif t.status != 'done' and (t.created_at or 0) >= since:
+            out['new'] += 1
+    return dict(out, total=out['done'] + out['blocked'] + out['new'])
+
+
 @router.get('/queue')
 def queue_endpoint():
     return pilotage_queue.build(ro, mapping, readable, _tr, config())
@@ -200,8 +217,9 @@ def card_endpoint(board: str, task_id: str):
 
 
 @router.get('/overview')
-def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7):
+def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7, since: Annotated[int, Query(ge=0)] = 0):
     now = int(time.time())
+    last_visit = since  # `since` is reused below for each card's own date
     today = datetime.now(local_zone()).date()
     path = projects_db.projects_db_path()
     if path.exists():
@@ -229,7 +247,8 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7):
                 profiles.setdefault(r['task_id'], set()).add(r['profile'])
         for t in tasks:
             p = mapping(t, slug, projects)
-            item = {'task': t, 'board': slug, 'summary': summaries.get(t.id), 'profiles': profiles.get(t.id, set())}
+            item = {'task': t, 'board': slug, 'summary': summaries.get(t.id), 'profiles': profiles.get(t.id, set()),
+                    'blocked_at': blocked.get(t.id, ('', t.created_at or 0))[1] or 0}
             if p:
                 groups[p.id].append(item)
             elif t.status in OPEN:
@@ -272,6 +291,10 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7):
                 'counts':state_counts(items, now - done_days*86400)}))
         elif last_activity >= now - 30*86400:
             others.append((last_activity, {'id':p.id, 'slug':p.slug, 'name':p.name, 'text':latest['text'] if latest else '', 'at':latest['at'] if latest else last_activity, 'status':status}))
+        else:
+            continue
+        if last_visit:
+            (big if big and big[-1][1]['id'] == p.id else others)[-1][1]['changes'] = changes(items, last_visit)
     big.sort(key=lambda pair: ({'toi':0,'avance':1,'rien':2}[pair[1]['status']], -pair[0]))
     others.sort(key=lambda pair: -pair[0])
     return {'generated_at':now, 'version':deployed_version(), 'done_days':done_days, 'a_toi':asks, 'a_trier':triage, 'projets':[p for _,p in big], 'autres':[p for _,p in others], 'hors_projet':unassigned, 'boards':boards, 'profiles':list_profile_names(),
