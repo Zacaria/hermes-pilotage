@@ -580,3 +580,17 @@ def test_english_aspect_matching(env, aspect, title):
     from types import SimpleNamespace
     api = sys.modules['pilotage_test_api']
     assert api.aspect_matches(aspect, SimpleNamespace(title=title, assignee=None))
+
+def test_english_request_card(env, monkeypatch, tmp_path):
+    import yaml
+    client, _ = env
+    config = {'language': 'en', 'requests': {'enabled': True, 'board': 'default', 'assignee': 'builder'}}
+    path = tmp_path / 'en.yaml'; path.write_text(yaml.safe_dump(config))
+    monkeypatch.setenv('PILOTAGE_CONFIG', str(path))
+    res = client.post('/feedback', json={'text': 'Build a page'})
+    assert res.status_code == 200
+    with kbc.connect_closing(board='default') as conn:
+        card = kb.get_task(conn, res.json()['task_id'])
+    assert card.title == 'Request: Build a page'
+    assert 'Request from user' in card.body
+    assert 'If the request is unclear' in card.body

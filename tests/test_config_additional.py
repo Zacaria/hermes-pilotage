@@ -31,7 +31,7 @@ def test_scratch_request_and_live_config(env, monkeypatch, tmp_path):
         task = kb.get_task(conn, result.json()['task_id'])
         assert task.assignee == 'worker' and task.created_by == 'Alice'
         assert task.workspace_kind == 'scratch' and not task.workspace_path
-        assert 'Custom instruction' in task.body and 'Demande de Alice' in task.body
+        assert 'Custom instruction' in task.body and 'Request from Alice' in task.body and task.title == 'Request: Test request'
     data['owner']['name'] = 'Bob'
     path.write_text(yaml.safe_dump(data))
     assert client.get('/config').json()['owner'] == 'Bob'

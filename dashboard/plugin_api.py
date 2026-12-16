@@ -50,6 +50,8 @@ MESSAGES = {
         'product_missing': 'Product not found.', 'product_project_missing': 'This product has no Hermes project.',
         'feedback_rule': 'If the request is unclear, block it (`needs_input`) with one question; otherwise implement it.',
         'missing_data': 'Data unavailable', 'no_project': 'No project',
+        'request_title': 'Request: {short}', 'request_heading': 'Request from {owner} ({source}{project}):',
+        'request_project': ', project {name}', 'request_source': 'Pilotage form',
     },
     'fr': {
         'project_missing': 'Projet introuvable.', 'board_missing': 'Tableau introuvable.',
@@ -65,6 +67,8 @@ MESSAGES = {
         'product_missing': 'Produit introuvable.', 'product_project_missing': "Ce produit n'a pas de projet Hermes.",
         'feedback_rule': "Si la demande est ambiguë, bloquer (`needs_input`) avec une seule question ; sinon l'implémenter.",
         'missing_data': 'données indisponibles', 'no_project': 'Hors projet',
+        'request_title': 'Demande : {short}', 'request_heading': 'Demande de {owner} ({source}{project}) :',
+        'request_project': ', projet {name}', 'request_source': 'formulaire Pilotage',
     },
 }
 
@@ -592,7 +596,7 @@ def workspace_path(project, slug):
     return str(Path(settings['workspace_root']).expanduser() / repo / f'{slug}-{secrets.token_hex(3)}')
 
 
-def create_request_card(text, project=None, source='formulaire Pilotage', idempotency_key=None) -> str:
+def create_request_card(text, project=None, source=None, idempotency_key=None) -> str:
     text = text.strip()
     if not text:
         raise HTTPException(400, _tr('request_empty'))
@@ -614,10 +618,11 @@ def create_request_card(text, project=None, source='formulaire Pilotage', idempo
     rule = settings['requests']['rule'] or _tr('feedback_rule')
     owner = settings['owner']['name']
     worktree = workspace_path(project, slug)
+    heading = _tr('request_heading', owner=owner, source=source or _tr('request_source'), project=_tr('request_project', name=project.name) if project else '')
     body = (f"**Next action:** {rule}\n\n**Outcome:** {readable(first)}\n\n"
-            f"**Demande de {owner} ({source}{', projet ' + project.name if project else ''}) :**\n\n{quote}\n")
+            f"**{heading}**\n\n{quote}\n")
     with kbc.connect_closing(board=board) as conn:
-        tid = kb.create_task(conn, title=f'Demande : {short}', body=body, assignee=settings['requests']['assignee'], created_by=owner,
+        tid = kb.create_task(conn, title=_tr('request_title', short=short), body=body, assignee=settings['requests']['assignee'], created_by=owner,
                              workspace_kind='worktree' if worktree else 'scratch', workspace_path=worktree,
                              board=board, project_id=project.id if project else '', idempotency_key=idempotency_key)
     return tid
