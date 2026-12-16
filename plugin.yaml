@@ -1,9 +1,7 @@
 name: pilotage
 label: Pilotage
-version: 2.7.0
+version: 3.0.0
 author: Zacaria Chtatar
-homepage: https://github.com/Zacaria/havesome-hermes/tree/master/plugins/pilotage
+homepage: https://github.com/Zacaria/hermes-pilotage
 description: >
-  Ça en est où ? Produits publics, ce qui attend ta réponse, les projets et
-  leur frise, lus en direct dans le Kanban. Page de la Webapp et du client
-  (desktop/plugin.js) et API /api/plugins/pilotage (dashboard/plugin_api.py).
+  Project control page for the Hermes Kanban: what waits on you, what moves, what shipped.
