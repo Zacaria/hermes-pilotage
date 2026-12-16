@@ -99,6 +99,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
   let config = cachedConfig();
   const I18N = {
     en: {
+      listEmpty:"Nothing here.", listNoProject:"Cards without a project.", listIdeas:"Ideas left without a follow-up. Resume, set aside or abandon.", listUntil:"until {date}", listWaitingOne:"{count} question waiting", listWaitingOther:"{count} questions waiting", countWaiting:"waiting on you", countDeliveredOne:"delivered today", countDeliveredOther:"delivered today", countSort:"to sort",
       offSite:"No site connected", offAdmin:"No admin page specified", offAnalytics:"No analytics connected", offLogs:"No logs specified", offDatabase:"No database specified", offUsers:"No users page specified", offRepo:"No remote repository", linkDatabase:"Database", linkUsers:"Users", linkRepo:"Repository", statusWaiting:"Waiting on your reply", statusProgress:"Moving", statusNone:"Nothing planned", projectNothing:"Nothing.", projectWaitingHere:"Waiting on you here ", projectNoWaiting:"Nothing is waiting on you on this project.", projectWork:"Work", projectOthers:"Waiting on someone else", projectCheckpoints:"Checkpoints", projectCheckpointsAria:"Checkpoints", projectRetry:"Retry", projectTimeline:"Timeline", projectPark:"Set this project aside", projectParkHelp:"It leaves Latest news; its questions remain in Waiting on you.", projectUnavailable:"{label} unavailable: {reason}", projectMissingSentinel:"Pas encore renseigné",
       overviewNext:"Next up", overviewNews:"Latest news", overviewHistory:"See history",
       metricDaysValue:"{value} d", metricDeliveries:"Deliveries", metricPerDay:"{value} / day", metricPerDayShort:"{value} / d", metricDeliveredIn:"{count} in {days} days", metricDeliveredOne:"card delivered", metricDeliveredOther:"cards delivered", metricCardOne:"card", metricCardOther:"cards", metricLeadTime:"Idea to delivery", metricLeadTimeSub:"median, from card creation to delivery", metricWaiting:"Waiting on you", metricWaitingSub:"median, across {count} answered", metricQuestionOne:"question", metricQuestionOther:"questions", metricRetry:"Retry rate", metricRetriesOne:"{reprises} attempt out of {essais} to retry", metricRetriesOther:"{reprises} attempts out of {essais} to retry", metricNoRetries:"no answered attempts", metricOutOf:"{reprises} out of {essais}", metricAria:"Deliveries, lead times, waiting and retries", metricPace:"PACE", metricOver:"over ", metricPeriod:"Period for the four figures", metricCurves:"14-day trends", metricByProject:"{label} by project", metricEmpty:"Nothing in this period.",
@@ -118,6 +119,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       versionAvailable:'Version {deployed} available (this page: {current}).', macTerminal:'In a Mac terminal:', commandCopied:'Command copied', copyCommand:'Copy command', thenReload:'then Cmd+R.', reloadPage:'Reload the page.', unmeasured:'not measured', figures:'Its figures', departures:'Departure board', lastSeven:'Last 7 days · compared with the previous 7', legend:' · – – : not measured', refresh:'Refresh', product:'Product', setAside:'set aside', nothingMeasured:'nothing measured', beforeUnmeasured:'before: not measured', before:' before'
     },
     fr: {
+      listEmpty:"Rien ici.", listNoProject:"Des cartes sans projet. Cyril les rattache.", listIdeas:"Des idées restées sans suite. Reprendre, mettre de côté ou abandonner.", listUntil:"jusqu’au {date}", listWaitingOne:"{count} question(s) en attente", listWaitingOther:"{count} question(s) en attente", countWaiting:"t’attendent", countDeliveredOne:"livrées aujourd’hui", countDeliveredOther:"livrées aujourd’hui", countSort:"à trier",
       offSite:"Pas de site branché", offAdmin:"Pas d’admin déclarée", offAnalytics:"Pas d’analytics branché", offLogs:"Pas de logs déclarés", offDatabase:"Pas de base déclarée", offUsers:"Pas de page utilisateurs déclarée", offRepo:"Pas de dépôt distant", linkDatabase:"Base de données", linkUsers:"Utilisateurs", linkRepo:"Dépôt", statusWaiting:"Attend ta réponse", statusProgress:"Avance", statusNone:"Rien de prévu", projectNothing:"Rien.", projectWaitingHere:"Ce qui t’attend ici ", projectNoWaiting:"Rien n’attend de toi sur ce projet.", projectWork:"Le travail", projectOthers:"Attend quelqu’un d’autre", projectCheckpoints:"Les points de contrôle", projectCheckpointsAria:"Points de contrôle", projectRetry:"Réessayer", projectTimeline:"La frise", projectPark:"Mettre ce projet de côté", projectParkHelp:"Il quitte les Dernières nouvelles ; ses questions restent dans « À toi ».", projectUnavailable:"{label} indisponible : {reason}", projectMissingSentinel:"Pas encore renseigné",
       overviewNext:"Juste après", overviewNews:"Dernières nouvelles", overviewHistory:"Voir l’historique",
       metricDaysValue:"{value} j", metricDeliveries:"Livraisons", metricPerDay:"{value} / jour", metricPerDayShort:"{value} / j", metricDeliveredIn:"{count} en {days} j", metricDeliveredOne:"carte livrée", metricDeliveredOther:"cartes livrées", metricCardOne:"carte", metricCardOther:"cartes", metricLeadTime:"De l’idée à la livraison", metricLeadTimeSub:"médiane, de la carte créée à la carte livrée", metricWaiting:"Attente de toi", metricWaitingSub:"médiane, sur {count} répondues", metricQuestionOne:"question", metricQuestionOther:"questions", metricRetry:"Taux de reprise", metricRetriesOne:"{reprises} essai sur {essais} à reprendre", metricRetriesOther:"{reprises} essais sur {essais} à reprendre", metricNoRetries:"aucun essai répondu", metricOutOf:"{reprises} sur {essais}", metricAria:"Livraisons, délais, attente et reprises", metricPace:"LE RYTHME", metricOver:"sur ", metricPeriod:"Période des quatre chiffres", metricCurves:"courbes sur 14 j", metricByProject:"{label} par projet", metricEmpty:"Rien sur cette période.",
@@ -728,20 +730,20 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
         h(ProjectPark,{slug,parked:!!parked,reload})));
   }
   function ListPane({kind, data, reload, onBack, onPick}) {
-    const title = {trier:'À trier',hors:'Hors projet',cote:'De côté',communications:'Communications prévues'}[kind] || 'À trier', parked = data.de_cote || [];
-    const empty = h('p',{className:'none'},'Rien ici.');
+    const title = {trier:t('rackSort'),hors:t('rackUnassigned'),cote:t('rackParked'),communications:t('comPlanned')}[kind] || t('rackSort'), parked = data.de_cote || [];
+    const empty = h('p',{className:'none'},t('listEmpty'));
     return h('div',{className:'list-pane'},
       h('header',{className:'pane-bar'},
-        h('button',{type:'button',className:'pane-back','aria-label':'Tous les projets',onClick:onBack},'←'),
+        h('button',{type:'button',className:'pane-back','aria-label':t('historyProjects'),onClick:onBack},'←'),
         h('h1',null,title)),
-      kind === 'communications' ? h(Communications,{scope:'all',onPick}) : kind === 'hors' ? h('section',{className:'section'},h('p',{className:'caption'},'Des cartes sans projet. Cyril les rattache.'),
+      kind === 'communications' ? h(Communications,{scope:'all',onPick}) : kind === 'hors' ? h('section',{className:'section'},h('p',{className:'caption'},t('listNoProject')),
           data.hors_projet.length ? data.hors_projet.map(i => h('p',{key:i.board + i.task_id,className:'card-line'},h('span',null,text(i.title)),cardId(i.board, i.task_id))) : empty)
         : kind === 'cote' ? h('section',{className:'section'},
           parked.length ? parked.map(p => h('div',{className:'parked-row',key:p.slug},
             h('strong',null,text(p.name)),
-            h('span',null,(p.until ? 'jusqu’au ' + dayLabel(p.until).pop() : 'sans date') + ' · ' + (p.attend || 0) + ' question(s) en attente'),
+            h('span',null,(p.until ? t('listUntil',{date:dayLabel(p.until).pop()}) : t('comNoDate')) + ' · ' + t((p.attend || 0) > 1 ? 'listWaitingOther' : 'listWaitingOne',{count:p.attend || 0})),
             h(ProjectPark,{slug:p.slug,parked:true,reload}))) : empty)
-          : h('section',{className:'section'},h('p',{className:'caption'},'Des idées restées sans suite. Reprendre, mettre de côté ou abandonner.'),
+          : h('section',{className:'section'},h('p',{className:'caption'},t('listIdeas')),
             data.a_trier.length ? data.a_trier.map(i => h(Row,{key:i.board + i.task_id,item:i,triage:true,profiles:data.profiles,reload})) : empty));
   }
   // First paint: the rack and the pane drawn in dither, no waiting text.
@@ -829,10 +831,10 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
     }, [configReady, reload, loadProducts]);
     useEffect(() => { const runs = enter(pane.current ? pane.current.children : []); return () => runs && runs.forEach(r => r.cancel()); }, [sel, data != null]);
     if (!data) return h('div',{className:'pilotage'},error
-      ? h('div',{className:'load-error'},h('p',{role:'alert'},text(error)),button('Réessayer',reload,'btn primary')) : h(Skeleton));
+      ? h('div',{className:'load-error'},h('p',{role:'alert'},text(error)),button(t('projectRetry'),reload,'btn primary')) : h(Skeleton));
     boardNames = data.boards || {};
     const today = dayKey(new Date(data.generated_at * 1000)), delivered = data.projets.reduce((n, p) => n + (p.frise || []).filter(d => d.day === today).reduce((m, d) => m + d.items.length, 0), 0);
-    const counts = [[data.a_toi.length,'t’attendent'],[data.projets.reduce((n, p) => n + p.en_cours.length, 0),'en cours'],[delivered,'livrées aujourd’hui'],[data.a_trier.length,'à trier']];
+    const counts = [[data.a_toi.length,t('countWaiting')],[data.projets.reduce((n, p) => n + p.en_cours.length, 0),t('rackRunningOther')],[delivered,t(delivered > 1 ? 'countDeliveredOther' : 'countDeliveredOne')],[data.a_trier.length,t('countSort')]];
     const asked = sel.startsWith('#projet/') ? decodeURIComponent(sel.slice(8)) : '';
     const slug = asked && (data.projets.some(p => p.slug === asked) || (data.de_cote || []).some(p => p.slug === asked) || (data.projects || []).some(p => p.slug === asked)) ? asked : '';
     const list = sel.startsWith('#liste/') && (sel !== '#liste/communications' || settings.modules.communications) ? sel.slice(7) : '', open = slug || list || (narrow && sel === '#ensemble' ? 'ensemble' : '');
