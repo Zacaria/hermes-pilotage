@@ -126,6 +126,21 @@ def test_queue_capacity_dependencies_stale_and_quota(env, monkeypatch):
     assert (queue.board_path('default').read_bytes(), queue.board_path('default').stat().st_mtime_ns) == before
 
 
+def test_quota_card_keeps_quota_reason_after_cooldown(env, monkeypatch):
+    # The respawn guard waits only 5 min; the next try usually hits the same quota, so the reason stays quota.
+    import pilotage_queue as queue
+    monkeypatch.setattr(queue, 'list_profile_names', lambda: ['builder'])
+    client, pid = env
+    now = int(time.time())
+    quota = create(title='Quota ancien', assignee='builder')
+    with kbc.connect_closing(board='default') as conn:
+        conn.execute("UPDATE tasks SET last_failure_error='rate-limited (quota wall)' WHERE id=?", (quota,))
+        conn.execute("INSERT INTO task_runs(task_id,profile,status,started_at,ended_at,outcome,error) VALUES(?,?,?,?,?,?,?)", (quota,'builder','done',now-3700,now-3600,'rate_limited','quota wall'))
+    data = client.get('/queue').json()
+    assert {x['task_id']:x['reason_key'] for x in data['ready']}[quota] == 'quota'
+    assert [x['task_id'] for x in data['quota']] == [quota]
+
+
 def test_queue_counts_running_across_boards(env):
     client, pid = env
     kb.create_board('other')

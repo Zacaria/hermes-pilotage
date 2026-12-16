@@ -3,7 +3,7 @@
 MESSAGES = {
     'en': {
         'queue_parent_open': 'Waiting for parent: {detail}', 'queue_no_assignee': 'No profile assigned',
-        'queue_unknown_profile': 'Unknown profile: {detail}', 'queue_quota': 'Model quota reached; retry automatically',
+        'queue_unknown_profile': 'Unknown profile: {detail}', 'queue_quota': 'Model quota reached; Hermes retries on its own',
         'queue_host_refused': 'Host refused the launch; retry soon', 'queue_recent_success': 'Completed recently; restart held',
         'queue_active_pr': 'A pull request is already open for this card', 'queue_profile_full': 'Profile {assignee} is full ({count}/{cap})',
         'queue_host_full': 'Limit of {maximum} workers reached ({running} running)', 'queue_next_tick': 'Will start on the next pass (≤ 1 min)',
@@ -31,7 +31,7 @@ MESSAGES = {
     },
     'fr': {
         'queue_parent_open': 'Attend une carte parente : {detail}', 'queue_no_assignee': 'Aucun profil assigné',
-        'queue_unknown_profile': 'Profil inconnu : {detail}', 'queue_quota': 'Quota du modèle atteint, nouvel essai automatique',
+        'queue_unknown_profile': 'Profil inconnu : {detail}', 'queue_quota': 'Quota du modèle atteint, Hermes réessaie tout seul',
         'queue_host_refused': 'La machine a refusé le lancement, nouvel essai bientôt', 'queue_recent_success': 'Terminée il y a peu, relance retenue',
         'queue_active_pr': 'Une PR est déjà ouverte sur cette carte', 'queue_profile_full': 'Profil {assignee} saturé ({count}/{cap})',
         'queue_host_full': 'Limite de {maximum} workers atteinte ({running} en cours)', 'queue_next_tick': 'Sera lancée au prochain passage (≤ 1 min)',

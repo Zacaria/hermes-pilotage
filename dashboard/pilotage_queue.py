@@ -151,6 +151,8 @@ def build(ro, mapping, readable, tr, config):
                 key, detail = 'unknown_profile', task.assignee
             elif guard:
                 key = {'rate_limit_cooldown':'quota', 'blocker_auth':'quota', 'infrastructure_cooldown':'host_refused', 'recent_success':'recent_success', 'active_pr':'active_pr'}.get(guard, 'next_tick')
+            elif is_quota:
+                key = 'quota'  # cooldown over: the next try will likely hit the same quota
             elif limit['per_profile'] and by_profile[task.assignee] >= limit['per_profile']:
                 key = 'profile_full'
             elif len(running) >= limit['max']:
