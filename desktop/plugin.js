@@ -9,7 +9,7 @@ import { host, ROUTES_AREA, SIDEBAR_NAV_AREA } from '@hermes/plugin-sdk'
 import { createElement as h, useCallback, useEffect, useRef, useState } from 'react'
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.0.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.1.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   let rest = null, storage = null, os = null;
   // The Electron client denies `target=_blank` popups: external links go through the host's
   // audited OS door (ctx.os.openExternal, else the preload bridge). In a browser, the link opens normally.
@@ -22,6 +22,13 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
   }
   // Pictos: Lucide 0.577 icon paths (ISC licence, https://lucide.dev), drawn in the page's line colour.
   const ICONS = {
+    'refresh-cw':'<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+    linkedin:'<path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6z"/><rect width="4" height="12" x="2" y="9"/><circle cx="4" cy="4" r="2"/>',
+    twitter:'<path d="M22 4s-.7 2.1-2 3.4c1.6 10-9.4 17.3-18 11.6 2.2.1 4.4-.6 6-2C3 15.5.5 9.6 3 5c2.2 2.6 5.6 4.1 9 4-.9-4.2 4-6.6 7-3.8 1.1 0 3-1.2 3-1.2z"/>',
+    facebook:'<path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>',
+    instagram:'<rect width="20" height="20" x="2" y="2" rx="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><path d="M17.5 6.5h.01"/>',
+    edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/>',
+    up:'<path d="m18 15-6-6-6 6"/>', down:'<path d="m6 9 6 6 6-6"/>', plus:'<path d="M12 5v14M5 12h14"/>', minus:'<path d="M5 12h14"/>', xmark:'<path d="M18 6 6 18M6 6l12 12"/>',
     strategie:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
     acquisition:'<path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/>',
     usage:'<path d="M14 4.1 12 6"/><path d="m5.1 8-2.9-.8"/><path d="m6 12-1.9 2"/><path d="M7.2 2.2 8 5.1"/><path d="M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z"/>',
@@ -106,7 +113,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       offSite:"No site connected", offAdmin:"No admin page specified", offAnalytics:"No analytics connected", offLogs:"No logs specified", offDatabase:"No database specified", offUsers:"No users page specified", offRepo:"No remote repository", linkDatabase:"Database", linkUsers:"Users", linkRepo:"Repository", statusWaiting:"Waiting on your reply", statusProgress:"Moving", statusNone:"Nothing planned", projectNothing:"Nothing.", projectWaitingHere:"Waiting on you here ", projectNoWaiting:"Nothing is waiting on you on this project.", projectWork:"Work", projectOthers:"Waiting on someone else", projectCheckpoints:"Checkpoints", projectCheckpointsAria:"Checkpoints", projectRetry:"Retry", projectTimeline:"Timeline", projectPark:"Set this project aside", projectParkHelp:"It leaves Latest news; its questions remain in Waiting on you.", projectUnavailable:"{label} unavailable: {reason}", projectMissingSentinel:"Not yet specified",
       overviewNext:"Next up", overviewNews:"Latest news", overviewHistory:"See history",
       metricDaysValue:"{value} d", metricDeliveries:"Deliveries", metricPerDay:"{value} / day", metricPerDayShort:"{value} / d", metricDeliveredIn:"{count} in {days} days", metricDeliveredOne:"card delivered", metricDeliveredOther:"cards delivered", metricCardOne:"card", metricCardOther:"cards", metricLeadTime:"Idea to delivery", metricLeadTimeSub:"median, from card creation to delivery", metricWaiting:"Waiting on you", metricWaitingSubOne:"median, across {count} answered", metricWaitingSubOther:"median, across {count} answered", metricQuestionOne:"question", metricQuestionOther:"questions", metricRetry:"Retry rate", metricRetriesOne:"{reprises} attempt out of {essais} to retry", metricRetriesOther:"{reprises} attempts out of {essais} to retry", metricNoRetries:"no answered attempts", metricOutOf:"{reprises} out of {essais}", metricAria:"Deliveries, lead times, waiting and retries", metricPace:"PACE", metricOver:"over ", metricPeriod:"Period for the four figures", metricCurves:"14-day trends", metricByProject:"{label} by project", metricEmpty:"Nothing in this period.",
-      historyWidth:"Panel width", historyBack:"Back", history:"History", historyProjects:"All projects", historyEmpty:"No deliveries in this period.", historyPrevious:"Previous week", historyStart:"Start of history",
+      historyWidth:"Panel width", historyBack:"Back", history:"History", historyProjects:"All projects", historyEmpty:"No deliveries in this period.", historyPrevious:"Previous day", historyNext:"Next day", historySearch:"Search projects", historyClear:"Clear projects", historyMany:"{count} projects", definitionMissing:"No definition in the product’s pilotage.json", figureSource:"Source: {source} · last 7 days compared with the previous 7 · read at {time}",
       timelineEmpty:"Nothing delivered yesterday or today.", deliveriesOne:"{count} delivery", deliveriesOther:"{count} deliveries",
       comPlanned:"Planned communications", comSynchronize:"Sync", comNotSynced:"Not yet checked in Buffer", comSyncFailed:"Sync failed.", comEmpty:"No planned communications.", comFirst:"Already first", comLast:"Already last", comApprovedShort:"Approved · scheduled 7 days before", comNoDate:"no date", comRemove:"Remove", comSyncContinues:"Sync continues in the background.", comSyncAt:"Sync completed at {time}", comCheckedAt:"Checked in Buffer at {time}", comTodoOne:"{count} to review", comTodoOther:"{count} to review", comReviewCount:"To review ({count})", comMoveBefore:"Move before “{hook}”", comMoveAfter:"Move after “{hook}”", comRead:"Read “{hook}”", comRemoveConfirm:"Remove this post from {channel}? It becomes a draft in Buffer; nothing is deleted.",
       comScheduled:"Scheduled", comApprovedFull:"Approved · scheduled 7 days before its date", comReview:"To review", comImage:"Post image", comText:"Post text", comSync:"Syncing with Buffer…", comEdited:"Updated in Buffer. ", comValidated:"Approved: Buffer will schedule it 7 days before its date.", comSave:"Save to Buffer", comSaveApprove:"Save and approve", comApprove:"Approve", comCharactersOne:"{count} character", comCharactersOther:"{count} characters",
@@ -117,7 +124,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       doneMessage:'Done.', parkMenu:'Set aside ▾', month1:'1 month', month3:'3 months', never:'Never', undated:'No date', resume:'Resume', abandon:'Abandon', reply:'Reply', more:'More', restart:'Restart', reassign:'Reassign', park:'Set aside', since:'since {time}',
       replyPlaceholder:'Your reply goes back with the card', abandonPlaceholder:'Why abandon?', sendUnblock:'Send and unblock', confirmAbandon:'Confirm abandonment', chooseProfile:'Choose a profile',
       request:'A request', requestQuestion:'A request?', requestOpen:'A request?', close:'Close', requestSent:'Request sent.', requestFollowup:'If more detail is needed, the question will appear in Waiting on you.', cardPrefix:'Card ', another:'Another', requestPlaceholder:'What would you like to change, in your own words', project:'Project', noProject:'No project', sending:'Sending…', send:'Send',
-      visits:'Visits', actions:'Actions', signups:'Sign-ups', prospects:'Prospects', feedback:'Feedback', aspectDone:'Done', aspectProgress:'In progress', missing:'Missing', notApplicable:'Not applicable', previousWeek:'last week: {value}', check:'To check', yes:'Yes', no:'No', next:'Next up', createCard:'Create card: {title}', cardCreated:'Card created · ',
+      visits:'Visits', actions:'Usage', signups:'Sign-ups', prospects:'Prospects', feedback:'Feedback', aspectDone:'Done', aspectProgress:'In progress', missing:'Missing', notApplicable:'Not applicable', previousWeek:'last week: {value}', check:'To check', yes:'Yes', no:'No', next:'Next up', createCard:'Create card: {title}', cardCreated:'Card created · ',
       replySent:'Reply sent, the card is moving again.', waitingReply:'Waiting on you', cancel:'Cancel', restartRequired:'This section will appear after Hermes restarts.', readFailed:'Could not load.', oneAtATime:'ONE AT A TIME', waitingOnYou:'Waiting on you ', seeOne:'One at a time', seeAll:'See all', noneWaiting:'Nothing is waiting on you.', previous:'← Previous', nextCard:'Next →',
       versionAvailable:'Version {deployed} available (this page: {current}).', macTerminal:'In a Mac terminal:', commandCopied:'Command copied', copyCommand:'Copy command', thenReload:'then Cmd+R.', reloadPage:'Reload the page.', unmeasured:'not measured', figures:'Its figures', departures:'Departure board', lastSeven:'Last 7 days · compared with the previous 7', legend:' · – – : not measured', refresh:'Refresh', product:'Product', setAside:'set aside', nothingMeasured:'nothing measured', beforeUnmeasured:'before: not measured', before:' before'
     },
@@ -127,7 +134,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       offSite:"Pas de site branché", offAdmin:"Pas d’admin déclarée", offAnalytics:"Pas d’analytics branché", offLogs:"Pas de logs déclarés", offDatabase:"Pas de base déclarée", offUsers:"Pas de page utilisateurs déclarée", offRepo:"Pas de dépôt distant", linkDatabase:"Base de données", linkUsers:"Utilisateurs", linkRepo:"Dépôt", statusWaiting:"Attend ta réponse", statusProgress:"Avance", statusNone:"Rien de prévu", projectNothing:"Rien.", projectWaitingHere:"Ce qui t’attend ici ", projectNoWaiting:"Rien n’attend de toi sur ce projet.", projectWork:"Le travail", projectOthers:"Attend quelqu’un d’autre", projectCheckpoints:"Les points de contrôle", projectCheckpointsAria:"Points de contrôle", projectRetry:"Réessayer", projectTimeline:"La frise", projectPark:"Mettre ce projet de côté", projectParkHelp:"Il quitte les Dernières nouvelles ; ses questions restent dans « À toi ».", projectUnavailable:"{label} indisponible : {reason}", projectMissingSentinel:"Pas encore renseigné",
       overviewNext:"Juste après", overviewNews:"Dernières nouvelles", overviewHistory:"Voir l’historique",
       metricDaysValue:"{value} j", metricDeliveries:"Livraisons", metricPerDay:"{value} / jour", metricPerDayShort:"{value} / j", metricDeliveredIn:"{count} en {days} j", metricDeliveredOne:"carte livrée", metricDeliveredOther:"cartes livrées", metricCardOne:"carte", metricCardOther:"cartes", metricLeadTime:"De l’idée à la livraison", metricLeadTimeSub:"médiane, de la carte créée à la carte livrée", metricWaiting:"Attente de toi", metricWaitingSubOne:"médiane, sur {count} répondue", metricWaitingSubOther:"médiane, sur {count} répondues", metricQuestionOne:"question", metricQuestionOther:"questions", metricRetry:"Taux de reprise", metricRetriesOne:"{reprises} essai sur {essais} à reprendre", metricRetriesOther:"{reprises} essais sur {essais} à reprendre", metricNoRetries:"aucun essai répondu", metricOutOf:"{reprises} sur {essais}", metricAria:"Livraisons, délais, attente et reprises", metricPace:"LE RYTHME", metricOver:"sur ", metricPeriod:"Période des quatre chiffres", metricCurves:"courbes sur 14 j", metricByProject:"{label} par projet", metricEmpty:"Rien sur cette période.",
-      historyWidth:"Largeur du panneau", historyBack:"Retour", history:"Historique", historyProjects:"Tous les projets", historyEmpty:"Aucune livraison sur cette période.", historyPrevious:"Semaine précédente", historyStart:"Début de l’historique",
+      historyWidth:"Largeur du panneau", historyBack:"Retour", history:"Historique", historyProjects:"Tous les projets", historyEmpty:"Aucune livraison sur cette période.", historyPrevious:"Jour précédent", historyNext:"Jour suivant", historySearch:"Rechercher un projet", historyClear:"Effacer les projets", historyMany:"{count} projets", definitionMissing:"Définition absente du pilotage.json du produit", figureSource:"Source : {source} · 7 derniers jours comparés aux 7 précédents · lu à {time}",
       timelineEmpty:"Rien de livré hier ni aujourd’hui.", deliveriesOne:"{count} livraison", deliveriesOther:"{count} livraisons",
       comPlanned:"Communications prévues", comSynchronize:"Synchroniser", comNotSynced:"Pas encore relu dans Buffer", comSyncFailed:"Synchronisation impossible.", comEmpty:"Aucune communication prévue.", comFirst:"Déjà en premier", comLast:"Déjà en dernier", comApprovedShort:"Validé · part 7 j avant", comNoDate:"sans date", comRemove:"Retirer", comSyncContinues:"La synchro continue en arrière-plan.", comSyncAt:"Synchro terminée à {time}", comCheckedAt:"Relu dans Buffer à {time}", comTodoOne:"{count} à valider", comTodoOther:"{count} à valider", comReviewCount:"À valider ({count})", comMoveBefore:"Passer avant « {hook} »", comMoveAfter:"Passer après « {hook} »", comRead:"Lire « {hook} »", comRemoveConfirm:"Retirer ce post de {channel} ? Il redevient un brouillon dans Buffer, rien n’est supprimé.",
       comScheduled:"Programmé", comApprovedFull:"Validé · part 7 j avant sa date", comReview:"À valider", comImage:"Visuel du post", comText:"Texte du post", comSync:"Synchro Buffer…", comEdited:"Corrigé dans Buffer. ", comValidated:"Validé : Buffer le programmera 7 jours avant sa date.", comSave:"Enregistrer dans Buffer", comSaveApprove:"Enregistrer et valider", comApprove:"Valider", comCharactersOne:"{count} caractère", comCharactersOther:"{count} caractères",
@@ -138,7 +145,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       doneMessage:'C’est fait.', parkMenu:'Mettre de côté ▾', month1:'1 mois', month3:'3 mois', never:'Jamais', undated:'Sans date', resume:'Reprendre', abandon:'Abandonner', reply:'Répondre', more:'Plus', restart:'Relancer', reassign:'Réaffecter', park:'Mettre de côté', since:'depuis {time}',
       replyPlaceholder:'Ta réponse, elle repart avec la carte', abandonPlaceholder:'Pourquoi abandonner ?', sendUnblock:'Envoyer et débloquer', confirmAbandon:'Confirmer l’abandon', chooseProfile:'Choisir un profil',
       request:'Une demande', requestQuestion:'Une demande\u00a0?', requestOpen:'Une demande ?', close:'Fermer', requestSent:'Demande envoyée.', requestFollowup:'Si une précision est nécessaire, la question arrivera dans « À toi ».', cardPrefix:'Carte ', another:'Une autre', requestPlaceholder:'Ce que tu veux voir changer, avec tes mots', project:'Projet', noProject:'Sans projet', sending:'Envoi…', send:'Envoyer',
-      visits:'Visites', actions:'Actions', signups:'Inscrits', prospects:'Prospects', feedback:'Retours', aspectDone:'Fait', aspectProgress:'En cours', missing:'Manque', notApplicable:'Sans objet', previousWeek:'sem. passée : {value}', check:'À vérifier', yes:'Oui', no:'Non', next:'Ensuite', createCard:'Créer la carte : {title}', cardCreated:'Carte créée · ',
+      visits:'Visites', actions:'Usages', signups:'Inscrits', prospects:'Prospects', feedback:'Retours', aspectDone:'Fait', aspectProgress:'En cours', missing:'Manque', notApplicable:'Sans objet', previousWeek:'sem. passée : {value}', check:'À vérifier', yes:'Oui', no:'Non', next:'Ensuite', createCard:'Créer la carte : {title}', cardCreated:'Carte créée · ',
       replySent:'Réponse envoyée, la carte repart.', waitingReply:'Attend ta réponse', cancel:'Annuler', restartRequired:'Cette partie s’affichera au prochain redémarrage de Hermes.', readFailed:'Lecture impossible.', oneAtATime:'UNE CHOSE À LA FOIS', waitingOnYou:'À toi ', seeOne:'Une à la fois', seeAll:'Tout voir', noneWaiting:'Rien n’attend de toi.', previous:'← Précédente', nextCard:'Suivante →',
       versionAvailable:'Version {deployed} disponible (cette page : {current}).', macTerminal:'Dans un terminal du Mac :', commandCopied:'Commande copiée', copyCommand:'Copier la commande', thenReload:'puis Cmd+R.', reloadPage:'Recharge la page.', unmeasured:'non mesuré', figures:'Ses chiffres', departures:'Tableau des départs', lastSeven:'7 derniers jours · comparés aux 7 précédents', legend:' · – – : non mesuré', refresh:'Actualiser', product:'Produit', setAside:'de côté', nothingMeasured:'rien de mesuré', beforeUnmeasured:'avant : non mesuré', before:' avant'
     }
@@ -360,7 +367,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
   const measured = k => !!k && !k.missing && k.week != null;
   // Departure board: one line per public product, five figures each. A figure nobody
   // measures shows dashes and an unmeasured label, never 0.
-  function Board({products, loading, error, onPick, onRefresh, only, parked}) {
+  function Board({products, loading, error, onPick, onRefresh, only, parked, generatedAt}) {
     const away = slug => (parked || []).some(x => x.slug === slug);
     const list = (products || []).filter(p => !only || p.project === only).sort((a, b) => Number(away(a.project)) - Number(away(b.project)));
     if (only && !list.length) return null;   // not a public product: no figures to show
@@ -370,7 +377,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
           h('p',{className:'caption'},t('lastSeven'),h('span',{className:'board-legend'},t('legend')))),
         button(t('refresh'),onRefresh,'btn',loading)),
       error && h('p',{role:'alert'},text(error)),
-      h('div',{className:'board-head','aria-hidden':true},h('span',null,t('product')),...metrics.map(([key, label]) => h('span',{key},t(label)))),
+      h('div',{className:'board-head','aria-hidden':true},h('span',null,t('product')),...metrics.map(([key, label]) => h('span',{key,title:(list.map(p => (p.kpis || {})[key]).find(k => k && k.about && k.about.counts) || {}).about?.counts || (t(label) + ' · ' + (((list[0] || {}).kpis || {})[key]?.about?.source || ''))},t(label)))),
       !products ? (error ? null : h('div',{className:'board-loading','aria-busy':true},...[0,1,2].map(i => h('div',{key:i,className:'board-row'},sk('70%','sk-title')))))
         : list.map(p => {
           const kpis = p.kpis || {}, none = !metrics.some(([key]) => measured(kpis[key]));
@@ -381,20 +388,21 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
               none && h('small',{className:'board-none'},t('nothingMeasured'))),
             ...metrics.map(([key, label]) => {
               const k = kpis[key], ok = measured(k);
-              return h('div',{className:'board-cell',key,'data-metric':key},
-                h('span',{className:'board-label' + (k && k.label ? ' board-custom' : '')},text((k && k.label) || t(label))),
+              return h('div',{className:'board-cell',key,'data-metric':key,title:(k && k.about && k.about.counts) || (((k && k.label) || t(label)) + ' · ' + ((k && k.about && k.about.source) || ''))},
+                h('span',{className:'board-label' + (k && k.label ? ' board-custom' : '')},text((k && k.label) || t(label)), k && k.label && k.about && h('small',{className:'board-source'},text(k.about.source))),
                 h(Flap,{value:ok ? k.week : null}),
                 h('small',{className:'board-prev'},!ok ? t('unmeasured') : k.before == null ? t('beforeUnmeasured')
                   : [k.week > k.before ? '▲' : k.week < k.before ? '▼' : '=',h('span',{key:'w',className:'board-avant'},t('before')),' ' + k.before]));
             }));
-        }));
+        }),
+      only && list.map(p => h('dl',{className:'figures-list',key:p.slug},...metrics.map(([key,label]) => { const k=(p.kpis || {})[key] || {}, about=k.about || {}; return h('div',{key},h('dt',null,text(k.label || t(label))),h('dd',null,h('span',{className:about.counts ? '' : 'figure-muted'},text(about.counts || t('definitionMissing'))),h('small',{className:'figure-muted'},text(t('figureSource',{source:about.source || '—',time:generatedAt ? formatTime(new Date(generatedAt * 1000)) : '—'}))))); }))));
   }
   const mine = p => (p.attend || []).filter(a => a.me).length;
   // Where a project stands, in the order the rack shows it.
   const situation = p => p.status === 'toi' ? 'toi' : p.en_cours.length ? 'cours'
     : p.last_delivery && dayDistance(new Date(p.last_delivery.at * 1000)) < 7 ? 'livre' : 'sol';
   // Cards of a project by state, as /overview counts them (delivered: over `done_days`, adjustable).
-  const STATE_COUNTS = [['running','rackRunning'],['ready','rackReady'],['blocked','rackBlocked'],['done','rackDone']];
+  const STATE_COUNTS = [['ready','rackReady'],['running','rackRunning'],['blocked','rackBlocked'],['done','rackDone']];
   const DONE_DAYS = [1, 7, 14, 30];
   function stateCounts(p, days) {
     if (!p.counts) return null;
@@ -454,7 +462,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
     const safe = url => typeof url === 'string' && url.startsWith('https://');
     return h('div',{className:'comms-overlay',onClick:e => { if (e.target === e.currentTarget) close(); }},
       h('div',{className:'comms-dialog',role:'dialog','aria-modal':'true','aria-labelledby':'comms-dialog-title'},
-        h('header',null,h('h2',{id:'comms-dialog-title'},[channel,text(post.project_name || post.tag || post.project || ''),date].filter(Boolean).join(' · ')),h('button',{type:'button',className:'btn','aria-label':t('close'),onClick:close},'×')),
+        h('header',null,h('h2',{id:'comms-dialog-title'},[channel,text(post.project_name || post.tag || post.project || ''),date].filter(Boolean).join(' · ')),h('button',{type:'button',className:'btn','aria-label':t('close'),onClick:close},icon('xmark'))),
         h('p',null,post.status === 'scheduled' ? t('comScheduled') : approved ? t('comApprovedFull') : t('comReview')),
         ...(post.assets || []).filter(a => safe(a.url)).map((a,i) => a.type === 'image' ? h('img',{key:i,src:a.url,alt:t('comImage')}) : a.type === 'video' ? h('video',{key:i,controls:true,preload:'none',poster:safe(a.thumbnail) ? a.thumbnail : undefined,src:a.url}) : null),
         h('textarea',{rows:12,value,onChange:e => setValue(e.target.value),'aria-label':t('comText')}),
@@ -463,9 +471,9 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
         entry && entry.state === 'done' && h('p',{role:'status'},entry.result && entry.result.edited ? t('comEdited') : '',entry.result && entry.result.validated ? t('comValidated') : ''),
         (error || (entry && (entry.state === 'failed' || entry.state === 'uncertain') && entry.error)) && h('p',{role:'alert'},text(error || entry.error)),
         h('div',{className:'comms-dialog-actions'},
-          h('button',{type:'button',className:'btn',disabled:pending || !changed || !valid,onClick:() => submit(false)},t('comSave')),
-          post.status === 'draft' && !approved && h('button',{type:'button',className:'btn',disabled:pending || !valid,onClick:() => submit(true)},changed ? t('comSaveApprove') : t('comApprove')),
-          h('button',{type:'button',className:'btn',onClick:close},t('close')))));
+          h('button',{type:'button',className:'btn',disabled:pending || !changed || !valid,onClick:() => submit(false)},icon('edit'),t('comSave')),
+          post.status === 'draft' && !approved && h('button',{type:'button',className:'btn',disabled:pending || !valid,onClick:() => submit(true)},icon('done'),changed ? t('comSaveApprove') : t('comApprove')),
+          h('button',{type:'button',className:'btn',onClick:close},icon('xmark'),t('close')))));
   }
   function Communications({scope, onPick}) {
     const [data,setData] = useState(null), [error,setError] = useState(''), [busy,setBusy] = useState('');
@@ -509,12 +517,13 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
     if (scope !== 'all' && !scoped.length && !error && !syncing && !selected) return null;
     const groups = {};
     posts.forEach(p => { const day = p.due_at ? dayKey(new Date(p.due_at)) : ''; (groups[day] || (groups[day] = [])).push(p); });
-    const channel = c => c === 'linkedin' ? 'LinkedIn' : 'X';
+    const channel = c => ({linkedin:'LinkedIn',x:'X',facebook:'Facebook',instagram:'Instagram'}[c] || c);
+    const channelIcon = c => ({linkedin:'linkedin',x:'twitter',facebook:'facebook',instagram:'instagram'}[c] || 'acquisition');
     const movePosts = scoped.filter(p => p.due_at && Date.parse(p.due_at) >= now).sort((a,b) => Date.parse(a.due_at) - Date.parse(b.due_at));
     return h('section',{className:'section communications'},scope !== 'all' && h('h2',null,t('comPlanned')),
-      h('div',{className:'comms-toolbar'},h('button',{type:'button',className:'btn',disabled:syncing,onClick:manualSync},t('comSynchronize')),
+      h('div',{className:'comms-toolbar'},h('button',{type:'button',className:'btn',disabled:syncing,onClick:manualSync},icon('refresh-cw'),t('comSynchronize')),
         h('span',{className:'caption'},(data && data.synced_at ? t('comCheckedAt',{time:fmt(new Date(data.synced_at * 1000),{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}) : t('comNotSynced')) + ' · ' + t(todoCount > 1 ? 'comTodoOther' : 'comTodoOne',{count:todoCount})),
-        h('button',{type:'button',className:'btn','aria-pressed':onlyTodo,onClick:() => setOnlyTodo(!onlyTodo)},t('comReviewCount',{count:todoCount}))),
+        h('button',{type:'button',className:'btn','aria-pressed':onlyTodo,onClick:() => setOnlyTodo(!onlyTodo)},icon('done'),t('comReviewCount',{count:todoCount}))),
       syncMessage && h('p',{role:data && data.error === syncMessage ? 'alert' : 'status'},data && data.error === syncMessage ? text(syncMessage) : syncMessage),
       selected && h(CommunicationDialog,{post:selected,items,close:() => setSelected(null),load}),
       (error || (data && data.error)) && h('p',{role:'alert'},text(error || data.error)),
@@ -530,16 +539,16 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
           const disabled = !!busy || syncing;
           const move = (direction, neighbour) => h('button',{type:'button',className:'btn comms-arrow',disabled:disabled || !neighbour || items.some(i => (i.state === 'pending' || i.state === 'creating') && neighbour && touched(i,neighbour.id)),
             'aria-label':neighbour ? t(direction === 'up' ? 'comMoveBefore' : 'comMoveAfter',{hook:neighbour.hook}) : (direction === 'up' ? t('comFirst') : t('comLast')),
-            onClick:() => action('move',{post_id:p.id,direction,scope},p.id)},direction === 'up' ? '↑' : '↓');
+            onClick:() => action('move',{post_id:p.id,direction,scope},p.id)},icon(direction === 'up' ? 'up' : 'down'));
           return h('div',{className:'comms-row',key:p.id,'data-post-id':p.id,'data-channel':p.channel,'data-project':p.project || ''},
             h('span',{className:'comms-time'},p.due_at ? fmt(new Date(p.due_at),{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}) : '—'),
-            h('span',{className:'comms-channel comms-' + p.channel},h('b',{'aria-hidden':true},p.channel === 'linkedin' ? 'in' : '𝕏'),' ',channel(p.channel)),
+            h('span',{className:'comms-channel comms-' + p.channel},icon(channelIcon(p.channel)),' ',channel(p.channel)),
             scope === 'all' && p.project && h('button',{type:'button',className:'comms-project',disabled,onClick:() => onPick(p.project)},text(p.project_name || p.tag || p.project)),
-            h('button',{type:'button',className:'comms-hook',title:p.hook,'aria-label':t('comRead',{hook:p.hook}),onClick:() => setSelected(p)},text(p.hook)),
+            h('button',{type:'button',className:'comms-hook',title:p.hook,'aria-label':t('comRead',{hook:p.hook}),onClick:() => setSelected(p)},icon('edit'),text(p.hook)),
             h('span',{className:'comms-status' + (todo(p) ? ' comms-todo' : '')},p.status === 'scheduled' ? t('comScheduled') : p.validated ? t('comApprovedShort') : t('comReview')),
-            pair ? h('span',{className:'comms-pair'},channel(pair.channel) + ' · ' + (pair.due_at ? fmt(new Date(pair.due_at),{day:'numeric',month:'short'}) : t('comNoDate'))) :
-              h('button',{type:'button',className:'btn',disabled,onClick:() => action('channel',{post_id:p.id,channel:other,action:'add'},p.id)},'+ ' + channel(other)),
-            (p.validated || p.status === 'scheduled') && h('button',{type:'button',className:'btn',disabled,onClick:() => { if (window.confirm(t('comRemoveConfirm',{channel:channel(p.channel)}))) action('channel',{post_id:p.id,channel:p.channel,action:'remove'},p.id); }},t('comRemove')),
+            pair ? h('span',{className:'comms-pair'},icon(channelIcon(pair.channel)),channel(pair.channel) + ' · ' + (pair.due_at ? fmt(new Date(pair.due_at),{day:'numeric',month:'short'}) : t('comNoDate'))) :
+              h('button',{type:'button',className:'btn',disabled,onClick:() => action('channel',{post_id:p.id,channel:other,action:'add'},p.id)},icon('plus'),icon(channelIcon(other)),channel(other)),
+            (p.validated || p.status === 'scheduled') && h('button',{type:'button',className:'btn',disabled,onClick:() => { if (window.confirm(t('comRemoveConfirm',{channel:channel(p.channel)}))) action('channel',{post_id:p.id,channel:p.channel,action:'remove'},p.id); }},icon('minus'),t('comRemove')),
             h('span',{className:'comms-moves'},move('up',prev),move('down',next)), syncing && h('span',{className:'comms-sync',role:'status'},t('comSync')));
         }))));
   }
@@ -562,47 +571,38 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
           cardId(i.board, i.task_id))));
     }));
   }
+  function ProjectPicker({projects, selected, onChange, open, setOpen}) {
+    const [query,setQuery] = useState(''), root=useRef(null);
+    useEffect(() => { if (!open) return; const outside=e => { if (root.current && !root.current.contains(e.target)) setOpen(false); }; document.addEventListener('pointerdown',outside); return () => document.removeEventListener('pointerdown',outside); },[open]);
+    const fold = value => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    const label = !selected.length ? t('historyProjects') : selected.length === 1 ? ((projects.find(p => p.slug === selected[0]) || {}).name || selected[0]) : t('historyMany',{count:selected.length});
+    return h('div',{className:'project-picker',ref:root},h('div',{className:'picker-field'},
+      h('button',{type:'button',className:'picker-toggle','aria-expanded':open,'aria-haspopup':'dialog',onClick:()=>setOpen(!open)},text(label)),
+      selected.length > 0 && h('button',{type:'button',className:'picker-clear','aria-label':t('historyClear'),onClick:()=>onChange([])},'×')),
+      open && h('div',{className:'picker-popover',role:'dialog','aria-label':t('project')},
+        h('input',{type:'search',value:query,'aria-label':t('historySearch'),onChange:e=>setQuery(e.target.value)}),
+        h('div',{className:'picker-options'},...projects.filter(p=>fold(p.name).includes(fold(query))).map(p=>h('label',{key:p.slug},h('input',{type:'checkbox',checked:selected.includes(p.slug),onChange:e=>onChange(e.target.checked ? [...selected,p.slug] : selected.filter(s=>s!==p.slug))}),text(p.name))))));
+  }
   function HistoryPanel({initialProject, projects, close, onPick}) {
-    const [project,setProject] = useState(initialProject), [weeks,setWeeks] = useState(1);
+    const [selected,setSelected] = useState(initialProject ? [initialProject] : []), [day,setDay] = useState(''), [pickerOpen,setPickerOpen] = useState(false);
     const [result,setResult] = useState(null), [busy,setBusy] = useState(true), [error,setError] = useState('');
-    const limit = () => Math.max(420, innerWidth - 80);
-    const clamp = w => Math.max(420, Math.min(limit(), Number(w) || 560));
+    const limit = () => Math.max(420, innerWidth - 80), clamp = w => Math.max(420, Math.min(limit(), Number(w) || 560));
     const [width,setWidth] = useState(() => clamp(storage.get('historyWidth',560)));
     const panel = useRef(null), drag = useRef(false), widthRef = useRef(width);
     const updateWidth = w => { const v = clamp(w); widthRef.current = v; setWidth(v); return v; };
-    useEffect(() => {
-      panel.current.focus();
-      const animation = !reduced() && MotionMini.animate(panel.current,{transform:['translateX(24px)','none'],opacity:[0,1]},{duration:0.2,ease:'easeOut'});
-      const esc = e => { if (e.key === 'Escape') close(); };
-      const resize = () => updateWidth(widthRef.current);
-      window.addEventListener('keydown',esc); window.addEventListener('resize',resize);
-      return () => { window.removeEventListener('keydown',esc); window.removeEventListener('resize',resize); if (animation) animation.cancel(); document.body.style.userSelect = ''; };
-    }, []);
-    useEffect(() => {
-      let live = true; setBusy(true); setError('');
-      SDK.fetchJSON(API + 'history?weeks=' + weeks + (project ? '&project=' + encodeURIComponent(project) : '')).then(r => { if (live) setResult(r); }).catch(e => { if (live) setError(readError(e)); }).finally(() => { if (live) setBusy(false); });
-      return () => { live = false; };
-    }, [weeks,project]);
-    const filter = e => { setResult(null); setWeeks(1); setProject(e.target.value); };
-    return h('div',{className:'history-overlay',onClick:e => { if (e.target === e.currentTarget && !drag.current) close(); }},
-      h('div',{className:'history-panel',ref:panel,style:{'--history-width':width+'px'},role:'dialog','aria-modal':'true','aria-labelledby':'history-title',tabIndex:-1},
+    useEffect(() => { panel.current.focus(); const animation = !reduced() && MotionMini.animate(panel.current,{transform:['translateX(24px)','none'],opacity:[0,1]},{duration:0.2,ease:'easeOut'}); const resize=()=>updateWidth(widthRef.current); window.addEventListener('resize',resize); return ()=>{window.removeEventListener('resize',resize); if(animation) animation.cancel(); document.body.style.userSelect='';}; },[]);
+    useEffect(() => { let live=true; setBusy(true); setError(''); const params=new URLSearchParams(); if(day) params.set('day',day); if(selected.length) params.set('project',selected.join(',')); SDK.fetchJSON(API+'history'+(params.size ? '?'+params.toString() : '')).then(r=>{if(live)setResult(r);}).catch(e=>{if(live)setError(readError(e));}).finally(()=>{if(live)setBusy(false);}); return ()=>{live=false;}; },[day,selected]);
+    const filter = value => {setResult(null);setDay('');setSelected(value);};
+    const key = e => { if(e.key==='Escape'){e.preventDefault();e.stopPropagation(); if(pickerOpen) { setPickerOpen(false); panel.current.querySelector('.picker-toggle').focus(); } else close(); return;} if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || e.target.closest('.history-resize')) return; const target=e.key==='ArrowLeft' ? result && result.previous : e.key==='ArrowRight' ? result && result.next : null; if(target && !busy){e.preventDefault();setDay(target);} };
+    return h('div',{className:'history-overlay',onClick:e=>{if(e.target===e.currentTarget && !drag.current)close();}},
+      h('div',{className:'history-panel',ref:panel,style:{'--history-width':width+'px'},role:'dialog','aria-modal':'true','aria-labelledby':'history-title',tabIndex:-1,onKeyDown:key},
         h('div',{className:'history-resize',role:'separator',tabIndex:0,'aria-orientation':'vertical','aria-label':t('historyWidth'),'aria-valuenow':Math.round(width),'aria-valuemin':420,'aria-valuemax':limit(),
-          onPointerDown:e => { drag.current = true; e.currentTarget.setPointerCapture(e.pointerId); document.body.style.userSelect = 'none'; },
-          onPointerMove:e => { if (drag.current) updateWidth(innerWidth - e.clientX); },
-          onPointerUp:e => { if (!drag.current) return; updateWidth(innerWidth - e.clientX); storage.set('historyWidth',widthRef.current); drag.current = false; document.body.style.userSelect = ''; },
-          onPointerCancel:() => { drag.current = false; document.body.style.userSelect = ''; },
-          onKeyDown:e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); storage.set('historyWidth',updateWidth(widthRef.current + (e.key === 'ArrowLeft' ? 20 : -20))); } }}),
-        h('header',{className:'history-header'},h('button',{type:'button',className:'btn history-back','aria-label':t('historyBack'),onClick:close},'←'),h('h2',{id:'history-title'},t('history')),
-          h('select',{'aria-label':t('project'),value:project,onChange:filter},h('option',{value:''},t('historyProjects')),...projects.map(p => h('option',{key:p.slug,value:p.slug},text(p.name)))),
-          h('button',{type:'button',className:'btn history-close','aria-label':t('close'),onClick:close},'×')),
-        h('div',{className:'history-body'},
-          busy && !result && h('div',{'aria-busy':true},sk('80%','sk-title'),sk('65%','sk-title'),sk('90%','sk-title')),
-          error && h('p',{role:'alert'},text(error)),
-          result && !result.days.length && h('p',{className:'none'},t('historyEmpty')),
-          result && result.days.map(d => h('div',{className:'timeline-day',key:d.day},h('h3',null,dayLabel(d.day).join(' · '),h('span',{className:'timeline-count'},' · ' + t('deliveries' + plural(d.items.length),{count:d.items.length}))),
-            ...d.items.map((i,n) => h('div',{className:'timeline-line',key:i.board+i.task_id+n},!project && h('button',{type:'button',className:'news-project',onClick:() => { onPick(i.project.slug); close(); }},text(i.project.name)),h('span',{className:'timeline-text',title:i.text},text(i.text)),cardId(i.board,i.task_id))))),
-          result && result.more && button(t('historyPrevious'),() => setWeeks(w => Math.min(520,w+1)),'btn',busy || weeks >= 520),
-          result && !result.more && result.days.length > 0 && h('p',{className:'caption'},t('historyStart')))));
+          onPointerDown:e=>{drag.current=true;e.currentTarget.setPointerCapture(e.pointerId);document.body.style.userSelect='none';},onPointerMove:e=>{if(drag.current)updateWidth(innerWidth-e.clientX);},onPointerUp:e=>{if(!drag.current)return;updateWidth(innerWidth-e.clientX);storage.set('historyWidth',widthRef.current);drag.current=false;document.body.style.userSelect='';},onPointerCancel:()=>{drag.current=false;document.body.style.userSelect='';},onKeyDown:e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();storage.set('historyWidth',updateWidth(widthRef.current+(e.key==='ArrowLeft'?20:-20)));}}}),
+        h('header',{className:'history-header'},h('h2',{id:'history-title'},t('history')),h(ProjectPicker,{projects,selected,onChange:filter,open:pickerOpen,setOpen:setPickerOpen}),h('button',{type:'button',className:'btn history-close','aria-label':t('close'),onClick:close},'×'),
+          h('div',{className:'history-date'},h('button',{type:'button',className:'btn','aria-label':t('historyPrevious'),disabled:busy || !result || !result.previous,onClick:()=>setDay(result.previous)},'←'),h('span',{'aria-live':'polite'},result && result.day ? fmt(new Date(result.day+'T12:00:00Z'),{weekday:'long',day:'numeric',month:'long'}) : '—'),h('button',{type:'button',className:'btn','aria-label':t('historyNext'),disabled:busy || !result || !result.next,onClick:()=>setDay(result.next)},'→'))),
+        h('div',{className:'history-body'},busy && !result && h('div',{'aria-busy':true},sk('80%','sk-title'),sk('65%','sk-title')),error && h('p',{role:'alert'},text(error)),
+          result && !result.items.length && h('p',{className:'none'},t('historyEmpty')),
+          result && result.items.length > 0 && h('div',{className:'timeline-day'},...result.items.map((i,n)=>h('div',{className:'timeline-line',key:i.board+i.task_id+n},h('button',{type:'button',className:'news-project',onClick:()=>{onPick(i.project.slug);close();}},text(i.project.name)),h('span',{className:'timeline-text',title:i.text},text(i.text)),cardId(i.board,i.task_id)))))));
   }
   // The four figures above Waiting on you (/metrics, docs/pilotage.md):
   // each tile gives its value over the chosen window and a 14-day curve; a tap lists it by project.
@@ -674,12 +674,12 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       part === 'rest' ? null : deck,
       config.modules.products && h(Board,{products,loading,error:productError,onPick,onRefresh,parked}),
       h('section',{className:'section news-section'},h('h2',null,t('overviewNews')),
-        h(Timeline,{projects:data.projets.filter(p => !parked.some(x => x.slug === p.slug)),onPick}),button(t('overviewHistory'),() => onHistory(''),'btn')));
+        h(Timeline,{projects:data.projets.filter(p => !parked.some(x => x.slug === p.slug)),onPick}),button(t('overviewHistory'),() => onHistory(''),'btn history-open')));
   }
   // Why a project link is off, when its pilotage.json has no note for it.
   // Everything about one project in one place: what waits for the owner, its figures, the work,
   // the checkpoints (public products only), its history, and the set-aside action last.
-  function ProjectPane({slug, data, products, loading, productError, onRefresh, reload, onBack, onHistory}) {
+  function ProjectPane({slug, data, products, loading, productError, onRefresh, reload, onBack, onHistory, generatedAt}) {
     const OFF = {site:t('offSite'),admin:t('offAdmin'),analytics:t('offAnalytics'),logs:t('offLogs'),
       database:t('offDatabase'),users:t('offUsers'),repo:t('offRepo')};
     const LINKS = [['site','Site'],['admin','Admin'],['analytics','Analytics'],['logs','Logs'],['database',t('linkDatabase')],['users',t('linkUsers')],['repo',t('linkRepo')]];
@@ -716,7 +716,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
         h('h2',null,t('projectWaitingHere'),h('span',{className:'count'},waiting.length)),
         waiting.length ? waiting.map(i => h(Row,{key:i.board + i.task_id,item:i,profiles:data.profiles,reload}))
           : h('p',{className:'none'},t('projectNoWaiting'))),
-      config.modules.products && h(Board,{products,loading,error:productError,onRefresh,only:slug,parked:data.de_cote}),
+      config.modules.products && h(Board,{products,loading,error:productError,onRefresh,only:slug,parked:data.de_cote,generatedAt}),
       h('section',{className:'section'},h('h2',null,t('projectWork')),
         h('div',{className:'work'},
           h('div',null,h('h3',null,t('running')),lines(p && p.en_cours)),
@@ -778,6 +778,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
     }, []);
     const [sel, setSel] = useState(() => storage.get('page','') || ''), [data, setData] = useState(null), [error, setError] = useState('');
     const [history, setHistory] = useState(null);
+    const [generatedAt,setGeneratedAt] = useState(null);
     const [products, setProducts] = useState(null), [productError, setProductError] = useState(''), [loading, setLoading] = useState(false);
     const [doneDays, setDoneDays] = useState(() => DONE_DAYS.includes(Number(storage.get('doneDays', 7))) ? Number(storage.get('doneDays', 7)) : 7);
     const pickDoneDays = d => { setDoneDays(d); storage.set('doneDays', d); };
@@ -825,7 +826,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
     const loadProducts = useCallback(async () => {
       if (!settings.modules.products) return;
       setLoading(true);
-      try { const d = await SDK.fetchJSON(API + 'products'); setProducts(d.products); setProductError(''); }
+      try { const d = await SDK.fetchJSON(API + 'products'); setProducts(d.products); setGeneratedAt(d.generated_at); setProductError(''); }
       catch (e) { setProductError(readError(e)); } finally { setLoading(false); }
     }, [settings.modules.products]);
     useEffect(() => {
@@ -844,7 +845,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
     const asked = sel.startsWith('#projet/') ? decodeURIComponent(sel.slice(8)) : '';
     const slug = asked && (data.projets.some(p => p.slug === asked) || (data.de_cote || []).some(p => p.slug === asked) || (data.projects || []).some(p => p.slug === asked)) ? asked : '';
     const list = sel.startsWith('#liste/') && (sel !== '#liste/communications' || settings.modules.communications) ? sel.slice(7) : '', open = slug || list || (narrow && sel === '#ensemble' ? 'ensemble' : '');
-    const common = {data,products,loading,productError,onPick:s => select('#projet/' + s),onHistory:s => setHistory({project:s}),onRefresh:loadProducts,reload,metrics,metricDays,onMetricDays:pickMetricDays};
+    const common = {data,products,generatedAt,loading,productError,onPick:s => select('#projet/' + s),onHistory:s => setHistory({project:s}),onRefresh:loadProducts,reload,metrics,metricDays,onMetricDays:pickMetricDays};
     return h('div',{className:'pilotage' + (open ? ' has-selection' : '')},
       h(VersionBanner,{deployed:data.version}),
       error && h('p',{className:'stale',role:'alert'},text(error)),
@@ -888,6 +889,10 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 `;
 
   const CSS_HISTORY = `
+.pilotage .history-header .history-close{height:36px;min-height:36px;max-height:36px;padding:0 12px}.pilotage .news-section .history-open{margin-top:12px}
+.pilotage .figures-list{margin:18px 0 0}.pilotage .figures-list>div{padding:9px 0;border-top:1px solid var(--line)}.pilotage .figures-list dt{font-weight:700}.pilotage .figures-list dd{margin:2px 0 0}.pilotage .figure-muted,.pilotage .board-source{color:var(--muted)}.pilotage .figures-list small,.pilotage .board-source{display:block;font-size:11px}.pilotage .board-source{overflow-wrap:anywhere}
+.pilotage .history-header{flex-wrap:wrap}.pilotage .history-header h2{flex:1 1 auto}.pilotage .history-close,.pilotage .picker-field{height:36px;min-height:36px}.pilotage .history-close{display:block}.pilotage .project-picker{position:relative;max-width:48%;flex:0 1 210px}.pilotage .picker-field{display:flex;border:1px solid var(--line-strong);background:var(--bg)}.pilotage .picker-toggle,.pilotage .picker-clear{border:0;background:transparent;color:var(--ink)}.pilotage .picker-toggle{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;padding:0 8px}.pilotage .picker-clear{width:32px;font-size:20px}.pilotage .picker-popover{position:absolute;right:0;top:calc(100% + 4px);width:min(280px,85vw);padding:10px;background:var(--raised);border:1px solid var(--line-strong);box-shadow:var(--shadow);z-index:5}.pilotage .picker-popover input[type=search]{width:100%;padding:6px;color:var(--ink);background:var(--bg);border:1px solid var(--line-strong)}.pilotage .picker-options{max-height:240px;overflow:auto}.pilotage .picker-options label{display:flex;align-items:center;gap:8px;padding:7px}.pilotage .history-date{flex:1 0 100%;display:flex;justify-content:center;align-items:center;gap:12px}.pilotage .history-date .btn{min-height:36px;height:36px}.pilotage .history-date span{text-align:center}
+
 .pilotage .history-overlay{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.35)}
 .pilotage .history-panel{position:fixed;top:0;right:0;bottom:0;width:var(--history-width);background:var(--raised);color:var(--ink);box-shadow:var(--shadow);border-left:1px solid var(--line-strong);display:flex;flex-direction:column;outline:none}
 .pilotage .history-header{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:12px;padding:20px;background:var(--raised);border-bottom:1px solid var(--line-strong)}
@@ -895,7 +900,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 .pilotage .history-body{overflow-y:auto;overflow-x:hidden;flex:1;padding:20px}.pilotage .history-body .timeline-line:has(.news-project) .timeline-text{display:block;-webkit-line-clamp:unset;overflow:visible}.pilotage .history-body .timeline-text{white-space:normal;overflow-wrap:anywhere}.pilotage .history-body .timeline-line{height:auto;min-height:40px}
 .pilotage .history-resize{position:absolute;top:0;bottom:0;left:-4px;width:8px;cursor:col-resize;z-index:2;touch-action:none}.pilotage .history-resize:hover,.pilotage .history-resize:focus-visible{background:var(--amber);outline:none}
 .pilotage .history-back{display:none}
-@media(max-width:600px){.pilotage .history-panel{width:100vw}.pilotage .history-resize,.pilotage .history-close{display:none}.pilotage .history-back{display:block}.pilotage .history-header{padding:12px;gap:8px}.pilotage .history-header h2{font-size:20px}.pilotage .history-body{padding:14px}}
+@media(max-width:600px){.pilotage .history-panel{width:100vw}.pilotage .history-resize{display:none}.pilotage .history-back{display:block}.pilotage .history-header{padding:12px;gap:8px}.pilotage .history-header h2{font-size:20px}.pilotage .history-body{padding:14px}}
 `;
 
 export default {
