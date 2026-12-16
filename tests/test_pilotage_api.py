@@ -594,3 +594,54 @@ def test_english_request_card(env, monkeypatch, tmp_path):
     assert card.title == 'Request: Build a page'
     assert 'Request from user' in card.body
     assert 'If the request is unclear' in card.body
+
+
+def test_english_park_round_trip_and_abandon(env, tmp_path):
+    import yaml
+    client, _ = env
+    path = tmp_path / 'pilotage.yaml'
+    cfg = yaml.safe_load(path.read_text()); cfg['language'] = 'en'
+    path.write_text(yaml.safe_dump(cfg))
+    tid = create(initial_status='ready')
+    assert post(client, 'park', tid, months=1).status_code == 200
+    with kbc.connect_closing(board='default') as conn:
+        event = conn.execute("SELECT id, payload FROM task_events WHERE task_id=? AND kind='scheduled' ORDER BY id DESC", (tid,)).fetchone()
+        payload = json.loads(event['payload'])
+        assert payload['reason'].startswith('Parked until ')
+        payload['reason'] = 'Parked until 2020-01-01'
+        conn.execute('UPDATE task_events SET payload=? WHERE id=?', (json.dumps(payload), event['id']))
+    assert any(x['task_id'] == tid for x in client.get('/overview').json()['a_trier'])
+    assert post(client, 'abandon', tid, reason='No longer needed').status_code == 200
+    with kbc.connect_closing(board='default') as conn:
+        assert conn.execute('SELECT body FROM task_comments WHERE task_id=?', (tid,)).fetchone()[0] == 'Abandoned: No longer needed'
+
+
+def test_english_aspect_labels_and_optional_launch_skill(env, tmp_path, monkeypatch):
+    import yaml
+    from types import SimpleNamespace
+    api = sys.modules['pilotage_test_api']
+    path = tmp_path / 'pilotage.yaml'
+    cfg = yaml.safe_load(path.read_text()); cfg['language'] = 'en'; cfg['products']['board'] = 'default'
+    path.write_text(yaml.safe_dump(cfg))
+    product = {'slug':'recipe-box', 'name':'Recipe Box', 'site':None, 'mode':None, 'objective':None,
+               'kpis':{k:{} for k in ('visites','actions','retours')}}
+    entry = {'product':product, 'manifest':{}, 'row':None, 'feedback_slug':None,
+             'native':SimpleNamespace(id=env[1], primary_path=None), 'usage_recent':False}
+    aspects = api.aspects(entry, [], [], (None,'',{}), {}, {'interest':{'total':2}}, {}, None)
+    by_key = {a['key']:a for a in aspects}
+    assert by_key['securite']['label'] == 'Security'
+    assert by_key['prospects']['summary'].startswith('2 sign-ups confirmed;')
+    assert by_key['strategie']['create']['title'] == 'Choose the launch mode for Recipe Box'
+    monkeypatch.setattr(api, '_products_data', lambda: (0, [], [entry]))
+    response = env[0].post('/products/recipe-box/card', json={'aspect':'strategie'})
+    assert response.status_code == 200, response.text
+    with kbc.connect_closing(board='default') as conn:
+        card = kb.get_task(conn, response.json()['task_id'])
+    assert 'public-product-launch' not in card.body and 'Follow the' not in card.body
+    cfg['products']['launch_skill'] = 'public-product-launch'
+    path.write_text(yaml.safe_dump(cfg))
+    response = env[0].post('/products/recipe-box/card', json={'aspect':'usage'})
+    assert response.status_code == 200, response.text
+    with kbc.connect_closing(board='default') as conn:
+        card = kb.get_task(conn, response.json()['task_id'])
+    assert 'Follow the `public-product-launch` skill (items 15).' in card.body
