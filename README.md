@@ -106,7 +106,7 @@ The keys are `actions`, `inscrits`, `prospects`, `retours` and `revenus`. The qu
 
 ### Communications
 
-Pinned at the foot of the project column, with the number of posts waiting for your approval. Shows your scheduled Buffer posts by date. You can reorder them, add or remove a channel, and validate drafts. « Set aside » takes a draft out of the review list and its count without touching Buffer (ids kept in `discarded.json` in the data folder); « Set aside (n) » lists them with « Put back ». A set-aside draft cannot be validated, so a job that only schedules validated posts never picks it up. Pilotage updates Buffer and reads each post back. It never publishes or deletes a post.
+Pinned at the foot of the project column, with the number of posts waiting for your approval. Shows your scheduled Buffer posts by date. You can reorder them, add or remove a channel, and validate drafts. « Set aside » asks for confirmation, then takes a draft out of the review list and its count without touching Buffer (ids kept in `discarded.json` in the data folder); « Set aside (n) » lists them with « Put back » (one click, no confirmation). A set-aside draft cannot be validated, so a job that only schedules validated posts never picks it up. Pilotage updates Buffer and reads each post back. It never publishes or deletes a post.
 
 ```yaml
 communications:
