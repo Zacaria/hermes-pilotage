@@ -502,10 +502,10 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         ...STATE_COUNTS.slice(0, 3).map(([k, label]) => h('span',{key:k,className:'sc sc-' + k},icon(k),t(label + 'Other'))),
         h('label',{className:'sc sc-done'},icon('done'),t('rackDeliveredIn'),
           h('select',{value:String(doneDays),onChange:e => onDoneDays(Number(e.target.value)),title:t('rackPeriod')},
-            ...DONE_DAYS.map(d => h('option',{key:d,value:String(d)},t('rackDays',{days:d})))))),
-      visit ? h('label',{className:'visit-only'},h('input',{type:'checkbox',checked:onlyChanged,onChange:e => onOnlyChanged(e.target.checked)}),t('visitOnly')) : null,
-      filtering && !list.length ? h('p',{className:'visit-nothing'},text(t('visitNothing'))) : null,
+            ...DONE_DAYS.map(d => h('option',{key:d,value:String(d)},t('rackDays',{days:d}))))),
+        visit ? h('label',{className:'visit-only'},h('input',{type:'checkbox',checked:onlyChanged,onChange:e => onOnlyChanged(e.target.checked)}),t('visitOnly')) : null),
       h('div',{className:'rack-groups'},
+        filtering && !list.length ? h('p',{className:'visit-nothing'},text(t('visitNothing'))) : null,
         // On a phone only what is moving stays open; the rest unfolds on a tap.
         ...[['toi',t('rackWaiting')],['cours',t('rackInProgress')],['livre',t('rackRecent'),narrow],['sol',t('rackGrounded'),true]].map(([key, label, fold]) => !of(key).length ? null
           : fold ? h('details',{key,className:'rack-group rack-' + key},h('summary',null,label + ' · ' + of(key).length),...of(key).map(strip))
@@ -1131,8 +1131,8 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 .pilotage .visit-banner{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:14px auto 0;max-width:1500px;padding:8px 14px;border:1px solid var(--line-strong);border-radius:var(--r-card);background:var(--raised);font-size:13px}
 .pilotage .visit-banner>span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}.pilotage .visit-seen{min-height:36px;white-space:nowrap}
 .pilotage .strip-new{justify-self:start;margin-top:4px;padding:1px 7px;border:1px solid var(--amber);border-radius:var(--r-round);background:var(--accent-soft);color:var(--amber);font:700 11px/1.4 var(--mono)}
-.pilotage .visit-only{order:4;display:flex;align-items:center;gap:8px;min-height:36px;margin:0 0 6px;padding-left:12px;color:var(--muted);font-size:12px;cursor:pointer}.pilotage .visit-only input{margin:0;accent-color:var(--amber)}
-.pilotage .visit-nothing{order:4;margin:4px 0 10px;padding-left:12px;color:var(--muted);font-size:12px}
+.pilotage .visit-only{flex-basis:100%;display:flex;align-items:center;gap:8px;min-height:32px;color:var(--muted);font-size:12px;cursor:pointer}.pilotage .visit-only input{margin:0;accent-color:var(--amber)}
+.pilotage .visit-nothing{margin:4px 0 10px;padding-left:12px;color:var(--muted);font-size:12px}
 @media(max-width:899px){.pilotage .visit-banner{margin:12px 16px 0}}
 `;
   const CSS_HISTORY = `
