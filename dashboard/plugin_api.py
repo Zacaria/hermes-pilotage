@@ -1,6 +1,10 @@
 """Live, storage-free Pilotage view of native Hermes projects and Kanban."""
+import fcntl
 import json
+import os
 import re
+import sys
+import tempfile
 import secrets
 import sqlite3
 import time
@@ -616,6 +620,141 @@ def _products_data():
             result.append(entry)
     result.sort(key=lambda e:(-sum((e['product']['kpis'][k].get('week') or 0) for k in ('visites','actions')),norm(e['product']['name'])))
     return now, native, result
+
+
+# Buffer's relay writes this snapshot outside the profile-specific HERMES_HOME.
+DATA_DIR = Path.home() / '.hermes' / 'pilotage'
+
+
+def communication_json(path, default):
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+        return data if isinstance(data, dict) else default
+    except (OSError, ValueError):
+        return default
+
+
+@router.get('/communications')
+def communications():
+    snapshot = communication_json(DATA_DIR / 'communications.json', {})
+    queue = communication_json(DATA_DIR / 'communications-queue.json', {})
+    names = {p.slug: p.name for p in native_projects()}
+    posts = [dict(p, project_name=names.get(p.get('project')))
+             for p in snapshot.get('posts', []) if isinstance(p, dict)]
+    items = [i for i in queue.get('items', []) if isinstance(i, dict)
+             and (i.get('state') in ('pending', 'creating', 'failed', 'uncertain')
+                  or (i.get('state') == 'done'
+                      and isinstance(i.get('completed_at', i.get('created_at')), (int, float))
+                      and i.get('completed_at', i.get('created_at')) >= time.time() - 600))]
+    return {'posts': posts, 'synced_at': snapshot.get('synced_at'),
+            'error': snapshot.get('error'), 'items': items}
+
+
+class CommunicationMove(BaseModel):
+    post_id: str
+    direction: Literal['up', 'down']
+    scope: str
+
+
+class CommunicationChannel(BaseModel):
+    post_id: str
+    channel: Literal['linkedin', 'x']
+    action: Literal['add', 'remove']
+
+
+def trigger_sync():
+    try:
+        DATA_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+        fd = os.open(DATA_DIR / 'buffer-sync.log', os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        with os.fdopen(fd, 'ab') as log:
+            subprocess.Popen([sys.executable, str(Path(__file__).resolve().parent.parent / 'buffer_sync.py')],
+                             start_new_session=True, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                             env=dict(os.environ, HERMES_HOME=str(Path.home() / '.hermes')))
+    except OSError:
+        pass  # The relay cron will retry.
+
+
+def communication_posts():
+    return [p for p in communication_json(DATA_DIR / 'communications.json', {}).get('posts', []) if isinstance(p, dict)]
+
+
+def communication_post(posts, post_id):
+    post = next((p for p in posts if p.get('id') == post_id), None)
+    if post is None:
+        raise HTTPException(404, 'Post introuvable.')
+    return post
+
+
+def due_time(post):
+    try:
+        dt = datetime.fromisoformat(post.get('due_at', '').replace('Z', '+00:00'))
+        return dt.timestamp() if dt.tzinfo else None
+    except (ValueError, TypeError, AttributeError, OverflowError):
+        return None
+
+
+def enqueue_communication(kind, args, check_ids=()):
+    DATA_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+    lock_fd = os.open(DATA_DIR / 'communications-queue.lock', os.O_WRONLY | os.O_CREAT, 0o600)
+    with os.fdopen(lock_fd, 'w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        path = DATA_DIR / 'communications-queue.json'
+        queue = communication_json(path, {'items': []})
+        items = queue.setdefault('items', [])
+        for item in items:
+            if item.get('state') in ('pending', 'creating'):
+                existing = item.get('args') or {}
+                if any(existing.get(key) in check_ids for key in ('a', 'b', 'post_id')):
+                    raise HTTPException(409, 'Un changement est déjà en cours sur ce post.')
+        item = {'id': secrets.token_hex(6), 'kind': kind, 'args': args, 'created_at': time.time(),
+                'state': 'pending', 'attempts': 0, 'error': None, 'result': None}
+        items.append(item)
+        fd, tmp = tempfile.mkstemp(prefix='.communications-queue-', dir=DATA_DIR)
+        try:
+            with os.fdopen(fd, 'w', encoding='utf-8') as out:
+                json.dump(queue, out, ensure_ascii=False)
+            os.replace(tmp, path)
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+    trigger_sync()
+    return item
+
+
+@router.post('/communications/move')
+def move_communication(body: CommunicationMove):
+    posts = communication_posts()
+    post = communication_post(posts, body.post_id)
+    due = due_time(post)
+    now = time.time()
+    if due is None or due <= now:
+        raise HTTPException(409, "Ce post n'a pas de date future.")
+    candidates = sorted((p for p in posts if p.get('channel') == post.get('channel')
+                         and (body.scope == 'all' or p.get('project') == body.scope)
+                         and (due_time(p) or 0) > now), key=due_time)
+    index = next((i for i, p in enumerate(candidates) if p.get('id') == body.post_id), None)
+    if index is None:
+        raise HTTPException(409, "Ce post n'appartient pas à ce projet.")
+    other = index + (-1 if body.direction == 'up' else 1)
+    if other < 0 or other >= len(candidates):
+        raise HTTPException(409, 'Déjà en premier.' if body.direction == 'up' else 'Déjà en dernier.')
+    neighbour = candidates[other]['id']
+    return enqueue_communication('swap', {'a': body.post_id, 'b': neighbour}, (body.post_id, neighbour))
+
+
+@router.post('/communications/channel')
+def channel_communication(body: CommunicationChannel):
+    posts = communication_posts()
+    post = communication_post(posts, body.post_id)
+    if body.action == 'add':
+        if post.get('channel') == body.channel and not post.get('pair'):
+            raise HTTPException(409, 'Ce post est déjà sur ce canal.')
+        return enqueue_communication('add_channel', {'post_id': body.post_id, 'channel': body.channel})
+    target = post if post.get('channel') == body.channel else next(
+        (p for p in posts if p.get('id') == post.get('pair') and p.get('channel') == body.channel), None)
+    if target is None:
+        raise HTTPException(409, "Ce post n'existe pas sur ce canal.")
+    return enqueue_communication('remove_channel', {'post_id': target['id']})
 
 
 @router.get('/products')

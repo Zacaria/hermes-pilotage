@@ -1,0 +1,135 @@
+"""Communication relay tests use isolated files and never contact Buffer."""
+import json
+import sys
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from test_pilotage_api import env
+
+
+def test_missing_snapshot_is_empty(env):
+    response = env[0].get('/communications')
+    assert response.status_code == 200
+    assert response.json()['posts'] == []
+    assert response.json()['synced_at'] is None
+
+
+def test_move_selects_same_channel_and_project(env, monkeypatch):
+    api = sys.modules['pilotage_test_api']
+    monkeypatch.setattr(api, 'trigger_sync', lambda: None)
+    now = datetime.now(timezone.utc)
+    posts = [dict(id=id, channel=channel, project=project, due_at=(now + timedelta(days=day)).isoformat())
+             for id, channel, project, day in [('a','x','bebe-bonjour',1), ('b','linkedin','bebe-bonjour',2), ('c','x','other',3), ('d','x','bebe-bonjour',4)]]
+    api.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    (api.DATA_DIR / 'communications.json').write_text(json.dumps({'posts': posts}))
+    r = env[0].post('/communications/move', json={'post_id':'a', 'direction':'down', 'scope':'bebe-bonjour'})
+    assert r.status_code == 200, r.text
+    assert r.json()['args'] == {'a':'a', 'b':'d'}
+    assert env[0].post('/communications/move', json={'post_id':'a', 'direction':'up', 'scope':'all'}).status_code == 409
+
+
+@pytest.fixture
+def comm(env, monkeypatch, tmp_path):
+    api = sys.modules['pilotage_test_api']
+    monkeypatch.setattr(api, 'DATA_DIR', tmp_path / 'comm')
+    calls = []
+    monkeypatch.setattr(api, 'trigger_sync', lambda: calls.append(True), raising=False)
+    api.DATA_DIR.mkdir(mode=0o700)
+    def snapshot(posts):
+        (api.DATA_DIR / 'communications.json').write_text(json.dumps({'posts': posts}))
+    return env[0], api, calls, snapshot
+
+
+def post_item(id, day, channel='x', project='p', pair=None):
+    return dict(id=id, channel=channel, project=project, pair=pair,
+                due_at=(datetime.now(timezone.utc) + timedelta(days=day)).isoformat() if day is not None else None)
+
+
+def test_move_order_and_queue_permissions(comm):
+    client, api, calls, snapshot = comm
+    snapshot([post_item('past', -1), post_item('a', 1), post_item('other', 2, 'linkedin'),
+              post_item('b', 3), post_item('c', 4, project='q')])
+    r = client.post('/communications/move', json={'post_id':'a','direction':'down','scope':'all'})
+    assert r.status_code == 200, r.text
+    item = r.json()
+    assert item['kind'] == 'swap' and item['args'] == {'a':'a','b':'b'}
+    assert len(item['id']) == 12 and item['state'] == 'pending' and item['attempts'] == 0
+    assert item['error'] is None and item['result'] is None
+    path = api.DATA_DIR / 'communications-queue.json'
+    assert json.loads(path.read_text()) == {'items':[item]}
+    assert path.stat().st_mode & 0o777 == 0o600
+    assert calls == [True]
+    r = client.post('/communications/move', json={'post_id':'c','direction':'down','scope':'all'})
+    assert (r.status_code, r.json()['detail']) == (409, 'Déjà en dernier.')
+    r = client.post('/communications/move', json={'post_id':'a','direction':'up','scope':'all'})
+    assert (r.status_code, r.json()['detail']) == (409, 'Déjà en premier.')
+    assert calls == [True]
+
+
+@pytest.mark.parametrize('args', [{'post_id':'a'}, {'a':'z','b':'b'}])
+def test_move_rejects_pending_either_post(comm, args):
+    client, api, calls, snapshot = comm
+    snapshot([post_item('a', 1), post_item('b', 2)])
+    (api.DATA_DIR / 'communications-queue.json').write_text(json.dumps({'items':[{'state':'creating','args':args}]}))
+    r = client.post('/communications/move', json={'post_id':'a','direction':'down','scope':'all'})
+    assert (r.status_code, r.json()['detail']) == (409, 'Un changement est déjà en cours sur ce post.')
+    assert not calls
+
+
+def test_move_missing_unscheduled_and_past(comm):
+    client, _, calls, snapshot = comm
+    snapshot([post_item('draft', None), post_item('past', -1), post_item('a', 1)])
+    for id, code in [('unknown', 404), ('draft', 409), ('past', 409)]:
+        assert client.post('/communications/move', json={'post_id':id,'direction':'down','scope':'all'}).status_code == code
+    assert not calls
+
+
+def test_channel_add_remove_pair(comm):
+    client, api, calls, snapshot = comm
+    snapshot([post_item('a', 1, pair='b'), post_item('b', 1, 'linkedin', pair='a'), post_item('solo', 1)])
+    r = client.post('/communications/channel', json={'post_id':'solo','channel':'linkedin','action':'add'})
+    assert r.status_code == 200 and r.json()['kind'] == 'add_channel'
+    assert r.json()['args'] == {'post_id':'solo','channel':'linkedin'}
+    r = client.post('/communications/channel', json={'post_id':'a','channel':'linkedin','action':'remove'})
+    assert r.status_code == 200 and r.json()['kind'] == 'remove_channel'
+    assert r.json()['args'] == {'post_id':'b'}
+    r = client.post('/communications/channel', json={'post_id':'a','channel':'x','action':'remove'})
+    assert r.status_code == 200 and r.json()['args'] == {'post_id':'a'}
+    assert len(calls) == 3
+    assert client.post('/communications/channel', json={'post_id':'solo','channel':'x','action':'add'}).status_code == 409
+    assert client.post('/communications/channel', json={'post_id':'solo','channel':'linkedin','action':'remove'}).status_code == 409
+    assert client.post('/communications/channel', json={'post_id':'missing','channel':'x','action':'remove'}).status_code == 404
+    assert len(calls) == 3
+
+
+def test_get_recent_completed_and_project_names(comm):
+    client, api, _, snapshot = comm
+    import time
+    snapshot([post_item('a', 1, project='bebe-bonjour')])
+    now = time.time()
+    items = [dict(id=s, state=s) for s in ('pending','creating','failed','uncertain')]
+    items += [dict(id='new',state='done',completed_at=now-20), dict(id='old',state='done',completed_at=now-700),
+              dict(id='legacy',state='done',created_at=now-30)]
+    (api.DATA_DIR / 'communications-queue.json').write_text(json.dumps({'items':items}))
+    data = client.get('/communications').json()
+    assert data['posts'][0]['project_name'] == 'Bébé Bonjour'
+    assert [i['id'] for i in data['items']] == ['pending','creating','failed','uncertain','new','legacy']
+
+
+def test_trigger_sync_process_contract(env, monkeypatch, tmp_path):
+    api = sys.modules['pilotage_test_api']
+    monkeypatch.setattr(api, 'DATA_DIR', tmp_path / 'sync')
+    captured = []
+    def popen(args, **kw):
+        captured.append((args, kw, api.os.readlink(f'/proc/self/fd/{kw["stdout"].fileno()}')))
+    monkeypatch.setattr(api.subprocess, 'Popen', popen)
+    api.trigger_sync()
+    args, kw, log_path = captured[0]
+    assert args == [sys.executable, str(api.Path(api.__file__).resolve().parent.parent / 'buffer_sync.py')]
+    assert kw['start_new_session'] and kw['stdin'] == api.subprocess.DEVNULL
+    assert kw['stdout'] is kw['stderr'] and log_path == str(api.DATA_DIR / 'buffer-sync.log')
+    assert kw['env']['HERMES_HOME'] == str(tmp_path / '.hermes')
+    def fail(*args, **kwargs):
+        raise OSError('unavailable')
+    monkeypatch.setattr(api.subprocess, 'Popen', fail)
+    api.trigger_sync()  # cron will retry
