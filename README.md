@@ -1,0 +1,101 @@
+# Pilotage
+
+A control page for the [Hermes Agent](https://hermes-agent.nousresearch.com/docs) Kanban. It answers three questions on one screen: what is waiting on you, what is moving, and what shipped.
+
+![Pilotage overview, dark theme](docs/screenshots/overview-dark.png)
+
+It reads the Kanban boards and native projects of your Hermes install. It keeps no tracker of its own.
+
+- **Waiting on you**: blocked cards that need your answer, one at a time, with Reply, Park and Abandon.
+- **Pace**: deliveries per day, idea-to-delivery time, time cards wait on you, retry rate, with 14-day trends.
+- **Projects**: one row per project with its in-progress, ready, blocked and delivered counts (1, 7, 14 or 30 days).
+- **Latest news and History**: what shipped today and yesterday, and a side panel going back week by week.
+- **Optional modules**, off by default: a request form that files cards, a product board (analytics, feedback, uptime, security headers) and a Buffer communications planner.
+
+The page follows the Hermes app's theme (light or dark) and works down to a 390 px phone screen.
+
+| Light | Project | Phone |
+| --- | --- | --- |
+| ![Light theme](docs/screenshots/overview-light.png) | ![Project page](docs/screenshots/project.png) | ![Phone](docs/screenshots/mobile.png) |
+
+## Install
+
+```sh
+hermes plugins install Zacaria/hermes-pilotage
+```
+
+Open the Hermes dashboard or desktop app: Pilotage appears as its own tab. Updates show up in `hermes plugins check-updates` and install with `hermes plugins update pilotage`.
+
+With no settings, Pilotage shows every board of your install in English, with all optional modules off.
+
+## Settings
+
+Settings live in `~/.hermes/pilotage.yaml` (or the path in `PILOTAGE_CONFIG`). Every key is optional. Copy [`pilotage.example.yaml`](pilotage.example.yaml), which lists each key with its default, and keep only what you change:
+
+```yaml
+language: fr                 # en (default) or fr
+timezone: Europe/Paris
+owner:
+  name: alex                 # your name in card comments
+  authors: [alex, desktop]   # comment authors that count as you
+```
+
+Unknown keys and wrong types are ignored, and a warning appears at the top of the page.
+
+### Request form
+
+Adds a « What do you need? » box that files a card for one assignee.
+
+```yaml
+requests:
+  enabled: true
+  board: default
+  assignee: builder
+```
+
+### Products
+
+Adds a board with one row per public product: Cloudflare Web Analytics, a feedback database on Cloudflare D1, Gatus uptime and security headers. Turn on only what you use: an empty section is skipped.
+
+```yaml
+products:
+  enabled: true
+  assignee: builder
+  cloudflare:
+    account_id: "<account id>"
+    token_env: CLOUDFLARE_API_TOKEN
+  gatus:
+    url: http://gatus.local:8080
+```
+
+Tokens are never read from this file. Pilotage reads the variable named in `token_env` from the environment or from `~/.hermes/.env`.
+
+### Communications
+
+Shows your scheduled Buffer posts by date. You can reorder them, add or remove a channel, and validate drafts. Pilotage updates Buffer and reads each post back. It never publishes or deletes a post.
+
+```yaml
+communications:
+  enabled: true
+  organization_id: "<buffer organization id>"
+  channels: {linkedin: "<channel id>", x: "<channel id>"}
+  projects: {"my-app": my-app}   # Buffer tag -> Hermes project slug
+```
+
+The queue is applied by `buffer_sync.py`, which needs the Buffer MCP server set up in Hermes. Run it every 15 minutes as a no-agent cron job:
+
+```sh
+hermes cron create "every 15m" --no-agent --script "$HERMES_HOME/plugins/pilotage/buffer_sync.py"
+```
+
+## Development
+
+```sh
+python -m pytest tests
+```
+
+The tests use throwaway Kanban databases and never touch your boards. `desktop/plugin.js` is the page; `dashboard/plugin_api.py` is its read and write API, mounted under `/api/plugins/pilotage`.
+
+## License
+
+[MIT](LICENSE)
