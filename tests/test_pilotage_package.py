@@ -12,7 +12,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.7.2'
+    assert version == '3.7.3'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -258,3 +258,17 @@ def test_catalog_surfaces_only_sdk_doors_and_hermes_secrets():
     api = (PKG / "dashboard" / "plugin_api.py").read_text()
     assert "get_env_value" not in api
     assert "from agent.secret_scope import get_secret" in api
+
+
+def test_page_fills_the_pane_without_wide_margins():
+    # 3.7.3: « padding beaucoup trop grand en bas et sur les côtés ». The page reaches the bottom of the
+    # host pane, uses its full width, and keeps at most 24 px under the last block.
+    js = (PKG / "desktop" / "plugin.js").read_text()
+    css = (PKG / "dashboard" / "dist" / "style.css").read_text()
+    assert '100% - 78px' not in js
+    assert re.search(r"\.pilotage \.shell\{display:grid;grid-template-columns:320px minmax\(0,1fr\)\}", js)
+    pane = re.search(r"\.pilotage \.pane\{min-width:0;padding:(\d+)px (\d+)px (\d+)px\}", js)
+    assert pane and int(pane.group(2)) <= 20 and int(pane.group(3)) <= 24
+    assert not re.search(r"padding:[^;}]* 96px", js)
+    wrap = re.search(r"\.pilotage \.wrap\{([^}]*)\}", css).group(1)
+    assert 'max-width' not in wrap and '64px' not in wrap
