@@ -834,7 +834,7 @@ def _products_data():
             for k in kpis:
                 spec = (m.get('kpis') or {}).get(k) if (key,k) in jobs else None
                 if isinstance(spec, dict):
-                    source = str(spec.get('d1') or 'pilotage.json') + (' + ' + feedback_name if k == 'retours' else '')
+                    source = kpis[k].get('source') or str(spec.get('d1') or 'pilotage.json')
                     kpis[k]['about'] = {'counts':spec.get('description') or None, 'source':source}
                 else:
                     kpis[k]['about'] = {'counts':_tr('counts_' + k), 'source':defaults[k]}
