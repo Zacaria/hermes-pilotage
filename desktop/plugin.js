@@ -99,6 +99,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
   let config = cachedConfig();
   const I18N = {
     en: {
+      comPlanned:"Planned communications", comSynchronize:"Sync", comNotSynced:"Not yet checked in Buffer", comSyncFailed:"Sync failed.", comEmpty:"No planned communications.", comFirst:"Already first", comLast:"Already last", comApprovedShort:"Approved · scheduled 7 days before", comNoDate:"no date", comRemove:"Remove", comSyncContinues:"Sync continues in the background.", comSyncAt:"Sync completed at {time}", comCheckedAt:"Checked in Buffer at {time}", comTodoOne:"{count} to review", comTodoOther:"{count} to review", comReviewCount:"To review ({count})", comMoveBefore:"Move before “{hook}”", comMoveAfter:"Move after “{hook}”", comRead:"Read “{hook}”", comRemoveConfirm:"Remove this post from {channel}? It becomes a draft in Buffer; nothing is deleted.",
       comScheduled:"Scheduled", comApprovedFull:"Approved · scheduled 7 days before its date", comReview:"To review", comImage:"Post image", comText:"Post text", comSync:"Syncing with Buffer…", comEdited:"Updated in Buffer. ", comValidated:"Approved: Buffer will schedule it 7 days before its date.", comSave:"Save to Buffer", comSaveApprove:"Save and approve", comApprove:"Approve", comCharactersOne:"{count} character", comCharactersOther:"{count} characters",
       rackRunningOne:'in progress', rackRunningOther:'in progress', rackReadyOne:'ready', rackReadyOther:'ready', rackBlockedOne:'blocked', rackBlockedOther:'blocked', rackDoneOne:'delivered', rackDoneOther:'delivered', rackInDays:' in {days} days', rackDelivered:'delivered {time}', rackNoDelivery:'no deliveries', rackQuestionOne:'1 question for you', rackQuestionOther:'{count} questions for you', rackSort:'To sort', rackUnassigned:'No project', rackParked:'Set aside', rackProjects:'Projects', rackAsOf:'status at {time}', rackOverview:'Overview', rackNews:'Departure board · Latest news →', rackDeliveredIn:'delivered in', rackPeriod:'Period counted for delivered cards', rackDays:'{days} d', rackWaiting:'Waiting on you', rackInProgress:'In progress', rackRecent:'Recently delivered', rackGrounded:'On the ground',
       todayAt:'today, {time}', yesterday:'yesterday', today:'Today', Yesterday:'Yesterday', timeSeparator:':',
@@ -112,6 +113,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
       versionAvailable:'Version {deployed} available (this page: {current}).', macTerminal:'In a Mac terminal:', commandCopied:'Command copied', copyCommand:'Copy command', thenReload:'then Cmd+R.', reloadPage:'Reload the page.', unmeasured:'not measured', figures:'Its figures', departures:'Departure board', lastSeven:'Last 7 days · compared with the previous 7', legend:' · – – : not measured', refresh:'Refresh', product:'Product', setAside:'set aside', nothingMeasured:'nothing measured', beforeUnmeasured:'before: not measured', before:' before'
     },
     fr: {
+      comPlanned:"Communications prévues", comSynchronize:"Synchroniser", comNotSynced:"Pas encore relu dans Buffer", comSyncFailed:"Synchronisation impossible.", comEmpty:"Aucune communication prévue.", comFirst:"Déjà en premier", comLast:"Déjà en dernier", comApprovedShort:"Validé · part 7 j avant", comNoDate:"sans date", comRemove:"Retirer", comSyncContinues:"La synchro continue en arrière-plan.", comSyncAt:"Synchro terminée à {time}", comCheckedAt:"Relu dans Buffer à {time}", comTodoOne:"{count} à valider", comTodoOther:"{count} à valider", comReviewCount:"À valider ({count})", comMoveBefore:"Passer avant « {hook} »", comMoveAfter:"Passer après « {hook} »", comRead:"Lire « {hook} »", comRemoveConfirm:"Retirer ce post de {channel} ? Il redevient un brouillon dans Buffer, rien n’est supprimé.",
       comScheduled:"Programmé", comApprovedFull:"Validé · part 7 j avant sa date", comReview:"À valider", comImage:"Visuel du post", comText:"Texte du post", comSync:"Synchro Buffer…", comEdited:"Corrigé dans Buffer. ", comValidated:"Validé : Buffer le programmera 7 jours avant sa date.", comSave:"Enregistrer dans Buffer", comSaveApprove:"Enregistrer et valider", comApprove:"Valider", comCharactersOne:"{count} caractères", comCharactersOther:"{count} caractères",
       rackRunningOne:'en cours', rackRunningOther:'en cours', rackReadyOne:'prête', rackReadyOther:'prêtes', rackBlockedOne:'bloquée', rackBlockedOther:'bloquées', rackDoneOne:'livrée', rackDoneOther:'livrées', rackInDays:' en {days} j', rackDelivered:'livré {time}', rackNoDelivery:'aucune livraison', rackQuestionOne:'1 question pour toi', rackQuestionOther:'{count} questions pour toi', rackSort:'À trier', rackUnassigned:'Hors projet', rackParked:'De côté', rackProjects:'Projets', rackAsOf:'situation à {time}', rackOverview:'Vue d’ensemble', rackNews:'Tableau des départs · Dernières nouvelles →', rackDeliveredIn:'livrées en', rackPeriod:'Période comptée pour les cartes livrées', rackDays:'{days} j', rackWaiting:'T’attendent', rackInProgress:'En cours', rackRecent:'Livré récemment', rackGrounded:'Au sol',
       todayAt:'aujourd’hui, {time}', yesterday:'hier', today:'Aujourd’hui', Yesterday:'Hier', timeSeparator:' h ',
@@ -472,11 +474,11 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
           await new Promise(resolve => setTimeout(resolve,2000));
           const result = await load();
           if (result && result.attempted_at >= requested_at) {
-            setSyncMessage(result.error || ('Synchro terminée à ' + fmt(new Date(result.attempted_at * 1000),{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})));
+            setSyncMessage(result.error || t('comSyncAt',{time:fmt(new Date(result.attempted_at * 1000),{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}));
             return;
           }
         }
-        setSyncMessage('La synchro continue en arrière-plan.');
+        setSyncMessage(t('comSyncContinues'));
       } catch (e) { setError(readError(e)); } finally { setSyncing(false); }
     }
     const all = (data && data.posts) || [], now = Date.now();
@@ -491,17 +493,17 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
     posts.forEach(p => { const day = p.due_at ? dayKey(new Date(p.due_at)) : ''; (groups[day] || (groups[day] = [])).push(p); });
     const channel = c => c === 'linkedin' ? 'LinkedIn' : 'X';
     const movePosts = scoped.filter(p => p.due_at && Date.parse(p.due_at) >= now).sort((a,b) => Date.parse(a.due_at) - Date.parse(b.due_at));
-    return h('section',{className:'section communications'},scope !== 'all' && h('h2',null,'Communications prévues'),
-      h('div',{className:'comms-toolbar'},h('button',{type:'button',className:'btn',disabled:syncing,onClick:manualSync},'Synchroniser'),
-        h('span',{className:'caption'},(data && data.synced_at ? 'Relu dans Buffer à ' + fmt(new Date(data.synced_at * 1000),{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}) : 'Pas encore relu dans Buffer') + ' · ' + todoCount + ' à valider'),
-        h('button',{type:'button',className:'btn','aria-pressed':onlyTodo,onClick:() => setOnlyTodo(!onlyTodo)},'À valider (' + todoCount + ')')),
+    return h('section',{className:'section communications'},scope !== 'all' && h('h2',null,t('comPlanned')),
+      h('div',{className:'comms-toolbar'},h('button',{type:'button',className:'btn',disabled:syncing,onClick:manualSync},t('comSynchronize')),
+        h('span',{className:'caption'},(data && data.synced_at ? t('comCheckedAt',{time:fmt(new Date(data.synced_at * 1000),{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}) : t('comNotSynced')) + ' · ' + t(todoCount > 1 ? 'comTodoOther' : 'comTodoOne',{count:todoCount})),
+        h('button',{type:'button',className:'btn','aria-pressed':onlyTodo,onClick:() => setOnlyTodo(!onlyTodo)},t('comReviewCount',{count:todoCount}))),
       syncMessage && h('p',{role:data && data.error === syncMessage ? 'alert' : 'status'},data && data.error === syncMessage ? text(syncMessage) : syncMessage),
       selected && h(CommunicationDialog,{post:selected,items,close:() => setSelected(null),load}),
       (error || (data && data.error)) && h('p',{role:'alert'},text(error || data.error)),
-      ...failures.map(i => { const p = all.find(p => touched(i,p.id)); return h('p',{role:'alert',key:i.id},text((p ? p.hook + ' : ' : '') + (i.error || 'Synchronisation impossible.'))); }),
-      data && !posts.length && h('p',{className:'none'},'Aucune communication prévue.'),
+      ...failures.map(i => { const p = all.find(p => touched(i,p.id)); return h('p',{role:'alert',key:i.id},text((p ? p.hook + ' : ' : '') + (i.error || t('comSyncFailed')))); }),
+      data && !posts.length && h('p',{className:'none'},t('comEmpty')),
       ...Object.keys(groups).sort((a,b) => !a ? 1 : !b ? -1 : a.localeCompare(b)).map(day => h('div',{className:'comms-day',key:day || 'none'},
-        h('h3',null,day ? dayLabel(day).join(' · ') : 'Sans date'),
+        h('h3',null,day ? dayLabel(day).join(' · ') : t('undated')),
         ...groups[day].map(p => {
           const peers = movePosts.filter(x => x.channel === p.channel), index = peers.findIndex(x => x.id === p.id);
           const prev = index > 0 ? peers[index - 1] : null, next = index >= 0 ? peers[index + 1] : null;
@@ -509,18 +511,18 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
           const syncing = items.some(i => (i.state === 'pending' || i.state === 'creating') && touched(i,p.id));
           const disabled = !!busy || syncing;
           const move = (direction, neighbour) => h('button',{type:'button',className:'btn comms-arrow',disabled:disabled || !neighbour || items.some(i => (i.state === 'pending' || i.state === 'creating') && neighbour && touched(i,neighbour.id)),
-            'aria-label':neighbour ? 'Passer ' + (direction === 'up' ? 'avant' : 'après') + ' « ' + neighbour.hook + ' »' : (direction === 'up' ? 'Déjà en premier' : 'Déjà en dernier'),
+            'aria-label':neighbour ? t(direction === 'up' ? 'comMoveBefore' : 'comMoveAfter',{hook:neighbour.hook}) : (direction === 'up' ? t('comFirst') : t('comLast')),
             onClick:() => action('move',{post_id:p.id,direction,scope},p.id)},direction === 'up' ? '↑' : '↓');
           return h('div',{className:'comms-row',key:p.id,'data-post-id':p.id,'data-channel':p.channel,'data-project':p.project || ''},
             h('span',{className:'comms-time'},p.due_at ? fmt(new Date(p.due_at),{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}) : '—'),
             h('span',{className:'comms-channel comms-' + p.channel},h('b',{'aria-hidden':true},p.channel === 'linkedin' ? 'in' : '𝕏'),' ',channel(p.channel)),
             scope === 'all' && p.project && h('button',{type:'button',className:'comms-project',disabled,onClick:() => onPick(p.project)},text(p.project_name || p.tag || p.project)),
-            h('button',{type:'button',className:'comms-hook',title:p.hook,'aria-label':'Lire « ' + p.hook + ' »',onClick:() => setSelected(p)},text(p.hook)),
-            h('span',{className:'comms-status' + (todo(p) ? ' comms-todo' : '')},p.status === 'scheduled' ? 'Programmé' : p.validated ? 'Validé · part 7 j avant' : 'À valider'),
-            pair ? h('span',{className:'comms-pair'},channel(pair.channel) + ' · ' + (pair.due_at ? fmt(new Date(pair.due_at),{day:'numeric',month:'short'}) : 'sans date')) :
+            h('button',{type:'button',className:'comms-hook',title:p.hook,'aria-label':t('comRead',{hook:p.hook}),onClick:() => setSelected(p)},text(p.hook)),
+            h('span',{className:'comms-status' + (todo(p) ? ' comms-todo' : '')},p.status === 'scheduled' ? t('comScheduled') : p.validated ? t('comApprovedShort') : t('comReview')),
+            pair ? h('span',{className:'comms-pair'},channel(pair.channel) + ' · ' + (pair.due_at ? fmt(new Date(pair.due_at),{day:'numeric',month:'short'}) : t('comNoDate'))) :
               h('button',{type:'button',className:'btn',disabled,onClick:() => action('channel',{post_id:p.id,channel:other,action:'add'},p.id)},'+ ' + channel(other)),
-            (p.validated || p.status === 'scheduled') && h('button',{type:'button',className:'btn',disabled,onClick:() => { if (window.confirm('Retirer ce post de ' + channel(p.channel) + ' ? Il redevient un brouillon dans Buffer, rien n’est supprimé.')) action('channel',{post_id:p.id,channel:p.channel,action:'remove'},p.id); }},'Retirer'),
-            h('span',{className:'comms-moves'},move('up',prev),move('down',next)), syncing && h('span',{className:'comms-sync',role:'status'},'Synchro Buffer…'));
+            (p.validated || p.status === 'scheduled') && h('button',{type:'button',className:'btn',disabled,onClick:() => { if (window.confirm(t('comRemoveConfirm',{channel:channel(p.channel)}))) action('channel',{post_id:p.id,channel:p.channel,action:'remove'},p.id); }},t('comRemove')),
+            h('span',{className:'comms-moves'},move('up',prev),move('down',next)), syncing && h('span',{className:'comms-sync',role:'status'},t('comSync')));
         }))));
   }
   // Compact news never unfolds; the complete history is in the side panel.
