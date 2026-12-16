@@ -10,4 +10,4 @@ The page follows the client. As of Hermes `3158e0779a`, the portal radius tokens
 | `--r-floating` | `--portal-radius-floating` | 8px | `--radius-lg` |
 | `--r-round` | `--portal-radius-round` | 999px | 999px |
 
-Icons use `HOST` → `sdk.icons`, then `PIXEL` → `sdk.PixelIcon` in the portal shell, otherwise inline Lucide paths. LinkedIn, Twitter, Facebook and Instagram brand logos always remain inline. The portal shell can change while the page is open.
+Icons use `HOST` → `sdk.icons`, then `PIXEL` → `sdk.PixelIcon` in the portal shell, otherwise inline Lucide paths. LinkedIn and X show the bold text marks « in » and « 𝕏 » in the accent colour (owner choice, 16 Dec 2026); Facebook and Instagram brand logos remain inline. The portal shell can change while the page is open.
