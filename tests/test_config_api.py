@@ -21,6 +21,7 @@ def test_fresh_install(env, monkeypatch, tmp_path):
     data = result.json()
     assert data['language'] == 'en'
     assert data['modules'] == dict(requests=False, products=False, communications=False)
+    assert data['steward'] is None
     for path in ('/overview', '/metrics', '/history'):
         assert client.get(path).status_code == 200
     for path, module in (('/feedback', 'requests'), ('/products', 'products'), ('/communications', 'communications')):
@@ -33,6 +34,7 @@ def test_owner_config_and_card(env):
     data = client.get('/config').json()
     assert data['language'] == 'fr'
     assert all(data['modules'].values())
+    assert data['steward'] == 'planner'
     create_board('work')
     response = client.post('/feedback', json={'text':'A configured request'})
     assert response.status_code == 200, response.text

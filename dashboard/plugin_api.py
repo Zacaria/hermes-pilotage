@@ -55,6 +55,7 @@ def config_endpoint():
     return {'version': deployed_version(), 'language': settings['language'],
             'timezone': timezone_name(settings), 'owner': settings['owner']['name'],
             'modules': {name: settings[name]['enabled'] for name in ('requests', 'products', 'communications')},
+            'steward': settings['products']['strategy_assignee'] if settings['products']['enabled'] else None,
             'warnings': warnings}
 
 OPEN = {'running', 'ready', 'todo', 'review', 'blocked', 'triage'}
