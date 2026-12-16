@@ -28,6 +28,7 @@ from hermes_cli.sqlite_util import write_txn
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pilotage_config import load_config, timezone_name, home as config_home
+import pilotage_queue
 from hermes_cli.config import get_env_value
 
 router = APIRouter()
@@ -182,6 +183,19 @@ def state_counts(items, since):
             'ready': sum(s in ('ready', 'todo') for s in statuses),
             'blocked': statuses.count('blocked'),
             'done': sum(i['task'].status == 'done' and (i['task'].completed_at or 0) >= since for i in items)}
+
+
+@router.get('/queue')
+def queue_endpoint():
+    return pilotage_queue.build(ro, mapping, readable, _tr, config())
+
+
+@router.get('/card')
+def card_endpoint(board: str, task_id: str):
+    result = pilotage_queue.card(board, task_id, ro, mapping, readable, _tr)
+    if result is None:
+        raise HTTPException(404, _tr('card_missing'))
+    return result
 
 
 @router.get('/overview')

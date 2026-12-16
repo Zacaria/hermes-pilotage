@@ -1,0 +1,188 @@
+"""Read-only queue and card inspection across native Kanban boards."""
+import re
+import shlex
+import time
+from collections import Counter
+from contextlib import closing
+
+import yaml
+from hermes_cli import kanban_db as kb, projects_db
+
+try:
+    from hermes_cli.kanban_db_dispatch import configured_max_in_progress, resolve_max_in_progress
+except ImportError:
+    configured_max_in_progress = lambda: None
+    resolve_max_in_progress = lambda value: None
+try:
+    from hermes_cli.kanban_db_respawn_guard import check_respawn_guard
+except ImportError:
+    check_respawn_guard = lambda conn, task_id, lane='ready': None
+try:
+    from hermes_cli.config import load_config_readonly
+except ImportError:
+    load_config_readonly = lambda: {}
+try:
+    from hermes_cli.profiles import get_profile_dir, list_profile_names
+except ImportError:
+    get_profile_dir = lambda name: None
+    list_profile_names = lambda: []
+
+
+def settings():
+    try:
+        cfg = load_config_readonly() or {}
+    except Exception:
+        cfg = {}
+    try:
+        explicit = configured_max_in_progress()
+        maximum = resolve_max_in_progress(explicit)
+        source = 'config' if explicit else 'derived'
+        if not isinstance(maximum, int) or maximum < 1:
+            maximum, source = 12, 'default'
+    except Exception:
+        maximum, source = 12, 'default'
+    cap = (cfg.get('kanban') or {}).get('max_in_progress_per_profile')
+    cap = cap if type(cap) is int and cap > 0 else None
+    return {'max': maximum, 'source': source, 'per_profile': cap}, cfg
+
+
+def epoch(value):
+    if value is None:
+        return None
+    try:
+        return kb._to_epoch(value) if hasattr(kb, '_to_epoch') else int(value)
+    except (ValueError, TypeError, OverflowError):
+        return None
+
+
+def model_for(task):
+    model = provider = None
+    if task.assignee:
+        try:
+            data = yaml.safe_load((get_profile_dir(task.assignee) / 'config.yaml').read_text(encoding='utf-8')) or {}
+            spec = data.get('model') or {}
+            if isinstance(spec, dict):
+                model, provider = spec.get('default'), spec.get('provider')
+        except (OSError, ValueError, TypeError, AttributeError, yaml.YAMLError):
+            pass
+    return task.model_override or model, task.provider_override or provider
+
+
+def board_path(slug):
+    return kb.kanban_home() / 'kanban.db' if slug == 'default' else kb.board_dir(slug) / 'kanban.db'
+
+
+def get_projects(ro):
+    path = projects_db.projects_db_path()
+    if not path.exists():
+        return []
+    with closing(ro(path)) as conn:
+        return projects_db.list_projects(conn, include_archived=False)
+
+
+def parents(conn, task):
+    result = []
+    for pid in kb.parent_ids(conn, task.id):
+        parent = kb.get_task(conn, pid)
+        if parent:
+            result.append({'task_id': parent.id, 'title': parent.title, 'status': parent.status})
+    return result
+
+
+def quota_info(conn, task):
+    runs = conn.execute('SELECT outcome, ended_at, error FROM task_runs WHERE task_id=? AND ended_at IS NOT NULL ORDER BY ended_at DESC, id DESC', (task.id,)).fetchall()
+    latest = runs[0] if runs else None
+    stamped = (task.last_failure_error or '').lower()
+    if not ((latest and latest['outcome'] == 'rate_limited') or 'quota wall' in stamped or 'rate-limited' in stamped):
+        return False, None
+    since = epoch(latest['ended_at']) if latest else None
+    if latest and latest['outcome'] == 'rate_limited':
+        for run in runs:
+            if run['outcome'] != 'rate_limited':
+                break
+            since = epoch(run['ended_at']) or since
+    return True, since
+
+
+def build(ro, mapping, readable, tr, config):
+    now = int(time.time())
+    limit, cfg = settings()
+    projects = get_projects(ro)
+    boards = [b['slug'] for b in kb.list_boards(include_archived=False)]
+    profiles = set(list_profile_names())
+    entries = []
+    for board in boards:
+        path = board_path(board)
+        if not path.exists():
+            continue
+        with closing(ro(path)) as conn:
+            for task in kb.list_tasks(conn, include_archived=False):
+                if task.status not in ('running', 'ready'):
+                    continue
+                project = mapping(task, board, projects)
+                base = {'board': board, 'task_id': task.id, 'title': readable(task.title),
+                        'project': project.name if project else tr('no_project'),
+                        'project_slug': project.slug if project else None, 'assignee': task.assignee}
+                p = parents(conn, task) if task.status == 'ready' and not task.claim_lock else []
+                guard = check_respawn_guard(conn, task.id, lane='ready') if task.status == 'ready' and not task.claim_lock else None
+                is_quota, since = quota_info(conn, task)
+                entries.append((task, base, p, guard, is_quota, since))
+    running = [entry for entry in entries if entry[0].status == 'running']
+    by_profile = Counter(t.assignee for t, *_ in running if t.assignee)
+    by_project = Counter((base['project'], base['project_slug']) for _, base, *_ in running)
+    ready, stale, quota = [], [], []
+    hours = config['queue']['stale_hours']
+    hours = hours if hours > 0 else 2
+    for task, base, p, guard, is_quota, since in entries:
+        if task.status == 'running':
+            last = epoch(task.last_heartbeat_at) or epoch(task.started_at)
+            if last is not None and now - last > hours * 3600:
+                stale.append(dict(base, last_seen=last, hours=round((now-last)/3600, 1)))
+        elif not task.claim_lock:
+            open_parents = [x for x in p if x['status'] != 'done']
+            detail = ''
+            parent_titles = ''
+            if open_parents:
+                key, detail = 'parent_open', ', '.join(x['task_id'] for x in open_parents)
+                parent_titles = ', '.join(readable(x['title']) for x in open_parents)
+            elif not task.assignee:
+                key = 'no_assignee'
+            elif task.assignee not in profiles:
+                key, detail = 'unknown_profile', task.assignee
+            elif guard:
+                key = {'rate_limit_cooldown':'quota', 'blocker_auth':'quota', 'infrastructure_cooldown':'host_refused', 'recent_success':'recent_success', 'active_pr':'active_pr'}.get(guard, 'next_tick')
+            elif limit['per_profile'] and by_profile[task.assignee] >= limit['per_profile']:
+                key = 'profile_full'
+            elif len(running) >= limit['max']:
+                key = 'host_full'
+            else:
+                key = 'next_tick'
+            reason = tr('queue_' + key, detail=parent_titles if key == 'parent_open' else detail, assignee=task.assignee, count=by_profile[task.assignee or ''], cap=limit['per_profile'], maximum=limit['max'], running=len(running))
+            ready.append(dict(base, reason=reason, reason_key=key, detail=detail))
+        if is_quota:
+            model, provider = model_for(task)
+            alias, replacement, replacement_provider = None, '<model>', '<provider>'
+            for name, value in (cfg.get('model_aliases') or {}).items():
+                if isinstance(value, dict) and value.get('provider') and value.get('model') and value['provider'] != provider:
+                    alias, replacement, replacement_provider = name, value['model'], value['provider']
+                    break
+            command = 'hermes kanban --board {} set-model {} {} --provider {}'.format(*(shlex.quote(str(x)) for x in (base['board'], task.id, replacement, replacement_provider)))
+            quota.append(dict(base, model=model, provider=provider, since=since, command=command, alias=alias))
+    return {'generated_at':now, 'limit':limit, 'running':{'total':len(running), 'by_project':[{'project':name, 'slug':slug, 'count':n} for (name, slug), n in by_project.items()], 'by_profile':dict(by_profile)}, 'ready':ready, 'stale':stale, 'quota':quota, 'stale_hours':hours, 'counts':{'running':len(running), 'ready':sum(t.status == 'ready' for t, *_ in entries)}, 'boards':boards}
+
+
+def card(board, task_id, ro, mapping, readable, tr):
+    if not re.fullmatch(r't_[0-9a-f]{4,}', task_id) or board not in [b['slug'] for b in kb.list_boards(include_archived=False)]:
+        return None
+    path = board_path(board)
+    if not path.exists():
+        return None
+    projects = get_projects(ro)
+    with closing(ro(path)) as conn:
+        task = kb.get_task(conn, task_id)
+        if task is None:
+            return None
+        project = mapping(task, board, projects)
+        model, provider = model_for(task)
+        comments = kb.list_comments(conn, task.id)[-5:]
+        return {'board':board, 'task_id':task.id, 'title':readable(task.title), 'status':task.status, 'assignee':task.assignee, 'project':project.name if project else tr('no_project'), 'body':(task.body or '')[:4000], 'created_at':epoch(task.created_at), 'started_at':epoch(task.started_at), 'last_heartbeat_at':epoch(task.last_heartbeat_at), 'last_failure_error':(task.last_failure_error or '')[:500], 'model':model, 'provider':provider, 'parents':parents(conn, task), 'comments':[{'author':c.author, 'body':(c.body or '')[:600], 'created_at':epoch(c.created_at)} for c in comments]}

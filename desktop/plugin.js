@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.3.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.4.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   let rest = null, storage = null, os = null;
   // The Electron client denies `target=_blank` popups: external links go through the host's
   // audited OS door (ctx.os.openExternal, else the preload bridge). In a browser, the link opens normally.
@@ -131,6 +131,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   let config = cachedConfig();
   const I18N = {
     en: {
+      queueTitle:'Queue', queueHeadline:'{running} workers out of {max} · {ready} cards waiting', queueFull:'{running} out of {max}: limit reached · {ready} cards waiting', queueReady:'Ready without a worker', queueStale:'No news for {hours} h', queueSeen:'last seen {hours} h ago', queueQuota:'Waiting for quota', queueEmpty:'Nothing is waiting.', queueOther:'other provider: {alias}', queueModel:'Model', queueAssignee:'Profile', queueCreated:'Created', queueStarted:'Started', queueHeartbeat:'Last heartbeat', queueParents:'Parents', queueFailure:'Last failure', queueBody:'Description', queueComments:'Last comments', queueKanban:'Open Kanban',
       pluginDescription:"Project status, public products, questions and timelines.",
       listEmpty:"Nothing here.", listNoProject:"Cards without a project.", listSteward:"{who} attaches them.", listIdeas:"Ideas left without a follow-up. Resume, set aside or abandon.", listUntil:"until {date}", listWaitingOne:"{count} question waiting", listWaitingOther:"{count} questions waiting", countWaiting:"waiting on you", countDeliveredOne:"delivered today", countDeliveredOther:"delivered today", countSort:"to sort",
       offSite:"No site connected", offAdmin:"No admin page specified", offAnalytics:"No analytics connected", offLogs:"No logs specified", offDatabase:"No database specified", offUsers:"No users page specified", offRepo:"No remote repository", linkDatabase:"Database", linkUsers:"Users", linkRepo:"Repository", statusWaiting:"Waiting on your reply", statusProgress:"Moving", statusNone:"Nothing planned", projectNothing:"Nothing.", newThread:"New thread", newThreadTitle:"New Hermes session in {folder}", newThreadFailed:"Could not open a session: {error}", comTodoOne:"1 post to approve", comTodoOther:"{count} posts to approve", projectWaitingHere:"Waiting on you here ", projectNoWaiting:"Nothing is waiting on you on this project.", projectWork:"Work", projectOthers:"Waiting on someone else", projectCheckpoints:"Checkpoints", projectCheckpointsAria:"Checkpoints", projectRetry:"Retry", projectTimeline:"Timeline", projectPark:"Set this project aside", projectParkHelp:"It leaves Latest news; its questions remain in Waiting on you.", projectUnavailable:"{label} unavailable: {reason}", projectMissingSentinel:"Not yet specified",
@@ -152,6 +153,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       versionAvailable:'Version {deployed} available (this page: {current}).', macTerminal:'In a Mac terminal:', commandCopied:'Command copied', copyCommand:'Copy command', thenReload:'then Cmd+R.', reloadPage:'Reload the page.', unmeasured:'not measured', figures:'Its figures', departures:'Departure board', lastSeven:'Last 7 days · compared with the previous 7', legend:' · – – : not measured', refresh:'Refresh', product:'Product', setAside:'set aside', nothingMeasured:'nothing measured', beforeUnmeasured:'before: not measured', before:' before'
     },
     fr: {
+      queueTitle:'File', queueHeadline:'{running} workers sur {max} · {ready} cartes attendent', queueFull:'{running} sur {max} : limite atteinte · {ready} cartes attendent', queueReady:'Prêtes sans worker', queueStale:'Sans nouvelles depuis {hours} h', queueSeen:'dernier signe il y a {hours} h', queueQuota:'En attente de quota', queueEmpty:'Rien n’attend.', queueOther:'autre fournisseur : {alias}', queueModel:'Modèle', queueAssignee:'Profil', queueCreated:'Créée', queueStarted:'Démarrée', queueHeartbeat:'Dernier signe', queueParents:'Cartes parentes', queueFailure:'Dernier échec', queueBody:'Description', queueComments:'Derniers commentaires', queueKanban:'Ouvrir le Kanban',
       pluginDescription:"Ça en est où ? Produits publics, ce qui attend ta réponse, les projets et leur frise.",
       listEmpty:"Rien ici.", listNoProject:"Des cartes sans projet.", listSteward:"{who} les rattache.", listIdeas:"Des idées restées sans suite. Reprendre, mettre de côté ou abandonner.", listUntil:"jusqu’au {date}", listWaitingOne:"{count} question en attente", listWaitingOther:"{count} questions en attente", countWaiting:"t’attendent", countDeliveredOne:"livrée aujourd’hui", countDeliveredOther:"livrées aujourd’hui", countSort:"à trier",
       offSite:"Pas de site branché", offAdmin:"Pas d’admin déclarée", offAnalytics:"Pas d’analytics branché", offLogs:"Pas de logs déclarés", offDatabase:"Pas de base déclarée", offUsers:"Pas de page utilisateurs déclarée", offRepo:"Pas de dépôt distant", linkDatabase:"Base de données", linkUsers:"Utilisateurs", linkRepo:"Dépôt", statusWaiting:"Attend ta réponse", statusProgress:"Avance", statusNone:"Rien de prévu", projectNothing:"Rien.", newThread:"Nouveau thread", newThreadTitle:"Nouvelle session Hermes dans {folder}", newThreadFailed:"Impossible d'ouvrir une session : {error}", comTodoOne:"1 post à valider", comTodoOther:"{count} posts à valider", projectWaitingHere:"Ce qui t’attend ici ", projectNoWaiting:"Rien n’attend de toi sur ce projet.", projectWork:"Le travail", projectOthers:"Attend quelqu’un d’autre", projectCheckpoints:"Les points de contrôle", projectCheckpointsAria:"Points de contrôle", projectRetry:"Réessayer", projectTimeline:"La frise", projectPark:"Mettre ce projet de côté", projectParkHelp:"Il quitte les Dernières nouvelles ; ses questions restent dans « À toi ».", projectUnavailable:"{label} indisponible : {reason}", projectMissingSentinel:"Pas encore renseigné",
@@ -696,6 +698,51 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
           ...shown.row(p, metrics.days).map((v, i) => h(i ? 'small' : 'b',{key:i},text(v))))),
         !metrics.projects.some(shown.has) && h('p',{className:'none'},t('metricEmpty'))));
   }
+  function CardSheet({item, close}) {
+    const [card,setCard] = useState(null), [error,setError] = useState(''), panel = useRef(null);
+    useEffect(() => {
+      let live = true;
+      SDK.fetchJSON(API + 'card?board=' + encodeURIComponent(item.board) + '&task_id=' + encodeURIComponent(item.task_id))
+        .then(value => { if (live) setCard(value); }).catch(() => { if (live) setError(t('readFailed')); });
+      const previous = document.activeElement;
+      if (panel.current) panel.current.focus();
+      return () => { live = false; if (previous && previous.focus) previous.focus(); };
+    }, [item.board,item.task_id]);
+    const field = (label,value) => value ? h('p',null,h('b',null,t(label) + ': '),text(value)) : null;
+    return h('div',{className:'comms-overlay',onClick:close},
+      h('div',{className:'comms-dialog queue-sheet',ref:panel,role:'dialog','aria-modal':'true','aria-label':item.title,tabIndex:-1,onClick:e=>e.stopPropagation(),onKeyDown:e=>{if(e.key==='Escape') close();}},
+        h('header',null,h('h2',null,text(card ? card.title : item.title)),h('button',{type:'button',className:'btn','aria-label':t('close'),onClick:close},icon('xmark'))),
+        error && h('p',{role:'alert'},error), card && h('div',null,
+          h('p',null,stateIcon(card.status),' ',CARD_STATUS[card.status] || card.status,' · ',cardId(card.board,card.task_id)),
+          field('project',card.project),field('queueAssignee',card.assignee),field('queueModel',[card.model,card.provider].filter(Boolean).join(' · ')),
+          field('queueCreated',when(card.created_at)),field('queueStarted',when(card.started_at)),field('queueHeartbeat',when(card.last_heartbeat_at)),
+          card.parents.length > 0 && h('div',null,h('b',null,t('queueParents')), ...card.parents.map(p=>h('p',{key:p.task_id},text(p.title + ' · ' + (CARD_STATUS[p.status] || p.status))))),
+          field('queueFailure',card.last_failure_error),card.body && h('div',null,h('b',null,t('queueBody')),h('p',{className:'queue-pre'},card.body)),
+          card.comments.length > 0 && h('div',null,h('b',null,t('queueComments')),...card.comments.map((c,i)=>h('p',{key:i,className:'queue-pre'},text(c.author + ' · ' + when(c.created_at) + '\n' + c.body)))),
+          host && typeof host.navigate === 'function' && button(t('queueKanban'),()=>host.navigate('/kanban'),'btn'))));
+  }
+  function Queue({onPick, refresh}) {
+    const [data,setData] = useState(null), [error,setError] = useState(''), [selected,setSelected] = useState(null);
+    useEffect(() => {
+      let live = true;
+      const load = () => SDK.fetchJSON(API + 'queue').then(value=>{if(live){setData(value);setError('');}}).catch(()=>{if(live)setError(t('readFailed'));});
+      load(); const timer = setInterval(load,60000);
+      return () => {live=false;clearInterval(timer);};
+    }, [refresh]);
+    const rows = (items,kind) => items.map(i=>h('div',{className:'queue-row',key:kind+i.board+i.task_id},
+      h('button',{type:'button',className:'queue-row-button',onClick:()=>setSelected(i)},icon(kind==='ready'?'ready':kind==='stale'?'manque':'blocked'),h('span',null,h('b',null,text(i.title)),h('small',null,text(kind==='ready'?i.reason:kind==='stale'?t('queueSeen',{hours:i.hours}):[i.model,i.provider,i.project,i.since?t('since',{time:when(i.since)}):''].filter(Boolean).join(' · '))))),
+      kind==='quota' && h('div',{className:'queue-command'},i.alias && h('small',null,t('queueOther',{alias:i.alias})),h('code',null,i.command),h(CopyButton,{value:i.command,cls:'btn',label:t('copyCommand')}))));
+    return h('section',{className:'section queue-section'},h('h2',null,t('queueTitle')),
+      error && h('p',{role:'alert'},error),data && h('div',null,
+        h('p',null,t(data.running.total >= data.limit.max?'queueFull':'queueHeadline',{running:data.running.total,max:data.limit.max,ready:data.counts.ready})),
+        h('div',{className:'queue-meter',role:'meter','aria-valuemin':0,'aria-valuemax':data.limit.max,'aria-valuenow':Math.min(data.running.total,data.limit.max)},h('span',{style:{width:Math.min(100,100*data.running.total/data.limit.max)+'%'}})),
+        h('div',{className:'queue-chips'},...data.running.by_project.map(p=>p.slug && onPick ? h('button',{key:p.slug,type:'button',className:'btn',onClick:()=>onPick(p.slug)},text(p.project + ' · ' + p.count)) : h('span',{key:p.project},text(p.project + ' · ' + p.count)))),
+        data.ready.length>0 && h('div',null,h('h3',null,t('queueReady')), ...rows(data.ready,'ready')),
+        data.stale.length>0 && h('div',null,h('h3',null,t('queueStale',{hours:data.stale_hours})), ...rows(data.stale,'stale')),
+        data.quota.length>0 && h('div',null,h('h3',null,t('queueQuota')), ...rows(data.quota,'quota')),
+        !data.ready.length && !data.stale.length && !data.quota.length && h('p',{className:'none'},t('queueEmpty'))),
+      selected && h(CardSheet,{item:selected,close:()=>setSelected(null)}));
+  }
   // `part`: a computer shows everything; a phone shows the question on the home screen ('deck')
   // and the board with the news on their own screen ('rest').
   function Overview({data, products, loading, productError, onPick, onHistory, onRefresh, reload, part, onBack, metrics, metricDays, onMetricDays}) {
@@ -712,6 +759,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       part === 'rest' ? h('header',{className:'pane-bar'},
         h('button',{type:'button',className:'pane-back','aria-label':t('historyProjects'),onClick:onBack},'←'),h('h1',null,t('rackOverview'))) : pulse,
       part === 'rest' ? null : deck,
+      h(Queue,{onPick,refresh:data.generated_at}),
       config.modules.products && h(Board,{products,loading,error:productError,onPick,onRefresh,parked}),
       h('section',{className:'section news-section'},h('h2',null,t('overviewNews')),
         h(Timeline,{projects:data.projets.filter(p => !parked.some(x => x.slug === p.slug)),onPick}),button(t('overviewHistory'),() => onHistory(''),'btn history-open')));
@@ -981,7 +1029,10 @@ export default {
     storage = ctx.storage;
     const style = document.createElement('style');
     style.dataset.plugin = 'pilotage';
-    style.textContent = CSS + CSS_COMMS + CSS_HISTORY + CSS_FOOT;
+    style.textContent = CSS + CSS_COMMS + CSS_HISTORY + CSS_FOOT + `
+.pilotage .queue-section{min-width:0}.pilotage .queue-meter{width:100%;height:8px;background:var(--line);border-radius:var(--r-chip);overflow:hidden}.pilotage .queue-meter span{display:block;height:100%;background:var(--ink)}
+.pilotage .queue-chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.pilotage .queue-section h3{margin:18px 0 8px}.pilotage .queue-row{min-width:0;border-top:1px solid var(--line);padding:10px 0}.pilotage .queue-row-button{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;color:inherit;cursor:pointer}.pilotage .queue-row-button span{min-width:0}.pilotage .queue-row-button b,.pilotage .queue-row-button small{display:block;overflow-wrap:anywhere}.pilotage .queue-command{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0 0 28px}.pilotage .queue-command code{min-width:0;word-break:break-all}.pilotage .queue-sheet{border-radius:var(--r-card);overflow-wrap:anywhere}.pilotage .queue-pre{white-space:pre-wrap;overflow-wrap:anywhere}
+`;
     document.head.appendChild(style);
     ctx.onDispose(() => style.remove());
     ctx.registerMany([

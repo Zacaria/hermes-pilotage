@@ -8,6 +8,7 @@ import yaml
 
 DEFAULTS = {
     'language': 'en', 'timezone': None,
+    'queue': {'stale_hours': 2},
     'owner': {'name': 'user', 'authors': ['user', 'desktop']},
     'requests': {'enabled': False, 'board': 'default', 'assignee': None,
                  'workspace_root': None, 'repos_root': None, 'default_repo': None, 'rule': None},

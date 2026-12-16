@@ -68,6 +68,81 @@ def post(client, action, task, **kwargs):
     return client.post('/' + action, json={'board': 'default', 'task_id': task, **kwargs})
 
 
+def test_queue_and_card_are_read_only(env):
+    client, pid = env
+    tid = create(project_id=pid, title='Carte test', body='Texte de la carte')
+    path = kb.kanban_home() / 'kanban.db'
+    before = (path.read_bytes(), path.stat().st_mtime_ns)
+    queue = client.get('/queue')
+    assert queue.status_code == 200
+    assert queue.json()['counts']['ready'] == 1
+    assert queue.json()['ready'][0]['task_id'] == tid
+    detail = client.get('/card', params={'board': 'default', 'task_id': tid})
+    assert detail.status_code == 200
+    assert detail.json()['body'] == 'Texte de la carte'
+    assert detail.json()['project'] == 'Recipe Box'
+    assert detail.json()['parents'] == [] and detail.json()['comments'] == []
+    assert client.get('/card', params={'board': 'unknown', 'task_id': tid}).status_code == 404
+    assert client.get('/card', params={'board': 'default', 'task_id': 'bad'}).status_code == 404
+    assert (path.read_bytes(), path.stat().st_mtime_ns) == before
+
+
+def test_queue_capacity_dependencies_stale_and_quota(env, monkeypatch):
+    import pilotage_queue as queue
+    client, pid = env
+    monkeypatch.setattr(queue, 'settings', lambda: ({'max': 1, 'source': 'config', 'per_profile': None}, {'model_aliases': {'astra': {'model': 'alternative-model', 'provider': 'other'}}}))
+    monkeypatch.setattr(queue, 'list_profile_names', lambda: ['builder'])
+    now = int(time.time())
+    run = create(title='Ancien', project_id=pid, assignee='builder')
+    fresh = create(title='Récent', project_id=pid, assignee='builder')
+    parent = create(title='Parent')
+    child = create(title='Enfant', assignee='builder')
+    no_assignee = create(title='Sans profil')
+    full = create(title='Attend capacité', assignee='builder')
+    quota = create(title='Quota', assignee='builder', model_override='blocked-model', provider_override='blocked')
+    with kbc.connect_closing(board='default') as conn:
+        kb.link_tasks(conn, parent, child)
+        conn.execute("UPDATE tasks SET status='ready' WHERE id=?", (child,))
+        conn.execute("UPDATE tasks SET status='running', last_heartbeat_at=? WHERE id=?", (now-10800, run))
+        conn.execute("UPDATE tasks SET status='running', last_heartbeat_at=? WHERE id=?", (now-3600, fresh))
+        conn.execute("UPDATE tasks SET last_failure_error='rate-limited (quota wall)' WHERE id=?", (quota,))
+        conn.execute("INSERT INTO task_runs(task_id,profile,status,started_at,ended_at,outcome,error) VALUES(?,?,?,?,?,?,?)", (quota,'builder','done',now-200,now-100,'rate_limited','quota wall'))
+    before = (queue.board_path('default').read_bytes(), queue.board_path('default').stat().st_mtime_ns)
+    response = client.get('/queue')
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data['running']['total'] == 2
+    assert data['running']['by_project'][0]['project'] == 'Recipe Box'
+    assert [x['task_id'] for x in data['stale']] == [run]
+    reasons = {x['task_id']:x['reason_key'] for x in data['ready']}
+    assert reasons[child] == 'parent_open'
+    assert parent in next(x for x in data['ready'] if x['task_id'] == child)['detail']
+    assert reasons[no_assignee] == 'no_assignee'
+    assert reasons[full] == 'host_full'
+    assert reasons[quota] == 'quota'
+    item = next(x for x in data['quota'] if x['task_id'] == quota)
+    assert item['since'] == now-100 and item['alias'] == 'astra'
+    assert all(x in item['command'] for x in ('default', quota, 'alternative-model', 'other'))
+    assert (queue.board_path('default').read_bytes(), queue.board_path('default').stat().st_mtime_ns) == before
+
+
+def test_queue_counts_running_across_boards(env):
+    client, pid = env
+    kb.create_board('other')
+    first = create(project_id=pid, title='Premier')
+    with kbc.connect_closing(board='default') as conn:
+        conn.execute("UPDATE tasks SET status='running' WHERE id=?", (first,))
+    with kbc.connect_closing(board='other') as conn:
+        second = kb.create_task(conn, title='Second', project_id=pid)
+        conn.execute("UPDATE tasks SET status='running' WHERE id=?", (second,))
+    result = client.get('/queue')
+    assert result.status_code == 200, result.text
+    data = result.json()
+    assert {'default', 'other'} <= set(data['boards'])
+    assert data['running']['total'] == 2
+    assert next(p['count'] for p in data['running']['by_project'] if p['project'] == 'Recipe Box') == 2
+
+
 def test_blocked_reason_and_dependency_exclusion(env):
     client, pid = env
     tid = create(project_id=pid, initial_status='ready')

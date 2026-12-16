@@ -2,6 +2,11 @@
 
 MESSAGES = {
     'en': {
+        'queue_parent_open': 'Waiting for parent: {detail}', 'queue_no_assignee': 'No profile assigned',
+        'queue_unknown_profile': 'Unknown profile: {detail}', 'queue_quota': 'Model quota reached; retry automatically',
+        'queue_host_refused': 'Host refused the launch; retry soon', 'queue_recent_success': 'Completed recently; restart held',
+        'queue_active_pr': 'A pull request is already open for this card', 'queue_profile_full': 'Profile {assignee} is full ({count}/{cap})',
+        'queue_host_full': 'Limit of {maximum} workers reached ({running} running)', 'queue_next_tick': 'Will start on the next pass (≤ 1 min)',
         'project_missing': 'Project not found.', 'board_missing': 'Board not found.',
         'card_missing': 'Card not found.', 'action_unavailable': 'This action is no longer available for this card.',
         'card_running': 'This card is running and cannot be reassigned.', 'card_changed': 'The card changed; refresh the page.',
@@ -25,6 +30,11 @@ MESSAGES = {
         'source_wa': 'Cloudflare Web Analytics', 'source_crm': 'CRM',
     },
     'fr': {
+        'queue_parent_open': 'Attend une carte parente : {detail}', 'queue_no_assignee': 'Aucun profil assigné',
+        'queue_unknown_profile': 'Profil inconnu : {detail}', 'queue_quota': 'Quota du modèle atteint, nouvel essai automatique',
+        'queue_host_refused': 'La machine a refusé le lancement, nouvel essai bientôt', 'queue_recent_success': 'Terminée il y a peu, relance retenue',
+        'queue_active_pr': 'Une PR est déjà ouverte sur cette carte', 'queue_profile_full': 'Profil {assignee} saturé ({count}/{cap})',
+        'queue_host_full': 'Limite de {maximum} workers atteinte ({running} en cours)', 'queue_next_tick': 'Sera lancée au prochain passage (≤ 1 min)',
         'project_missing': 'Projet introuvable.', 'board_missing': 'Tableau introuvable.',
         'card_missing': 'Carte introuvable.', 'action_unavailable': "Cette action n'est plus possible pour cette carte.",
         'card_running': 'Cette carte est en cours et ne peut pas être réaffectée.', 'card_changed': 'La carte a changé ; actualise la page.',

@@ -1,6 +1,8 @@
 # All settings are optional; the values below are the defaults.
 language: en                 # en | fr
 timezone: null               # IANA zone; null uses the server's local zone
+queue:
+  stale_hours: 2             # hours without heartbeat before a running worker is silent
 owner:
   name: user                 # author of comments and cards
   authors: [user, desktop]   # authors counted as the owner; name is always included

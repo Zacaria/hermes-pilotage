@@ -7,6 +7,7 @@ A control page for the [Hermes Agent](https://hermes-agent.nousresearch.com/docs
 It reads the Kanban boards and native projects of your Hermes install. It keeps no tracker of its own.
 
 - **Waiting on you**: blocked cards that need your answer, one at a time, with Reply, Park and Abandon.
+- **Queue**: host capacity, waiting cards and their reasons, silent workers and quota requeues, with read-only card details.
 - **Pace**: deliveries per day, idea-to-delivery time, time cards wait on you, retry rate, with 14-day trends.
 - **Projects**: one row per project with its in-progress, ready, blocked and delivered counts (1, 7, 14 or 30 days).
 - **New thread**: in the Hermes app, a project's page opens a new Hermes session in the project's main folder, so it is filed under that project in the sidebar.
@@ -36,6 +37,8 @@ Settings live in `~/.hermes/pilotage.yaml` (or the path in `PILOTAGE_CONFIG`). E
 ```yaml
 language: fr                 # en (default) or fr
 timezone: Europe/Paris
+queue:
+  stale_hours: 2             # running cards without a heartbeat for this long
 owner:
   name: alex                 # your name in card comments
   authors: [alex, desktop]   # comment authors that count as you
