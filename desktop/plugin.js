@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.8.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.8.2'; // same as plugin.yaml: shown in the header, tells which update the client runs
   let rest = null, storage = null, os = null;
   // The Electron client denies `target=_blank` popups: external links go through the host's
   // audited OS door (ctx.os.openExternal). Without that door (a browser), the link opens normally.
@@ -1269,6 +1269,14 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 .pilotage .composer-thumb{position:relative;width:56px;height:56px}.pilotage .composer-thumb img{width:100%;height:100%;object-fit:cover;border-radius:var(--r-control)}
 .pilotage .composer button.composer-remove:not(.card-id){position:absolute;top:-4px;right:-4px;min-height:22px;height:22px;width:22px;border:1px solid var(--line-strong);border-radius:var(--r-round);background:var(--raised);color:var(--ink);padding:0;line-height:1}
 .pilotage .composer-error{color:var(--red);font-size:12px;padding:3px}
+/* Project page « Waiting on you here »: the project tag is hidden, so the card number leaves its own line and sits
+   at the right of the short « since … » line; the title keeps the full width, down to a phone. */
+.pilotage .pane-waiting .ask{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:center}
+.pilotage .pane-waiting .ask>*{grid-column:1/-1;order:2}
+.pilotage .pane-waiting .ask>.card-top,.pilotage .pane-waiting .ask>.card-top+div{display:contents}
+.pilotage .pane-waiting .ask>.card-top+div>*{grid-column:1/-1;order:0}
+.pilotage .pane-waiting .ask>.card-top+div>.sub{grid-column:1}
+.pilotage .pane-waiting .ask>.card-top>.card-id{grid-column:2;order:1;justify-self:end}
 .pilotage .composer textarea::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pilotage .deck .composer .menu-list{left:auto;right:0;min-width:150px}
 .pilotage .comms-day h3{font-size:18px;margin:18px 0 6px;color:var(--amber)}
