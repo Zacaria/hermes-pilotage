@@ -331,3 +331,15 @@ def test_page_fills_the_pane_without_wide_margins():
     assert not re.search(r"padding:[^;}]* 96px", js)
     wrap = re.search(r"\.pilotage \.wrap\{([^}]*)\}", css).group(1)
     assert 'max-width' not in wrap and '64px' not in wrap
+
+
+def test_waiting_here_puts_the_card_number_beside_the_title():
+    # 3.8.2: « le code du ticket peut aller à droite du bloc pour gagner de l'espace vertical ».
+    # On the project page the card number leaves its own line: it sits at the right of the « since … » line,
+    # so the title keeps the full width (a 390 px phone squeezed it when the number sat beside the title).
+    js = (PKG / "desktop" / "plugin.js").read_text()
+    assert ".pilotage .pane-waiting .ptag{display:none}" in js
+    assert ".pilotage .pane-waiting .ask{display:grid;grid-template-columns:minmax(0,1fr) auto" in js
+    assert ".pilotage .pane-waiting .ask>.card-top,.pilotage .pane-waiting .ask>.card-top+div{display:contents}" in js
+    assert ".pilotage .pane-waiting .ask>.card-top+div>.sub{grid-column:1}" in js
+    assert ".pilotage .pane-waiting .ask>.card-top>.card-id{grid-column:2;order:1" in js
