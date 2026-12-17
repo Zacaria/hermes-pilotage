@@ -219,6 +219,14 @@ def card_endpoint(board: str, task_id: str):
     return result
 
 
+@router.get('/card/attachment')
+def card_attachment_endpoint(board: str, task_id: str, attachment_id: int):
+    result = pilotage_queue.attachment(board, task_id, attachment_id, ro)
+    if result is None:
+        raise HTTPException(404, _tr('attachment_missing'))
+    return result
+
+
 SEARCH_LIMIT = 20
 CARD_NUMBER = re.compile(r'(?:t_)?([0-9a-f]{4,})')
 

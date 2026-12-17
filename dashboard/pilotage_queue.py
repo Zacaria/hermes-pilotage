@@ -1,9 +1,12 @@
 """Read-only queue and card inspection across native Kanban boards."""
+import base64
+import mimetypes
 import re
 import shlex
 import time
 from collections import Counter
 from contextlib import closing
+from pathlib import Path
 
 import yaml
 from hermes_cli import kanban_db as kb, projects_db
@@ -173,18 +176,76 @@ def build(ro, mapping, readable, tr, config):
     return {'generated_at':now, 'limit':limit, 'running':{'total':len(running), 'by_project':[{'project':name, 'slug':slug, 'count':n} for (name, slug), n in by_project.items()], 'by_profile':dict(by_profile)}, 'ready':ready, 'stale':stale, 'quota':quota, 'stale_hours':hours, 'counts':{'running':len(running), 'ready':sum(t.status == 'ready' for t, *_ in entries)}, 'boards':boards}
 
 
-def card(board, task_id, ro, mapping, readable, tr):
+# The card sheet (desktop/plugin.js CardSheet) shows what the Kanban's task dialog shows, read-only:
+# body, every comment, attachments and a readable history. Worker plumbing (heartbeats, spawns,
+# admissions) is left out; comments and attachments have their own sections.
+HISTORY_KINDS = ('created', 'assigned', 'claimed', 'blocked', 'unblocked', 'promoted', 'specified', 'edited', 'scheduled',
+                 'reclaimed', 'crashed', 'gave_up', 'review_requested', 'changes_requested', 'completed', 'archived', 'linked', 'unlinked')
+HISTORY_LIMIT = 60
+COMMENT_LIMIT = 200
+ATTACHMENT_MAX = 12 * 1024 * 1024
+
+
+def card_conn(board, task_id, ro):
     if not re.fullmatch(r't_[0-9a-f]{4,}', task_id) or board not in [b['slug'] for b in kb.list_boards(include_archived=False)]:
         return None
     path = board_path(board)
-    if not path.exists():
+    return ro(path) if path.exists() else None
+
+
+def history_detail(event):
+    payload = event.payload if isinstance(event.payload, dict) else {}
+    if event.kind == 'blocked' and payload.get('reason') == 'initial_status':
+        return ''
+    if event.kind in ('linked', 'unlinked'):
+        return payload.get('parent') or ''
+    for key in ('summary', 'reason', 'assignee', 'status'):
+        value = payload.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()[:600]
+    return ''
+
+
+def card(board, task_id, ro, mapping, readable, tr):
+    conn = card_conn(board, task_id, ro)
+    if conn is None:
         return None
     projects = get_projects(ro)
-    with closing(ro(path)) as conn:
+    with closing(conn):
         task = kb.get_task(conn, task_id)
         if task is None:
             return None
         project = mapping(task, board, projects)
         model, provider = model_for(task)
-        comments = kb.list_comments(conn, task.id)[-5:]
-        return {'board':board, 'task_id':task.id, 'title':task.title, 'status':task.status, 'assignee':task.assignee, 'project':project.name if project else tr('no_project'), 'body':(task.body or '')[:4000], 'created_at':epoch(task.created_at), 'started_at':epoch(task.started_at), 'last_heartbeat_at':epoch(task.last_heartbeat_at), 'last_failure_error':(task.last_failure_error or '')[:500], 'model':model, 'provider':provider, 'parents':parents(conn, task), 'comments':[{'author':c.author, 'body':(c.body or '')[:600], 'created_at':epoch(c.created_at)} for c in comments]}
+        comments = kb.list_comments(conn, task.id)[-COMMENT_LIMIT:]
+        attachments = kb.list_attachments(conn, task.id)
+        history = [e for e in kb.list_events(conn, task.id) if e.kind in HISTORY_KINDS][-HISTORY_LIMIT:]
+        return {'board':board, 'task_id':task.id, 'title':task.title, 'status':task.status, 'assignee':task.assignee, 'project':project.name if project else tr('no_project'),
+                'body':(task.body or '')[:20000], 'created_at':epoch(task.created_at), 'started_at':epoch(task.started_at), 'completed_at':epoch(getattr(task, 'completed_at', None)),
+                'last_heartbeat_at':epoch(task.last_heartbeat_at), 'last_failure_error':(task.last_failure_error or '')[:500], 'model':model, 'provider':provider, 'parents':parents(conn, task),
+                'comments':[{'author':c.author, 'body':(c.body or '')[:8000], 'created_at':epoch(c.created_at)} for c in comments],
+                'attachments':[{'id':a.id, 'filename':a.filename, 'content_type':a.content_type or mimetypes.guess_type(a.filename)[0] or '', 'size':a.size, 'created_at':epoch(a.created_at)} for a in attachments],
+                'history':[{'kind':e.kind, 'detail':history_detail(e), 'created_at':epoch(e.created_at)} for e in history]}
+
+
+def attachment(board, task_id, attachment_id, ro):
+    """One attachment of one card, as base64 (ctx.rest only carries JSON). The row must belong to
+    that card and its file must sit under the board's attachments root, like the Kanban's download."""
+    conn = card_conn(board, task_id, ro)
+    if conn is None:
+        return None
+    with closing(conn):
+        att = kb.get_attachment(conn, attachment_id)
+    if att is None or att.task_id != task_id:
+        return None
+    try:
+        root = kb.attachments_root(board=board).resolve()
+        stored = Path(att.stored_path).resolve()
+        stored.relative_to(root)
+        if not stored.is_file() or stored.stat().st_size > ATTACHMENT_MAX:
+            return None
+        data = stored.read_bytes()
+    except (ValueError, OSError):
+        return None
+    return {'id':att.id, 'filename':att.filename, 'content_type':att.content_type or mimetypes.guess_type(att.filename)[0] or 'application/octet-stream',
+            'data':base64.b64encode(data).decode('ascii')}

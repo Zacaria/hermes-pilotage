@@ -1,5 +1,6 @@
 """Pilotage API against isolated native Hermes databases."""
 import importlib.util
+import base64
 import json
 import os
 import sys
@@ -85,6 +86,30 @@ def test_queue_and_card_are_read_only(env):
     assert client.get('/card', params={'board': 'unknown', 'task_id': tid}).status_code == 404
     assert client.get('/card', params={'board': 'default', 'task_id': 'bad'}).status_code == 404
     assert (path.read_bytes(), path.stat().st_mtime_ns) == before
+
+
+def test_card_sheet_shows_what_the_kanban_dialog_shows(env, tmp_path):
+    # 3.9.0: « afficher la même pop up du ticket que dans le Kanban, directement dans le Pilotage ».
+    client, pid = env
+    tid = create(project_id=pid, title='Carte bloquée', body='Corps **complet**')
+    other = create(project_id=pid, title='Autre carte')
+    with kbc.connect_closing(board='default') as conn:
+        for n in range(8):
+            kb.add_comment(conn, tid, 'zacaria', f'Commentaire {n}')
+        att = kb.store_attachment_bytes(conn, tid, 'capture.png', b'\x89PNG fake', content_type='image/png', board='default')
+        foreign = kb.store_attachment_bytes(conn, other, 'autre.png', b'\x89PNG other', content_type='image/png', board='default')
+        kb.block_task(conn, tid, reason='Une question pour Zacaria', kind='needs_input')
+    card = client.get('/card', params={'board': 'default', 'task_id': tid}).json()
+    assert [c['body'] for c in card['comments']] == [f'Commentaire {n}' for n in range(8)]
+    assert card['attachments'] == [{'id': att, 'filename': 'capture.png', 'content_type': 'image/png', 'size': 9, 'created_at': card['attachments'][0]['created_at']}]
+    kinds = [e['kind'] for e in card['history']]
+    assert kinds[0] == 'created' and 'blocked' in kinds and 'commented' not in kinds
+    assert any(e['detail'] == 'Une question pour Zacaria' for e in card['history'])
+    got = client.get('/card/attachment', params={'board': 'default', 'task_id': tid, 'attachment_id': att})
+    assert got.status_code == 200 and base64.b64decode(got.json()['data']) == b'\x89PNG fake' and got.json()['content_type'] == 'image/png'
+    # An attachment is only served through its own card.
+    assert client.get('/card/attachment', params={'board': 'default', 'task_id': tid, 'attachment_id': foreign}).status_code == 404
+    assert client.get('/card/attachment', params={'board': 'unknown', 'task_id': tid, 'attachment_id': att}).status_code == 404
 
 
 def test_queue_capacity_dependencies_stale_and_quota(env, monkeypatch):
