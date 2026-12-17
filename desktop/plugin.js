@@ -887,7 +887,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
             attachments.length > 0 && section('sheetAttachments', attachments.length, h('ul',{className:'sheet-atts'},...attachments.map(a=>h(SheetAttachment,{key:a.id,card,att:a,onZoom:setZoom})))),
             history.length > 0 && section('sheetHistory', null, h('ol',{className:'sheet-history'},...history.slice().reverse().map((e,i)=>h('li',{key:i},
               h('div',{className:'sheet-who'},h('b',null,t('ev_' + e.kind) === 'ev_' + e.kind ? e.kind : t('ev_' + e.kind)),h('small',null,when(e.created_at))),
-              e.detail && h('div',{className:'queue-pre'},text(e.detail))))))),
+              e.detail && h('div',{className:'queue-pre'},rich(e.detail))))))),
           h('aside',{className:'sheet-side'},
             h('dl',null,
               prop('queueAssignee',card.assignee),prop('queueModel',[card.model,card.provider].filter(Boolean).join(' · ')),
