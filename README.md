@@ -11,7 +11,7 @@ It reads the Kanban boards and native projects of your Hermes install. It keeps 
 - **Card sheet**: click a card title anywhere in Pilotage (waiting on you, delivered, ideas, queue, history) to read the card without leaving the page, like the Kanban's task dialog: body, every comment, attachments (image thumbnails, click to enlarge, download), history, and its profile, model and dates. When the card waits on you, the reply field sits under the comments (text and images, « Send and unblock »), as on the card row. Escape, a click outside or the cross closes it, and it fills the screen on a phone. Its text can be highlighted and copied; a selection dragged past the edge of the sheet does not close it.
 - **Copy text**: every text in Pilotage (questions, delivery lines, history, card sheets) can be highlighted and copied, although the Hermes app makes its own interface unselectable.
 - **Links**: a web address in a card text (questions, delivery lines, history, the card sheet's body, comments and history) is a link; it opens outside Hermes without opening the card.
-- **Queue**: host capacity, waiting cards and their reasons, silent workers and quota requeues.
+- **Queue**: host capacity, queued cards and their reasons, silent agents and quota requeues.
 - **Pace**: deliveries per day, idea-to-delivery time, time cards wait on you, retry rate, with 14-day trends. `GET /metrics` also gives `sans_toi` / `sans_toi_pct`: deliveries that never waited on you and carry no comment of yours.
 - **Improvement-loop KPIs**: `scripts/kpi_tokens_per_card.py` prints, over 7 whole days ending at local midnight (same output on every run that day), the share of tickets delivered without you and the tokens and estimated $ per delivered card, by model and by source (crons, Kanban, direct sessions), read from every profile's `state.db`. `--end YYYY-MM-DD` picks another week, `--board-now` adds today's « outside any project » and « waiting on you » counts, `--langfuse` checks whether Langfuse holds traces for the window. Run it with the Hermes venv.
 - **Projects**: one row per project with its in-progress, ready, blocked and delivered counts (1, 7, 14 or 30 days).
@@ -22,7 +22,7 @@ It reads the Kanban boards and native projects of your Hermes install. It keeps 
 - **Latest news and History**: what shipped today and yesterday, and a side panel going back one day at a time, filtered by one or several projects.
 - **Optional modules**, off by default: a request form that files cards, a product board (analytics, feedback, uptime, security headers) and a Buffer communications planner.
 
-The page follows the Hermes app's theme (light or dark) and works down to a 390 px phone screen. Its corners and pictograms come from the Hermes client, following Hermes v1's shape and icon set.
+The page follows the Hermes app's theme (light or dark) and works down to a 390 px phone screen. On touch and narrow screens, controls have 44 px touch targets; labels are at least 12 px and meet AA text contrast. The owner's queue uses one name throughout. Card numbers stay searchable and copyable via the icon on each row; the number is also readable in the card sheet. Search results show the project and state, not the board or number. Its corners and pictograms come from the Hermes client, following Hermes v1's shape and icon set.
 
 | Light | Project | Phone |
 | --- | --- | --- |
@@ -56,7 +56,7 @@ Unknown keys and wrong types are ignored, and a warning appears at the top of th
 
 ### Request form
 
-Adds a « What do you need? » button floating in the bottom-right corner of every page; it opens a box that files a card for one assignee.
+Adds a « What do you need? » button on every page; it opens a box that files a card for one assignee. At widths below 600 px it sits beside Communications in the bottom bar instead of floating over the page. Its draft is kept when the form closes.
 
 ```yaml
 requests:

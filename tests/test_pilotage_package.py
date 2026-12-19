@@ -12,7 +12,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.13.0'
+    assert version == '3.14.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -101,6 +101,13 @@ cleanup(); assert(disconnected);
     subprocess.run(['node', '-e', script, str(PKG / 'desktop' / 'plugin.js')], check=True)
 
 
+def test_quick_search_hides_internal_card_and_board_labels():
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    search = js.split('function QuickSearch(', 1)[1].split('\n  function ProjectPane(', 1)[0]
+    assert '[item.project && item.project.name, CARD_STATUS[item.status] || item.status]' in search
+    assert "searchPlaceholder:'Projet ou titre de carte'" in js
+
+
 def test_counted_words_agree_with_their_number():
     # « 1 attempt out of 3 », not « 1 attempts »: the noun follows the number it counts,
     # and no counted string hedges with « (s) ».
@@ -114,6 +121,43 @@ def test_counted_words_agree_with_their_number():
             if key.endswith(("One", "Other")):
                 assert "(s)" not in text, (lang, key)
         assert len(keys) > 100, lang
+        expected = {
+            'fr': {'queueAgentsOne': '{running} agent au travail', 'queueAgentsOther': '{running} agents au travail', 'queueQueuedZero': 'aucune carte en file', 'queueQueuedOne': '{ready} carte en file', 'queueQueuedOther': '{ready} cartes en file'},
+            'en': {'queueAgentsOne': '{running} agent at work', 'queueAgentsOther': '{running} agents at work', 'queueQueuedZero': 'no cards queued', 'queueQueuedOne': '{ready} card queued', 'queueQueuedOther': '{ready} cards queued'},
+        }
+        for key, value in expected[lang].items():
+            assert keys[key] == value
+    assert "'queueAgents' + plural(data.running.total)" in js
+    assert "'queueQueued' + (data.counts.ready === 0 ? 'Zero' : plural(data.counts.ready))" in js
+    import subprocess
+    script = r"""
+const fs=require('fs'), vm=require('vm'), assert=require('assert');
+const src=fs.readFileSync(process.argv[1],'utf8');
+const dict=src.slice(src.indexOf('  const I18N ='),src.indexOf('  const typo ='));
+const line=src.split('\n').find(l=>l.includes("h('p',null,t(data.running.total >="));
+const expr=line.trim().replace(/,$/,'');
+const ctx={config:{language:'fr'}, data:null, h:(_tag,_props,child)=>child};
+vm.createContext(ctx);
+vm.runInContext(dict+'\nthis.headline = () => '+expr+';',ctx);
+function render(lang,running,max,ready) {ctx.config.language=lang; ctx.data={running:{total:running},limit:{max},counts:{ready}}; return ctx.headline();}
+assert.equal(render('fr',0,3,0),'0 agent au travail sur 3 · aucune carte en file');
+assert.equal(render('fr',1,3,1),'1 agent au travail sur 3 · 1 carte en file');
+assert.equal(render('fr',2,3,2),'2 agents au travail sur 3 · 2 cartes en file');
+assert.equal(render('fr',3,3,0),'3 agents au travail sur 3 : limite atteinte · aucune carte en file');
+assert.equal(render('en',0,3,0),'0 agents at work out of 3 · no cards queued');
+assert.equal(render('en',1,3,1),'1 agent at work out of 3 · 1 card queued');
+assert.equal(render('en',2,3,2),'2 agents at work out of 3 · 2 cards queued');
+assert.equal(render('en',3,3,1),'3 agents at work out of 3: limit reached · 1 card queued');
+"""
+    subprocess.run(['node', '-e', script, str(PKG / 'desktop' / 'plugin.js')], check=True)
+
+
+def test_french_dictionary_uses_consistent_queue_words():
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    fr = js.split('\n    fr: {', 1)[1].split('\n    }', 1)[0]
+    for old in ("T'attendent", 'T’attendent', 'Ce qui t', 'Attend ta réponse'):
+        assert old.lower() not in fr.lower()
+    assert not re.search(r'\bworkers?\b', fr, re.I)
 
 
 def test_linkedin_and_x_show_their_text_marks():
@@ -339,11 +383,10 @@ def test_waiting_here_puts_the_card_number_beside_the_title():
     # On the project page the card number leaves its own line: it sits at the right of the « since … » line,
     # so the title keeps the full width (a 390 px phone squeezed it when the number sat beside the title).
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert ".pilotage .pane-waiting .ptag{display:none}" in js
-    assert ".pilotage .pane-waiting .ask{display:grid;grid-template-columns:minmax(0,1fr) auto" in js
-    assert ".pilotage .pane-waiting .ask>.card-top,.pilotage .pane-waiting .ask>.card-top+div{display:contents}" in js
-    assert ".pilotage .pane-waiting .ask>.card-top+div>.sub{grid-column:1}" in js
-    assert ".pilotage .pane-waiting .ask>.card-top>.card-id{grid-column:2;order:1" in js
+    assert ".pilotage .card-id:not(.sheet-number-copy)>span" in js
+    sheet = js.split('function CardSheet(', 1)[1].split('\n  function ', 1)[0]
+    assert "prop('sheetNumber'," in sheet
+    assert "cardId(card.board,card.task_id)" not in sheet.split("h('aside',{className:'sheet-side'}", 1)[0]
 
 
 def test_empty_reply_field_answers_ok_in_one_click():
@@ -424,7 +467,9 @@ def test_request_button_floats_on_every_page():
     assert not re.search(r"\.ask-fab\{[^}]*position:static", js)
     # Room under the last block so the button never hides it, and above the phone's pinned footer.
     assert ".pilotage:has(.ask-fab) .pane{padding-bottom:76px}" in js
-    assert ".pilotage:not(.has-selection):has(.rack-foot) .ask-fab{bottom:calc(84px" in js
+    assert "className:'strip strip-foot ask-mobile'" in js
+    assert "@media(max-width:599px)" in js
+    assert "pilotage-open-request" in js
 
 
 def test_web_addresses_in_card_texts_are_links():
