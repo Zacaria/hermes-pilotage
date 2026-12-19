@@ -7,6 +7,18 @@ from pathlib import Path
 PKG = Path(__file__).resolve().parent.parent
 
 
+def test_pilotage_address_navigation_and_cold_start():
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    assert 'function readAddress()' in js and 'function writeAddress(' in js
+    for key in ('projet', 'vue', 'carte', 'historique', 'point'):
+        assert key in js.split('const ADDRESS_KEYS', 1)[1].split(';', 1)[0]
+    assert "!== '/pilotage'" in js
+    assert "addEventListener('hashchange'" in js
+    assert "addEventListener('popstate'" in js
+    bookmark = js.split("if (query.has('pilotage'))", 1)[1]
+    assert 'ADDRESS_KEYS' in bookmark and "host.navigate('/pilotage'" in bookmark
+
+
 def test_package_has_both_halves_and_one_version():
     yaml = (PKG / "plugin.yaml").read_text()
     assert re.search(r"^name: pilotage$", yaml, re.M)
@@ -562,7 +574,7 @@ def test_card_sheet_has_the_reply_field_when_the_card_waits():
     assert "card.status === 'blocked' && h(Composer,{" in sheet
     assert "SDK.fetchJSON(API + 'reply',{method:'POST'" in sheet
     assert "placeholder:t('replyPlaceholder')" in sheet and "t('replySent')" in sheet
-    assert "h(CardSheet,{item:sheet,close:() => setSheet(null),onChanged:reload})" in js
+    assert "h(CardSheet,{item:sheet,close:closeSheet,onChanged:reload" in js
     assert "The 3.8 reply field stays on the card row, not here." not in js
 
 

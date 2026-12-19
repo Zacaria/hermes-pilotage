@@ -29,6 +29,10 @@ The page follows the Hermes app's theme (light or dark) and works down to a 390 
 | --- | --- | --- |
 | ![Light theme](docs/screenshots/overview-light.png) | ![Project page](docs/screenshots/project.png) | ![Phone](docs/screenshots/mobile.png) |
 
+### Addresses
+
+Pilotage's route keeps the open view in its hash query: `projet`, `vue`, `carte`, `historique` and `point` identify a project, list, card, history panel and checkpoint. Back and Forward restore those views. For a cold start use `https://<host>/?pilotage&projet=<slug>`; a card can be linked as `https://<host>/?pilotage&projet=<slug>&carte=<board>~<task_id>`. Search and the request form remain temporary.
+
 ## Install
 
 ```sh

@@ -11,6 +11,22 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
   const VERSION = '3.14.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const ADDRESS_KEYS = ['projet','vue','carte','historique','point'];
+  function readAddress() {
+    const [path, query = ''] = location.hash.slice(1).split('?');
+    if (path !== '/pilotage') return null;
+    const params = new URLSearchParams(query), state = {};
+    ADDRESS_KEYS.forEach(key => { state[key] = params.get(key) || ''; });
+    return state;
+  }
+  function writeAddress(state, {replace = false} = {}) {
+    if (location.hash.slice(1).split('?')[0] !== '/pilotage') return;
+    const query = ADDRESS_KEYS.filter(key => state[key]).map(key => key + '=' + encodeURIComponent(state[key])).join('&');
+    const hash = '#/pilotage' + (query ? '?' + query : '');
+    if (location.hash === hash) return;
+    if (replace) location.replace(location.pathname + location.search + hash);
+    else location.hash = hash;
+  }
   let rest = null, storage = null, os = null;
   // The Electron client denies `target=_blank` popups: external links go through the host's
   // audited OS door (ctx.os.openExternal). Without that door (a browser), the link opens normally.
@@ -940,14 +956,14 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       h('small',null,bytes(att.size || 0) + ' · ' + when(att.created_at)),
       error && h('small',{role:'alert'},error));
   }
-  function CardSheet({item, close, onChanged}) {
+  function CardSheet({item, close, onChanged, onMissing}) {
     const [card,setCard] = useState(null), [error,setError] = useState(''), [zoom,setZoom] = useState(null), panel = useRef(null);
     const [busy,setBusy] = useState(false), [message,setMessage] = useState('');
     const read = () => SDK.fetchJSON(API + 'card?board=' + encodeURIComponent(item.board) + '&task_id=' + encodeURIComponent(item.task_id));
     useEffect(() => {
       let live = true;
       setCard(null); setError(''); setMessage('');
-      read().then(value => { if (live) setCard(value); }).catch(() => { if (live) setError(t('readFailed')); });
+      read().then(value => { if (live) setCard(value); }).catch(e => { if (live) { if (onMissing && /\b404\b/.test(String(e && e.message))) onMissing(); else setError(t('readFailed')); } });
       const previous = document.activeElement;
       if (panel.current) panel.current.focus();
       return () => { live = false; if (previous && previous.focus) previous.focus(); };
@@ -1208,8 +1224,10 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         error && h('p',{className:'ask-err',role:'alert'},text(error)),
         h('p',{className:'qs-keys','aria-hidden':true},t('searchKeys'))));
   }
-  function CheckpointTabs({aspects,slug,reload}) {
-    const [selected,setSelected] = useState(() => (aspects.find(a => a.state === 'manque') || aspects[0] || {}).key);
+  function CheckpointTabs({aspects,slug,reload,point,onPoint}) {
+    const [selected,setSelected] = useState(() => (aspects.find(a => a.key === point) || aspects.find(a => a.state === 'manque') || aspects[0] || {}).key);
+    useEffect(() => { if (point && aspects.some(a => a.key === point)) setSelected(point); }, [point, aspects]);
+    const choose = key => { setSelected(key); onPoint(key); };
     const current = aspects.find(a => a.key === selected) || aspects.find(a => a.state === 'manque') || aspects[0];
     const states = {ok:t('aspectDone'),encours:t('aspectProgress'),manque:t('missing'),na:t('notApplicable')};
     const onKeyDown = (e, i) => {
@@ -1219,14 +1237,14 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       else if (e.key === 'Home') next = 0;
       else if (e.key === 'End') next = aspects.length - 1;
       else return;
-      e.preventDefault(); setSelected(aspects[next].key);
+      e.preventDefault(); choose(aspects[next].key);
       e.currentTarget.parentElement.querySelectorAll('[role=tab]')[next].focus();
     };
     return h('div',null,
-      h('div',{className:'op-index',role:'tablist','aria-label':t('projectCheckpointsAria')},...aspects.map((a,i) => h('button',{type:'button',key:a.key,id:'tab-'+a.key,role:'tab','aria-selected':!!current && current.key === a.key,'aria-controls':'aspect-'+a.key,tabIndex:current && current.key === a.key ? 0 : -1,className:'op-chip op-'+a.state,onClick:()=>setSelected(a.key),onKeyDown:e=>onKeyDown(e,i)},text(a.label),h('span',{className:'tab-state'},stateIcon(a.state),states[a.state])))),
+      h('div',{className:'op-index',role:'tablist','aria-label':t('projectCheckpointsAria')},...aspects.map((a,i) => h('button',{type:'button',key:a.key,id:'tab-'+a.key,role:'tab','aria-selected':!!current && current.key === a.key,'aria-controls':'aspect-'+a.key,tabIndex:current && current.key === a.key ? 0 : -1,className:'op-chip op-'+a.state,onClick:()=>choose(a.key),onKeyDown:e=>onKeyDown(e,i)},text(a.label),h('span',{className:'tab-state'},stateIcon(a.state),states[a.state])))),
       current && h('div',{className:'op-grid'},h(Aspect,{key:current.key,item:current,slug,reload})));
   }
-  function ProjectPane({slug, data, products, loading, productError, onRefresh, reload, onBack, onHistory, generatedAt}) {
+  function ProjectPane({slug, data, products, loading, productError, onRefresh, reload, onBack, onHistory, generatedAt, point, onPoint}) {
     const OFF = {site:t('offSite'),admin:t('offAdmin'),analytics:t('offAnalytics'),logs:t('offLogs'),
       database:t('offDatabase'),users:t('offUsers'),repo:t('offRepo')};
     const LINKS = [['site','Site'],['admin','Admin'],['analytics','Analytics'],['logs','Logs'],['database',t('linkDatabase')],['users',t('linkUsers')],['repo',t('linkRepo')]];
@@ -1279,7 +1297,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       isProduct && h('section',{className:'section'},h('h2',null,t('projectCheckpoints')),
         error ? h('p',{role:'alert'},text(error),' ',button(t('projectRetry'),load,'btn'))
           : !detail ? h('div',{className:'op-skeleton','aria-busy':true},sk('80%','sk-title'),sk('60%','sk-title'),sk('70%','sk-title'))
-            : h(CheckpointTabs,{key:slug,aspects:detail.aspects,slug,reload:load})),
+            : h(CheckpointTabs,{key:slug,aspects:detail.aspects,slug,reload:load,point,onPoint})),
       config.modules.communications && h(Communications,{scope:slug}),
       h('section',{className:'section'},h('h2',null,t('projectTimeline')),
         h(Timeline,{projects:p ? [p] : []}),button(t('overviewHistory'),() => onHistory(slug),'btn')),
@@ -1354,12 +1372,20 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       }).finally(() => { if (live) setConfigReady(true); });
       return () => { live = false; };
     }, []);
-    const [sel, setSel] = useState(() => storage.get('page','') || ''), [data, setData] = useState(null), [error, setError] = useState('');
-    const [history, setHistory] = useState(null);
-    const [searchOpen, setSearchOpen] = useState(false), [sheet, setSheet] = useState(null);
+    const initialAddress = useRef(readAddress());
+    const initialHasKeys = initialAddress.current && ADDRESS_KEYS.some(key => initialAddress.current[key]);
+    const addressSelection = address => address.projet ? '#projet/' + address.projet : address.vue === 'ensemble' ? '#ensemble' : address.vue ? '#liste/' + address.vue : '';
+    const addressCard = address => {
+      const parts = (address.carte || '').split('~');
+      return parts.length === 2 && parts.every(Boolean) ? {board:parts[0],task_id:parts[1],title:''} : null;
+    };
+    const [sel, setSel] = useState(() => initialHasKeys ? addressSelection(initialAddress.current) : storage.get('page','') || ''), [data, setData] = useState(null), [error, setError] = useState('');
+    const [history, setHistory] = useState(() => initialHasKeys && initialAddress.current.historique ? {project:initialAddress.current.historique === '1' ? '' : initialAddress.current.historique} : null);
+    const [point,setPoint] = useState(() => initialHasKeys ? initialAddress.current.point : '');
+    const [searchOpen, setSearchOpen] = useState(false), [sheet, setSheet] = useState(() => initialHasKeys ? addressCard(initialAddress.current) : null);
     useEffect(() => {
       searchOpener = () => setSearchOpen(true);
-      cardOpener = setSheet;
+      cardOpener = item => { setSheet(item); const address = readAddress(); if (address) writeAddress({...address,carte:item.board + '~' + item.task_id}); };
       if (searchPending) { searchPending = false; setSearchOpen(true); }
       return () => { searchOpener = null; cardOpener = null; };
     }, []);
@@ -1386,12 +1412,53 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const markSeen = () => { if (!data) return; since.current = data.generated_at; setVisit(data.generated_at); storage.set('lastVisit', data.generated_at); reload(); };
     // Pilotage scrolls inside the Webapp pane; a plain document (tests, a bare tab) scrolls the window.
     const scroller = () => { const root = document.querySelector('.pilotage-scroll'); return root && getComputedStyle(root).overflowY !== 'visible' ? root : null; };
-    const select = next => {
+    const select = (next, fromAddress = false) => {
       const root = scroller();
       if (!sel && next) home.current = root ? root.scrollTop : window.scrollY;
       setSel(next); storage.set('page', next);
+      if (!fromAddress) {
+        const address = readAddress();
+        if (address) writeAddress({...address,projet:next.startsWith('#projet/') ? next.slice(8) : '',vue:next === '#ensemble' ? 'ensemble' : next.startsWith('#liste/') ? next.slice(7) : '',carte:'',point:''});
+        setPoint(''); setSheet(null);
+      }
       requestAnimationFrame(() => { const y = next ? 0 : home.current; if (root) root.scrollTop = y; else window.scrollTo(0, y); });
     };
+    useEffect(() => {
+      const apply = () => {
+        const address = readAddress();
+        if (!address) return;
+        const validProject = !address.projet || !data || data.projets.some(p => p.slug === address.projet) || (data.de_cote || []).some(p => p.slug === address.projet) || (data.projects || []).some(p => p.slug === address.projet);
+        const validList = !address.vue || ['ensemble','trier','hors','cote'].includes(address.vue) || (address.vue === 'communications' && settings.modules.communications);
+        if (!validProject || !validList || (address.carte && !addressCard(address))) {
+          if (sel) select('', true);
+          setPoint(''); setSheet(null); setHistory(null);
+          return;
+        }
+        const next = addressSelection(address);
+        if (next !== sel) select(next, true);
+        setPoint(address.point);
+        setSheet(previous => {
+          const card = addressCard(address);
+          return card && previous && card.board === previous.board && card.task_id === previous.task_id ? previous : card;
+        });
+        setHistory(previous => {
+          const project = address.historique === '1' ? '' : address.historique;
+          return address.historique ? previous && previous.project === project ? previous : {project} : null;
+        });
+      };
+      window.addEventListener('hashchange', apply); window.addEventListener('popstate', apply);
+      return () => { window.removeEventListener('hashchange', apply); window.removeEventListener('popstate', apply); };
+    }, [sel, data, settings.modules.communications]);
+    useEffect(() => {
+      if (initialAddress.current && !initialHasKeys) {
+        const next = storage.get('page','') || '';
+        writeAddress({projet:next.startsWith('#projet/') ? next.slice(8) : '',vue:next === '#ensemble' ? 'ensemble' : next.startsWith('#liste/') ? next.slice(7) : ''}, {replace:true});
+      }
+    }, []);
+    const closeSheet = () => { setSheet(null); const address = readAddress(); if (address) writeAddress({...address,carte:''}); };
+    const openHistory = project => { setHistory({project:project || ''}); const address = readAddress(); if (address) writeAddress({...address,historique:project || '1'}); };
+    const closeHistory = () => { setHistory(null); const address = readAddress(); if (address) writeAddress({...address,historique:''}); };
+    const choosePoint = key => { setPoint(key); const address = readAddress(); if (address) writeAddress({...address,point:key},{replace:true}); };
     useEffect(() => {
       const onClick = e => {
         const a = e.target.closest && e.target.closest('.pilotage a[href]');
@@ -1435,16 +1502,26 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       const timer = setInterval(() => { if (!Array.from(document.querySelectorAll('.pilotage textarea, .pilotage input[type=text]')).some(a => a === document.activeElement || a.value.trim())) reload(); }, 60000);
       return () => clearInterval(timer);
     }, [configReady, reload, loadProducts]);
+    useEffect(() => {
+      if (!data) return;
+      const address = readAddress();
+      if (!address) return;
+      const projectKnown = !address.projet || data.projets.some(p => p.slug === address.projet) || (data.de_cote || []).some(p => p.slug === address.projet) || (data.projects || []).some(p => p.slug === address.projet);
+      const listKnown = !address.vue || ['ensemble','trier','hors','cote'].includes(address.vue) || (address.vue === 'communications' && settings.modules.communications);
+      if (!projectKnown || !listKnown || (address.carte && !addressCard(address))) {
+        select('', true); setSheet(null); setHistory(null); setPoint(''); writeAddress({}, {replace:true});
+      }
+    }, [data, settings.modules.communications]);
     useEffect(() => { const runs = enter(pane.current ? pane.current.children : []); return () => runs && runs.forEach(r => r.cancel()); }, [sel, data != null]);
     if (!data) return h('div',{className:'pilotage'},error
       ? h('div',{className:'load-error'},h('p',{role:'alert'},text(error)),button(t('projectRetry'),reload,'btn primary')) : h(Skeleton));
     boardNames = data.boards || {};
     const today = dayKey(new Date(data.generated_at * 1000)), delivered = data.projets.reduce((n, p) => n + (p.frise || []).filter(d => d.day === today).reduce((m, d) => m + d.items.length, 0), 0);
     const counts = [[data.a_toi.length,t('countWaiting')],[data.projets.reduce((n, p) => n + p.en_cours.length, 0),t('rackRunningOther')],[delivered,t('countDelivered' + plural(delivered))],[data.a_trier.length,t('countSort')]];
-    const asked = sel.startsWith('#projet/') ? decodeURIComponent(sel.slice(8)) : '';
+    const asked = sel.startsWith('#projet/') ? sel.slice(8) : '';
     const slug = asked && (data.projets.some(p => p.slug === asked) || (data.de_cote || []).some(p => p.slug === asked) || (data.projects || []).some(p => p.slug === asked)) ? asked : '';
     const list = sel.startsWith('#liste/') && (sel !== '#liste/communications' || settings.modules.communications) ? sel.slice(7) : '', open = slug || list || (narrow && sel === '#ensemble' ? 'ensemble' : '');
-    const common = {data,products,generatedAt,loading,productError,onPick:s => select('#projet/' + s),onHistory:s => setHistory({project:s}),onRefresh:loadProducts,reload,metrics,metricDays,onMetricDays:pickMetricDays};
+    const common = {data,products,generatedAt,loading,productError,onPick:s => select('#projet/' + s),onHistory:openHistory,onRefresh:loadProducts,reload,metrics,metricDays,onMetricDays:pickMetricDays,point,onPoint:choosePoint};
     return h('div',{className:'pilotage' + (open ? ' has-selection' : '')},
       h(VersionBanner,{deployed:data.version}),
       error && h('p',{className:'stale',role:'alert'},text(error)),
@@ -1455,11 +1532,11 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
             : list ? h(ListPane,{key:list,kind:list,data,reload,onPick:common.onPick,onBack:() => select('')})
               : h(Overview,Object.assign({part:!narrow ? 'all' : open ? 'rest' : 'deck',onBack:() => select('')}, common)))),
       settings.modules.requests && h(Ask,{projects:data.projects || [],reload}),
-      history && h(HistoryPanel,{initialProject:history.project,projects:data.projects || [],close:() => setHistory(null),onPick:common.onPick}),
+      history && h(HistoryPanel,{key:history.project,initialProject:history.project,projects:data.projects || [],close:closeHistory,onPick:common.onPick}),
       searchOpen && h(QuickSearch,{project:slug ? {slug, name:((data.projects || []).find(x => x.slug === slug) || data.projets.find(x => x.slug === slug) || {name:slug}).name} : null,
         folder:slug ? ((data.projects || []).find(x => x.slug === slug) || {}).path : null,
-        onProject:common.onPick,onCard:setSheet,close:() => setSearchOpen(false)}),
-      sheet && h(CardSheet,{item:sheet,close:() => setSheet(null),onChanged:reload}));
+        onProject:common.onPick,onCard:item => cardOpener && cardOpener(item),close:() => setSearchOpen(false)}),
+      sheet && h(CardSheet,{item:sheet,close:closeSheet,onChanged:reload,onMissing:() => { setSheet(null); setHistory(null); setPoint(''); select('',true); writeAddress({}, {replace:true}); }}));
   }
   // The Webapp page is a pane, not the document: Pilotage scrolls inside it.
   function Page() { return h('div',{className:'pilotage-scroll'},h(Body)); }
@@ -1687,8 +1764,10 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
     const query = new URLSearchParams(location.search);
     if (query.has('pilotage')) {
       query.delete('pilotage');
+      const carry = ADDRESS_KEYS.filter(key => query.get(key)).map(key => key + '=' + encodeURIComponent(query.get(key))).join('&');
+      ADDRESS_KEYS.forEach(key => query.delete(key));
       history.replaceState(history.state, '', location.pathname + (query.size ? '?' + query : '') + location.hash);
-      setTimeout(() => host.navigate('/pilotage'), 0);
+      setTimeout(() => host.navigate('/pilotage' + (carry ? '?' + carry : '')), 0);
     }
   }
 };
