@@ -52,7 +52,7 @@ Unknown keys and wrong types are ignored, and a warning appears at the top of th
 
 ### Request form
 
-Adds a « What do you need? » box that files a card for one assignee.
+Adds a « What do you need? » button floating in the bottom-right corner of every page; it opens a box that files a card for one assignee.
 
 ```yaml
 requests:

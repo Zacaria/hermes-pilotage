@@ -12,7 +12,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.10.0'
+    assert version == '3.10.1'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -412,3 +412,14 @@ const sendButton = tree => find(tree, n => n.type === 'button' && /composer-send
     js = (PKG / 'desktop' / 'plugin.js').read_text()
     assert "replyOk:'Reply OK and unblock'" in js
     assert "replyOk:'Répondre OK et débloquer'" in js
+
+def test_request_button_floats_on_every_page():
+    # 3.10.1: « Le module de feedback doit redevenir flottant, là j'ai du scroller pour le chercher ».
+    # Since 3.3 every project page lists its Communications, and a 2.2 rule made the button static
+    # (at the very bottom of the page) whenever that list was on screen.
+    js = (PKG / "desktop" / "plugin.js").read_text()
+    assert ".pilotage .ask-fab{position:fixed;right:18px;bottom:18px" in js
+    assert not re.search(r"\.ask-fab\{[^}]*position:static", js)
+    # Room under the last block so the button never hides it, and above the phone's pinned footer.
+    assert ".pilotage:has(.ask-fab) .pane{padding-bottom:76px}" in js
+    assert ".pilotage:not(.has-selection):has(.rack-foot) .ask-fab{bottom:calc(84px" in js
