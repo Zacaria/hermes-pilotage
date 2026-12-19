@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.11.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.12.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
   let rest = null, storage = null, os = null;
   // The Electron client denies `target=_blank` popups: external links go through the host's
   // audited OS door (ctx.os.openExternal). Without that door (a browser), the link opens normally.
@@ -288,9 +288,51 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const [open,setOpen] = useState(false);
     return h('div',{className:'menu'}, h('button',{type:'button',className:iconName ? 'composer-btn' : 'btn ghost',title:ariaLabel||undefined,onClick:()=>setOpen(!open),disabled:!!disabled,'aria-label':ariaLabel||undefined,'aria-expanded':open},iconName ? icon(iconName) : text(label)), open && h('div',{className:'menu-list',onClick:()=>setOpen(false)},children));
   }
-  function Composer({onSend, busy, menu, placeholder, autoFocus}) {
-    const [value,setValue] = useState(''), [images,setImages] = useState([]), [error,setError] = useState(''), [reading,setReading] = useState(false);
+  // Drafts (3.12): what is being typed survives a page reload, a plugin update or an app restart.
+  // One localStorage entry per field, written 300 ms after the last keystroke and when the page hides,
+  // removed when the text is sent or emptied, dropped after DRAFT_DAYS. Images are not kept.
+  const DRAFT = 'pilotage:draft:', DRAFT_DAYS = 14;
+  function draftRead(key, initial = '') {
+    if (!key) return initial;
+    try {
+      const d = JSON.parse(localStorage.getItem(DRAFT + key) || 'null');
+      if (d && typeof d.v === 'string' && Date.now() - d.at < DRAFT_DAYS * 864e5) return d.v;
+      if (d) localStorage.removeItem(DRAFT + key);
+    } catch (_) {}
+    return initial;
+  }
+  function draftWrite(key, value, initial = '') {
+    if (!key) return;
+    try { if (value.trim() && value !== initial) localStorage.setItem(DRAFT + key, JSON.stringify({v:value, at:Date.now()})); else localStorage.removeItem(DRAFT + key); } catch (_) {}
+  }
+  function draftSweep() {
+    try { const keys = []; for (let n = 0; n < localStorage.length; n++) keys.push(localStorage.key(n)); keys.forEach(k => { if (k && k.startsWith(DRAFT)) draftRead(k.slice(DRAFT.length)); }); } catch (_) {}
+  }
+  // [value, setValue, clear]: like useState for a text field, kept under `key` until sent.
+  // `initial` is the text the field starts from (a post's text); a value equal to it is no draft.
+  function useDraft(key, initial = '') {
+    const [state, setState] = useState(() => ({key, v:draftRead(key, initial)}));
+    const latest = useRef(state), base = useRef(initial), timer = useRef(0);
+    base.current = initial;
+    const flush = useCallback(() => { clearTimeout(timer.current); timer.current = 0; draftWrite(latest.current.key, latest.current.v, base.current); }, []);
+    let current = state;
+    if (state.key !== key) { if (timer.current) flush(); current = latest.current = {key, v:draftRead(key, initial)}; setState(current); }
+    useEffect(() => {
+      const hide = () => { if (document.visibilityState === 'hidden' && timer.current) flush(); };
+      const leave = () => { if (timer.current) flush(); };
+      window.addEventListener('pagehide', leave); document.addEventListener('visibilitychange', hide);
+      return () => { window.removeEventListener('pagehide', leave); document.removeEventListener('visibilitychange', hide); leave(); };
+    }, [flush]);
+    const set = useCallback(v => { latest.current = {key:latest.current.key, v}; setState(latest.current); clearTimeout(timer.current); timer.current = setTimeout(flush, 300); }, [flush]);
+    const clear = useCallback(() => { clearTimeout(timer.current); timer.current = 0; latest.current = {key:latest.current.key, v:''}; setState(latest.current); draftWrite(latest.current.key, ''); }, []);
+    return [current.v, set, clear];
+  }
+  const cardDraft = (kind, card) => kind + ':' + card.board + ':' + card.task_id;
+  function Composer({onSend, busy, menu, placeholder, autoFocus, draft}) {
+    const [value,setValue,clearValue] = useDraft(draft), [images,setImages] = useState([]), [error,setError] = useState(''), [reading,setReading] = useState(false);
     const fileInput = useRef(null), area = useRef(null), imageRef = useRef([]), lock = useRef(false), sending = useRef(false);
+    const grow = el => { if (!el) return; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight,192) + 'px'; };
+    useEffect(() => { if (value) grow(area.current); }, []); // a restored draft opens at its height
     // Empty field, no image: the send button reads « OK » and one click answers « OK » (owner, 18/12).
     const empty = !value.trim() && !images.length;
     async function addFiles(files) {
@@ -314,24 +356,26 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       sending.current = true;
       try {
         const ok = await onSend(quick ? 'OK' : value, quick ? [] : images.map(({name,type,data})=>({name,type,data})));
-        if (ok) {setValue(''); imageRef.current=[]; setImages([]); setError(''); if(area.current) area.current.style.height='auto';}
+        if (ok) {clearValue(); imageRef.current=[]; setImages([]); setError(''); if(area.current) area.current.style.height='auto';}
       } finally { sending.current = false; }
     }
     return h('div',{className:'composer',onDragOver:e=>e.preventDefault(),onDrop:e=>{e.preventDefault();addFiles(e.dataTransfer.files);},onPaste:e=>{const files=Array.from(e.clipboardData.files); if(files.length){e.preventDefault();addFiles(files);}}},
       images.length>0 && h('div',{className:'composer-images'},...images.map((image,i)=>h('div',{className:'composer-thumb',key:i},h('img',{src:image.preview,alt:''}),h('button',{type:'button',className:'composer-remove','aria-label':t('removeImage'),title:t('removeImage'),disabled:busy,onClick:()=>remove(i)},'×')))),
       h('div',{className:'composer-row'},h('input',{ref:fileInput,type:'file',accept:'image/png,image/jpeg,image/gif,image/webp',multiple:true,hidden:true,onChange:e=>{addFiles(e.target.files);e.target.value='';}}),
         h('button',{type:'button',className:'composer-btn','aria-label':t('attachImage'),title:t('attachImage'),disabled:busy || reading,onClick:()=>fileInput.current.click()},icon('image')),
-        h('textarea',{ref:area,rows:1,value,autoFocus,disabled:busy,placeholder,onChange:e=>{setValue(e.target.value);e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,192)+'px';},onKeyDown:e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();send(false);}}}),
+        h('textarea',{ref:area,rows:1,value,autoFocus,disabled:busy,placeholder,onChange:e=>{setValue(e.target.value);grow(e.target);},onKeyDown:e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();send(false);}}}),
         menu, h('button',{type:'button',className:'composer-btn composer-send'+(empty ? ' composer-ok' : ''),'aria-label':t(empty ? 'replyOk' : 'sendUnblock'),title:t(empty ? 'replyOk' : 'sendUnblock'),disabled:busy || reading,onClick:()=>send(empty)},empty ? 'OK' : icon('send-arrow'))),
       error && h('div',{className:'composer-error',role:'alert'},error));
   }
   function Row({item, triage, profiles, reload, deck}) {
-    const [mode,setMode] = useState(''), [value,setValue] = useState(''), [pending,setPending] = useState(false), [message,setMessage] = useState('');
+    // An abandon reason being written reopens its field after a reload.
+    const [reason,setReason,clearReason] = useDraft(cardDraft('abandon',item));
+    const [mode,setMode] = useState(() => reason ? 'abandon' : ''), [value,setValue] = useState(''), [pending,setPending] = useState(false), [message,setMessage] = useState('');
     async function action(name, extra) {
       setPending(true); setMessage('');
       try {
         await SDK.fetchJSON(API + name, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({board:item.board,task_id:item.task_id},extra || {}))});
-        setValue(''); setMode(''); setMessage(name === 'reply' && extra && (extra.text || (extra.images && extra.images.length)) ? t('replySent') : t('doneMessage'));
+        setValue(''); clearReason(); setMode(''); setMessage(name === 'reply' && extra && (extra.text || (extra.images && extra.images.length)) ? t('replySent') : t('doneMessage'));
         await reload().catch(()=>{}); return true;
       } catch (e) { setMessage(readError(e)); return false; }
       finally { setPending(false); }
@@ -339,12 +383,12 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const park = h(Menu,{label:t('parkMenu'),disabled:pending},
       button(t('month1'),()=>action('park',{months:1})), button(t('month3'),()=>action('park',{months:3})), button(triage ? t('never') : t('undated'),()=>action('park',{months:null})));
     const extra = triage ? [button(t('resume'),()=>action('resume'),'btn primary',pending),park,button(t('abandon'),()=>setMode('abandon'),'btn ghost',pending)] : [
-      h(Composer,{key:'composer',busy:pending,placeholder:t('replyPlaceholder'),onSend:(text,images)=>action('reply',{text,images}),menu:h(Menu,{iconName:'more',ariaLabel:t('moreActions'),disabled:pending},button(t('restart'),()=>action('reply',{text:''})),button(t('reassign'),()=>setMode('reassign')),button(t('park'),()=>setMode('park')))})];
+      h(Composer,{key:'composer',draft:cardDraft('reply',item),busy:pending,placeholder:t('replyPlaceholder'),onSend:(text,images)=>action('reply',{text,images}),menu:h(Menu,{iconName:'more',ariaLabel:t('moreActions'),disabled:pending},button(t('restart'),()=>action('reply',{text:''})),button(t('reassign'),()=>setMode('reassign')),button(t('park'),()=>setMode('park')))})];
     const head = [h('div',{className:'card-top',key:'p'},h('span',{className:'ptag'},text(item.project)),cardId(item.board,item.task_id)),
       // What tells this card apart (its title) leads; its first action comes second (docs/pilotage.md).
       h('div',{key:'q'},h('div',{className:'q'},cardLink(item, triage ? item.idea : item.title || item.question)),!triage && item.title && item.question !== item.title && h('div',{className:'act'},...linked(item.question)),h('div',{className:'sub'},...linked([triage ? item.source : item.sub, triage ? '' : item.since ? t('since',{time:when(item.since)}) : ''].filter(Boolean).join(' · '))))];
     const panels = [
-      mode === 'abandon' && h('div',{className:'reply',key:'r'},h('textarea',{value,autoFocus:true,disabled:pending,placeholder:t('abandonPlaceholder'),onChange:e=>setValue(e.target.value)}),button(t('confirmAbandon'),()=>action('abandon',{reason:value}),'btn primary',pending || !value.trim())),
+      mode === 'abandon' && h('div',{className:'reply',key:'r'},h('textarea',{value:reason,autoFocus:true,disabled:pending,placeholder:t('abandonPlaceholder'),onChange:e=>setReason(e.target.value)}),button(t('confirmAbandon'),()=>action('abandon',{reason}),'btn primary',pending || !reason.trim())),
       mode === 'reassign' && h('div',{className:'reply',key:'a',style:{display:'flex'}},h('select',{value,onChange:e=>setValue(e.target.value),disabled:pending},h('option',{value:''},t('chooseProfile')),...profiles.map(p=>h('option',{key:p,value:p},text(p)))),button(t('reassign'),()=>action('reassign',{assignee:value}),'btn primary',pending || !value)),
       mode === 'park' && h('div',{className:'reply',key:'k',style:{display:'flex'}},park),
       message && h('div',{className:'feedback',key:'m',role:'status'},text(message))];
@@ -355,13 +399,15 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   }
 
   function Ask({projects, reload}) {
-    const [open,setOpen] = useState(false), [value,setValue] = useState(''), [project,setProject] = useState(''), [pending,setPending] = useState(false), [message,setMessage] = useState(''), [sent,setSent] = useState(null);
+    // A request being written survives a reload: its panel reopens with the text and the project.
+    const [value,setValue,clearValue] = useDraft('request'), [project,setProject,clearProject] = useDraft('request-project');
+    const [open,setOpen] = useState(() => !!value.trim()), [pending,setPending] = useState(false), [message,setMessage] = useState(''), [sent,setSent] = useState(null);
     useEffect(()=>{ if (!open) return; const esc=e=>{if (e.key === 'Escape') setOpen(false);}; window.addEventListener('keydown',esc); return ()=>window.removeEventListener('keydown',esc); },[open]);
     async function send() {
       setPending(true); setMessage('');
       try {
         const r = await SDK.fetchJSON(API + 'feedback', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:value,project:project || null})});
-        setSent(r); setValue(''); setProject('');
+        setSent(r); clearValue(); clearProject();
         await reload();
       } catch (e) { setMessage(readError(e)); }
       finally { setPending(false); }
@@ -407,7 +453,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     }
     return h('li',{className:'next-card'+(waiting ? ' waiting' : '')},
       h('div',{className:'next-line'},h('span',{className:'next-title'},cardLink(card, card.title)),h('span',{className:'next-meta'},h('small',{className:'next-status'},stateIcon(waiting ? 'toi' : CARD_STATUS[card.status] ? card.status : 'running'),text(waiting ? t('waitingReply') : label)),cardId(card.board,card.task_id))),
-      waiting && h(Composer,{onSend:send,busy,placeholder:t('replyPlaceholder')}),
+      waiting && h(Composer,{onSend:send,busy,draft:cardDraft('reply',card),placeholder:t('replyPlaceholder')}),
       message && h('p',{className:'feedback',role:'status'},text(message)));
   }
   function readError(e) {
@@ -626,7 +672,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
           h('button',{type:'button',className:'btn primary',onClick:onConfirm},icon('minus'),t('comDiscard')))));
   }
   function CommunicationDialog({post, items, close, load}) {
-    const [value,setValue] = useState(post.text || ''), [expected,setExpected] = useState(post.text || ''), [request,setRequest] = useState(null), [sending,setSending] = useState(false), [error,setError] = useState(''), [approved,setApproved] = useState(!!post.validated), [confirming,setConfirming] = useState(false);
+    const [expected,setExpected] = useState(post.text || ''), [value,setValue] = useDraft('post:' + post.id, expected), [request,setRequest] = useState(null), [sending,setSending] = useState(false), [error,setError] = useState(''), [approved,setApproved] = useState(!!post.validated), [confirming,setConfirming] = useState(false);
     useEffect(() => { const esc = e => { if (e.key === 'Escape') close(); }; window.addEventListener('keydown',esc); return () => window.removeEventListener('keydown',esc); }, [close]);
     const entry = request && items.find(i => i.id === request.id);
     const pending = sending || items.some(i => ['pending','creating'].includes(i.state) && ['a','b','post_id'].some(k => (i.args || {})[k] === post.id)) || (request && (!entry || entry.state === 'pending' || entry.state === 'creating'));
@@ -931,7 +977,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
               h('div',{className:'sheet-who'},h('b',null,text(c.author || '—')),h('small',null,when(c.created_at))),h('div',{className:'queue-pre'},rich(c.body)))))
               : h('p',{className:'none'},t('sheetNoComments'))),
             (card.status === 'blocked' || message) && h('div',{className:'sheet-reply'},
-              card.status === 'blocked' && h(Composer,{onSend:reply,busy,placeholder:t('replyPlaceholder')}),
+              card.status === 'blocked' && h(Composer,{onSend:reply,busy,draft:cardDraft('reply',card),placeholder:t('replyPlaceholder')}),
               message && h('p',{className:'feedback',role:'status'},text(message))),
             attachments.length > 0 && section('sheetAttachments', attachments.length, h('ul',{className:'sheet-atts'},...attachments.map(a=>h(SheetAttachment,{key:a.id,card,att:a,onZoom:setZoom})))),
             history.length > 0 && section('sheetHistory', null, h('ol',{className:'sheet-history'},...history.slice().reverse().map((e,i)=>h('li',{key:i},
@@ -1062,12 +1108,12 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   }
   // New card: a triage card on the project's board, linked to the project; nothing assigned or started.
   function NewCardForm({slug, onClose, reload}) {
-    const [title, setTitle] = useState(''), [body, setBody] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState(''), [made, setMade] = useState(null);
+    const [title, setTitle, clearTitle] = useDraft('card-title:' + slug), [body, setBody, clearBody] = useDraft('card-text:' + slug), [busy, setBusy] = useState(false), [error, setError] = useState(''), [made, setMade] = useState(null);
     async function create() {
       setBusy(true); setError('');
       try {
         const r = await SDK.fetchJSON(API + 'projects/' + encodeURIComponent(slug) + '/card', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title, text:body})});
-        setMade(r); setTitle(''); setBody('');
+        setMade(r); clearTitle(); clearBody();
         if (reload) reload();
       } catch (e) { setError(readError(e)); }
       finally { setBusy(false); }
@@ -1169,7 +1215,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     useEffect(() => { if (isProduct) load(); }, [isProduct, load]);
     const name = (p && p.name) || (parked && parked.name) || (detail && detail.name) || slug, status = (p && p.status) || 'rien';
     const waiting = data.a_toi.filter(i => i.project === name), others = ((p && p.attend) || []).filter(a => !a.me);
-    const native = (data.projects || []).find(x => x.slug === slug) || {}, [cardOpen, setCardOpen] = useState(false);
+    const native = (data.projects || []).find(x => x.slug === slug) || {}, [cardOpen, setCardOpen] = useState(() => !!(draftRead('card-title:' + slug) || draftRead('card-text:' + slug)));
     useEffect(() => { const open = () => setCardOpen(true); window.addEventListener('pilotage-new-card', open); return () => window.removeEventListener('pilotage-new-card', open); }, []);
     const lines = items => items && items.length
       ? items.map(i => h('p',{className:'card-line',key:i.board + i.task_id},h('span',null,cardLink(i, i.text)),cardId(i.board, i.task_id)))
@@ -1336,7 +1382,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       if (!configReady) return;
       reload(); loadProducts();
       // Refresh every minute, unless a reply is being written.
-      const timer = setInterval(() => { if (!Array.from(document.querySelectorAll('.pilotage textarea')).some(a => a === document.activeElement || a.value.trim())) reload(); }, 60000);
+      const timer = setInterval(() => { if (!Array.from(document.querySelectorAll('.pilotage textarea, .pilotage input[type=text]')).some(a => a === document.activeElement || a.value.trim())) reload(); }, 60000);
       return () => clearInterval(timer);
     }, [configReady, reload, loadProducts]);
     useEffect(() => { const runs = enter(pane.current ? pane.current.children : []); return () => runs && runs.forEach(r => r.cancel()); }, [sel, data != null]);
@@ -1487,6 +1533,7 @@ export default {
     rest = ctx.rest;
     os = ctx.os || null;
     storage = ctx.storage;
+    draftSweep();
     const style = document.createElement('style');
     style.dataset.plugin = 'pilotage';
     style.textContent = CSS + CSS_COMMS + CSS_HISTORY + CSS_FOOT + CSS_VISIT + CSS_SEARCH + `
