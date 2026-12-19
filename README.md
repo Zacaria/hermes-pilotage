@@ -22,7 +22,7 @@ It reads the Kanban boards and native projects of your Hermes install. It keeps 
 - **Latest news and History**: what shipped today and yesterday, and a side panel going back one day at a time, filtered by one or several projects.
 - **Optional modules**, off by default: a request form that files cards, a product board (analytics, feedback, uptime, security headers) and a Buffer communications planner.
 
-The page follows the Hermes app's theme (light or dark) and works down to a 390 px phone screen. On touch and narrow screens, controls have 44 px touch targets; labels are at least 12 px and meet AA text contrast. The owner's queue uses one name throughout. Card numbers stay searchable and copyable via the icon on each row; the number is also readable in the card sheet. Search results show the project and state, not the board or number. Its corners and pictograms come from the Hermes client, following Hermes v1's shape and icon set.
+The page follows the Hermes app's theme (light or dark) and works down to a 390 px phone screen. On touch and narrow screens, interactive controls have touch targets at least 44 px wide and 44 px high; labels are at least 12 px and meet AA text contrast. The owner's queue uses one name throughout. Card numbers stay searchable and copyable via the icon on each row; the number is also readable in the card sheet. Search results show the project and state, not the board or number. Its corners and pictograms come from the Hermes client, following Hermes v1's shape and icon set.
 
 | Light | Project | Phone |
 | --- | --- | --- |

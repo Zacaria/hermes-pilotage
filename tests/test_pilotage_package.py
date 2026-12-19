@@ -27,6 +27,18 @@ def test_package_loads_as_an_agent_plugin_without_effect():
     assert namespace["register"](object()) is None
 
 
+def test_touch_targets_have_44px_minimum_on_coarse_or_narrow_screens():
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    css = re.search(r'const CSS_TOUCH = `(.*?)`;', js, re.S).group(1)
+    assert '@media (pointer:coarse),(max-width:760px)' in css
+    selector, declarations = css.split('{', 2)[1:]
+    for control in ('button', 'a[href]', 'select', 'input', 'textarea', '[role=button]', 'summary', '[tabindex="0"]'):
+        assert control in selector
+    assert 'min-width:44px' in declarations
+    assert 'min-height:44px' in declarations
+    assert re.search(r'`\s*\+\s*CSS_TOUCH\s*;', js)
+
+
 def test_page_uses_the_host_theme_only():
     # Colours and fonts come from the Hermes client theme (light and dark): no literal colour,
     # no bundled typeface, no third-party font request.

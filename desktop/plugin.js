@@ -1548,6 +1548,14 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 @media(max-width:600px){.pilotage .qs-overlay{padding-top:8px}.pilotage .qs-panel{max-height:calc(100vh - 16px)}.pilotage .qs-keys{display:none}}
 `;
 
+  // Last in the cascade: keep every interactive target usable on phones and touch devices.
+  const CSS_TOUCH = `
+@media (pointer:coarse),(max-width:760px){
+.pilotage :is(button,a[href],select,input,textarea,[role=button],summary,[tabindex="0"]){min-height:44px !important;min-width:44px !important}
+.pilotage :is(button.card-open,a.inline-link){display:inline-flex;align-items:center}
+}
+`;
+
 export default {
   id: 'pilotage',
   name: 'Pilotage',
@@ -1595,7 +1603,7 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 @media(max-width:500px){.pilotage .card-sheet{border-radius:0;border:0}.pilotage .sheet-atts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .pilotage .queue-section{min-width:0}.pilotage .queue-meter{width:100%;height:8px;background:var(--line);border-radius:var(--r-chip);overflow:hidden}.pilotage .queue-meter span{display:block;height:100%;background:var(--ink)}
 .pilotage .queue-chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.pilotage .queue-section h3{margin:18px 0 8px}.pilotage .queue-row{min-width:0;border-top:1px solid var(--line);padding:10px 0}.pilotage .queue-row-button{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;color:inherit;cursor:pointer}.pilotage .queue-row-button span{min-width:0}.pilotage .queue-row-button b,.pilotage .queue-row-button small{display:block;overflow-wrap:anywhere}.pilotage .queue-command{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0 0 28px}.pilotage .queue-command code{min-width:0;flex:1 1 100%;overflow-wrap:anywhere}.pilotage .queue-chip{display:inline-flex;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-chip)}.pilotage .queue-sheet{border-radius:var(--r-card);overflow-wrap:anywhere}.pilotage .queue-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pilotage .queue-status>*{margin:0}.pilotage .queue-pre{white-space:pre-wrap;overflow-wrap:anywhere}
-`;
+` + CSS_TOUCH;
     document.head.appendChild(style);
     ctx.onDispose(() => style.remove());
     ctx.registerMany([
