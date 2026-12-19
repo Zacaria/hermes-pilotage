@@ -25,6 +25,8 @@ It reads the Kanban boards and native projects of your Hermes install. It keeps 
 
 The page follows the Hermes app's theme (light or dark) and works down to a 390 px phone screen. On touch and narrow screens, interactive controls have touch targets at least 44 px wide and 44 px high; no text is under 12 px and text meets AA contrast (4.5:1) in both themes: quieter text takes a theme text colour instead of opacity, and alert or accent text is mixed with the ink (`--red-text`, `--amber-text`). On a phone the figures board lays its five measures on two rows so each label shows in full. The owner's queue uses one name throughout. Card numbers stay searchable and copyable via the icon on each row; the number is also readable in the card sheet. Search results show the project and state, not the board or number. Its corners and pictograms come from the Hermes client, following Hermes v1's shape and icon set.
 
+A failed read is distinguished from an empty result: the project objective offers a retry instead of suggesting that no objective exists, and connection failures are explained in the selected language. A slow objective read shows a quiet progress message after one second.
+
 | Light | Project | Phone |
 | --- | --- | --- |
 | ![Light theme](docs/screenshots/overview-light.png) | ![Project page](docs/screenshots/project.png) | ![Phone](docs/screenshots/mobile.png) |

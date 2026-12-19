@@ -709,6 +709,18 @@ const g=ctx.groupTriage(items); assert.equal(g.length,4); assert.equal(g[0].item
     subprocess.run(['node', '-e', script, str(PKG / 'desktop' / 'plugin.js')], check=True)
 
 
+def test_a_failed_read_is_said_not_shown_as_empty():
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    assert 'function ReadFailed(' in js
+    component = js.split('function ReadFailed(')[1].split('\n  function ', 1)[0]
+    assert "role:'alert'" in component and 'retry' in component
+    goal = js.split('function ProjectGoal(')[1].split('\n  function ', 1)[0]
+    assert '() => live && setGoal(null)' not in goal
+    for token in ('Lecture impossible', 'Could not read', 'Réessayer', 'Retry', 'Lecture de l’objectif…', 'Reading the objective…', 'L’objectif de ce projet n’a pas pu être lu.', 'This project’s objective could not be read.', 'Lecture impossible. Vérifie la connexion.', 'Could not read. Check the connection.'):
+        assert token in js
+    assert 'Failed to fetch' in js.split('function readError(')[1].split('\n  function ', 1)[0]
+
+
 def test_figures_disclosure_and_empty_board_translations():
     js = (PKG / 'desktop' / 'plugin.js').read_text()
     for token in ('Comment c’est calculé', 'How it is calculated', 'Rien de mesuré pour l’instant.', 'Nothing measured yet.', 'Rien de mesuré sur {count} produits.', 'Nothing measured across {count} products.'):
