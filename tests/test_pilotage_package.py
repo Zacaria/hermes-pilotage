@@ -674,3 +674,31 @@ click(overlay); assert.equal(closed, 1, 'a click with no press on the backdrop c
 """
     out = subprocess.run(['node', '-e', script, str(PKG / "desktop" / "plugin.js")], capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
+
+
+def test_checkpoint_tabs_keyboard_pattern():
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    for token in ("role:'tablist'", "role:'tab'", "role:'tabpanel'", "'aria-selected'", "'aria-controls'", "'aria-labelledby'", "'ArrowRight'", "'ArrowLeft'", "'Home'", "'End'"):
+        assert token in js
+
+
+def test_triage_prefix_grouping():
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    assert 'function groupTriage(' in js
+    import subprocess
+    script = r"""
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const src=fs.readFileSync(process.argv[1],'utf8');
+const code=src.split('  function groupTriage(')[1].split('  function TriageList(')[0];
+const ctx={}; vm.runInNewContext('function groupTriage('+code+'; this.groupTriage=groupTriage;',ctx);
+const items=[{idea:'Valider l’objectif A'}, {idea:'Autre sujet'}, {idea:"VALIDER l'objectif B"}, {idea:'valider l’objectif C'}, {idea:'Deux seuls A'}, {idea:'deux seuls B'}];
+const g=ctx.groupTriage(items); assert.equal(g.length,4); assert.equal(g[0].items.length,3); assert.equal(g[0].items[2].idea,items[3].idea); assert.equal(g[1].items[0].idea,items[1].idea);
+"""
+    subprocess.run(['node', '-e', script, str(PKG / 'desktop' / 'plugin.js')], check=True)
+
+
+def test_figures_disclosure_and_empty_board_translations():
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    for token in ('Comment c’est calculé', 'How it is calculated', 'Rien de mesuré pour l’instant.', 'Nothing measured yet.', 'Rien de mesuré sur {count} produits.', 'Nothing measured across {count} products.'):
+        assert token in js
+    assert "className:'figures-how'" in js
