@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.9.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.10.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   let rest = null, storage = null, os = null;
   // The Electron client denies `target=_blank` popups: external links go through the host's
   // audited OS door (ctx.os.openExternal). Without that door (a browser), the link opens normally.
@@ -246,10 +246,32 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   }
   // The card number, top right of a card: tells which ticket it is; a click copies it.
   const cardId = (board, id) => h(CopyButton,{value:id,cls:'card-id',title:t('copyCard',{ref:ref(board,id)})});
-  // A card title opens its sheet (CardSheet) wherever it appears; Body registers the opener.
+  // Web addresses in card texts are links (README « Links »). Trailing punctuation stays text, unless it closes
+  // a parenthesis the address opened. The click opens the address only: Body sends it out of Hermes
+  // (openOutside), and stopping it here keeps a surrounding card title from opening the sheet too.
+  const LINK = /(https?:\/\/[^\s<>"'`«»]+)/;
+  const countOf = (s, c) => s.split(c).length - 1;
+  function linked(value, plain, prefix) {
+    const out = [], show = plain || text;
+    String(value == null ? '' : value).split(LINK).forEach((part, i) => {
+      if (i % 2 === 0) { if (part) out.push(show(part)); return; }
+      let url = part, tail = '';
+      while (/[.,;:!?)\]]$/.test(url) && !(url.endsWith(')') && countOf(url, '(') >= countOf(url, ')'))) { tail = url.slice(-1) + tail; url = url.slice(0, -1); }
+      out.push(h('a',{key:(prefix || '') + 'u' + i,className:'inline-link',href:url,target:'_blank',rel:'noopener noreferrer',onClick:e => e.stopPropagation()},url));
+      if (tail) out.push(show(tail));
+    });
+    return out;
+  }
+  // A card title opens its sheet (CardSheet) wherever it appears; Body registers the opener. A title holding an
+  // address is a button-like span, so its link stays a real link (a link cannot sit inside a button).
   let cardOpener = null;
-  const cardLink = (item, label) => !item.board || !item.task_id ? text(label)
-    : h('button',{type:'button',className:'card-open',title:t('sheetOpen',{title:label}),onClick:() => cardOpener && cardOpener({board:item.board,task_id:item.task_id,title:label})},text(label));
+  const cardLink = (item, label) => {
+    if (!item.board || !item.task_id) return h('span',null,...linked(label));
+    const open = () => cardOpener && cardOpener({board:item.board,task_id:item.task_id,title:label}), title = t('sheetOpen',{title:label});
+    if (!LINK.test(String(label == null ? '' : label))) return h('button',{type:'button',className:'card-open',title,onClick:open},text(label));
+    return h('span',{className:'card-open',role:'button',tabIndex:0,title,onClick:open,
+      onKeyDown:e => { if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); open(); }},...linked(label));
+  };
   // A status word always comes with its picto (same Lucide set as the checkpoints).
   const stateIcon = key => ICONS[key] ? icon(key, 'st') : null;
   const CARD_STATUS = new Proxy({}, {get:(_, key) => ['running','ready','todo','review','blocked','triage','scheduled','done'].includes(key) ? t(key) : undefined});
@@ -309,7 +331,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       h(Composer,{key:'composer',busy:pending,placeholder:t('replyPlaceholder'),onSend:(text,images)=>action('reply',{text,images}),menu:h(Menu,{iconName:'more',ariaLabel:t('moreActions'),disabled:pending},button(t('restart'),()=>action('reply',{text:''})),button(t('reassign'),()=>setMode('reassign')),button(t('park'),()=>setMode('park')))})];
     const head = [h('div',{className:'card-top',key:'p'},h('span',{className:'ptag'},text(item.project)),cardId(item.board,item.task_id)),
       // What tells this card apart (its title) leads; its first action comes second (docs/pilotage.md).
-      h('div',{key:'q'},h('div',{className:'q'},cardLink(item, triage ? item.idea : item.title || item.question)),!triage && item.title && item.question !== item.title && h('div',{className:'act'},text(item.question)),h('div',{className:'sub'},text([triage ? item.source : item.sub, triage ? '' : item.since ? t('since',{time:when(item.since)}) : ''].filter(Boolean).join(' · '))))];
+      h('div',{key:'q'},h('div',{className:'q'},cardLink(item, triage ? item.idea : item.title || item.question)),!triage && item.title && item.question !== item.title && h('div',{className:'act'},...linked(item.question)),h('div',{className:'sub'},...linked([triage ? item.source : item.sub, triage ? '' : item.since ? t('since',{time:when(item.since)}) : ''].filter(Boolean).join(' · '))))];
     const panels = [
       mode === 'abandon' && h('div',{className:'reply',key:'r'},h('textarea',{value,autoFocus:true,disabled:pending,placeholder:t('abandonPlaceholder'),onChange:e=>setValue(e.target.value)}),button(t('confirmAbandon'),()=>action('abandon',{reason:value}),'btn primary',pending || !value.trim())),
       mode === 'reassign' && h('div',{className:'reply',key:'a',style:{display:'flex'}},h('select',{value,onChange:e=>setValue(e.target.value),disabled:pending},h('option',{value:''},t('chooseProfile')),...profiles.map(p=>h('option',{key:p,value:p},text(p)))),button(t('reassign'),()=>action('reassign',{assignee:value}),'btn primary',pending || !value)),
@@ -355,9 +377,9 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       catch(e) {setError(readError(e));} finally {setBusy(false);}
     }
     const states={ok:t('aspectDone'),encours:t('aspectProgress'),manque:t('missing'),na:t('notApplicable')};
-    return h('article',{className:'op-aspect',id:'aspect-'+item.key},h('div',{className:'op-aspect-head'},h('span',{className:'op-ico'},icon(item.key)),h('h3',null,text(item.label)),h('span',{className:'op-state op-'+item.state},stateIcon(item.state),states[item.state])),h('p',null,text(item.summary)),
+    return h('article',{className:'op-aspect',id:'aspect-'+item.key},h('div',{className:'op-aspect-head'},h('span',{className:'op-ico'},icon(item.key)),h('h3',null,text(item.label)),h('span',{className:'op-state op-'+item.state},stateIcon(item.state),states[item.state])),h('p',null,...linked(item.summary)),
       item.numbers.length>0 && h('div',{className:'op-numbers'},...item.numbers.map((n,i)=>h('div',{key:i,className:'op-number'},h('span',null,text(n.label)),h('strong',null,text(n.value)),n.before != null && h('small',null,text(t('previousWeek',{value:n.before})))))),
-      item.checks.length>0 && h('ul',{className:'op-checks'},...item.checks.map((c,i)=>h('li',{key:i},h('span',{'aria-label':c.ok === null ? t('check') : c.ok ? t('yes') : t('no')},c.ok === null ? '…' : c.ok ? '✓' : '✗'),' ',text(c.label),c.detail && h('small',null,' — ',text(c.detail))))),
+      item.checks.length>0 && h('ul',{className:'op-checks'},...item.checks.map((c,i)=>h('li',{key:i},h('span',{'aria-label':c.ok === null ? t('check') : c.ok ? t('yes') : t('no')},c.ok === null ? '…' : c.ok ? '✓' : '✗'),' ',text(c.label),c.detail && h('small',null,' — ',...linked(c.detail))))),
       item.cards.length>0 && h('div',{className:'op-next'},h('strong',null,t('next')),h('ul',null,...item.cards.map(c=>h(NextCard,{key:c.board+c.task_id,card:c,label:CARD_STATUS[c.status] || CARD_STATUS.running,reload})))),
       h('div',{className:'op-actions'},...item.links.map((l,i)=>h('a',{key:i,className:'btn',href:l.url,target:'_blank',rel:'noopener'},icon(linkIcon(l.label)),text(l.label))),item.create && !created && button(t('createCard',{title:item.create.title}),create,'btn primary',busy)),
       created && h('p',{role:'status',className:'op-created'},t('cardCreated'),cardId(created.board,created.task_id)),error && h('p',{role:'alert'},text(error)));
@@ -818,12 +840,13 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
           ...shown.row(p, metrics.days).map((v, i) => h(i ? 'small' : 'b',{key:i},text(v))))),
         !metrics.projects.some(shown.has) && h('p',{className:'none'},t('metricEmpty'))));
   }
-  // The card's sheet, read-only, laid out like the Kanban's task dialog: body, comments, attachments
-  // (image thumbnails, click to enlarge) and history on the left, properties on the right. Full screen
-  // under 500 px. The 3.8 reply field stays on the card row, not here.
+  // The card's sheet, laid out like the Kanban's task dialog: body, comments, attachments (image thumbnails,
+  // click to enlarge) and history on the left, properties on the right. Full screen under 500 px. A card that
+  // waits on the owner gets the card row's reply field under its comments (owner, 19/12).
   const RICH = /(\*\*[^*\n]+\*\*|`[^`\n]+`)/;
-  const rich = s => String(s || '').split(RICH).map((part, i) => /^\*\*[^*]+\*\*$/.test(part) ? h('strong',{key:i},part.slice(2, -2))
-    : /^`[^`]+`$/.test(part) ? h('code',{key:i},part.slice(1, -1)) : part);
+  const raw = v => v;
+  const rich = s => String(s || '').split(RICH).flatMap((part, i) => /^\*\*[^*]+\*\*$/.test(part) ? [h('strong',{key:i},...linked(part.slice(2, -2), raw))]
+    : /^`[^`]+`$/.test(part) ? [h('code',{key:i},...linked(part.slice(1, -1), raw))] : linked(part, raw, i + '-'));
   const bytes = n => n < 1024 ? n + ' o' : n < 1048576 ? Math.round(n / 1024) + ' Ko' : num(n / 1048576) + ' Mo';
   const attachmentUrl = (card, id) => API + 'card/attachment?board=' + encodeURIComponent(card.board) + '&task_id=' + encodeURIComponent(card.task_id) + '&attachment_id=' + id;
   function blobUrl(value) {
@@ -853,17 +876,29 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       h('small',null,bytes(att.size || 0) + ' · ' + when(att.created_at)),
       error && h('small',{role:'alert'},error));
   }
-  function CardSheet({item, close}) {
+  function CardSheet({item, close, onChanged}) {
     const [card,setCard] = useState(null), [error,setError] = useState(''), [zoom,setZoom] = useState(null), panel = useRef(null);
+    const [busy,setBusy] = useState(false), [message,setMessage] = useState('');
+    const read = () => SDK.fetchJSON(API + 'card?board=' + encodeURIComponent(item.board) + '&task_id=' + encodeURIComponent(item.task_id));
     useEffect(() => {
       let live = true;
-      setCard(null); setError('');
-      SDK.fetchJSON(API + 'card?board=' + encodeURIComponent(item.board) + '&task_id=' + encodeURIComponent(item.task_id))
-        .then(value => { if (live) setCard(value); }).catch(() => { if (live) setError(t('readFailed')); });
+      setCard(null); setError(''); setMessage('');
+      read().then(value => { if (live) setCard(value); }).catch(() => { if (live) setError(t('readFailed')); });
       const previous = document.activeElement;
       if (panel.current) panel.current.focus();
       return () => { live = false; if (previous && previous.focus) previous.focus(); };
     }, [item.board,item.task_id]);
+    // Same /reply as the card row: comment + images, then unblock. The sheet then shows the card as it now is.
+    async function reply(value, images) {
+      setBusy(true); setMessage('');
+      try {
+        await SDK.fetchJSON(API + 'reply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board:item.board,task_id:item.task_id,text:value,images})});
+        setMessage(t('replySent'));
+        read().then(setCard).catch(() => {}); if (onChanged) Promise.resolve(onChanged()).catch(() => {});
+        return true;
+      } catch (e) { setMessage(readError(e)); return false; }
+      finally { setBusy(false); }
+    }
     const prop = (label,value) => value ? h('div',{className:'sheet-prop'},h('dt',null,t(label)),h('dd',null,value)) : null;
     const section = (label, count, body) => h('section',{className:'sheet-part'},h('h3',null,t(label),count != null && h('span',{className:'count'},count)),body);
     const comments = card ? card.comments || [] : [], attachments = card ? card.attachments || [] : [], history = card ? card.history || [] : [];
@@ -879,11 +914,14 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         !card && !error && h('div',{className:'sheet-cols','aria-busy':true},h('div',{className:'sheet-main'},h('div',{className:'sk',style:{height:'120px'}}))),
         card && h('div',{className:'sheet-cols'},
           h('div',{className:'sheet-main'},
-            card.last_failure_error && h('p',{className:'sheet-failure',role:'note'},h('b',null,t('queueField',{label:t('queueFailure')})),text(card.last_failure_error)),
+            card.last_failure_error && h('p',{className:'sheet-failure',role:'note'},h('b',null,t('queueField',{label:t('queueFailure')})),...linked(card.last_failure_error)),
             card.body && section('queueBody', null, h('div',{className:'queue-pre sheet-body'},rich(card.body))),
             section('sheetComments', comments.length, comments.length ? h('ol',{className:'sheet-comments'},...comments.map((c,i)=>h('li',{key:i},
               h('div',{className:'sheet-who'},h('b',null,text(c.author || '—')),h('small',null,when(c.created_at))),h('div',{className:'queue-pre'},rich(c.body)))))
               : h('p',{className:'none'},t('sheetNoComments'))),
+            (card.status === 'blocked' || message) && h('div',{className:'sheet-reply'},
+              card.status === 'blocked' && h(Composer,{onSend:reply,busy,placeholder:t('replyPlaceholder')}),
+              message && h('p',{className:'feedback',role:'status'},text(message))),
             attachments.length > 0 && section('sheetAttachments', attachments.length, h('ul',{className:'sheet-atts'},...attachments.map(a=>h(SheetAttachment,{key:a.id,card,att:a,onZoom:setZoom})))),
             history.length > 0 && section('sheetHistory', null, h('ol',{className:'sheet-history'},...history.slice().reverse().map((e,i)=>h('li',{key:i},
               h('div',{className:'sheet-who'},h('b',null,t('ev_' + e.kind) === 'ev_' + e.kind ? e.kind : t('ev_' + e.kind)),h('small',null,when(e.created_at))),
@@ -930,7 +968,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       h(Deck,{items:data.a_toi,profiles:data.profiles,reload,jump}),
       next.length > 0 && h('aside',{className:'next-up'},h('h3',null,t('overviewNext')),
         ...next.map((i, n) => h('button',{key:i.board + i.task_id,type:'button',onClick:() => setJump({index:n + 1})},
-          h('small',null,text(i.project)),h('span',null,text(i.title || i.question)),i.title && i.question !== i.title && h('em',null,text(i.question))))));
+          h('small',null,text(i.project)),h('span',null,text(i.title || i.question)),i.title && i.question !== i.title && h('em',null,...linked(i.question))))));
     if (part === 'deck') return h('div',{className:'overview'},pulse,deck);
     return h('div',{className:'overview'},
       part === 'rest' ? h('header',{className:'pane-bar'},
@@ -1135,7 +1173,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
           h('button',{type:'button',className:'btn new-card-btn','aria-expanded':cardOpen,onClick:() => setCardOpen(!cardOpen)},icon('plus'),t('newCard')))),
       cardOpen && h(NewCardForm,{slug, reload, onClose:() => setCardOpen(false)}),
       h(ProjectGoal,{slug}),
-      p && p.objective && h('p',{className:'op-objective'},text(p.objective)),
+      p && p.objective && h('p',{className:'op-objective'},...linked(p.objective)),
       h(RecentThreads,{projectId:native.id}),
       detail && h('div',{className:'op-links'},...LINKS.map(([key, label]) => {
         const link = (detail.links && detail.links[key]) || {}, picto = ICONS[key] ? icon(key) : null;
@@ -1314,7 +1352,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       searchOpen && h(QuickSearch,{project:slug ? {slug, name:((data.projects || []).find(x => x.slug === slug) || data.projets.find(x => x.slug === slug) || {name:slug}).name} : null,
         folder:slug ? ((data.projects || []).find(x => x.slug === slug) || {}).path : null,
         onProject:common.onPick,onCard:setSheet,close:() => setSearchOpen(false)}),
-      sheet && h(CardSheet,{item:sheet,close:() => setSheet(null)}));
+      sheet && h(CardSheet,{item:sheet,close:() => setSheet(null),onChanged:reload}));
   }
   // The Webapp page is a pane, not the document: Pilotage scrolls inside it.
   function Page() { return h('div',{className:'pilotage-scroll'},h(Body)); }
@@ -1438,7 +1476,7 @@ export default {
     style.dataset.plugin = 'pilotage';
     style.textContent = CSS + CSS_COMMS + CSS_HISTORY + CSS_FOOT + CSS_VISIT + CSS_SEARCH + `
 .pilotage .card-open{display:inline;min-height:0;padding:0;margin:0;border:0;background:none;color:inherit;font:inherit;text-align:inherit;line-height:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px;overflow-wrap:anywhere}
-.pilotage button.card-open{min-height:0}.pilotage .card-open:hover,.pilotage .card-open:focus-visible{text-decoration-color:currentColor;color:var(--ink)}
+.pilotage button.card-open{min-height:0}.pilotage .card-open:hover,.pilotage .card-open:focus-visible{text-decoration-color:currentColor;color:var(--ink)}\n.pilotage .inline-link{color:var(--amber);text-decoration:underline;text-decoration-color:currentColor;text-underline-offset:3px;overflow-wrap:anywhere;cursor:pointer}\n.pilotage .inline-link:hover{text-decoration-thickness:2px}\n.pilotage .sheet-reply{display:grid;gap:8px}\n.pilotage .sheet-reply .feedback{margin:0}
 .pilotage .card-sheet{max-width:1040px;padding:0;overflow:auto;display:flex;flex-direction:column}
 .pilotage .card-sheet .sheet-head{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 20px;background:var(--raised);border-bottom:1px solid var(--line)}
 .pilotage .sheet-title{min-width:0}.pilotage .sheet-title h2{margin:6px 0 0;font-size:22px;line-height:1.25;overflow-wrap:anywhere}

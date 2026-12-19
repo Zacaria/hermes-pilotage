@@ -12,7 +12,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.9.0'
+    assert version == '3.10.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -343,3 +343,69 @@ def test_waiting_here_puts_the_card_number_beside_the_title():
     assert ".pilotage .pane-waiting .ask>.card-top,.pilotage .pane-waiting .ask>.card-top+div{display:contents}" in js
     assert ".pilotage .pane-waiting .ask>.card-top+div>.sub{grid-column:1}" in js
     assert ".pilotage .pane-waiting .ask>.card-top>.card-id{grid-column:2;order:1" in js
+
+
+def test_web_addresses_in_card_texts_are_links():
+    # Owner, 19/12 on 3.9.0: « Les liens qui s'affichent dans Pilotage devraient être cliquables, même dans
+    # la pop up de ticket kanban ». A URL becomes a link (trailing punctuation stays text); inside a card
+    # title that opens the sheet, a click on the link opens the link, not the sheet.
+    import shutil, subprocess
+    import pytest
+    js = (PKG / "desktop" / "plugin.js").read_text()
+    sheet = js.split("function CardSheet(", 1)[1].split("\n  function ", 1)[0]
+    assert "rich(card.body)" in sheet and "rich(c.body)" in sheet and "rich(e.detail)" in sheet
+    row = js.split("function Row(", 1)[1].split("\n  function ", 1)[0]
+    assert "...linked(item.question)" in row
+    if not shutil.which('node'):
+        pytest.skip('node unavailable')
+    script = r"""
+const fs = require('fs'), vm = require('vm'), assert = require('assert');
+const src = fs.readFileSync(process.argv[1], 'utf8');
+const start = src.indexOf('  // Web addresses in card texts');
+const fragment = src.slice(start, src.indexOf('  // A status word always'));
+const rich = src.slice(src.indexOf('  const RICH = '), src.indexOf('  const bytes = '));
+const opened = [];
+const ctx = {h:(type, props, ...kids) => ({type, props:props || {}, kids:kids.filter(k => k !== false && k != null)}), text:s => s, t:k => k};
+vm.runInNewContext(fragment + rich + '\nthis.linked=linked;this.cardLink=cardLink;this.rich=rich;this.setOpener=f=>{cardOpener=f};', ctx);
+ctx.setOpener(item => opened.push(item.title));
+const flat = parts => parts.reduce((out, p) => typeof p === 'string' && typeof out[out.length - 1] === 'string' && !out.link ? (out[out.length - 1] += p, out) : (out.push(typeof p === 'string' ? p : p.type + '[' + p.props.href + ']'), out.link = typeof p !== 'string', out), []).slice();
+assert.deepEqual(flat(ctx.linked('Ouvrir https://towako.havesomecode.io/ (ordi ou téléphone).')), ['Ouvrir ', 'a[https://towako.havesomecode.io/]', ' (ordi ou téléphone).']);
+assert.deepEqual(flat(ctx.linked('en ligne sur https://www.havesomecode.io/sites-vitrines : « T’as »')), ['en ligne sur ', 'a[https://www.havesomecode.io/sites-vitrines]', ' : « T’as »']);
+assert.deepEqual(flat(ctx.linked('(voir https://a.io/b).')), ['(voir ', 'a[https://a.io/b]', ').']);
+assert.deepEqual(flat(ctx.linked('https://fr.wikipedia.org/wiki/Foo_(bar), fin')), ['a[https://fr.wikipedia.org/wiki/Foo_(bar)]', ', fin']);
+assert.deepEqual(flat(ctx.linked('pas de lien, javascript:alert(1) ni ftp://x')), ['pas de lien, javascript:alert(1) ni ftp://x']);
+const a = ctx.linked('https://a.io')[0];
+assert.equal(a.props.target, '_blank'); assert(/noopener/.test(a.props.rel)); assert.deepEqual(a.kids, ['https://a.io']);
+let stopped = false; a.props.onClick({stopPropagation(){ stopped = true; }}); assert(stopped);
+// Bold and code keep their marks, with their URLs linked too.
+const r = ctx.rich('**Voir** `curl -s https://x.io/version.txt` puis https://y.io.');
+assert.deepEqual(r.slice(0, 3).map(k => typeof k === 'string' ? k : k.type), ['strong', ' ', 'code']);
+assert.deepEqual(flat(r[2].kids), ['curl -s ', 'a[https://x.io/version.txt]']);
+assert.deepEqual(flat(r.slice(3)), [' puis ', 'a[https://y.io]', '.']);
+assert.equal(new Set(r.filter(k => typeof k !== 'string').map(k => k.props.key)).size, 3);
+// A title without a URL stays a plain button; with one it is a button-like span holding the link.
+assert.equal(ctx.cardLink({board:'b', task_id:'t'}, 'Sans lien').type, 'button');
+const title = ctx.cardLink({board:'b', task_id:'t'}, 'Livré sur https://a.io');
+assert.equal(title.type, 'span'); assert.equal(title.props.role, 'button'); assert.equal(title.props.tabIndex, 0);
+assert.equal(title.kids[1].type, 'a');
+title.props.onClick(); assert.deepEqual(opened, ['Livré sur https://a.io']);
+const self = {key:'Enter', preventDefault(){}}; self.target = self.currentTarget = 'span';
+title.props.onKeyDown(self); assert.equal(opened.length, 2);
+title.props.onKeyDown({key:'Enter', target:'a', currentTarget:'span', preventDefault(){ throw new Error('the link handles its own Enter'); }});
+assert.equal(opened.length, 2);
+assert.equal(ctx.cardLink({}, 'Hors carte https://a.io').kids[1].type, 'a');
+"""
+    subprocess.run(['node', '-e', script, str(PKG / "desktop" / "plugin.js")], check=True)
+
+
+def test_card_sheet_has_the_reply_field_when_the_card_waits():
+    # Owner, 19/12: « Et remets aussi dans la pop up, l'input pour répondre ». A blocked card's sheet carries
+    # the same composer as the card row (text + images, « Envoyer et débloquer ») under its comments; the
+    # reply goes to /reply, then the sheet reloads the card and the page refreshes.
+    js = (PKG / "desktop" / "plugin.js").read_text()
+    sheet = js.split("function CardSheet(", 1)[1].split("\n  function ", 1)[0]
+    assert "card.status === 'blocked' && h(Composer,{" in sheet
+    assert "SDK.fetchJSON(API + 'reply',{method:'POST'" in sheet
+    assert "placeholder:t('replyPlaceholder')" in sheet and "t('replySent')" in sheet
+    assert "h(CardSheet,{item:sheet,close:() => setSheet(null),onChanged:reload})" in js
+    assert "The 3.8 reply field stays on the card row, not here." not in js

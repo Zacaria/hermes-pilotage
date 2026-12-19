@@ -7,7 +7,8 @@ A control page for the [Hermes Agent](https://hermes-agent.nousresearch.com/docs
 It reads the Kanban boards and native projects of your Hermes install. It keeps no tracker of its own.
 
 - **Waiting on you**: blocked cards that need your answer, one at a time, with reply, park and abandon. Replies can include images, stored as card attachments.
-- **Card sheet**: click a card title anywhere in Pilotage (waiting on you, delivered, ideas, queue, history) to read the card without leaving the page, like the Kanban's task dialog: body, every comment, attachments (image thumbnails, click to enlarge, download), history, and its profile, model and dates. Read-only; Escape, a click outside or the cross closes it, and it fills the screen on a phone.
+- **Card sheet**: click a card title anywhere in Pilotage (waiting on you, delivered, ideas, queue, history) to read the card without leaving the page, like the Kanban's task dialog: body, every comment, attachments (image thumbnails, click to enlarge, download), history, and its profile, model and dates. When the card waits on you, the reply field sits under the comments (text and images, « Send and unblock »), as on the card row. Escape, a click outside or the cross closes it, and it fills the screen on a phone.
+- **Links**: a web address in a card text (questions, delivery lines, history, the card sheet's body, comments and history) is a link; it opens outside Hermes without opening the card.
 - **Queue**: host capacity, waiting cards and their reasons, silent workers and quota requeues.
 - **Pace**: deliveries per day, idea-to-delivery time, time cards wait on you, retry rate, with 14-day trends.
 - **Projects**: one row per project with its in-progress, ready, blocked and delivered counts (1, 7, 14 or 30 days).
