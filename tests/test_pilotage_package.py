@@ -12,7 +12,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.11.0'
+    assert version == '3.11.1'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -290,7 +290,7 @@ const ctx = {
   t:k => k, text:s => s, icon:n => ({icon:n}), fmt:() => '20 déc.',
   window:{addEventListener:(type, fn, capture) => listeners.push({type, fn, capture}), removeEventListener:(type, fn) => { const i = listeners.findIndex(l => l.fn === fn); if (i >= 0) listeners.splice(i, 1); }},
 };
-vm.runInNewContext(fragment + '\nthis.Confirm=ConfirmDiscard;', ctx);
+vm.runInNewContext(src.slice(src.indexOf('  let pressedBackdrop = null;'), src.indexOf('  // A card title opens its sheet')) + fragment + '\nthis.Confirm=ConfirmDiscard;', ctx);
 const calls = [];
 const find = (node, pred) => !node || typeof node !== 'object' ? null : pred(node) ? node : (node.kids || []).reduce((hit, k) => hit || find(k, pred), null);
 const tree = ctx.Confirm({post:{channel:'linkedin', project_name:'Bagaj', hook:'Trois sacs, un voyage', due_at:'2026-12-20T08:00:00Z'},
@@ -312,7 +312,8 @@ assert(stopped); assert.deepEqual(calls, ['cancel']);
 esc.fn({key:'Enter', preventDefault(){}, stopImmediatePropagation(){ throw new Error('only Escape is caught'); }});
 buttons[0].props.onClick(); assert.deepEqual(calls, ['cancel', 'cancel']);
 const outside = {stopPropagation(){}}; outside.target = outside.currentTarget = 'overlay';
-tree.props.onClick(outside); assert.deepEqual(calls, ['cancel', 'cancel', 'cancel']);
+tree.props.onPointerDown(outside); tree.props.onClick(outside); assert.deepEqual(calls, ['cancel', 'cancel', 'cancel']);
+tree.props.onPointerDown({target:'box', currentTarget:'overlay'}); tree.props.onClick(outside); assert.equal(calls.length, 3);
 tree.props.onClick({stopPropagation(){}, target:'box', currentTarget:'overlay'}); assert.equal(calls.length, 3);
 buttons[1].props.onClick(); assert.deepEqual(calls, ['cancel', 'cancel', 'cancel', 'confirm']);
 cleanup(); assert.equal(listeners.length, 0);
@@ -489,3 +490,35 @@ def test_card_sheet_has_the_reply_field_when_the_card_waits():
     assert "placeholder:t('replyPlaceholder')" in sheet and "t('replySent')" in sheet
     assert "h(CardSheet,{item:sheet,close:() => setSheet(null),onChanged:reload})" in js
     assert "The 3.8 reply field stays on the card row, not here." not in js
+
+
+def test_text_can_be_highlighted_and_copied():
+    # Owner, 19/12 on 3.11.0: « J'arrive pas à surligner du texte pour copier tes propositions dans la pop up
+    # de kanban ». The Hermes app sets user-select:none on its body; Pilotage opts its own text back in, and a
+    # selection dragged out of a popup and released on the backdrop does not close that popup.
+    import shutil, subprocess
+    import pytest
+    js = (PKG / "desktop" / "plugin.js").read_text()
+    assert ".pilotage-scroll,.pilotage-scroll *{-webkit-user-select:text;user-select:text}" in js
+    assert "document.body.style.userSelect" not in js
+    for overlay in ("'comms-overlay'", "'history-overlay'", "'comms-overlay qs-overlay'"):
+        assert overlay + "},backdrop(" in js
+    assert "backdrop(onCancel)" in js
+    if not shutil.which('node'):
+        pytest.skip('node unavailable')
+    script = r"""
+const fs = require('fs'), vm = require('vm'), assert = require('assert');
+const src = fs.readFileSync(process.argv[1], 'utf8');
+const ctx = {};
+vm.runInNewContext(src.slice(src.indexOf('  let pressedBackdrop = null;'), src.indexOf('  // A card title opens its sheet')) + '\nthis.backdrop=backdrop;', ctx);
+let closed = 0;
+const b = ctx.backdrop(() => closed++), overlay = {}, panel = {};
+const press = target => b.onPointerDown({target, currentTarget:overlay});
+const click = target => b.onClick({target, currentTarget:overlay});
+press(panel); click(overlay); assert.equal(closed, 0, 'selection dragged out of the panel closed it');
+press(overlay); click(overlay); assert.equal(closed, 1, 'a click outside no longer closes');
+press(overlay); click(panel); assert.equal(closed, 1);
+click(overlay); assert.equal(closed, 1, 'a click with no press on the backdrop closed it');
+"""
+    out = subprocess.run(['node', '-e', script, str(PKG / "desktop" / "plugin.js")], capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr

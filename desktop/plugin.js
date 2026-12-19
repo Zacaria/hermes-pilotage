@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.11.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.11.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
   let rest = null, storage = null, os = null;
   // The Electron client denies `target=_blank` popups: external links go through the host's
   // audited OS door (ctx.os.openExternal). Without that door (a browser), the link opens normally.
@@ -262,6 +262,12 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     });
     return out;
   }
+  // A popup's backdrop closes it only when the press started on the backdrop too: a text selection dragged
+  // out of the panel ends with a click on the backdrop, and must not close what is being copied.
+  let pressedBackdrop = null;
+  const backdrop = close => ({
+    onPointerDown:e => { pressedBackdrop = e.target; },
+    onClick:e => { const pressed = pressedBackdrop === e.currentTarget; pressedBackdrop = null; if (pressed && e.target === e.currentTarget) close(e); }});
   // A card title opens its sheet (CardSheet) wherever it appears; Body registers the opener. A title holding an
   // address is a button-like span, so its link stays a real link (a link cannot sit inside a button).
   let cardOpener = null;
@@ -610,7 +616,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     }, []);
     const channel = {linkedin:'LinkedIn',x:'X',facebook:'Facebook',instagram:'Instagram'}[post.channel] || post.channel;
     const where = [channel,text(post.project_name || post.tag || post.project || ''),post.due_at ? fmt(new Date(post.due_at),{day:'numeric',month:'short'}) : ''].filter(Boolean).join(' · ');
-    return h('div',{className:'comms-overlay comms-confirm-overlay',onClick:e => { e.stopPropagation(); if (e.target === e.currentTarget) onCancel(); }},
+    return h('div',(() => { const b = backdrop(onCancel); return {className:'comms-overlay comms-confirm-overlay',onPointerDown:b.onPointerDown,onClick:e => { e.stopPropagation(); b.onClick(e); }}; })(),
       h('div',{className:'comms-dialog comms-confirm',role:'alertdialog','aria-modal':'true','aria-labelledby':'comms-confirm-title','aria-describedby':'comms-confirm-help'},
         h('h2',{id:'comms-confirm-title'},t('comDiscardAsk')),
         h('p',{className:'comms-confirm-post'},h('small',null,where),h('strong',null,text(post.hook || ''))),
@@ -642,7 +648,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const channel = post.channel === 'linkedin' ? 'LinkedIn' : 'X';
     const date = post.due_at ? fmt(new Date(post.due_at),{weekday:'long',day:'numeric',month:'short'}) + ' · ' + fmt(new Date(post.due_at),{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}) : t('undated');
     const safe = url => typeof url === 'string' && url.startsWith('https://');
-    return h('div',{className:'comms-overlay',onClick:e => { if (e.target === e.currentTarget) close(); }},
+    return h('div',Object.assign({className:'comms-overlay'},backdrop(() => close())),
       h('div',{className:'comms-dialog',role:'dialog','aria-modal':'true','aria-labelledby':'comms-dialog-title'},
         h('header',null,h('h2',{id:'comms-dialog-title'},[channel,text(post.project_name || post.tag || post.project || ''),date].filter(Boolean).join(' · ')),h('button',{type:'button',className:'btn','aria-label':t('close'),onClick:close},icon('xmark'))),
         h('p',null,post.status === 'scheduled' ? t('comScheduled') : approved ? t('comApprovedFull') : t('comReview')),
@@ -779,14 +785,14 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const [width,setWidth] = useState(() => clamp(storage.get('historyWidth',560)));
     const panel = useRef(null), drag = useRef(false), widthRef = useRef(width);
     const updateWidth = w => { const v = clamp(w); widthRef.current = v; setWidth(v); return v; };
-    useEffect(() => { panel.current.focus(); const animation = !reduced() && MotionMini.animate(panel.current,{transform:['translateX(24px)','none'],opacity:[0,1]},{duration:0.2,ease:'easeOut'}); const resize=()=>updateWidth(widthRef.current); window.addEventListener('resize',resize); return ()=>{window.removeEventListener('resize',resize); if(animation) animation.cancel(); document.body.style.userSelect='';}; },[]);
+    useEffect(() => { panel.current.focus(); const animation = !reduced() && MotionMini.animate(panel.current,{transform:['translateX(24px)','none'],opacity:[0,1]},{duration:0.2,ease:'easeOut'}); const resize=()=>updateWidth(widthRef.current); window.addEventListener('resize',resize); return ()=>{window.removeEventListener('resize',resize); if(animation) animation.cancel(); delete document.documentElement.dataset.pilotageResizing;}; },[]);
     useEffect(() => { let live=true; setBusy(true); setError(''); const params=new URLSearchParams(); if(day) params.set('day',day); if(selected.length) params.set('project',selected.join(',')); SDK.fetchJSON(API+'history'+(params.size ? '?'+params.toString() : '')).then(r=>{if(live)setResult(r);}).catch(e=>{if(live)setError(readError(e));}).finally(()=>{if(live)setBusy(false);}); return ()=>{live=false;}; },[day,selected]);
     const filter = value => {setResult(null);setDay('');setSelected(value);};
     const key = e => { if(e.key==='Escape'){e.preventDefault();e.stopPropagation(); if(pickerOpen) { setPickerOpen(false); panel.current.querySelector('.picker-toggle').focus(); } else close(); return;} if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || e.target.closest('.history-resize')) return; const target=e.key==='ArrowLeft' ? result && result.previous : e.key==='ArrowRight' ? result && result.next : null; if(target && !busy){e.preventDefault();setDay(target);} };
-    return h('div',{className:'history-overlay',onClick:e=>{if(e.target===e.currentTarget && !drag.current)close();}},
+    return h('div',Object.assign({className:'history-overlay'},backdrop(() => { if (!drag.current) close(); })),
       h('div',{className:'history-panel',ref:panel,style:{'--history-width':width+'px'},role:'dialog','aria-modal':'true','aria-labelledby':'history-title',tabIndex:-1,onKeyDown:key},
         h('div',{className:'history-resize',role:'separator',tabIndex:0,'aria-orientation':'vertical','aria-label':t('historyWidth'),'aria-valuenow':Math.round(width),'aria-valuemin':420,'aria-valuemax':limit(),
-          onPointerDown:e=>{drag.current=true;e.currentTarget.setPointerCapture(e.pointerId);document.body.style.userSelect='none';},onPointerMove:e=>{if(drag.current)updateWidth(innerWidth-e.clientX);},onPointerUp:e=>{if(!drag.current)return;updateWidth(innerWidth-e.clientX);storage.set('historyWidth',widthRef.current);drag.current=false;document.body.style.userSelect='';},onPointerCancel:()=>{drag.current=false;document.body.style.userSelect='';},onKeyDown:e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();storage.set('historyWidth',updateWidth(widthRef.current+(e.key==='ArrowLeft'?20:-20)));}}}),
+          onPointerDown:e=>{drag.current=true;e.currentTarget.setPointerCapture(e.pointerId);document.documentElement.dataset.pilotageResizing='1';},onPointerMove:e=>{if(drag.current)updateWidth(innerWidth-e.clientX);},onPointerUp:e=>{if(!drag.current)return;updateWidth(innerWidth-e.clientX);storage.set('historyWidth',widthRef.current);drag.current=false;delete document.documentElement.dataset.pilotageResizing;},onPointerCancel:()=>{drag.current=false;delete document.documentElement.dataset.pilotageResizing;},onKeyDown:e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();storage.set('historyWidth',updateWidth(widthRef.current+(e.key==='ArrowLeft'?20:-20)));}}}),
         h('header',{className:'history-header'},h('h2',{id:'history-title'},t('history')),h(ProjectPicker,{projects,selected,onChange:filter,open:pickerOpen,setOpen:setPickerOpen}),h('button',{type:'button',className:'btn history-close','aria-label':t('close'),onClick:close},'×'),
           h('div',{className:'history-date'},h('button',{type:'button',className:'btn','aria-label':t('historyPrevious'),disabled:busy || !result || !result.previous,onClick:()=>setDay(result.previous)},'←'),h('span',{'aria-live':'polite'},result && result.day ? fmt(new Date(result.day+'T12:00:00Z'),{weekday:'long',day:'numeric',month:'long'}) : '—'),h('button',{type:'button',className:'btn','aria-label':t('historyNext'),disabled:busy || !result || !result.next,onClick:()=>setDay(result.next)},'→'))),
         h('div',{className:'history-body'},busy && !result && h('div',{'aria-busy':true},sk('80%','sk-title'),sk('65%','sk-title')),error && h('p',{role:'alert'},text(error)),
@@ -907,7 +913,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const prop = (label,value) => value ? h('div',{className:'sheet-prop'},h('dt',null,t(label)),h('dd',null,value)) : null;
     const section = (label, count, body) => h('section',{className:'sheet-part'},h('h3',null,t(label),count != null && h('span',{className:'count'},count)),body);
     const comments = card ? card.comments || [] : [], attachments = card ? card.attachments || [] : [], history = card ? card.history || [] : [];
-    return h('div',{className:'comms-overlay',onClick:close},
+    return h('div',Object.assign({className:'comms-overlay'},backdrop(close)),
       h('div',{className:'comms-dialog queue-sheet card-sheet',ref:panel,role:'dialog','aria-modal':'true','aria-label':item.title,tabIndex:-1,onClick:e=>e.stopPropagation(),
         onKeyDown:e=>{if(e.key!=='Escape') return; e.stopPropagation(); if (zoom) setZoom(null); else close();}},
         h('header',{className:'sheet-head'},
@@ -1135,7 +1141,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         h('small',null,item.kind === 'action' ? t('searchAction') : item.kind === 'project' ? t('searchProject')
           : [item.task_id, item.project && item.project.name, item.board_name, CARD_STATUS[item.status] || item.status].filter(Boolean).join(' · '))));
     const empty = query.trim() && !busy && found.q === query.trim() && !items.length;
-    return h('div',{className:'comms-overlay qs-overlay',onClick:close},
+    return h('div',Object.assign({className:'comms-overlay qs-overlay'},backdrop(close)),
       h('div',{className:'picker-popover qs-panel',role:'dialog','aria-modal':'true','aria-label':t('searchLabel'),onClick:e => e.stopPropagation()},
         h('div',{className:'qs-field'},icon('search'),
           h('input',{ref:input,type:'search',value:query,role:'combobox','aria-expanded':items.length > 0,'aria-controls':'qs-list','aria-activedescendant':items.length ? 'qs-' + index : undefined,
@@ -1484,6 +1490,10 @@ export default {
     const style = document.createElement('style');
     style.dataset.plugin = 'pilotage';
     style.textContent = CSS + CSS_COMMS + CSS_HISTORY + CSS_FOOT + CSS_VISIT + CSS_SEARCH + `
+.pilotage-scroll,.pilotage-scroll *{-webkit-user-select:text;user-select:text}
+.pilotage-scroll :is(button,[role=button],summary,select,svg){-webkit-user-select:none;user-select:none}
+html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-select:none}
+.pilotage-scroll:has(.comms-overlay,.history-overlay) *:not(:is(.comms-overlay,.history-overlay) *){-webkit-user-select:none;user-select:none}
 .pilotage .card-open{display:inline;min-height:0;padding:0;margin:0;border:0;background:none;color:inherit;font:inherit;text-align:inherit;line-height:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px;overflow-wrap:anywhere}
 .pilotage button.card-open{min-height:0}.pilotage .card-open:hover,.pilotage .card-open:focus-visible{text-decoration-color:currentColor;color:var(--ink)}\n.pilotage .inline-link{color:var(--amber);text-decoration:underline;text-decoration-color:currentColor;text-underline-offset:3px;overflow-wrap:anywhere;cursor:pointer}\n.pilotage .inline-link:hover{text-decoration-thickness:2px}\n.pilotage .sheet-reply{display:grid;gap:8px}\n.pilotage .sheet-reply .feedback{margin:0}
 .pilotage .card-sheet{max-width:1040px;padding:0;overflow:auto;display:flex;flex-direction:column}
