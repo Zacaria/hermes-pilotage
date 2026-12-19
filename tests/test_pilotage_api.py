@@ -782,6 +782,31 @@ def test_metrics_four_figures(env):
     assert data['projects'][0]['slug'] == 'recipe-box'
     assert client.get('/metrics?days=31').status_code == 422
 
+def test_metrics_delivered_without_owner(env):
+    # « Tickets livrés sans toi »: deliveries never blocked on the owner and never commented by him.
+    client, pid = env
+    def done(title, assignee='builder', block=None, comment=None):
+        tid = create(title=title, project_id=pid, assignee=assignee, initial_status='ready')
+        with kbc.connect_closing(board='default') as conn:
+            if block:
+                kb.block_task(conn, tid, reason='?', kind=block)
+                kb.unblock_task(conn, tid)
+            if comment:
+                kb.add_comment(conn, tid, comment, 'une remarque')
+            kb.complete_task(conn, tid, summary='ok')
+        return tid
+    done('Livrer seul')
+    done('Livrer après un échec passager', block='transient')
+    done('Livrer avec un commentaire de reviewer', comment='reviewer')
+    done('Livrer après une question', block='needs_input')
+    done('Livrer après son commentaire', comment='Desktop')
+    done('Dire quel prix', comment='alex')                 # question card: not a delivery at all
+    w = client.get('/metrics?days=7').json()['window']
+    assert w['livraisons'] == 5
+    assert (w['sans_toi'], w['sans_toi_pct']) == (3, 60.0)
+    assert client.get('/metrics?days=7').json()['curve'][-1]['sans_toi'] == 3
+
+
 def test_neutral_aspect_roles_use_configured_assignees(env):
     api = sys.modules['pilotage_test_api']
     assert api.aspect_assignee("strategy") == "planner"

@@ -435,18 +435,22 @@ def metric_facts(now):
             tasks = {t.id: t for t in kb.list_tasks(conn, include_archived=False)}
             created_blocked = {r['task_id'] for r in conn.execute("SELECT task_id FROM task_events WHERE kind='blocked' AND payload LIKE '%\"initial_status\"%'")}
             waits = human_waits(conn)
+            waited = {tid for tid, _, _ in waits}
             children = {r['parent_id'] for r in conn.execute('SELECT parent_id FROM task_links')}
-            answers = {}
-            for r in conn.execute('SELECT task_id, author, body FROM task_comments WHERE created_at >= ?', (since - 30 * 86400,)):
+            answers, commented = {}, set()
+            for r in conn.execute('SELECT task_id, author, body, created_at FROM task_comments'):
                 if r['author'].lower() in owner_authors:
-                    answers.setdefault(r['task_id'], []).append(r['body'])
+                    commented.add(r['task_id'])
+                    if r['created_at'] >= since - 30 * 86400:
+                        answers.setdefault(r['task_id'], []).append(r['body'])
         for t in tasks.values():
             if t.status != 'done' or not t.completed_at or t.completed_at < since:
                 continue
             p = mapping(t, slug, projects)
             base = {'at': t.completed_at, 'project': p, 'board': slug, 'task_id': t.id}
             if not question_card(t, created_blocked):
-                facts['deliveries'].append(dict(base, lead=t.completed_at - (t.created_at or t.completed_at)))
+                facts['deliveries'].append(dict(base, lead=t.completed_at - (t.created_at or t.completed_at),
+                                                alone=t.id not in waited and t.id not in commented))
             elif TRY_TITLE.search(t.title or '') and (t.id in answers or t.id in children):
                 # His comments decide; with none (answered in chat), a follow-up card means rework.
                 said = answers.get(t.id)
@@ -461,7 +465,8 @@ def metric_facts(now):
 
 
 def summarize(facts, start, end):
-    """The four figures over [start, end): deliveries, median idea→delivery and wait (hours), rework share."""
+    """The four figures over [start, end): deliveries, median idea→delivery and wait (hours), rework share,
+    plus the share of deliveries made without the owner."""
     pick = lambda key: [f for f in facts[key] if start <= f['at'] < end]
     deliveries, waits, tries = pick('deliveries'), pick('waits'), pick('tries')
     hours = lambda v: None if v is None else round(v / 3600, 1)
@@ -469,7 +474,10 @@ def summarize(facts, start, end):
             'idee_livraison_h': hours(median([f['lead'] for f in deliveries])),
             'attente_h': hours(median([f['wait'] for f in waits])),
             'reprise': round(sum(f['rework'] for f in tries) / len(tries), 2) if tries else None,
-            'essais': len(tries), 'reprises': sum(f['rework'] for f in tries), 'attentes': len(waits)}
+            'essais': len(tries), 'reprises': sum(f['rework'] for f in tries), 'attentes': len(waits),
+            # « Tickets livrés sans toi »: deliveries never blocked on the owner nor commented by him.
+            'sans_toi': sum(f['alone'] for f in deliveries),
+            'sans_toi_pct': round(100 * sum(f['alone'] for f in deliveries) / len(deliveries), 1) if deliveries else None}
 
 
 @router.get('/metrics')
