@@ -151,8 +151,10 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     catch (_) { return defaultConfig(); }
   }
   let config = cachedConfig();
+  const UNDO_MS = 5000;
   const I18N = {
     en: {
+      undoReply:'Reply “{label}” sent', undoAction:'Undo',
       readTitle:'Could not read', readRetry:'Retry', goalReading:'Reading the objective…', goalReadFailed:'This project’s objective could not be read.', networkReadFailed:'Could not read. Check the connection.', metricsReadFailed:'The figures could not be read.', configReadFailed:'The settings could not be read.', communicationsReadFailed:'The communications count could not be read.',
       sheetNumber:'Number',
       attachImage:'Attach an image', removeImage:'Remove image', moreActions:'More actions', imageType:'Choose a PNG, JPEG, GIF or WebP image.', imageSize:'Images must be at most 10 MB.', imageCount:'You can attach up to 4 images.', imageRead:'Could not read the image.',
@@ -182,6 +184,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       versionAvailable:'Version {deployed} available (this page: {current}).', macTerminal:'In a Mac terminal:', commandCopied:'Command copied', copyCommand:'Copy command', thenReload:'then Cmd+R.', reloadPage:'Reload the page.', unmeasured:'not measured', figures:'Its figures', departures:'Departure board', lastSeven:'Last 7 days · compared with the previous 7', legend:' · – – : not measured', refresh:'Refresh', product:'Product', setAside:'set aside', nothingMeasured:'nothing measured', beforeUnmeasured:'before: not measured', before:' before'
     },
     fr: {
+      undoReply:'Réponse « {label} » envoyée', undoAction:'Annuler',
       readTitle:'Lecture impossible', readRetry:'Réessayer', goalReading:'Lecture de l’objectif…', goalReadFailed:'L’objectif de ce projet n’a pas pu être lu.', networkReadFailed:'Lecture impossible. Vérifie la connexion.', metricsReadFailed:'Les chiffres n’ont pas pu être lus.', configReadFailed:'Les réglages n’ont pas pu être lus.', communicationsReadFailed:'Le nombre de communications n’a pas pu être lu.',
       sheetNumber:'Numéro',
       attachImage:'Joindre une image', removeImage:'Retirer l’image', moreActions:'Plus d’actions', imageType:'Choisis une image PNG, JPEG, GIF ou WebP.', imageSize:'Une image ne peut pas dépasser 10 Mo.', imageCount:'4 images maximum.', imageRead:'Impossible de lire l’image.',
@@ -375,7 +378,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       if (busy || reading || sending.current || (!quick && empty)) return;
       sending.current = true;
       try {
-        const ok = await onSend(quick ? 'OK' : value, quick ? [] : images.map(({name,type,data})=>({name,type,data})));
+        const ok = await onSend(quick ? 'OK' : value, quick ? [] : images.map(({name,type,data})=>({name,type,data})), quick);
         if (ok) {clearValue(); imageRef.current=[]; setImages([]); setError(''); if(area.current) area.current.style.height='auto';}
       } finally { sending.current = false; }
     }
@@ -387,7 +390,9 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         menu, h('button',{type:'button',className:'composer-btn composer-send'+(empty ? ' composer-ok' : ''),'aria-label':t(empty ? 'replyOk' : 'sendUnblock'),title:t(empty ? 'replyOk' : 'sendUnblock'),disabled:busy || reading,onClick:()=>send(empty)},empty ? 'OK' : icon('send-arrow'))),
       error && h('div',{className:'composer-error',role:'alert'},error));
   }
-  function Row({item, triage, profiles, reload, deck}) {
+  function Row({item, triage, profiles, reload, deck, holdReply, replyErrors, focusReply}) {
+    const rowRef = useRef(null), key = cardDraft('reply',item);
+    useEffect(() => { if (focusReply === key && rowRef.current) { const send = rowRef.current.querySelector('.composer-send'); if (send) send.focus(); } }, [focusReply, key]);
     // An abandon reason being written reopens its field after a reload.
     const [reason,setReason,clearReason] = useDraft(cardDraft('abandon',item));
     const [mode,setMode] = useState(() => reason ? 'abandon' : ''), [value,setValue] = useState(''), [pending,setPending] = useState(false), [message,setMessage] = useState('');
@@ -403,7 +408,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const park = h(Menu,{label:t('parkMenu'),disabled:pending},
       button(t('month1'),()=>action('park',{months:1})), button(t('month3'),()=>action('park',{months:3})), button(triage ? t('never') : t('undated'),()=>action('park',{months:null})));
     const extra = triage ? [button(t('resume'),()=>action('resume'),'btn primary',pending),park,button(t('abandon'),()=>setMode('abandon'),'btn ghost',pending)] : [
-      h(Composer,{key:'composer',draft:cardDraft('reply',item),busy:pending,placeholder:t('replyPlaceholder'),onSend:(text,images)=>action('reply',{text,images}),menu:h(Menu,{iconName:'more',ariaLabel:t('moreActions'),disabled:pending},button(t('restart'),()=>action('reply',{text:''})),button(t('reassign'),()=>setMode('reassign')),button(t('park'),()=>setMode('park')))})];
+      h(Composer,{key:'composer',draft:cardDraft('reply',item),busy:pending,placeholder:t('replyPlaceholder'),onSend:(text,images,quick)=>quick && holdReply ? holdReply(item,text) : action('reply',{text,images}),menu:h(Menu,{iconName:'more',ariaLabel:t('moreActions'),disabled:pending},button(t('restart'),()=>action('reply',{text:''})),button(t('reassign'),()=>setMode('reassign')),button(t('park'),()=>setMode('park')))})];
     const head = [h('div',{className:'card-top',key:'p'},h('span',{className:'ptag'},text(item.project)),cardId(item.board,item.task_id)),
       // What tells this card apart (its title) leads; its first action comes second (docs/pilotage.md).
       h('div',{key:'q'},h('div',{className:'q'},cardLink(item, triage ? item.idea : item.title || item.question)),!triage && item.title && item.question !== item.title && h('div',{className:'act'},...linked(item.question)),h('div',{className:'sub'},...linked([triage ? item.source : item.sub, triage ? '' : item.since ? t('since',{time:when(item.since)}) : ''].filter(Boolean).join(' · '))))];
@@ -411,11 +416,12 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       mode === 'abandon' && h('div',{className:'reply',key:'r'},h('textarea',{value:reason,autoFocus:true,disabled:pending,placeholder:t('abandonPlaceholder'),onChange:e=>setReason(e.target.value)}),button(t('confirmAbandon'),()=>action('abandon',{reason}),'btn primary',pending || !reason.trim())),
       mode === 'reassign' && h('div',{className:'reply',key:'a',style:{display:'flex'}},h('select',{value,onChange:e=>setValue(e.target.value),disabled:pending},h('option',{value:''},t('chooseProfile')),...profiles.map(p=>h('option',{key:p,value:p},text(p)))),button(t('reassign'),()=>action('reassign',{assignee:value}),'btn primary',pending || !value)),
       mode === 'park' && h('div',{className:'reply',key:'k',style:{display:'flex'}},park),
+      replyErrors && replyErrors[key] && h('div',{className:'composer-error',key:'e',role:'alert'},text(replyErrors[key])),
       message && h('div',{className:'feedback',key:'m',role:'status'},text(message))];
     const acts = h('div',{className:'acts',key:'x'},...extra);
     // In the deck the card body scrolls inside a fixed frame; actions and navigation never move.
-    if (deck) return h('div',{className:'ask deck-ask'+(mode ? ' deck-open' : '')},h('div',{className:'deck-body'},...head),h('div',{className:'deck-panels'},...panels),acts);
-    return h('div',{className:'ask' + (mode === 'reply' || mode === 'abandon' ? ' open' : '')},...head,acts,...panels);
+    if (deck) return h('div',{ref:rowRef,className:'ask deck-ask'+(mode ? ' deck-open' : '')},h('div',{className:'deck-body'},...head),h('div',{className:'deck-panels'},...panels),acts);
+    return h('div',{ref:rowRef,className:'ask' + (mode === 'reply' || mode === 'abandon' ? ' open' : '')},...head,acts,...panels);
   }
 
   function Ask({projects, reload}) {
@@ -490,7 +496,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     async function run(months) {setBusy(true);setError('');try {await SDK.fetchJSON(API+'projects/'+encodeURIComponent(slug)+'/'+(parked?'reprendre':'de-cote'),{method:'POST',body:JSON.stringify(parked?{}:{months})});await reload();}catch(e){setError(readError(e));}finally{setBusy(false);}}
     return h('div',{className:'park'},parked?button(t('resume'),()=>run(null),'btn',busy):h(Menu,{label:compact?'⋯':t('parkMenu'),ariaLabel:compact?t('park'):undefined,disabled:busy},button(t('month1'),()=>run(1)),button(t('month3'),()=>run(3)),button(t('undated'),()=>run(null))),error&&h('p',{role:'alert'},text(error)));
   }
-  function Deck({items,profiles,reload,jump}) {
+  function Deck({items,profiles,reload,jump,holdReply,replyErrors,focusReply}) {
     const [index,setIndex]=useState(0),[all,setAll]=useState(false),frame=useRef(null);
     useEffect(()=>{if(jump){setIndex(jump.index);setAll(false);}},[jump]);
     const at=Math.min(index,Math.max(0,items.length-1)),current=items[at];
@@ -504,7 +510,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     return h('section',{className:'section deck-section'},h('div',{className:'section-head'},h('div',null,h('div',{className:'eyebrow'},t('oneAtATime')),h('h2',null,t('waitingOnYou'),h('span',{className:'count'},items.length))),items.length>1&&button(all?t('seeOne'):t('seeAll'),()=>setAll(!all),'btn')),
       !current?h('p',{className:'none'},t('noneWaiting')):all?h('div',{className:'compact-list'},...items.map((item,i)=>h('button',{key:item.board+item.task_id,type:'button',onClick:()=>{setIndex(i);setAll(false);}},h('span',{className:'ptag'},text(item.project)),' ',text(item.title || item.question)))):
       h('div',{className:'deck',ref:frame,onTouchStart:e=>{x=e.touches[0].clientX;},onTouchEnd:e=>{if(x!==null && Math.abs(e.changedTouches[0].clientX-x)>50)move(e.changedTouches[0].clientX<x?1:-1);}},
-        h(Row,{key:shown,item:current,profiles,reload,deck:true}),
+        h(Row,{key:shown,item:current,profiles,reload,deck:true,holdReply,replyErrors,focusReply}),
         h('div',{className:'deck-nav'},button(t('previous'),()=>move(-1),'btn',items.length<2),h('span',{className:'deck-count','aria-live':'polite'},h('b',null,pad(at+1)),' / '+pad(items.length)),button(t('nextCard'),()=>move(1),'btn',items.length<2))));
   }
   // The page compares itself with the version deployed on the VM (overview.version). A client that
@@ -1048,12 +1054,12 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   }
   // `part`: a computer shows everything; a phone shows the question on the home screen ('deck')
   // and the board with the news on their own screen ('rest').
-  function Overview({data, products, loading, productError, onPick, onHistory, onRefresh, reload, part, onBack, metrics, metricError, onMetricRetry, metricDays, onMetricDays}) {
+  function Overview({data, products, loading, productError, onPick, onHistory, onRefresh, reload, part, onBack, metrics, metricError, onMetricRetry, metricDays, onMetricDays, holdReply, replyErrors, focusReply}) {
     const [jump, setJump] = useState(null);
     const next = data.a_toi.slice(1, 5), parked = data.de_cote || [];
     const pulse = metricError ? h(ReadFailed,{what:t('metricsReadFailed'),retry:onMetricRetry}) : h(Pulse,{metrics,days:metricDays,onDays:onMetricDays,onPick});
     const deck = h('div',{className:'deck-layout'},
-      h(Deck,{items:data.a_toi,profiles:data.profiles,reload,jump}),
+      h(Deck,{items:data.a_toi,profiles:data.profiles,reload,jump,holdReply,replyErrors,focusReply}),
       next.length > 0 && h('aside',{className:'next-up'},h('h3',null,t('overviewNext')),
         ...next.map((i, n) => h('button',{key:i.board + i.task_id,type:'button',onClick:() => setJump({index:n + 1})},
           h('small',null,text(i.project)),h('span',null,text(i.title || i.question)),i.title && i.question !== i.title && h('em',null,...linked(i.question))))));
@@ -1251,7 +1257,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       h('div',{className:'op-index',role:'tablist','aria-label':t('projectCheckpointsAria')},...aspects.map((a,i) => h('button',{type:'button',key:a.key,id:'tab-'+a.key,role:'tab','aria-selected':!!current && current.key === a.key,'aria-controls':'aspect-'+a.key,tabIndex:current && current.key === a.key ? 0 : -1,className:'op-chip op-'+a.state,onClick:()=>choose(a.key),onKeyDown:e=>onKeyDown(e,i)},text(a.label),h('span',{className:'tab-state'},stateIcon(a.state),states[a.state])))),
       current && h('div',{className:'op-grid'},h(Aspect,{key:current.key,item:current,slug,reload})));
   }
-  function ProjectPane({slug, data, products, loading, productError, onRefresh, reload, onBack, onHistory, generatedAt, point, onPoint}) {
+  function ProjectPane({slug, data, products, loading, productError, onRefresh, reload, onBack, onHistory, generatedAt, point, onPoint, holdReply, replyErrors, focusReply}) {
     const OFF = {site:t('offSite'),admin:t('offAdmin'),analytics:t('offAnalytics'),logs:t('offLogs'),
       database:t('offDatabase'),users:t('offUsers'),repo:t('offRepo')};
     const LINKS = [['site','Site'],['admin','Admin'],['analytics','Analytics'],['logs','Logs'],['database',t('linkDatabase')],['users',t('linkUsers')],['repo',t('linkRepo')]];
@@ -1293,7 +1299,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       detail && why && h('p',{className:'op-why',role:'status'},h('b',null,text(why.label + ' : ')),text(/[.!?…]$/.test(why.reason) ? why.reason : why.reason + '.')),
       h('section',{className:'section pane-waiting'},
         h('h2',null,t('projectWaitingHere'),h('span',{className:'count'},waiting.length)),
-        waiting.length ? waiting.map(i => h(Row,{key:i.board + i.task_id,item:i,profiles:data.profiles,reload}))
+        waiting.length ? waiting.map(i => h(Row,{key:i.board + i.task_id,item:i,profiles:data.profiles,reload,holdReply,replyErrors,focusReply}))
           : h('p',{className:'none'},t('projectNoWaiting'))),
       config.modules.products && h(Board,{products,loading,error:productError,onRefresh,only:slug,parked:data.de_cote,generatedAt}),
       h('section',{className:'section'},h('h2',null,t('projectWork')),
@@ -1386,7 +1392,10 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       const parts = (address.carte || '').split('~');
       return parts.length === 2 && parts.every(Boolean) ? {board:parts[0],task_id:parts[1],title:''} : null;
     };
-    const [sel, setSel] = useState(() => initialHasKeys ? addressSelection(initialAddress.current) : storage.get('page','') || ''), [data, setData] = useState(null), [error, setError] = useState('');
+    const [sel, setSel] = useState(() => initialHasKeys ? addressSelection(initialAddress.current) : storage.get('page','') || ''), [rawData, setData] = useState(null), [error, setError] = useState('');
+    const [hiddenReplies,setHiddenReplies] = useState({}), [toast,setToast] = useState(null), [replyErrors,setReplyErrors] = useState({}), [focusReply,setFocusReply] = useState('');
+    const heldReply = useRef(null), mountedReply = useRef(true);
+    const data = rawData && {...rawData,a_toi:rawData.a_toi.filter(item => !hiddenReplies[cardDraft('reply',item)])};
     const [history, setHistory] = useState(() => initialHasKeys && initialAddress.current.historique ? {project:initialAddress.current.historique === '1' ? '' : initialAddress.current.historique} : null);
     const [point,setPoint] = useState(() => initialHasKeys ? initialAddress.current.point : '');
     const [searchOpen, setSearchOpen] = useState(false), [sheet, setSheet] = useState(() => initialHasKeys ? addressCard(initialAddress.current) : null);
@@ -1455,7 +1464,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       };
       window.addEventListener('hashchange', apply); window.addEventListener('popstate', apply);
       return () => { window.removeEventListener('hashchange', apply); window.removeEventListener('popstate', apply); };
-    }, [sel, data, settings.modules.communications]);
+    }, [sel, rawData, settings.modules.communications]);
     useEffect(() => {
       if (initialAddress.current && !initialHasKeys) {
         const next = storage.get('page','') || '';
@@ -1491,6 +1500,38 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const reload = useCallback(async () => {
       try { setData(await SDK.fetchJSON(API + 'overview?done_days=' + doneDays + (since.current ? '&since=' + since.current : ''))); setError(''); } catch (e) { setError(readError(e)); }
     }, [doneDays]);
+    // A held reply is owned by the page, not the row that disappears.
+    const flushReply = useCallback(() => {
+      const held = heldReply.current;
+      if (!held) return;
+      heldReply.current = null; clearTimeout(held.timer);
+      if (mountedReply.current) setToast(null);
+      SDK.fetchJSON(API + 'reply',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({board:held.item.board,task_id:held.item.task_id,text:held.label,images:[]})})
+        .then(() => reload()).catch(e => { if (mountedReply.current) setReplyErrors(old => ({...old,[held.key]:readError(e)})); })
+        .finally(() => { if (mountedReply.current) setHiddenReplies(old => { const next={...old}; delete next[held.key]; return next; }); });
+    }, [reload]);
+    const holdReply = (item,label) => {
+      flushReply();
+      const key = cardDraft('reply',item), held = {item,label,key};
+      setFocusReply(''); setReplyErrors(old => { const next={...old}; delete next[key]; return next; });
+      setHiddenReplies(old => ({...old,[key]:true}));
+      heldReply.current = held; setToast(held); held.timer = setTimeout(flushReply,UNDO_MS);
+      return true;
+    };
+    const undoReply = () => {
+      const held = heldReply.current;
+      if (!held) return;
+      heldReply.current = null; clearTimeout(held.timer); setToast(null);
+      setHiddenReplies(old => { const next={...old}; delete next[held.key]; return next; });
+      setFocusReply(held.key);
+    };
+    const flushRef = useRef(flushReply); flushRef.current = flushReply;
+    useEffect(() => {
+      mountedReply.current = true;
+      const flush = () => flushRef.current(), hidden = () => { if (document.visibilityState === 'hidden') flush(); };
+      window.addEventListener('pagehide',flush); document.addEventListener('visibilitychange',hidden);
+      return () => { mountedReply.current = false; window.removeEventListener('pagehide',flush); document.removeEventListener('visibilitychange',hidden); flush(); };
+    }, []);
     // The four figures load on their own: an older API without /metrics simply shows no band.
     const loadMetrics = useCallback(async () => {
       try { setMetrics(await SDK.fetchJSON(API + 'metrics?days=' + metricDays)); setMetricError(false); } catch (e) { setMetrics(null); setMetricError(!/\b404\b/.test(String(e && e.message))); }
@@ -1518,7 +1559,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       if (!projectKnown || !listKnown || (address.carte && !addressCard(address))) {
         select('', true); setSheet(null); setHistory(null); setPoint(''); writeAddress({}, {replace:true});
       }
-    }, [data, settings.modules.communications]);
+    }, [rawData, settings.modules.communications]);
     useEffect(() => { const runs = enter(pane.current ? pane.current.children : []); return () => runs && runs.forEach(r => r.cancel()); }, [sel, data != null]);
     if (!data) return h('div',{className:'pilotage'},error
       ? h('div',{className:'load-error'},h('p',{role:'alert'},text(error)),button(t('projectRetry'),reload,'btn primary')) : h(Skeleton));
@@ -1528,7 +1569,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const asked = sel.startsWith('#projet/') ? sel.slice(8) : '';
     const slug = asked && (data.projets.some(p => p.slug === asked) || (data.de_cote || []).some(p => p.slug === asked) || (data.projects || []).some(p => p.slug === asked)) ? asked : '';
     const list = sel.startsWith('#liste/') && (sel !== '#liste/communications' || settings.modules.communications) ? sel.slice(7) : '', open = slug || list || (narrow && sel === '#ensemble' ? 'ensemble' : '');
-    const common = {data,products,generatedAt,loading,productError,onPick:s => select('#projet/' + s),onHistory:openHistory,onRefresh:loadProducts,reload,metrics,metricError,onMetricRetry:loadMetrics,metricDays,onMetricDays:pickMetricDays,point,onPoint:choosePoint};
+    const common = {data,products,generatedAt,loading,productError,onPick:s => select('#projet/' + s),onHistory:openHistory,onRefresh:loadProducts,reload,metrics,metricError,onMetricRetry:loadMetrics,metricDays,onMetricDays:pickMetricDays,point,onPoint:choosePoint,holdReply,replyErrors,focusReply};
     return h('div',{className:'pilotage' + (open ? ' has-selection' : '')},
       h(VersionBanner,{deployed:data.version}),
       configError && h(ReadFailed,{what:t('configReadFailed'),retry:() => setConfigAttempt(n => n+1)}),
@@ -1539,6 +1580,10 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
           slug ? h(ProjectPane,Object.assign({key:slug,slug,onBack:() => select('')}, common))
             : list ? h(ListPane,{key:list,kind:list,data,reload,onPick:common.onPick,onBack:() => select('')})
               : h(Overview,Object.assign({part:!narrow ? 'all' : open ? 'rest' : 'deck',onBack:() => select('')}, common)))),
+      toast && h('div',{key:toast.key,className:'undo-toast',role:'status','aria-live':'polite',onKeyDown:e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();undoReply();}}},
+        h('div',{className:'undo-copy'},h('div',null,t('undoReply',{label:toast.label})),h('div',{className:'undo-title'},text(toast.item.title || toast.item.question))),
+        h('button',{type:'button',className:'btn',onClick:undoReply},t('undoAction')),
+        h('div',{className:'undo-progress','aria-hidden':true,style:{animationDuration:UNDO_MS+'ms'}})),
       settings.modules.requests && h(Ask,{projects:data.projects || [],reload}),
       history && h(HistoryPanel,{key:history.project,initialProject:history.project,projects:data.projects || [],close:closeHistory,onPick:common.onPick}),
       searchOpen && h(QuickSearch,{project:slug ? {slug, name:((data.projects || []).find(x => x.slug === slug) || data.projets.find(x => x.slug === slug) || {name:slug}).name} : null,
@@ -1697,6 +1742,13 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 `;
 
   // Last in the cascade: keep every interactive target usable on phones and touch devices.
+  const CSS_UNDO = `
+.pilotage .undo-toast{position:fixed;z-index:100;bottom:24px;left:50%;transform:translateX(-50%);width:max-content;max-width:min(520px,calc(100vw - 24px));box-sizing:border-box;background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--r-card);box-shadow:var(--shadow);color:var(--ink);font-size:14px;padding:10px 12px;display:flex;align-items:center;gap:12px;overflow:hidden}
+.pilotage .undo-copy{min-width:0;flex:1}.pilotage .undo-title{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pilotage .undo-toast button{min-height:44px;flex:none}
+.pilotage .undo-progress{position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--primary);transform-origin:left;animation:undo-countdown linear forwards}
+@keyframes undo-countdown{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@media(max-width:760px){.pilotage .undo-toast{left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));width:auto;max-width:none;transform:none}}
+`;
   const CSS_TOUCH = `
 @media (pointer:coarse),(max-width:760px){
 .pilotage :is(button,a[href],select,input,textarea,[role=button],summary,[tabindex="0"]){min-height:44px !important;min-width:44px !important}
@@ -1715,7 +1767,7 @@ export default {
     draftSweep();
     const style = document.createElement('style');
     style.dataset.plugin = 'pilotage';
-    style.textContent = CSS + CSS_COMMS + CSS_HISTORY + CSS_FOOT + CSS_VISIT + CSS_SEARCH + `
+    style.textContent = CSS + CSS_COMMS + CSS_HISTORY + CSS_FOOT + CSS_VISIT + CSS_SEARCH + CSS_UNDO + `
 .pilotage-scroll,.pilotage-scroll *{-webkit-user-select:text;user-select:text}
 .pilotage-scroll :is(button,[role=button],summary,select,svg){-webkit-user-select:none;user-select:none}
 html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-select:none}

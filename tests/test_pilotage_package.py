@@ -721,6 +721,12 @@ def test_a_failed_read_is_said_not_shown_as_empty():
     assert 'Failed to fetch' in js.split('function readError(')[1].split('\n  function ', 1)[0]
 
 
+def test_one_click_reply_can_be_undone_for_five_seconds():
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    for token in ('UNDO_MS = 5000', "role:'status'", "addEventListener('pagehide'", "addEventListener('visibilitychange'", 'Réponse « {label} » envoyée', 'Reply “{label}” sent', 'Annuler', 'Undo'):
+        assert token in js
+
+
 def test_figures_disclosure_and_empty_board_translations():
     js = (PKG / 'desktop' / 'plugin.js').read_text()
     for token in ('Comment c’est calculé', 'How it is calculated', 'Rien de mesuré pour l’instant.', 'Nothing measured yet.', 'Rien de mesuré sur {count} produits.', 'Nothing measured across {count} products.'):
