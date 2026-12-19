@@ -12,7 +12,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.11.0'
+    assert version == '3.12.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -360,7 +360,8 @@ assert(start > 0 && end > start);
 let slots = [], i = 0;
 const useState = init => { const k = i++; if (!(k in slots)) slots[k] = init; return [slots[k], v => { slots[k] = v; }]; };
 const useRef = init => { const k = i++; if (!(k in slots)) slots[k] = {current:init}; return [slots[k]][0]; };
-const ctx = {useState, useRef, t:k => k, icon:n => ({icon:n}), Array, Promise, String,
+const useDraft = () => { const [v, s] = useState(''); return [v, s, () => s('')]; };
+const ctx = {useState, useRef, useDraft, useEffect:() => {}, t:k => k, icon:n => ({icon:n}), Array, Promise, String, Math,
   h:(type, props, ...kids) => ({type, props:props || {}, kids})};
 vm.runInNewContext(src.slice(start, end) + '\nthis.Composer = Composer;', ctx);
 const sent = [];
@@ -489,3 +490,81 @@ def test_card_sheet_has_the_reply_field_when_the_card_waits():
     assert "placeholder:t('replyPlaceholder')" in sheet and "t('replySent')" in sheet
     assert "h(CardSheet,{item:sheet,close:() => setSheet(null),onChanged:reload})" in js
     assert "The 3.8 reply field stays on the card row, not here." not in js
+
+
+def test_fields_keep_their_draft_across_a_reload():
+    # Owner, 19/12: « une mise à jour est arrivée, la page s'est rechargée et j'ai perdu ce que j'écrivais.
+    # Possible de garder le contenu des input en cours sans impacter les perfs ? » Each text field keeps its
+    # draft in localStorage (written 300 ms after the last keystroke or when the page hides), restored at
+    # mount, removed once sent; a value equal to its starting text (a post) is no draft.
+    import shutil, subprocess
+    import pytest
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    for wired in ("useDraft(cardDraft('abandon',item))", "draft:cardDraft('reply',item)", "useDraft('request')",
+                  "useDraft('post:' + post.id, expected)", "useDraft('card-title:' + slug)", "useDraft('card-text:' + slug)"):
+        assert wired in js, wired
+    assert js.count("draft:cardDraft('reply',card)") == 2  # next-up card and card sheet
+    assert "draftSweep();" in js.split("register(ctx) {", 1)[1]
+    if not shutil.which('node'):
+        pytest.skip('node unavailable')
+    script = r"""
+const fs = require('fs'), vm = require('vm'), assert = require('assert');
+const src = fs.readFileSync(process.argv[1], 'utf8');
+const start = src.indexOf("  const DRAFT = 'pilotage:draft:'"), end = src.indexOf('  function Composer(');
+assert(start > 0 && end > start);
+const store = new Map(), writes = [];
+const localStorage = {getItem:k => store.has(k) ? store.get(k) : null, setItem:(k, v) => { writes.push(k); store.set(k, String(v)); },
+  removeItem:k => store.delete(k), key:n => [...store.keys()][n], get length() { return store.size; }};
+const listeners = {};
+const on = (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); }, off = (type, fn) => { listeners[type] = (listeners[type] || []).filter(f => f !== fn); };
+const timers = [];
+let slots = [], i = 0, effects = [], cleanups = [];
+const useState = init => { const k = i++; if (!(k in slots)) slots[k] = typeof init === 'function' ? init() : init; return [slots[k], v => { slots[k] = v; }]; };
+const useRef = init => { const k = i++; if (!(k in slots)) slots[k] = {current:init}; return slots[k]; };
+const useCallback = fn => { const k = i++; if (!(k in slots)) slots[k] = fn; return slots[k]; };
+const useEffect = fn => { const k = i++; if (!(k in slots)) { slots[k] = true; effects.push(fn); } };
+const ctx = {useState, useRef, useCallback, useEffect, localStorage, JSON, Date, Object, String,
+  window:{addEventListener:on, removeEventListener:off}, document:{visibilityState:'visible', addEventListener:on, removeEventListener:off},
+  setTimeout:fn => { timers.push(fn); return timers.length; }, clearTimeout:id => { if (id) timers[id - 1] = null; }};
+vm.runInNewContext(src.slice(start, end) + '\nthis.useDraft = useDraft; this.draftRead = draftRead; this.draftSweep = draftSweep;', ctx);
+const mount = () => { slots = []; effects = []; i = 0; };
+const run = (key, initial) => { i = 0; const r = ctx.useDraft(key, initial); effects.splice(0).forEach(fn => cleanups.push(fn())); return r; };
+const tick = () => timers.splice(0).forEach(fn => fn && fn());
+// Typing writes nothing per keystroke; one write 300 ms after the last one.
+mount(); let [v, set, clear] = run('reply:b:t1');
+assert.equal(v, '');
+set('Bon'); set('Bonjour'); set('Bonjour, vas-y');
+assert.equal(writes.length, 0);
+tick(); assert.equal(writes.length, 1);
+// Reload: a new mount reads the draft back.
+mount(); [v, set, clear] = run('reply:b:t1');
+assert.equal(v, 'Bonjour, vas-y');
+// A reload before the 300 ms: pagehide writes the pending text.
+set('Bonjour, vas-y !'); listeners.pagehide.forEach(fn => fn());
+mount(); assert.equal(run('reply:b:t1')[0], 'Bonjour, vas-y !');
+// Sent: clear empties the field and forgets the draft.
+[v, set, clear] = run('reply:b:t1'); clear();
+mount(); assert.equal(run('reply:b:t1')[0], '');
+assert(!store.has('pilotage:draft:reply:b:t1'));
+// Each card keeps its own draft.
+mount(); [v, set] = run('reply:b:t2'); set('autre'); tick();
+mount(); assert.equal(run('reply:b:t1')[0], ''); mount(); assert.equal(run('reply:b:t2')[0], 'autre');
+// Same component, new card (deck slot): it shows that card's draft, not the previous text.
+mount(); [v, set] = run('reply:b:t3'); set('pour t3');
+assert.equal(run('reply:b:t2')[0], 'autre'); assert.equal(JSON.parse(store.get('pilotage:draft:reply:b:t3')).v, 'pour t3');
+// A post edited back to its own text is no draft; spaces only are no draft.
+mount(); [v, set] = run('post:p1', 'Texte du post'); assert.equal(v, 'Texte du post');
+set('Texte du post modifié'); tick(); assert(store.has('pilotage:draft:post:p1'));
+set('Texte du post'); tick(); assert(!store.has('pilotage:draft:post:p1'));
+mount(); [v, set] = run('request'); set('   '); tick(); assert(!store.has('pilotage:draft:request'));
+// Old drafts go: older than 14 days at read time or at the sweep.
+store.set('pilotage:draft:old', JSON.stringify({v:'vieux', at:Date.now() - 15 * 864e5}));
+store.set('pilotage:draft:keep', JSON.stringify({v:'récent', at:Date.now()}));
+store.set('pilotage:config', '{}');
+ctx.draftSweep();
+assert(!store.has('pilotage:draft:old') && store.has('pilotage:draft:keep') && store.has('pilotage:config'));
+// Unmount with a pending write flushes it.
+mount(); [v, set] = run('card-title:x'); set('Titre'); cleanups.splice(0).forEach(fn => fn && fn());
+assert.equal(ctx.draftRead('card-title:x'), 'Titre');
+"""
+    subprocess.run(['node', '-e', script, str(PKG / 'desktop' / 'plugin.js')], check=True)
