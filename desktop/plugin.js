@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.10.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.11.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   let rest = null, storage = null, os = null;
   // The Electron client denies `target=_blank` popups: external links go through the host's
   // audited OS door (ctx.os.openExternal). Without that door (a browser), the link opens normally.
@@ -157,7 +157,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       copy:'Copy "{value}"', copied:'Copied', copyFailed:'Could not copy', copyCard:'Copy {ref} (paste into Kanban)',
       running:'In progress', ready:'Ready', todo:'To do', review:'In review', blocked:'Blocked', triage:'To sort', scheduled:'Deferred', done:'Done',
       doneMessage:'Done.', parkMenu:'Set aside ▾', month1:'1 month', month3:'3 months', never:'Never', undated:'No date', resume:'Resume', abandon:'Abandon', restart:'Restart', reassign:'Reassign', park:'Set aside', since:'since {time}',
-      replyPlaceholder:'Your reply goes back with the card', abandonPlaceholder:'Why abandon?', sendUnblock:'Send and unblock', confirmAbandon:'Confirm abandonment', chooseProfile:'Choose a profile',
+      replyPlaceholder:'Your reply goes back with the card', abandonPlaceholder:'Why abandon?', sendUnblock:'Send and unblock', replyOk:'Reply OK and unblock', confirmAbandon:'Confirm abandonment', chooseProfile:'Choose a profile',
       request:'A request', requestQuestion:'A request?', requestOpen:'A request?', close:'Close', cancel:'Cancel', requestSent:'Request sent.', requestFollowup:'If more detail is needed, the question will appear in Waiting on you.', cardPrefix:'Card ', another:'Another', requestPlaceholder:'What would you like to change, in your own words', project:'Project', noProject:'No project', sending:'Sending…', send:'Send',
       visits:'Visits', actions:'Usage', signups:'Sign-ups', prospects:'Prospects', feedback:'Feedback', aspectDone:'Done', aspectProgress:'In progress', missing:'Missing', notApplicable:'Not applicable', previousWeek:'last week: {value}', check:'To check', yes:'Yes', no:'No', next:'Next up', createCard:'Create card: {title}', cardCreated:'Card created · ',
       replySent:'Reply sent, the card is moving again.', waitingReply:'Waiting on you', cancel:'Cancel', restartRequired:'This section will appear after Hermes restarts.', readFailed:'Could not load.', oneAtATime:'ONE AT A TIME', waitingOnYou:'Waiting on you ', seeOne:'One at a time', seeAll:'See all', noneWaiting:'Nothing is waiting on you.', previous:'← Previous', nextCard:'Next →',
@@ -184,7 +184,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       copy:'Copier « {value} »', copied:'Copié', copyFailed:'Copie impossible', copyCard:'Copier {ref} (à coller dans le Kanban)',
       running:'En cours', ready:'Prête', todo:'À faire', review:'En revue', blocked:'Bloquée', triage:'À trier', scheduled:'Reportée', done:'Terminée',
       doneMessage:'C’est fait.', parkMenu:'Mettre de côté ▾', month1:'1 mois', month3:'3 mois', never:'Jamais', undated:'Sans date', resume:'Reprendre', abandon:'Abandonner', restart:'Relancer', reassign:'Réaffecter', park:'Mettre de côté', since:'depuis {time}',
-      replyPlaceholder:'Ta réponse, elle repart avec la carte', abandonPlaceholder:'Pourquoi abandonner ?', sendUnblock:'Envoyer et débloquer', confirmAbandon:'Confirmer l’abandon', chooseProfile:'Choisir un profil',
+      replyPlaceholder:'Ta réponse, elle repart avec la carte', abandonPlaceholder:'Pourquoi abandonner ?', sendUnblock:'Envoyer et débloquer', replyOk:'Répondre OK et débloquer', confirmAbandon:'Confirmer l’abandon', chooseProfile:'Choisir un profil',
       request:'Une demande', requestQuestion:'Une demande\u00a0?', requestOpen:'Une demande ?', close:'Fermer', cancel:'Annuler', requestSent:'Demande envoyée.', requestFollowup:'Si une précision est nécessaire, la question arrivera dans « À toi ».', cardPrefix:'Carte ', another:'Une autre', requestPlaceholder:'Ce que tu veux voir changer, avec tes mots', project:'Projet', noProject:'Sans projet', sending:'Envoi…', send:'Envoyer',
       visits:'Visites', actions:'Usages', signups:'Inscrits', prospects:'Prospects', feedback:'Retours', aspectDone:'Fait', aspectProgress:'En cours', missing:'Manque', notApplicable:'Sans objet', previousWeek:'sem. passée : {value}', check:'À vérifier', yes:'Oui', no:'Non', next:'Ensuite', createCard:'Créer la carte : {title}', cardCreated:'Carte créée · ',
       replySent:'Réponse envoyée, la carte repart.', waitingReply:'Attend ta réponse', cancel:'Annuler', restartRequired:'Cette partie s’affichera au prochain redémarrage de Hermes.', readFailed:'Lecture impossible.', oneAtATime:'UNE CHOSE À LA FOIS', waitingOnYou:'À toi ', seeOne:'Une à la fois', seeAll:'Tout voir', noneWaiting:'Rien n’attend de toi.', previous:'← Précédente', nextCard:'Suivante →',
@@ -284,7 +284,9 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   }
   function Composer({onSend, busy, menu, placeholder, autoFocus}) {
     const [value,setValue] = useState(''), [images,setImages] = useState([]), [error,setError] = useState(''), [reading,setReading] = useState(false);
-    const fileInput = useRef(null), area = useRef(null), imageRef = useRef([]), lock = useRef(false);
+    const fileInput = useRef(null), area = useRef(null), imageRef = useRef([]), lock = useRef(false), sending = useRef(false);
+    // Empty field, no image: the send button reads « OK » and one click answers « OK » (owner, 18/12).
+    const empty = !value.trim() && !images.length;
     async function addFiles(files) {
       if (lock.current || busy) return;
       lock.current = true; setReading(true); setError('');
@@ -301,17 +303,20 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       imageRef.current = [...imageRef.current,...accepted]; setImages(imageRef.current); setReading(false); lock.current = false;
     }
     function remove(index) { imageRef.current = imageRef.current.filter((_,i)=>i!==index); setImages(imageRef.current); }
-    async function send() {
-      if (busy || reading || (!value.trim() && !images.length)) return;
-      const ok = await onSend(value, images.map(({name,type,data})=>({name,type,data})));
-      if (ok) {setValue(''); imageRef.current=[]; setImages([]); setError(''); if(area.current) area.current.style.height='auto';}
+    async function send(quick) {
+      if (busy || reading || sending.current || (!quick && empty)) return;
+      sending.current = true;
+      try {
+        const ok = await onSend(quick ? 'OK' : value, quick ? [] : images.map(({name,type,data})=>({name,type,data})));
+        if (ok) {setValue(''); imageRef.current=[]; setImages([]); setError(''); if(area.current) area.current.style.height='auto';}
+      } finally { sending.current = false; }
     }
     return h('div',{className:'composer',onDragOver:e=>e.preventDefault(),onDrop:e=>{e.preventDefault();addFiles(e.dataTransfer.files);},onPaste:e=>{const files=Array.from(e.clipboardData.files); if(files.length){e.preventDefault();addFiles(files);}}},
       images.length>0 && h('div',{className:'composer-images'},...images.map((image,i)=>h('div',{className:'composer-thumb',key:i},h('img',{src:image.preview,alt:''}),h('button',{type:'button',className:'composer-remove','aria-label':t('removeImage'),title:t('removeImage'),disabled:busy,onClick:()=>remove(i)},'×')))),
       h('div',{className:'composer-row'},h('input',{ref:fileInput,type:'file',accept:'image/png,image/jpeg,image/gif,image/webp',multiple:true,hidden:true,onChange:e=>{addFiles(e.target.files);e.target.value='';}}),
         h('button',{type:'button',className:'composer-btn','aria-label':t('attachImage'),title:t('attachImage'),disabled:busy || reading,onClick:()=>fileInput.current.click()},icon('image')),
-        h('textarea',{ref:area,rows:1,value,autoFocus,disabled:busy,placeholder,onChange:e=>{setValue(e.target.value);e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,192)+'px';},onKeyDown:e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();send();}}}),
-        menu, h('button',{type:'button',className:'composer-btn composer-send','aria-label':t('sendUnblock'),title:t('sendUnblock'),disabled:busy || reading || (!value.trim()&&!images.length),onClick:send},icon('send-arrow'))),
+        h('textarea',{ref:area,rows:1,value,autoFocus,disabled:busy,placeholder,onChange:e=>{setValue(e.target.value);e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,192)+'px';},onKeyDown:e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();send(false);}}}),
+        menu, h('button',{type:'button',className:'composer-btn composer-send'+(empty ? ' composer-ok' : ''),'aria-label':t(empty ? 'replyOk' : 'sendUnblock'),title:t(empty ? 'replyOk' : 'sendUnblock'),disabled:busy || reading,onClick:()=>send(empty)},empty ? 'OK' : icon('send-arrow'))),
       error && h('div',{className:'composer-error',role:'alert'},error));
   }
   function Row({item, triage, profiles, reload, deck}) {
@@ -1365,6 +1370,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 .pilotage .composer textarea{flex:1 1 0;min-width:0;width:0;height:36px;min-height:36px;max-height:192px;resize:none;overflow-y:auto;border:0;outline:0;background:transparent;color:var(--ink);padding:8px 3px;line-height:20px}
 .pilotage .composer button.composer-btn:not(.card-id){display:grid;place-items:center;flex:none;min-height:36px;height:36px;width:36px;padding:0;border:0;border-radius:var(--r-control);color:var(--ink);background:transparent;cursor:pointer}
 .pilotage .composer button.composer-send:not(.card-id){border-radius:var(--r-round);background:var(--primary);color:var(--on-primary)}
+.pilotage .composer button.composer-ok:not(.card-id){width:auto;min-width:44px;padding:0 14px;font-weight:600;letter-spacing:.04em}
 .pilotage .composer button:disabled{opacity:.45;cursor:default}
 .pilotage .composer-images{display:flex;gap:8px;flex-wrap:wrap;padding:4px}
 .pilotage .composer-thumb{position:relative;width:56px;height:56px}.pilotage .composer-thumb img{width:100%;height:100%;object-fit:cover;border-radius:var(--r-control)}
@@ -1403,7 +1409,10 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 .pilotage .comms-project{min-height:40px;max-width:100px;border:0;background:transparent;color:var(--amber);text-align:left;overflow:hidden;text-overflow:ellipsis}
 .pilotage .comms-row .btn{min-width:40px;min-height:40px;padding:5px;font-size:10px;white-space:nowrap}
 .pilotage .comms-moves{display:flex;gap:2px}.pilotage .comms-sync{color:var(--amber);font-size:10px;flex:none}
-.pilotage:has(.communications) .ask-fab{position:static;display:flex;justify-content:flex-end;margin:0 18px 18px}
+/* The request button floats in the corner on every page (3.10.1): the pane keeps room under its last block,
+   and on a phone it sits above the pinned Communications footer. */
+.pilotage:has(.ask-fab) .pane{padding-bottom:76px}
+@media(max-width:899px){.pilotage:not(.has-selection):has(.rack-foot) .ask-fab{bottom:calc(84px + env(safe-area-inset-bottom))}.pilotage:not(.has-selection):has(.rack-foot) .shell{padding-bottom:148px}}
 @media(max-width:899px){.pilotage .comms-row{flex-wrap:wrap}.pilotage .comms-hook{order:1;flex:0 0 100%;white-space:normal;overflow-wrap:anywhere}.pilotage .comms-status,.pilotage .comms-pair,.pilotage .comms-row>.btn,.pilotage .comms-moves,.pilotage .comms-sync{order:2}}
 `;
 

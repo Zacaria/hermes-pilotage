@@ -12,7 +12,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.10.0'
+    assert version == '3.11.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -343,6 +343,86 @@ def test_waiting_here_puts_the_card_number_beside_the_title():
     assert ".pilotage .pane-waiting .ask>.card-top,.pilotage .pane-waiting .ask>.card-top+div{display:contents}" in js
     assert ".pilotage .pane-waiting .ask>.card-top+div>.sub{grid-column:1}" in js
     assert ".pilotage .pane-waiting .ask>.card-top>.card-id{grid-column:2;order:1" in js
+
+
+def test_empty_reply_field_answers_ok_in_one_click():
+    # Owner, 18/12 (choice A): the reply field stays visible; empty and without an image, its send button
+    # reads « OK » and one click comments « OK » and unblocks the card. Text or an image brings the arrow back.
+    import shutil, subprocess
+    import pytest
+    if not shutil.which('node'):
+        pytest.skip('node unavailable')
+    script = r"""
+const fs = require('fs'), vm = require('vm'), assert = require('assert');
+const src = fs.readFileSync(process.argv[1], 'utf8');
+const start = src.indexOf('  function Composer('), end = src.indexOf('  function Row(');
+assert(start > 0 && end > start);
+let slots = [], i = 0;
+const useState = init => { const k = i++; if (!(k in slots)) slots[k] = init; return [slots[k], v => { slots[k] = v; }]; };
+const useRef = init => { const k = i++; if (!(k in slots)) slots[k] = {current:init}; return [slots[k]][0]; };
+const ctx = {useState, useRef, t:k => k, icon:n => ({icon:n}), Array, Promise, String,
+  h:(type, props, ...kids) => ({type, props:props || {}, kids})};
+vm.runInNewContext(src.slice(start, end) + '\nthis.Composer = Composer;', ctx);
+const sent = [];
+let resolveSend;
+const props = {busy:false, placeholder:'p', onSend:(text, images) => { sent.push([text, images]); return new Promise(r => { resolveSend = r; }); }};
+const render = () => { i = 0; return ctx.Composer(props); };
+const find = (node, pred) => { if (!node || typeof node !== 'object') return null; if (pred(node)) return node;
+  for (const kid of node.kids || []) { const f = find(kid, pred); if (f) return f; } return null; };
+const sendButton = tree => find(tree, n => n.type === 'button' && /composer-send/.test(n.props.className || ''));
+(async () => {
+  // Empty field: « OK », enabled, labelled as the one-click answer.
+  let b = sendButton(render());
+  assert.deepEqual(b.kids, ['OK']);
+  assert.equal(b.props['aria-label'], 'replyOk');
+  assert(/composer-ok/.test(b.props.className));
+  assert.equal(b.props.disabled, false);
+  // Two fast clicks send one « OK » only.
+  const first = b.props.onClick(); b.props.onClick(); sendButton(render()).props.onClick();
+  assert.deepEqual(sent, [['OK', []]]);
+  resolveSend(true); await first;
+  // Typed text: the arrow comes back and sends the text as before.
+  const area = find(render(), n => n.type === 'textarea');
+  area.props.onChange({target:{value:'Vas-y', style:{}, scrollHeight:20}});
+  b = sendButton(render());
+  assert.deepEqual(b.kids, [{icon:'send-arrow'}]);
+  assert.equal(b.props['aria-label'], 'sendUnblock');
+  const second = b.props.onClick(); resolveSend(true); await second;
+  assert.deepEqual(sent[1], ['Vas-y', []]);
+  // Spaces only still count as empty: « OK ».
+  find(render(), n => n.type === 'textarea').props.onChange({target:{value:'   ', style:{}, scrollHeight:20}});
+  assert.deepEqual(sendButton(render()).kids, ['OK']);
+  find(render(), n => n.type === 'textarea').props.onChange({target:{value:'', style:{}, scrollHeight:20}});
+  // An image without text: the arrow, and the image goes with an empty text.
+  // Composer's second state slot is `images`, its third ref `imageRef` (the one addFiles fills).
+  const picked = [{name:'a.png', type:'image/png', data:'QQ==', preview:'data:'}];
+  assert(Array.isArray(slots[1]) && Array.isArray(slots[6].current));
+  slots[1] = picked; slots[6].current = picked;
+  b = sendButton(render());
+  assert.deepEqual(b.kids, [{icon:'send-arrow'}]);
+  const third = b.props.onClick(); resolveSend(true); await third;
+  assert.deepEqual(sent[2], ['', [{name:'a.png', type:'image/png', data:'QQ=='}]]);
+  // While a reply is sending, « OK » is disabled.
+  props.busy = true;
+  assert.equal(sendButton(render()).props.disabled, true);
+  assert.equal(sent.length, 3);
+})().catch(e => { console.error(e); process.exit(1); });
+"""
+    subprocess.run(['node', '-e', script, str(PKG / 'desktop' / 'plugin.js')], check=True)
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    assert "replyOk:'Reply OK and unblock'" in js
+    assert "replyOk:'Répondre OK et débloquer'" in js
+
+def test_request_button_floats_on_every_page():
+    # 3.10.1: « Le module de feedback doit redevenir flottant, là j'ai du scroller pour le chercher ».
+    # Since 3.3 every project page lists its Communications, and a 2.2 rule made the button static
+    # (at the very bottom of the page) whenever that list was on screen.
+    js = (PKG / "desktop" / "plugin.js").read_text()
+    assert ".pilotage .ask-fab{position:fixed;right:18px;bottom:18px" in js
+    assert not re.search(r"\.ask-fab\{[^}]*position:static", js)
+    # Room under the last block so the button never hides it, and above the phone's pinned footer.
+    assert ".pilotage:has(.ask-fab) .pane{padding-bottom:76px}" in js
+    assert ".pilotage:not(.has-selection):has(.rack-foot) .ask-fab{bottom:calc(84px" in js
 
 
 def test_web_addresses_in_card_texts_are_links():
