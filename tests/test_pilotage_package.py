@@ -39,6 +39,22 @@ def test_touch_targets_have_44px_minimum_on_coarse_or_narrow_screens():
     assert re.search(r'`\s*\+\s*CSS_TOUCH\s*;', js)
 
 
+def test_text_is_never_under_12px_nor_dimmed_by_opacity():
+    # Rule 10 (WCAG 1.4.3): labels stay readable. No font under 12 px, and no text block dimmed with
+    # opacity: a quieter text takes a theme text colour, accent and alert text are mixed with the ink.
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    page = js.split("// Pilotage, ", 1)[1]
+    sizes = [float(v) for v in re.findall(r'font(?:-size)?:[^;}]*?(?<![\w.])(\d+(?:\.\d+)?)px', page)]
+    assert sizes and min(sizes) >= 12, sorted(set(sizes))[:5]
+    assert '.pilotage small{font-size:12px}' in page  # the browser default for <small> is relative
+    assert '--amber-text:color-mix(in srgb,var(--amber)' in page
+    assert '--red-text:color-mix(in srgb,var(--red)' in page
+    assert not re.search(r'(?<![-\w])color:var\(--red\)', page)
+    for rule in re.findall(r'[^{}]+\{[^{}]*opacity:\.\d+[^{}]*\}', page):
+        selector = rule.split('{')[0]
+        assert re.search(r'\.ico|:disabled', selector), selector
+
+
 def test_page_uses_the_host_theme_only():
     # Colours and fonts come from the Hermes client theme (light and dark): no literal colour,
     # no bundled typeface, no third-party font request.
