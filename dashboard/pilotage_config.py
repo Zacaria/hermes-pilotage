@@ -9,6 +9,9 @@ import yaml
 DEFAULTS = {
     'language': 'en', 'timezone': None,
     'queue': {'stale_hours': 2},
+    'pr_sync': {'enabled': False, 'owner': None, 'max_age_days': 14, 'board': 'personal-projects',
+                'deny_repos': ['vm-backup-*'], 'deny_authors': ['dependabot[bot]', 'renovate[bot]'],
+                'agora_repo': None, 'agents': {}, 'author': 'pr-sync'},
     'owner': {'name': 'user', 'authors': ['user', 'desktop']},
     'requests': {'enabled': False, 'board': 'default', 'assignee': None,
                  'workspace_root': None, 'repos_root': None, 'default_repo': None, 'rule': None},

@@ -391,7 +391,7 @@ def test_no_shipped_python_reads_credential_files():
     # gets secrets through Hermes. The KPI script that read ~/.hermes/.env and every profile's
     # state.db left the package in 3.17.1 (it is operator tooling, not plugin runtime).
     shipped = sorted(p for p in PKG.rglob("*.py") if not ({"tests", ".git", "__pycache__"} & set(p.relative_to(PKG).parts)))
-    assert PKG / "dashboard" / "plugin_api.py" in shipped and PKG / "buffer_sync.py" in shipped
+    assert PKG / "dashboard" / "plugin_api.py" in shipped and PKG / "buffer_sync.py" in shipped and PKG / "pr_sync.py" in shipped
     for path in shipped:
         text = path.read_text()
         for needle in ("get_env_value", "load_dotenv", "dotenv_values", "'.env'", '".env"', "auth.json", "state.db"):
