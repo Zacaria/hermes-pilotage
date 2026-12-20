@@ -530,7 +530,7 @@ def test_web_addresses_in_card_texts_are_links():
     import pytest
     js = (PKG / "desktop" / "plugin.js").read_text()
     sheet = js.split("function CardSheet(", 1)[1].split("\n  function ", 1)[0]
-    assert "rich(card.body || '')" in sheet and "rich(c.body)" in sheet and "rich(typeof (e.detail || e.payload)" in sheet
+    assert "rich(card.body || '')" in sheet and "rich(c.body)" in sheet and "...linked(line.detail)" in sheet
     row = js.split("function Row(", 1)[1].split("\n  function ", 1)[0]
     assert "...linked(item.question)" in row
     if not shutil.which('node'):
