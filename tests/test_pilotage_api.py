@@ -124,6 +124,55 @@ def test_card_sheet_mutations(env):
     assert client.get('/card/models').status_code == 200
 
 
+def test_card_attachments_zip(env):
+    import io
+    import zipfile
+    client, _ = env
+    tid, other, empty = create(), create(), create()
+    with kbc.connect_closing(board='default') as conn:
+        kb.store_attachment_bytes(conn, tid, 'same.txt', b'first', board='default')
+        second = kb.store_attachment_bytes(conn, tid, 'same.txt', b'second', board='default')
+        # Native storage already renames collisions; simulate imported duplicate metadata.
+        conn.execute("UPDATE task_attachments SET filename='same.txt' WHERE id=?", (second,))
+        kb.store_attachment_bytes(conn, other, 'private.txt', b'private', board='default')
+    params = {'board': 'default', 'task_id': tid}
+    response = client.get('/card/attachments/zip', params=params)
+    assert response.status_code == 200
+    value = response.json()
+    assert value['filename'] == tid + '-pieces-jointes.zip'
+    assert value['content_type'] == 'application/zip' and value['count'] == 2
+    with zipfile.ZipFile(io.BytesIO(base64.b64decode(value['data']))) as archive:
+        assert set(archive.namelist()) == {'same.txt', 'same (2).txt'}
+        assert {archive.read(n) for n in archive.namelist()} == {b'first', b'second'}
+    for board, task in [('unknown', tid), ('default', 't_deadbeef'), ('default', empty)]:
+        assert client.get('/card/attachments/zip', params={'board': board, 'task_id': task}).status_code == 404
+
+
+def test_card_attachments_zip_limits_and_unsafe_paths(env, tmp_path, monkeypatch):
+    import io
+    import zipfile
+    import pilotage_queue as queue
+    client, _ = env
+    tid = create()
+    outside = tmp_path / 'outside.txt'
+    outside.write_bytes(b'private')
+    with kbc.connect_closing(board='default') as conn:
+        good = kb.store_attachment_bytes(conn, tid, 'good.txt', b'12345', board='default')
+        bad = kb.store_attachment_bytes(conn, tid, 'bad.txt', b'bad', board='default')
+        conn.execute('UPDATE task_attachments SET filename=? WHERE id=?', ('../good.txt', good))
+        conn.execute('UPDATE task_attachments SET stored_path=? WHERE id=?', (str(outside), bad))
+    params = {'board': 'default', 'task_id': tid}
+    response = client.get('/card/attachments/zip', params=params)
+    assert response.status_code == 200 and response.json()['count'] == 1
+    with zipfile.ZipFile(io.BytesIO(base64.b64decode(response.json()['data']))) as archive:
+        assert archive.namelist() == ['good.txt'] and archive.read('good.txt') == b'12345'
+    monkeypatch.setattr(queue, 'ZIP_TOTAL_MAX', 4)
+    response = client.get('/card/attachments/zip', params=params)
+    assert response.status_code == 413 and '100 Mo' in response.json()['detail']
+    monkeypatch.setattr(queue, 'ATTACHMENT_MAX', 4)
+    assert client.get('/card/attachments/zip', params=params).status_code == 404
+
+
 def test_card_attachment_downloads_native_size_limit(env):
     client, _ = env
     tid = create()

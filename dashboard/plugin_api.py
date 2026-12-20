@@ -259,6 +259,17 @@ def card_attachment_endpoint(board: str, task_id: str, attachment_id: int):
     return result
 
 
+@router.get('/card/attachments/zip')
+def card_attachments_zip_endpoint(board: str, task_id: str):
+    try:
+        result = pilotage_queue.attachments_zip(board, task_id, ro)
+    except pilotage_queue.AttachmentsTooLarge:
+        raise HTTPException(413, _tr('attachments_too_large'))
+    if result is None:
+        raise HTTPException(404, _tr('attachment_missing'))
+    return result
+
+
 SEARCH_LIMIT = 20
 CARD_NUMBER = re.compile(r'(?:t_)?([0-9a-f]{4,})')
 

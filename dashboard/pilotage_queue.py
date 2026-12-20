@@ -1,5 +1,7 @@
 """Read-only queue and card inspection across native Kanban boards."""
 import base64
+import io
+import zipfile
 import mimetypes
 import re
 import shlex
@@ -226,6 +228,59 @@ def card(board, task_id, ro, mapping, readable, tr):
                 'comments':[{'author':c.author, 'body':(c.body or '')[:8000], 'created_at':epoch(c.created_at)} for c in comments],
                 'attachments':[{'id':a.id, 'filename':a.filename, 'content_type':a.content_type or mimetypes.guess_type(a.filename)[0] or '', 'size':a.size, 'created_at':epoch(a.created_at)} for a in attachments],
                 'history':[{'kind':e.kind, 'detail':history_detail(e), 'created_at':epoch(e.created_at)} for e in history]}
+
+
+ZIP_TOTAL_MAX = 100 * 1024 * 1024
+
+
+class AttachmentsTooLarge(Exception):
+    pass
+
+
+def attachments_zip(board, task_id, ro):
+    conn = card_conn(board, task_id, ro)
+    if conn is None:
+        return None
+    with closing(conn):
+        if kb.get_task(conn, task_id) is None:
+            return None
+        attachments = kb.list_attachments(conn, task_id)
+    output = io.BytesIO()
+    names = set()
+    total = 0
+    with zipfile.ZipFile(output, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
+        for att in attachments:
+            if att.task_id != task_id:
+                continue
+            try:
+                root = kb.attachments_root(board=board).resolve()
+                stored = Path(att.stored_path).resolve()
+                stored.relative_to(root)
+                if not stored.is_file() or stored.stat().st_size > ATTACHMENT_MAX:
+                    continue
+                with stored.open('rb') as f:
+                    data = f.read(ATTACHMENT_MAX + 1)
+                if len(data) > ATTACHMENT_MAX:
+                    continue
+            except (ValueError, OSError):
+                continue
+            total += len(data)
+            if total > ZIP_TOTAL_MAX:
+                raise AttachmentsTooLarge()
+            name = Path(att.filename.replace('\\', '/')).name
+            if name in ('', '.', '..'):
+                name = 'attachment'
+            stem, suffix = Path(name).stem, Path(name).suffix
+            unique, n = name, 2
+            while unique in names:
+                unique = f'{stem} ({n}){suffix}'
+                n += 1
+            names.add(unique)
+            archive.writestr(unique, data)
+    if not names:
+        return None
+    return {'filename': f'{task_id}-pieces-jointes.zip', 'content_type': 'application/zip',
+            'count': len(names), 'data': base64.b64encode(output.getvalue()).decode('ascii')}
 
 
 def attachment(board, task_id, attachment_id, ro):

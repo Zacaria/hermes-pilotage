@@ -22,6 +22,17 @@ def test_card_sheet_native_drawer_wiring():
     assert "more:'MoreHorizontal'" in js and '.sheet-link{' in js
 
 
+def test_sheet_download_all_copy_chip_and_status_colours():
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    sheet = js.split('function CardSheet(', 1)[1].split('\n  function Queue(', 1)[0]
+    assert 'card/attachments/zip' in sheet
+    assert "icon(key, 'st st-' + key)" in js
+    for status in ('running', 'blocked', 'done', 'ready', 'review', 'scheduled', 'triage', 'todo'):
+        assert '.ico.st-' + status in js
+    assert '.card-sheet .sheet-id .ico{display:none}' not in js
+    assert '.card-sheet .sheet-id .ico{width:12px;height:12px}' in js
+
+
 def test_pilotage_address_navigation_and_cold_start():
     js = (PKG / 'desktop' / 'plugin.js').read_text()
     assert 'function readAddress()' in js and 'function writeAddress(' in js
@@ -39,7 +50,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.17.1'
+    assert version == '3.18.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
