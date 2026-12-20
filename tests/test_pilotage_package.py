@@ -33,6 +33,23 @@ def test_sheet_download_all_copy_chip_and_status_colours():
     assert '.card-sheet .sheet-id .ico{width:12px;height:12px}' in js
 
 
+def test_sheet_head_attachments_zoom_and_reply_spacing():
+    # Owner, 20/12 on 3.18.0: copy chip at the right of the header, « Tout télécharger » as an icon beside the
+    # attachments title, download pictogram without frame, zoom in the opened image, room above the reply form.
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    sheet = js.split('function CardSheet(', 1)[1].split('\n  function Queue(', 1)[0]
+    head = sheet.split("className:'sheet-head-row'", 1)[1].split("h('h2'", 1)[0]
+    assert head.index("'sheet-spacer'") < head.index('sheet-number-copy') < head.index("iconName:'more'")
+    assert "className:'sheet-icon sheet-download-all'" in sheet and "t('sheetDownloadAll')" not in sheet
+    assert "'btn sheet-att-get'" not in js and "'sheet-icon sheet-att-get'" in js
+    assert '.pilotage .sheet-icon .ico{display:block;width:18px;height:18px;margin:0}' in js
+    viewer = js.split('function ZoomViewer(', 1)[1].split('\n  function ', 1)[0]
+    for needle in ("addEventListener('wheel'", "{passive:false}", 'onPointerMove', 'onDoubleClick', "t('sheetZoomIn')", "t('sheetZoomOut')", "t('sheetZoomFit')"):
+        assert needle in viewer
+    assert 'h(ZoomViewer,{zoom' in sheet
+    assert sheet.count("sheet-reply") == 2 and '.pilotage .sheet-reply{margin-top:28px}' in js
+
+
 def test_pilotage_address_navigation_and_cold_start():
     js = (PKG / 'desktop' / 'plugin.js').read_text()
     assert 'function readAddress()' in js and 'function writeAddress(' in js
@@ -50,7 +67,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.18.0'
+    assert version == '3.19.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -565,7 +582,7 @@ def test_web_addresses_in_card_texts_are_links():
     import pytest
     js = (PKG / "desktop" / "plugin.js").read_text()
     sheet = js.split("function CardSheet(", 1)[1].split("\n  function ", 1)[0]
-    assert "rich(card.body || '')" in sheet and "rich(c.body)" in sheet
+    assert "richBody(card.body || '')" in sheet and "richBody(c.body)" in sheet
     row = js.split("function Row(", 1)[1].split("\n  function ", 1)[0]
     assert "...linked(item.question)" in row
     if not shutil.which('node'):
@@ -578,7 +595,7 @@ const fragment = src.slice(start, src.indexOf('  // A status word always'));
 const rich = src.slice(src.indexOf('  const RICH = '), src.indexOf('  const bytes = '));
 const opened = [];
 const ctx = {h:(type, props, ...kids) => ({type, props:props || {}, kids:kids.filter(k => k !== false && k != null)}), text:s => s, t:k => k};
-vm.runInNewContext(fragment + rich + '\nthis.linked=linked;this.cardLink=cardLink;this.rich=rich;this.setOpener=f=>{cardOpener=f};', ctx);
+vm.runInNewContext(fragment + rich + '\nthis.linked=linked;this.cardLink=cardLink;this.rich=rich;this.richBody=richBody;this.setOpener=f=>{cardOpener=f};', ctx);
 ctx.setOpener(item => opened.push(item.title));
 const flat = parts => parts.reduce((out, p) => typeof p === 'string' && typeof out[out.length - 1] === 'string' && !out.link ? (out[out.length - 1] += p, out) : (out.push(typeof p === 'string' ? p : p.type + '[' + p.props.href + ']'), out.link = typeof p !== 'string', out), []).slice();
 assert.deepEqual(flat(ctx.linked('Ouvrir https://towako.havesomecode.io/ (ordi ou téléphone).')), ['Ouvrir ', 'a[https://towako.havesomecode.io/]', ' (ordi ou téléphone).']);
@@ -595,6 +612,16 @@ assert.deepEqual(r.slice(0, 3).map(k => typeof k === 'string' ? k : k.type), ['s
 assert.deepEqual(flat(r[2].kids), ['curl -s ', 'a[https://x.io/version.txt]']);
 assert.deepEqual(flat(r.slice(3)), [' puis ', 'a[https://y.io]', '.']);
 assert.equal(new Set(r.filter(k => typeof k !== 'string').map(k => k.props.key)).size, 3);
+// 3.19: a card body reads as fields (« le corps du ticket est illisible […] pas assez de contraste entre les catégories »).
+const body = ctx.richBody('**Next action:** Ouvrir https://a.io.\n\n**Outcome:** Une fiche lisible.\n\n**Steps:**\n1. Aérer `le corps`.\n2. Zoomer.\n\n**Done when:** Captures.\n- 1280\n- 390\n> citée\n**request_images**');
+assert.deepEqual(body.map(f => f.kids[0] && f.kids[0].kids[0]), ['Next action', 'Outcome', 'Steps', 'Done when']);
+assert.deepEqual(flat(body[0].kids[1].kids), ['Ouvrir ', 'a[https://a.io]', '.']);
+assert.equal(body[2].kids[1].type, 'ol'); assert.equal(body[2].kids[1].kids.length, 2);
+assert.equal(body[2].kids[1].kids[0].kids[1].type, 'code');
+assert.deepEqual(body[3].kids.slice(1).map(b => b.type), ['p', 'ul', 'blockquote', 'p']);
+assert.equal(body[3].kids[4].kids[0].type, 'strong');
+assert.equal(ctx.richBody('Sans champ\nsur deux lignes').length, 1);
+assert.equal(ctx.richBody('').length, 0);
 // A title without a URL stays a plain button; with one it is a button-like span holding the link.
 assert.equal(ctx.cardLink({board:'b', task_id:'t'}, 'Sans lien').type, 'button');
 const title = ctx.cardLink({board:'b', task_id:'t'}, 'Livré sur https://a.io');
@@ -616,7 +643,7 @@ def test_card_sheet_has_the_reply_field_when_the_card_waits():
     # reply goes to /reply, then the sheet reloads the card and the page refreshes.
     js = (PKG / "desktop" / "plugin.js").read_text()
     sheet = js.split("function CardSheet(", 1)[1].split("\n  function ", 1)[0]
-    assert "card.status === 'blocked' ? h(Composer,{" in sheet
+    assert "card.status === 'blocked' ? h('div',{className:'sheet-reply'},h(Composer,{" in sheet
     assert "write('reply',{text:value,images})" in sheet
     assert "placeholder:t('replyPlaceholder')" in sheet and "t('replySent')" in sheet
     assert "item:sheet,close:closeSheet,onChanged:reload" in js
