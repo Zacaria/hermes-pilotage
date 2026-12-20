@@ -10,7 +10,23 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.7.2'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.14.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const ADDRESS_KEYS = ['projet','vue','carte','historique','point'];
+  function readAddress() {
+    const [path, query = ''] = location.hash.slice(1).split('?');
+    if (path !== '/pilotage') return null;
+    const params = new URLSearchParams(query), state = {};
+    ADDRESS_KEYS.forEach(key => { state[key] = params.get(key) || ''; });
+    return state;
+  }
+  function writeAddress(state, {replace = false} = {}) {
+    if (location.hash.slice(1).split('?')[0] !== '/pilotage') return;
+    const query = ADDRESS_KEYS.filter(key => state[key]).map(key => key + '=' + encodeURIComponent(state[key])).join('&');
+    const hash = '#/pilotage' + (query ? '?' + query : '');
+    if (location.hash === hash) return;
+    if (replace) location.replace(location.pathname + location.search + hash);
+    else location.hash = hash;
+  }
   let rest = null, storage = null, os = null;
   // The Electron client denies `target=_blank` popups: external links go through the host's
   // audited OS door (ctx.os.openExternal). Without that door (a browser), the link opens normally.
@@ -24,7 +40,11 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   // inline Lucide paths remain for brand logos and older clients (ISC, https://lucide.dev).
   // LinkedIn and X show the text marks « in » and « 𝕏 » instead (channelMark).
   const ICONS = {
+    image:'<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+    more:'<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+    'send-arrow':'<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
     search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4.3-4.3"/>',
+    download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
     'refresh-cw':'<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
     facebook:'<path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>',
     instagram:'<rect width="20" height="20" x="2" y="2" rx="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><path d="M17.5 6.5h.01"/>',
@@ -71,6 +91,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   ICONS.users = ICONS.prospects;
   const LINK_ICONS = {readme:'readme', analytics:'analytics', site:'site', retours:'retours', crm:'crm', 'd\u00e9p\u00f4t':'repo', depot:'repo', gatus:'gatus', logs:'logs', admin:'admin', 'base de donn\u00e9es':'database', utilisateurs:'users'};
   const HOST = {comms:'Send', thread:'MessageSquarePlus', 'refresh-cw':'RefreshCw', edit:'Pencil', up:'ChevronUp', down:'ChevronDown', plus:'Plus', xmark:'X', search:'Search', retours:'Message', prospects:'Users', users:'Users', securite:'ShieldCheck', supervision:'Activity', site:'Globe', admin:'Settings', database:'Database', analytics:'BarChart3', repo:'GitBranch', readme:'Book', out:'ExternalLink', copy:'Copy', check:'Check', ready:'Play', running:'Loader2', todo:'CircleIcon', review:'Eye', done:'CheckCircle2', ok:'CheckCircle2', toi:'HelpCircle', manque:'AlertCircle'};
+  HOST.image = 'Image'; HOST.more = 'MoreHorizontal'; HOST['send-arrow'] = 'ArrowUp'; HOST.download = 'Download';
   const PIXEL = {comms:'mail-open', thread:'message-plus', minus:'minus', strategie:'target', acquisition:'user-plus', usage:'square-cursor', revenus:'coins', logs:'script', crm:'user', gatus:'heart', back:'arrow-left', blocked:'cancel', triage:'inbox', scheduled:'calendar', avance:'forward', rien:'minus-box', na:'minus-box', encours:'loader'};
   function useShell() {
     const current = () => typeof document !== 'undefined' && document.documentElement.dataset.shell === 'portal';
@@ -130,57 +151,66 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     catch (_) { return defaultConfig(); }
   }
   let config = cachedConfig();
+  const UNDO_MS = 5000;
   const I18N = {
     en: {
-      searchButton:'Search', searchLabel:'Quick search', searchPlaceholder:'Project, card title or number t_…', searchEmpty:'Nothing found.',
-      searchHint:'A few letters of a project or a card, or its number t_…', searchProject:'Project', searchAction:'Action', searchNewThread:'New thread · {project}',
+      undoReply:'Reply “{label}” sent', undoAction:'Undo',
+      readTitle:'Could not read', readRetry:'Retry', goalReading:'Reading the objective…', goalReadFailed:'This project’s objective could not be read.', networkReadFailed:'Could not read. Check the connection.', metricsReadFailed:'The figures could not be read.', configReadFailed:'The settings could not be read.', communicationsReadFailed:'The communications count could not be read.',
+      sheetNumber:'Number',
+      attachImage:'Attach an image', removeImage:'Remove image', moreActions:'More actions', imageType:'Choose a PNG, JPEG, GIF or WebP image.', imageSize:'Images must be at most 10 MB.', imageCount:'You can attach up to 4 images.', imageRead:'Could not read the image.',
+      searchButton:'Search', searchLabel:'Quick search', searchPlaceholder:'Project or card title', searchEmpty:'Nothing found.',
+      searchHint:'A few letters of a project or a card', searchProject:'Project', searchAction:'Action', searchNewThread:'New thread · {project}',
       searchNewCard:'New card · {project}', searchKeys:'↑ ↓ to move · Enter to open · Esc to close', paletteCommand:'Pilotage: search a project or a card', searchTitle:'Search a project or a card ({keys})',
-      queueTitle:'Queue', queueField:'{label}: ', queueSince:'since {time}', queueHeadline:'{running} workers out of {max} · {ready} cards waiting', queueFull:'{running} out of {max}: limit reached · {ready} cards waiting', queueReady:'Ready without a worker', queueStale:'No news for {hours}\u00a0h', queueSeen:'last seen {hours}\u00a0h ago', queueQuota:'Waiting for quota', queueEmpty:'Nothing is waiting.', queueOther:'other provider: {alias}', queueModel:'Model', queueAssignee:'Profile', queueCreated:'Created', queueStarted:'Started', queueHeartbeat:'Last heartbeat', queueParents:'Parents', queueFailure:'Last failure', queueBody:'Description', queueComments:'Last comments', queueKanban:'Open Kanban',
+      queueTitle:'Queue', queueField:'{label}: ', queueSince:'since {time}', queueHeadline:'{agents} out of {max} · {queued}', queueFull:'{agents} out of {max}: limit reached · {queued}', queueAgentsOne:'{running} agent at work', queueAgentsOther:'{running} agents at work', queueQueuedZero:'no cards queued', queueQueuedOne:'{ready} card queued', queueQueuedOther:'{ready} cards queued', queueReady:'Ready without an agent', queueStale:'No news for {hours}\u00a0h', queueSeen:'last seen {hours}\u00a0h ago', queueQuota:'Waiting for quota', queueEmpty:'No cards queued.', queueOther:'other provider: {alias}', queueModel:'Model', queueAssignee:'Profile', queueCreated:'Created', queueStarted:'Started', queueHeartbeat:'Last heartbeat', queueParents:'Parents', queueFailure:'Last failure', queueBody:'Description', queueComments:'Last comments', queueKanban:'Open Kanban', sheetOpen:'Open the card « {title} »', sheetComments:'Comments', sheetNoComments:'No comments yet.', sheetAttachments:'Attachments', sheetHistory:'History', sheetCompleted:'Completed', sheetDownload:'Download {name}', sheetZoomClose:'Close the image', ev_created:'Created', ev_assigned:'Assigned', ev_claimed:'Picked up by an agent', ev_blocked:'Blocked', ev_unblocked:'Unblocked', ev_promoted:'Ready', ev_specified:'Specified', ev_edited:'Edited', ev_scheduled:'Scheduled', ev_reclaimed:'Taken back', ev_crashed:'Agent crashed', ev_gave_up:'Gave up after failures', ev_review_requested:'Review requested', ev_changes_requested:'Changes requested', ev_completed:'Completed', ev_archived:'Archived', ev_linked:'Linked to a parent card', ev_unlinked:'Unlinked from a parent card',
       pluginDescription:"Project status, public products, questions and timelines.",
-      listEmpty:"Nothing here.", listNoProject:"Cards without a project.", listSteward:"{who} attaches them.", listIdeas:"Ideas left without a follow-up. Resume, set aside or abandon.", listUntil:"until {date}", listWaitingOne:"{count} question waiting", listWaitingOther:"{count} questions waiting", countWaiting:"waiting on you", countDeliveredOne:"delivered today", countDeliveredOther:"delivered today", countSort:"to sort",
-      offSite:"No site connected", offAdmin:"No admin page specified", offAnalytics:"No analytics connected", offLogs:"No logs specified", offDatabase:"No database specified", offUsers:"No users page specified", offRepo:"No remote repository", linkDatabase:"Database", linkUsers:"Users", linkRepo:"Repository", statusWaiting:"Waiting on your reply", statusProgress:"Moving", statusNone:"Nothing planned", projectNothing:"Nothing.", newThread:"New thread", newThreadTitle:"New Hermes session in {folder}", newThreadFailed:"Could not open a session: {error}", goal:"Objective", goalUndefined:"Objective to be defined", recentThreads:"Recent threads", noThreads:"No thread in this project yet.", threadsFailed:"Threads unavailable: {error}", threadUntitled:"Untitled thread", newCard:"New card", cardTitle:"Title", cardText:"Text (optional)", cardCreate:"Create the card", cardCreating:"Creating…", cardCreated:"Card created:", projectCardCreated:"Card created in triage on {board}. Nothing is assigned or started.", cancel2:"Cancel", comTodoOne:"1 post to approve", comTodoOther:"{count} posts to approve", projectWaitingHere:"Waiting on you here ", projectNoWaiting:"Nothing is waiting on you on this project.", projectWork:"Work", projectOthers:"Waiting on someone else", projectCheckpoints:"Checkpoints", projectCheckpointsAria:"Checkpoints", projectRetry:"Retry", projectTimeline:"Timeline", projectPark:"Set this project aside", projectParkHelp:"It leaves Latest news; its questions remain in Waiting on you.", projectUnavailable:"{label} unavailable: {reason}", projectMissingSentinel:"Not yet specified",
+      listEmpty:"Nothing here.", listNoProject:"Cards without a project.", listSteward:"{who} attaches them.", listIdeas:"Ideas left without a follow-up. Resume, set aside or abandon.", listUntil:"until {date}", listWaitingOne:"{count} question waiting", listWaitingOther:"{count} questions waiting", countWaiting:"Waiting on you", countDeliveredOne:"delivered today", countDeliveredOther:"delivered today", countSort:"to sort",
+      offSite:"No site connected", offAdmin:"No admin page specified", offAnalytics:"No analytics connected", offLogs:"No logs specified", offDatabase:"No database specified", offUsers:"No users page specified", offRepo:"No remote repository", linkDatabase:"Database", linkUsers:"Users", linkRepo:"Repository", statusWaiting:"Waiting on you", statusProgress:"Moving", statusNone:"Nothing planned", projectNothing:"Nothing.", newThread:"New thread", newThreadTitle:"New Hermes session in {folder}", newThreadFailed:"Could not open a session: {error}", goal:"Objective", goalUndefined:"Objective to be defined", recentThreads:"Recent threads", noThreads:"No thread in this project yet.", threadsFailed:"Threads unavailable: {error}", threadUntitled:"Untitled thread", newCard:"New card", cardTitle:"Title", cardText:"Text (optional)", cardCreate:"Create the card", cardCreating:"Creating…", cardCreated:"Card created:", projectCardCreated:"Card created in triage on {board}. Nothing is assigned or started.", cancel2:"Cancel", comTodoOne:"1 post to approve", comTodoOther:"{count} posts to approve", projectWaitingHere:"Waiting on you ", projectNoWaiting:"Nothing is waiting on you on this project.", projectWork:"Work", projectOthers:"Waiting on someone else", projectCheckpoints:"Checkpoints", projectCheckpointsAria:"Checkpoints", figuresHow:"How it is calculated", figuresEmpty:"Nothing measured yet.", figuresEmptyMany:"Nothing measured across {count} products.", projectRetry:"Retry", projectTimeline:"Timeline", projectPark:"Set this project aside", projectParkHelp:"It leaves Latest news; its questions remain in Waiting on you.", projectUnavailable:"{label} unavailable: {reason}", projectMissingSentinel:"Not yet specified",
       overviewNext:"Next up", overviewNews:"Latest news", overviewHistory:"See history",
       metricDaysValue:"{value} d", metricDeliveries:"Deliveries", metricPerDay:"{value} / day", metricPerDayShort:"{value} / d", metricDeliveredIn:"{count} in {days} days", metricDeliveredOne:"card delivered", metricDeliveredOther:"cards delivered", metricCardOne:"card", metricCardOther:"cards", metricLeadTime:"Idea to delivery", metricLeadTimeSub:"median, from card creation to delivery", metricWaiting:"Waiting on you", metricWaitingSubOne:"median, across {count} answered", metricWaitingSubOther:"median, across {count} answered", metricQuestionOne:"question", metricQuestionOther:"questions", metricRetry:"Retry rate", metricRetriesOne:"{reprises} attempt out of {essais} to retry", metricRetriesOther:"{reprises} attempts out of {essais} to retry", metricNoRetries:"no answered attempts", metricOutOf:"{reprises} out of {essais}", metricAria:"Deliveries, lead times, waiting and retries", metricPace:"PACE", metricOver:"over ", metricPeriod:"Period for the four figures", metricCurves:"14-day trends", metricByProject:"{label} by project", metricEmpty:"Nothing in this period.",
       historyWidth:"Panel width", historyBack:"Back", history:"History", historyProjects:"All projects", historyEmpty:"No deliveries in this period.", historyPrevious:"Previous day", historyNext:"Next day", historySearch:"Search projects", historyClear:"Clear projects", historyMany:"{count} projects", definitionMissing:"No definition in the product’s pilotage.json", figureSource:"Source: {source} · last 7 days compared with the previous 7 · read at {time}",
       timelineEmpty:"Nothing delivered yesterday or today.", deliveriesOne:"{count} delivery", deliveriesOther:"{count} deliveries",
       comPlanned:"Planned communications", comSynchronize:"Sync", comNotSynced:"Not yet checked in Buffer", comSyncFailed:"Sync failed.", comEmpty:"No planned communications.", comFirst:"Already first", comLast:"Already last", comApprovedShort:"Approved · scheduled 7 days before", comNoDate:"no date", comRemove:"Remove", comSyncContinues:"Sync continues in the background.", comSyncAt:"Sync completed at {time}", comCheckedAt:"Checked in Buffer at {time}", comTodoOne:"{count} to review", comTodoOther:"{count} to review", comReviewCount:"To review ({count})", comMoveBefore:"Move before “{hook}”", comMoveAfter:"Move after “{hook}”", comRead:"Read “{hook}”", comRemoveConfirm:"Remove this post from {channel}? It becomes a draft in Buffer; nothing is deleted.",
-      comScheduled:"Scheduled", comApprovedFull:"Approved · scheduled 7 days before its date", comReview:"To review", comImage:"Post image", comText:"Post text", comSync:"Syncing with Buffer…", comEdited:"Updated in Buffer. ", comValidated:"Approved: Buffer will schedule it 7 days before its date.", comSave:"Save to Buffer", comSaveApprove:"Save and approve", comApprove:"Approve", comCharactersOne:"{count} character", comCharactersOther:"{count} characters", comDiscard:"Set aside", comRestore:"Put back", comDiscardedCount:"Set aside ({count})", comDiscardedShort:"Set aside", comDiscardHelp:"Leaves the review list; the draft stays in Buffer.",
+      comScheduled:"Scheduled", comApprovedFull:"Approved · scheduled 7 days before its date", comReview:"To review", comImage:"Post image", comText:"Post text", comSync:"Syncing with Buffer…", comEdited:"Updated in Buffer. ", comValidated:"Approved: Buffer will schedule it 7 days before its date.", comSave:"Save to Buffer", comSaveApprove:"Save and approve", comApprove:"Approve", comCharactersOne:"{count} character", comCharactersOther:"{count} characters", comDiscard:"Set aside", comDiscardAsk:"Set this post aside?", comRestore:"Put back", comDiscardedCount:"Set aside ({count})", comDiscardedShort:"Set aside", comDiscardHelp:"Leaves the review list; the draft stays in Buffer.",
       rackRunningOne:'in progress', rackRunningOther:'in progress', rackReadyOne:'ready', rackReadyOther:'ready', rackBlockedOne:'blocked', rackBlockedOther:'blocked', rackDoneOne:'delivered', rackDoneOther:'delivered', rackInDays:' in {days} days', rackDelivered:'delivered {time}', rackNoDelivery:'no deliveries', rackQuestionOne:'1 question for you', rackQuestionOther:'{count} questions for you', rackSort:'To sort', rackUnassigned:'No project', rackParked:'Set aside', rackProjects:'Projects', rackAsOf:'status at {time}', configWarnings:'pilotage.yaml ignored:', rackOverview:'Overview', rackNews:'Departure board · Latest news →', rackDeliveredIn:'delivered in', rackPeriod:'Period counted for delivered cards', rackDays:'{days} d', rackWaiting:'Waiting on you', rackInProgress:'In progress', rackRecent:'Recently delivered', rackGrounded:'On the ground',
       visitToday:'Since your visit today {time}', visitYesterday:'Since your visit yesterday {time}', visitDay:'Since your visit on {date}, {time}', visitDoneOne:'{count} delivered', visitDoneOther:'{count} delivered', visitMeOne:'{count} waiting on you', visitMeOther:'{count} waiting on you', visitBlockedOne:'{count} blocked', visitBlockedOther:'{count} blocked', visitNewOne:'{count} new', visitNewOther:'{count} new', visitSeen:'Mark all as seen', visitPill:'{parts} since your visit', visitOnly:'Only what changed', visitNothing:'Nothing changed since your visit.',
       todayAt:'today, {time}', yesterday:'yesterday', today:'Today', Yesterday:'Yesterday', timeSeparator:':',
       copy:'Copy "{value}"', copied:'Copied', copyFailed:'Could not copy', copyCard:'Copy {ref} (paste into Kanban)',
       running:'In progress', ready:'Ready', todo:'To do', review:'In review', blocked:'Blocked', triage:'To sort', scheduled:'Deferred', done:'Done',
-      doneMessage:'Done.', parkMenu:'Set aside ▾', month1:'1 month', month3:'3 months', never:'Never', undated:'No date', resume:'Resume', abandon:'Abandon', reply:'Reply', more:'More', restart:'Restart', reassign:'Reassign', park:'Set aside', since:'since {time}',
-      replyPlaceholder:'Your reply goes back with the card', abandonPlaceholder:'Why abandon?', sendUnblock:'Send and unblock', confirmAbandon:'Confirm abandonment', chooseProfile:'Choose a profile',
-      request:'A request', requestQuestion:'A request?', requestOpen:'A request?', close:'Close', requestSent:'Request sent.', requestFollowup:'If more detail is needed, the question will appear in Waiting on you.', cardPrefix:'Card ', another:'Another', requestPlaceholder:'What would you like to change, in your own words', project:'Project', noProject:'No project', sending:'Sending…', send:'Send',
+      doneMessage:'Done.', parkMenu:'Set aside ▾', month1:'1 month', month3:'3 months', never:'Never', undated:'No date', resume:'Resume', abandon:'Abandon', restart:'Restart', reassign:'Reassign', park:'Set aside', since:'since {time}',
+      replyPlaceholder:'Your reply goes back with the card', abandonPlaceholder:'Why abandon?', sendUnblock:'Send and unblock', replyOk:'Reply OK and unblock', confirmAbandon:'Confirm abandonment', chooseProfile:'Choose a profile',
+      request:'A request', requestQuestion:'A request?', requestOpen:'A request?', close:'Close', cancel:'Cancel', requestSent:'Request sent.', requestFollowup:'If more detail is needed, the question will appear in Waiting on you.', cardPrefix:'Card ', another:'Another', requestPlaceholder:'What would you like to change, in your own words', project:'Project', noProject:'No project', sending:'Sending…', send:'Send',
       visits:'Visits', actions:'Usage', signups:'Sign-ups', prospects:'Prospects', feedback:'Feedback', aspectDone:'Done', aspectProgress:'In progress', missing:'Missing', notApplicable:'Not applicable', previousWeek:'last week: {value}', check:'To check', yes:'Yes', no:'No', next:'Next up', createCard:'Create card: {title}', cardCreated:'Card created · ',
       replySent:'Reply sent, the card is moving again.', waitingReply:'Waiting on you', cancel:'Cancel', restartRequired:'This section will appear after Hermes restarts.', readFailed:'Could not load.', oneAtATime:'ONE AT A TIME', waitingOnYou:'Waiting on you ', seeOne:'One at a time', seeAll:'See all', noneWaiting:'Nothing is waiting on you.', previous:'← Previous', nextCard:'Next →',
       versionAvailable:'Version {deployed} available (this page: {current}).', macTerminal:'In a Mac terminal:', commandCopied:'Command copied', copyCommand:'Copy command', thenReload:'then Cmd+R.', reloadPage:'Reload the page.', unmeasured:'not measured', figures:'Its figures', departures:'Departure board', lastSeven:'Last 7 days · compared with the previous 7', legend:' · – – : not measured', refresh:'Refresh', product:'Product', setAside:'set aside', nothingMeasured:'nothing measured', beforeUnmeasured:'before: not measured', before:' before'
     },
     fr: {
-      searchButton:'Rechercher', searchLabel:'Recherche rapide', searchPlaceholder:'Projet, titre de carte ou numéro t_…', searchEmpty:'Rien trouvé.',
-      searchHint:'Quelques lettres d’un projet ou d’une carte, ou son numéro t_…', searchProject:'Projet', searchAction:'Action', searchNewThread:'Nouveau thread · {project}',
+      undoReply:'Réponse « {label} » envoyée', undoAction:'Annuler',
+      readTitle:'Lecture impossible', readRetry:'Réessayer', goalReading:'Lecture de l’objectif…', goalReadFailed:'L’objectif de ce projet n’a pas pu être lu.', networkReadFailed:'Lecture impossible. Vérifie la connexion.', metricsReadFailed:'Les chiffres n’ont pas pu être lus.', configReadFailed:'Les réglages n’ont pas pu être lus.', communicationsReadFailed:'Le nombre de communications n’a pas pu être lu.',
+      sheetNumber:'Numéro',
+      attachImage:'Joindre une image', removeImage:'Retirer l’image', moreActions:'Plus d’actions', imageType:'Choisis une image PNG, JPEG, GIF ou WebP.', imageSize:'Une image ne peut pas dépasser 10 Mo.', imageCount:'4 images maximum.', imageRead:'Impossible de lire l’image.',
+      searchButton:'Rechercher', searchLabel:'Recherche rapide', searchPlaceholder:'Projet ou titre de carte', searchEmpty:'Rien trouvé.',
+      searchHint:'Quelques lettres d’un projet ou d’une carte', searchProject:'Projet', searchAction:'Action', searchNewThread:'Nouveau thread · {project}',
       searchNewCard:'Nouvelle carte · {project}', searchKeys:'↑ ↓ pour choisir · Entrée pour ouvrir · Échap pour fermer', paletteCommand:'Pilotage : rechercher un projet ou une carte', searchTitle:'Rechercher un projet ou une carte ({keys})',
-      queueTitle:'File', queueField:'{label} : ', queueSince:'depuis {time}', queueHeadline:'{running} workers sur {max} · {ready} cartes attendent', queueFull:'{running} sur {max} : limite atteinte · {ready} cartes attendent', queueReady:'Prêtes sans worker', queueStale:'Sans nouvelles depuis {hours}\u00a0h', queueSeen:'dernier signe il y a {hours}\u00a0h', queueQuota:'En attente de quota', queueEmpty:'Rien n’attend.', queueOther:'autre fournisseur : {alias}', queueModel:'Modèle', queueAssignee:'Profil', queueCreated:'Créée', queueStarted:'Démarrée', queueHeartbeat:'Dernier signe', queueParents:'Cartes parentes', queueFailure:'Dernier échec', queueBody:'Description', queueComments:'Derniers commentaires', queueKanban:'Ouvrir le Kanban',
-      pluginDescription:"Ça en est où ? Produits publics, ce qui attend ta réponse, les projets et leur frise.",
-      listEmpty:"Rien ici.", listNoProject:"Des cartes sans projet.", listSteward:"{who} les rattache.", listIdeas:"Des idées restées sans suite. Reprendre, mettre de côté ou abandonner.", listUntil:"jusqu’au {date}", listWaitingOne:"{count} question en attente", listWaitingOther:"{count} questions en attente", countWaiting:"t’attendent", countDeliveredOne:"livrée aujourd’hui", countDeliveredOther:"livrées aujourd’hui", countSort:"à trier",
-      offSite:"Pas de site branché", offAdmin:"Pas d’admin déclarée", offAnalytics:"Pas d’analytics branché", offLogs:"Pas de logs déclarés", offDatabase:"Pas de base déclarée", offUsers:"Pas de page utilisateurs déclarée", offRepo:"Pas de dépôt distant", linkDatabase:"Base de données", linkUsers:"Utilisateurs", linkRepo:"Dépôt", statusWaiting:"Attend ta réponse", statusProgress:"Avance", statusNone:"Rien de prévu", projectNothing:"Rien.", newThread:"Nouveau thread", newThreadTitle:"Nouvelle session Hermes dans {folder}", newThreadFailed:"Impossible d'ouvrir une session : {error}", goal:"Objectif", goalUndefined:"Objectif à définir", recentThreads:"Threads récents", noThreads:"Aucun thread dans ce projet pour l’instant.", threadsFailed:"Threads indisponibles : {error}", threadUntitled:"Thread sans titre", newCard:"Nouvelle carte", cardTitle:"Titre", cardText:"Texte (facultatif)", cardCreate:"Créer la carte", cardCreating:"Création…", cardCreated:"Carte créée :", projectCardCreated:"Carte créée en triage sur {board}. Rien n’est assigné ni lancé.", cancel2:"Annuler", comTodoOne:"1 post à valider", comTodoOther:"{count} posts à valider", projectWaitingHere:"Ce qui t’attend ici ", projectNoWaiting:"Rien n’attend de toi sur ce projet.", projectWork:"Le travail", projectOthers:"Attend quelqu’un d’autre", projectCheckpoints:"Les points de contrôle", projectCheckpointsAria:"Points de contrôle", projectRetry:"Réessayer", projectTimeline:"La frise", projectPark:"Mettre ce projet de côté", projectParkHelp:"Il quitte les Dernières nouvelles ; ses questions restent dans « À toi ».", projectUnavailable:"{label} indisponible : {reason}", projectMissingSentinel:"Pas encore renseigné",
+      queueTitle:'File', queueField:'{label} : ', queueSince:'depuis {time}', queueHeadline:'{agents} sur {max} · {queued}', queueFull:'{agents} sur {max} : limite atteinte · {queued}', queueAgentsOne:'{running} agent au travail', queueAgentsOther:'{running} agents au travail', queueQueuedZero:'aucune carte en file', queueQueuedOne:'{ready} carte en file', queueQueuedOther:'{ready} cartes en file', queueReady:'Prêtes sans agent', queueStale:'Sans nouvelles depuis {hours}\u00a0h', queueSeen:'dernier signe il y a {hours}\u00a0h', queueQuota:'En attente de quota', queueEmpty:'Aucune carte en file.', queueOther:'autre fournisseur : {alias}', queueModel:'Modèle', queueAssignee:'Profil', queueCreated:'Créée', queueStarted:'Démarrée', queueHeartbeat:'Dernier signe', queueParents:'Cartes parentes', queueFailure:'Dernier échec', queueBody:'Description', queueComments:'Derniers commentaires', queueKanban:'Ouvrir le Kanban', sheetOpen:'Ouvrir la fiche « {title} »', sheetComments:'Commentaires', sheetNoComments:'Aucun commentaire.', sheetAttachments:'Pièces jointes', sheetHistory:'Historique', sheetCompleted:'Terminée', sheetDownload:'Télécharger {name}', sheetZoomClose:'Fermer l’image', ev_created:'Créée', ev_assigned:'Attribuée', ev_claimed:'Prise par un agent', ev_blocked:'Bloquée', ev_unblocked:'Débloquée', ev_promoted:'Prête', ev_specified:'Précisée', ev_edited:'Modifiée', ev_scheduled:'Programmée', ev_reclaimed:'Reprise', ev_crashed:'L’agent a planté', ev_gave_up:'Abandonnée après des échecs', ev_review_requested:'Relecture demandée', ev_changes_requested:'Changements demandés', ev_completed:'Terminée', ev_archived:'Archivée', ev_linked:'Liée à une carte parente', ev_unlinked:'Déliée d’une carte parente',
+      pluginDescription:"Ça en est où ? Produits publics, ce qui est à toi, les projets et leur frise.",
+      listEmpty:"Rien ici.", listNoProject:"Des cartes sans projet.", listSteward:"{who} les rattache.", listIdeas:"Des idées restées sans suite. Reprendre, mettre de côté ou abandonner.", listUntil:"jusqu’au {date}", listWaitingOne:"{count} question en attente", listWaitingOther:"{count} questions en attente", countWaiting:"à toi", countDeliveredOne:"livrée aujourd’hui", countDeliveredOther:"livrées aujourd’hui", countSort:"à trier",
+      offSite:"Pas de site branché", offAdmin:"Pas d’admin déclarée", offAnalytics:"Pas d’analytics branché", offLogs:"Pas de logs déclarés", offDatabase:"Pas de base déclarée", offUsers:"Pas de page utilisateurs déclarée", offRepo:"Pas de dépôt distant", linkDatabase:"Base de données", linkUsers:"Utilisateurs", linkRepo:"Dépôt", statusWaiting:"À toi", statusProgress:"Avance", statusNone:"Rien de prévu", projectNothing:"Rien.", newThread:"Nouveau thread", newThreadTitle:"Nouvelle session Hermes dans {folder}", newThreadFailed:"Impossible d'ouvrir une session : {error}", goal:"Objectif", goalUndefined:"Objectif à définir", recentThreads:"Threads récents", noThreads:"Aucun thread dans ce projet pour l’instant.", threadsFailed:"Threads indisponibles : {error}", threadUntitled:"Thread sans titre", newCard:"Nouvelle carte", cardTitle:"Titre", cardText:"Texte (facultatif)", cardCreate:"Créer la carte", cardCreating:"Création…", cardCreated:"Carte créée :", projectCardCreated:"Carte créée en triage sur {board}. Rien n’est assigné ni lancé.", cancel2:"Annuler", comTodoOne:"1 post à valider", comTodoOther:"{count} posts à valider", projectWaitingHere:"À toi sur ce projet ", projectNoWaiting:"Rien n’attend de toi sur ce projet.", projectWork:"Le travail", projectOthers:"Attend quelqu’un d’autre", projectCheckpoints:"Les points de contrôle", projectCheckpointsAria:"Points de contrôle", figuresHow:"Comment c’est calculé", figuresEmpty:"Rien de mesuré pour l’instant.", figuresEmptyMany:"Rien de mesuré sur {count} produits.", projectRetry:"Réessayer", projectTimeline:"La frise", projectPark:"Mettre ce projet de côté", projectParkHelp:"Il quitte les Dernières nouvelles ; ses questions restent dans « À toi ».", projectUnavailable:"{label} indisponible : {reason}", projectMissingSentinel:"Pas encore renseigné",
       overviewNext:"Juste après", overviewNews:"Dernières nouvelles", overviewHistory:"Voir l’historique",
       metricDaysValue:"{value} j", metricDeliveries:"Livraisons", metricPerDay:"{value} / jour", metricPerDayShort:"{value} / j", metricDeliveredIn:"{count} en {days} j", metricDeliveredOne:"carte livrée", metricDeliveredOther:"cartes livrées", metricCardOne:"carte", metricCardOther:"cartes", metricLeadTime:"De l’idée à la livraison", metricLeadTimeSub:"médiane, de la carte créée à la carte livrée", metricWaiting:"Attente de toi", metricWaitingSubOne:"médiane, sur {count} répondue", metricWaitingSubOther:"médiane, sur {count} répondues", metricQuestionOne:"question", metricQuestionOther:"questions", metricRetry:"Taux de reprise", metricRetriesOne:"{reprises} essai sur {essais} à reprendre", metricRetriesOther:"{reprises} essais sur {essais} à reprendre", metricNoRetries:"aucun essai répondu", metricOutOf:"{reprises} sur {essais}", metricAria:"Livraisons, délais, attente et reprises", metricPace:"LE RYTHME", metricOver:"sur ", metricPeriod:"Période des quatre chiffres", metricCurves:"courbes sur 14 j", metricByProject:"{label} par projet", metricEmpty:"Rien sur cette période.",
       historyWidth:"Largeur du panneau", historyBack:"Retour", history:"Historique", historyProjects:"Tous les projets", historyEmpty:"Aucune livraison sur cette période.", historyPrevious:"Jour précédent", historyNext:"Jour suivant", historySearch:"Rechercher un projet", historyClear:"Effacer les projets", historyMany:"{count} projets", definitionMissing:"Définition absente du pilotage.json du produit", figureSource:"Source : {source} · 7 derniers jours comparés aux 7 précédents · lu à {time}",
       timelineEmpty:"Rien de livré hier ni aujourd’hui.", deliveriesOne:"{count} livraison", deliveriesOther:"{count} livraisons",
       comPlanned:"Communications prévues", comSynchronize:"Synchroniser", comNotSynced:"Pas encore relu dans Buffer", comSyncFailed:"Synchronisation impossible.", comEmpty:"Aucune communication prévue.", comFirst:"Déjà en premier", comLast:"Déjà en dernier", comApprovedShort:"Validé · part 7 j avant", comNoDate:"sans date", comRemove:"Retirer", comSyncContinues:"La synchro continue en arrière-plan.", comSyncAt:"Synchro terminée à {time}", comCheckedAt:"Relu dans Buffer à {time}", comTodoOne:"{count} à valider", comTodoOther:"{count} à valider", comReviewCount:"À valider ({count})", comMoveBefore:"Passer avant « {hook} »", comMoveAfter:"Passer après « {hook} »", comRead:"Lire « {hook} »", comRemoveConfirm:"Retirer ce post de {channel} ? Il redevient un brouillon dans Buffer, rien n’est supprimé.",
-      comScheduled:"Programmé", comApprovedFull:"Validé · part 7 j avant sa date", comReview:"À valider", comImage:"Visuel du post", comText:"Texte du post", comSync:"Synchro Buffer…", comEdited:"Corrigé dans Buffer. ", comValidated:"Validé : Buffer le programmera 7 jours avant sa date.", comSave:"Enregistrer dans Buffer", comSaveApprove:"Enregistrer et valider", comApprove:"Valider", comCharactersOne:"{count} caractère", comCharactersOther:"{count} caractères", comDiscard:"Écarter", comRestore:"Remettre", comDiscardedCount:"Écartés ({count})", comDiscardedShort:"Écarté", comDiscardHelp:"Sort de « À valider » ; le brouillon reste dans Buffer.",
-      rackRunningOne:'en cours', rackRunningOther:'en cours', rackReadyOne:'prête', rackReadyOther:'prêtes', rackBlockedOne:'bloquée', rackBlockedOther:'bloquées', rackDoneOne:'livrée', rackDoneOther:'livrées', rackInDays:' en {days} j', rackDelivered:'livré {time}', rackNoDelivery:'aucune livraison', rackQuestionOne:'1 question pour toi', rackQuestionOther:'{count} questions pour toi', rackSort:'À trier', rackUnassigned:'Hors projet', rackParked:'De côté', rackProjects:'Projets', rackAsOf:'situation à {time}', configWarnings:'pilotage.yaml ignoré :', rackOverview:'Vue d’ensemble', rackNews:'Tableau des départs · Dernières nouvelles →', rackDeliveredIn:'livrées en', rackPeriod:'Période comptée pour les cartes livrées', rackDays:'{days} j', rackWaiting:'T’attendent', rackInProgress:'En cours', rackRecent:'Livré récemment', rackGrounded:'Au sol',
+      comScheduled:"Programmé", comApprovedFull:"Validé · part 7 j avant sa date", comReview:"À valider", comImage:"Visuel du post", comText:"Texte du post", comSync:"Synchro Buffer…", comEdited:"Corrigé dans Buffer. ", comValidated:"Validé : Buffer le programmera 7 jours avant sa date.", comSave:"Enregistrer dans Buffer", comSaveApprove:"Enregistrer et valider", comApprove:"Valider", comCharactersOne:"{count} caractère", comCharactersOther:"{count} caractères", comDiscard:"Écarter", comDiscardAsk:"Écarter ce post ?", comRestore:"Remettre", comDiscardedCount:"Écartés ({count})", comDiscardedShort:"Écarté", comDiscardHelp:"Sort de « À valider » ; le brouillon reste dans Buffer.",
+      rackRunningOne:'en cours', rackRunningOther:'en cours', rackReadyOne:'prête', rackReadyOther:'prêtes', rackBlockedOne:'bloquée', rackBlockedOther:'bloquées', rackDoneOne:'livrée', rackDoneOther:'livrées', rackInDays:' en {days} j', rackDelivered:'livré {time}', rackNoDelivery:'aucune livraison', rackQuestionOne:'1 question pour toi', rackQuestionOther:'{count} questions pour toi', rackSort:'À trier', rackUnassigned:'Hors projet', rackParked:'De côté', rackProjects:'Projets', rackAsOf:'situation à {time}', configWarnings:'pilotage.yaml ignoré :', rackOverview:'Vue d’ensemble', rackNews:'Tableau des départs · Dernières nouvelles →', rackDeliveredIn:'livrées en', rackPeriod:'Période comptée pour les cartes livrées', rackDays:'{days} j', rackWaiting:'À toi', rackInProgress:'En cours', rackRecent:'Livré récemment', rackGrounded:'Au sol',
       visitToday:'Depuis ta visite d’aujourd’hui {time}', visitYesterday:'Depuis ta visite d’hier {time}', visitDay:'Depuis ta visite du {date}, {time}', visitDoneOne:'{count} livrée', visitDoneOther:'{count} livrées', visitMeOne:'{count} en attente de toi', visitMeOther:'{count} en attente de toi', visitBlockedOne:'{count} bloquée', visitBlockedOther:'{count} bloquées', visitNewOne:'{count} nouvelle', visitNewOther:'{count} nouvelles', visitSeen:'Tout marquer comme vu', visitPill:'{parts} depuis ta visite', visitOnly:'Seulement ce qui a changé', visitNothing:'Rien n’a changé depuis ta visite.',
       todayAt:'aujourd’hui, {time}', yesterday:'hier', today:'Aujourd’hui', Yesterday:'Hier', timeSeparator:' h ',
       copy:'Copier « {value} »', copied:'Copié', copyFailed:'Copie impossible', copyCard:'Copier {ref} (à coller dans le Kanban)',
       running:'En cours', ready:'Prête', todo:'À faire', review:'En revue', blocked:'Bloquée', triage:'À trier', scheduled:'Reportée', done:'Terminée',
-      doneMessage:'C’est fait.', parkMenu:'Mettre de côté ▾', month1:'1 mois', month3:'3 mois', never:'Jamais', undated:'Sans date', resume:'Reprendre', abandon:'Abandonner', reply:'Répondre', more:'Plus', restart:'Relancer', reassign:'Réaffecter', park:'Mettre de côté', since:'depuis {time}',
-      replyPlaceholder:'Ta réponse, elle repart avec la carte', abandonPlaceholder:'Pourquoi abandonner ?', sendUnblock:'Envoyer et débloquer', confirmAbandon:'Confirmer l’abandon', chooseProfile:'Choisir un profil',
-      request:'Une demande', requestQuestion:'Une demande\u00a0?', requestOpen:'Une demande ?', close:'Fermer', requestSent:'Demande envoyée.', requestFollowup:'Si une précision est nécessaire, la question arrivera dans « À toi ».', cardPrefix:'Carte ', another:'Une autre', requestPlaceholder:'Ce que tu veux voir changer, avec tes mots', project:'Projet', noProject:'Sans projet', sending:'Envoi…', send:'Envoyer',
+      doneMessage:'C’est fait.', parkMenu:'Mettre de côté ▾', month1:'1 mois', month3:'3 mois', never:'Jamais', undated:'Sans date', resume:'Reprendre', abandon:'Abandonner', restart:'Relancer', reassign:'Réaffecter', park:'Mettre de côté', since:'depuis {time}',
+      replyPlaceholder:'Ta réponse, elle repart avec la carte', abandonPlaceholder:'Pourquoi abandonner ?', sendUnblock:'Envoyer et débloquer', replyOk:'Répondre OK et débloquer', confirmAbandon:'Confirmer l’abandon', chooseProfile:'Choisir un profil',
+      request:'Une demande', requestQuestion:'Une demande\u00a0?', requestOpen:'Une demande ?', close:'Fermer', cancel:'Annuler', requestSent:'Demande envoyée.', requestFollowup:'Si une précision est nécessaire, la question arrivera dans « À toi ».', cardPrefix:'Carte ', another:'Une autre', requestPlaceholder:'Ce que tu veux voir changer, avec tes mots', project:'Projet', noProject:'Sans projet', sending:'Envoi…', send:'Envoyer',
       visits:'Visites', actions:'Usages', signups:'Inscrits', prospects:'Prospects', feedback:'Retours', aspectDone:'Fait', aspectProgress:'En cours', missing:'Manque', notApplicable:'Sans objet', previousWeek:'sem. passée : {value}', check:'À vérifier', yes:'Oui', no:'Non', next:'Ensuite', createCard:'Créer la carte : {title}', cardCreated:'Carte créée · ',
-      replySent:'Réponse envoyée, la carte repart.', waitingReply:'Attend ta réponse', cancel:'Annuler', restartRequired:'Cette partie s’affichera au prochain redémarrage de Hermes.', readFailed:'Lecture impossible.', oneAtATime:'UNE CHOSE À LA FOIS', waitingOnYou:'À toi ', seeOne:'Une à la fois', seeAll:'Tout voir', noneWaiting:'Rien n’attend de toi.', previous:'← Précédente', nextCard:'Suivante →',
+      replySent:'Réponse envoyée, la carte repart.', waitingReply:'À toi', cancel:'Annuler', restartRequired:'Cette partie s’affichera au prochain redémarrage de Hermes.', readFailed:'Lecture impossible.', oneAtATime:'UNE CHOSE À LA FOIS', waitingOnYou:'À toi ', seeOne:'Une à la fois', seeAll:'Tout voir', noneWaiting:'Rien n’attend de toi.', previous:'← Précédente', nextCard:'Suivante →',
       versionAvailable:'Version {deployed} disponible (cette page : {current}).', macTerminal:'Dans un terminal du Mac :', commandCopied:'Commande copiée', copyCommand:'Copier la commande', thenReload:'puis Cmd+R.', reloadPage:'Recharge la page.', unmeasured:'non mesuré', figures:'Ses chiffres', departures:'Tableau des départs', lastSeven:'7 derniers jours · comparés aux 7 précédents', legend:' · – – : non mesuré', refresh:'Actualiser', product:'Produit', setAside:'de côté', nothingMeasured:'rien de mesuré', beforeUnmeasured:'avant : non mesuré', before:' avant'
     }
   };
@@ -234,59 +264,177 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       setState(ok ? 'ok' : 'ko'); clearTimeout(timer.current);
       timer.current = setTimeout(() => setState(''), 2000);
     }
-    return h('button',{type:'button',className:cls + (state ? ' copied' : ''),title:title || t('copy',{value}),onClick:run},
+    return h('button',{type:'button',className:cls + (state ? ' copied' : ''),title:title || t('copy',{value}),'aria-label':title || t('copy',{value}),onClick:run},
       icon(state === 'ok' ? 'check' : 'copy'), h('span',{'aria-live':'polite'},state === 'ok' ? (done || t('copied')) : state === 'ko' ? t('copyFailed') : label || value));
   }
   // The card number, top right of a card: tells which ticket it is; a click copies it.
   const cardId = (board, id) => h(CopyButton,{value:id,cls:'card-id',title:t('copyCard',{ref:ref(board,id)})});
+  // Web addresses in card texts are links (README « Links »). Trailing punctuation stays text, unless it closes
+  // a parenthesis the address opened. The click opens the address only: Body sends it out of Hermes
+  // (openOutside), and stopping it here keeps a surrounding card title from opening the sheet too.
+  const LINK = /(https?:\/\/[^\s<>"'`«»]+)/;
+  const countOf = (s, c) => s.split(c).length - 1;
+  function linked(value, plain, prefix) {
+    const out = [], show = plain || text;
+    String(value == null ? '' : value).split(LINK).forEach((part, i) => {
+      if (i % 2 === 0) { if (part) out.push(show(part)); return; }
+      let url = part, tail = '';
+      while (/[.,;:!?)\]]$/.test(url) && !(url.endsWith(')') && countOf(url, '(') >= countOf(url, ')'))) { tail = url.slice(-1) + tail; url = url.slice(0, -1); }
+      out.push(h('a',{key:(prefix || '') + 'u' + i,className:'inline-link',href:url,target:'_blank',rel:'noopener noreferrer',onClick:e => e.stopPropagation()},url));
+      if (tail) out.push(show(tail));
+    });
+    return out;
+  }
+  // A popup's backdrop closes it only when the press started on the backdrop too: a text selection dragged
+  // out of the panel ends with a click on the backdrop, and must not close what is being copied.
+  let pressedBackdrop = null;
+  const backdrop = close => ({
+    onPointerDown:e => { pressedBackdrop = e.target; },
+    onClick:e => { const pressed = pressedBackdrop === e.currentTarget; pressedBackdrop = null; if (pressed && e.target === e.currentTarget) close(e); }});
+  // A card title opens its sheet (CardSheet) wherever it appears; Body registers the opener. A title holding an
+  // address is a button-like span, so its link stays a real link (a link cannot sit inside a button).
+  let cardOpener = null;
+  const cardLink = (item, label) => {
+    if (!item.board || !item.task_id) return h('span',null,...linked(label));
+    const open = () => cardOpener && cardOpener({board:item.board,task_id:item.task_id,title:label}), title = t('sheetOpen',{title:label});
+    if (!LINK.test(String(label == null ? '' : label))) return h('button',{type:'button',className:'card-open',title,onClick:open},text(label));
+    return h('span',{className:'card-open',role:'button',tabIndex:0,title,onClick:open,
+      onKeyDown:e => { if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); open(); }},...linked(label));
+  };
   // A status word always comes with its picto (same Lucide set as the checkpoints).
   const stateIcon = key => ICONS[key] ? icon(key, 'st') : null;
   const CARD_STATUS = new Proxy({}, {get:(_, key) => ['running','ready','todo','review','blocked','triage','scheduled','done'].includes(key) ? t(key) : undefined});
   function button(label, fn, cls, disabled) {
     return h('button', {type:'button', className:cls || 'btn', onClick:fn, disabled:!!disabled}, text(label));
   }
-  function Menu({label, children, disabled, ariaLabel}) {
+  function Menu({label, children, disabled, ariaLabel, iconName}) {
     const [open,setOpen] = useState(false);
-    return h('div',{className:'menu'}, h('button',{type:'button',className:'btn ghost',onClick:()=>setOpen(!open),disabled:!!disabled,'aria-label':ariaLabel||undefined,'aria-expanded':open},text(label)), open && h('div',{className:'menu-list',onClick:()=>setOpen(false)},children));
+    return h('div',{className:'menu'}, h('button',{type:'button',className:iconName ? 'composer-btn' : 'btn ghost',title:ariaLabel||undefined,onClick:()=>setOpen(!open),disabled:!!disabled,'aria-label':ariaLabel||undefined,'aria-expanded':open},iconName ? icon(iconName) : text(label)), open && h('div',{className:'menu-list',onClick:()=>setOpen(false)},children));
   }
-  function Row({item, triage, profiles, reload, deck}) {
-    const [mode,setMode] = useState(''), [value,setValue] = useState(''), [pending,setPending] = useState(false), [message,setMessage] = useState('');
+  // Drafts (3.12): what is being typed survives a page reload, a plugin update or an app restart.
+  // One localStorage entry per field, written 300 ms after the last keystroke and when the page hides,
+  // removed when the text is sent or emptied, dropped after DRAFT_DAYS. Images are not kept.
+  const DRAFT = 'pilotage:draft:', DRAFT_DAYS = 14;
+  function draftRead(key, initial = '') {
+    if (!key) return initial;
+    try {
+      const d = JSON.parse(localStorage.getItem(DRAFT + key) || 'null');
+      if (d && typeof d.v === 'string' && Date.now() - d.at < DRAFT_DAYS * 864e5) return d.v;
+      if (d) localStorage.removeItem(DRAFT + key);
+    } catch (_) {}
+    return initial;
+  }
+  function draftWrite(key, value, initial = '') {
+    if (!key) return;
+    try { if (value.trim() && value !== initial) localStorage.setItem(DRAFT + key, JSON.stringify({v:value, at:Date.now()})); else localStorage.removeItem(DRAFT + key); } catch (_) {}
+  }
+  function draftSweep() {
+    try { const keys = []; for (let n = 0; n < localStorage.length; n++) keys.push(localStorage.key(n)); keys.forEach(k => { if (k && k.startsWith(DRAFT)) draftRead(k.slice(DRAFT.length)); }); } catch (_) {}
+  }
+  // [value, setValue, clear]: like useState for a text field, kept under `key` until sent.
+  // `initial` is the text the field starts from (a post's text); a value equal to it is no draft.
+  function useDraft(key, initial = '') {
+    const [state, setState] = useState(() => ({key, v:draftRead(key, initial)}));
+    const latest = useRef(state), base = useRef(initial), timer = useRef(0);
+    base.current = initial;
+    const flush = useCallback(() => { clearTimeout(timer.current); timer.current = 0; draftWrite(latest.current.key, latest.current.v, base.current); }, []);
+    let current = state;
+    if (state.key !== key) { if (timer.current) flush(); current = latest.current = {key, v:draftRead(key, initial)}; setState(current); }
+    useEffect(() => {
+      const hide = () => { if (document.visibilityState === 'hidden' && timer.current) flush(); };
+      const leave = () => { if (timer.current) flush(); };
+      window.addEventListener('pagehide', leave); document.addEventListener('visibilitychange', hide);
+      return () => { window.removeEventListener('pagehide', leave); document.removeEventListener('visibilitychange', hide); leave(); };
+    }, [flush]);
+    const set = useCallback(v => { latest.current = {key:latest.current.key, v}; setState(latest.current); clearTimeout(timer.current); timer.current = setTimeout(flush, 300); }, [flush]);
+    const clear = useCallback(() => { clearTimeout(timer.current); timer.current = 0; latest.current = {key:latest.current.key, v:''}; setState(latest.current); draftWrite(latest.current.key, ''); }, []);
+    return [current.v, set, clear];
+  }
+  const cardDraft = (kind, card) => kind + ':' + card.board + ':' + card.task_id;
+  function Composer({onSend, busy, menu, placeholder, autoFocus, draft}) {
+    const [value,setValue,clearValue] = useDraft(draft), [images,setImages] = useState([]), [error,setError] = useState(''), [reading,setReading] = useState(false);
+    const fileInput = useRef(null), area = useRef(null), imageRef = useRef([]), lock = useRef(false), sending = useRef(false);
+    const grow = el => { if (!el) return; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight,192) + 'px'; };
+    useEffect(() => { if (value) grow(area.current); }, []); // a restored draft opens at its height
+    // Empty field, no image: the send button reads « OK » and one click answers « OK » (owner, 18/12).
+    const empty = !value.trim() && !images.length;
+    async function addFiles(files) {
+      if (lock.current || busy) return;
+      lock.current = true; setReading(true); setError('');
+      const accepted = [], allowed = ['image/png','image/jpeg','image/gif','image/webp'];
+      for (const file of Array.from(files)) {
+        if (!allowed.includes(file.type)) { setError(t('imageType')); continue; }
+        if (file.size > 10 * 1024 * 1024) { setError(t('imageSize')); continue; }
+        if (imageRef.current.length + accepted.length >= 4) { setError(t('imageCount')); continue; }
+        try {
+          const data = await new Promise((resolve,reject)=>{const reader = new FileReader(); reader.onload=()=>resolve(reader.result); reader.onerror=()=>reject(reader.error); reader.readAsDataURL(file);});
+          accepted.push({name:file.name || 'image',type:file.type,data:String(data).split(',')[1],preview:data});
+        } catch (_) { setError(t('imageRead')); }
+      }
+      imageRef.current = [...imageRef.current,...accepted]; setImages(imageRef.current); setReading(false); lock.current = false;
+    }
+    function remove(index) { imageRef.current = imageRef.current.filter((_,i)=>i!==index); setImages(imageRef.current); }
+    async function send(quick) {
+      if (busy || reading || sending.current || (!quick && empty)) return;
+      sending.current = true;
+      try {
+        const ok = await onSend(quick ? 'OK' : value, quick ? [] : images.map(({name,type,data})=>({name,type,data})), quick);
+        if (ok) {clearValue(); imageRef.current=[]; setImages([]); setError(''); if(area.current) area.current.style.height='auto';}
+      } finally { sending.current = false; }
+    }
+    return h('div',{className:'composer',onDragOver:e=>e.preventDefault(),onDrop:e=>{e.preventDefault();addFiles(e.dataTransfer.files);},onPaste:e=>{const files=Array.from(e.clipboardData.files); if(files.length){e.preventDefault();addFiles(files);}}},
+      images.length>0 && h('div',{className:'composer-images'},...images.map((image,i)=>h('div',{className:'composer-thumb',key:i},h('img',{src:image.preview,alt:''}),h('button',{type:'button',className:'composer-remove','aria-label':t('removeImage'),title:t('removeImage'),disabled:busy,onClick:()=>remove(i)},'×')))),
+      h('div',{className:'composer-row'},h('input',{ref:fileInput,type:'file',accept:'image/png,image/jpeg,image/gif,image/webp',multiple:true,hidden:true,onChange:e=>{addFiles(e.target.files);e.target.value='';}}),
+        h('button',{type:'button',className:'composer-btn','aria-label':t('attachImage'),title:t('attachImage'),disabled:busy || reading,onClick:()=>fileInput.current.click()},icon('image')),
+        h('textarea',{ref:area,rows:1,value,autoFocus,disabled:busy,placeholder,onChange:e=>{setValue(e.target.value);grow(e.target);},onKeyDown:e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();send(false);}}}),
+        menu, h('button',{type:'button',className:'composer-btn composer-send'+(empty ? ' composer-ok' : ''),'aria-label':t(empty ? 'replyOk' : 'sendUnblock'),title:t(empty ? 'replyOk' : 'sendUnblock'),disabled:busy || reading,onClick:()=>send(empty)},empty ? 'OK' : icon('send-arrow'))),
+      error && h('div',{className:'composer-error',role:'alert'},error));
+  }
+  function Row({item, triage, profiles, reload, deck, holdReply, replyErrors, focusReply}) {
+    const rowRef = useRef(null), key = cardDraft('reply',item);
+    useEffect(() => { if (focusReply === key && rowRef.current) { const send = rowRef.current.querySelector('.composer-send'); if (send) send.focus(); } }, [focusReply, key]);
+    // An abandon reason being written reopens its field after a reload.
+    const [reason,setReason,clearReason] = useDraft(cardDraft('abandon',item));
+    const [mode,setMode] = useState(() => reason ? 'abandon' : ''), [value,setValue] = useState(''), [pending,setPending] = useState(false), [message,setMessage] = useState('');
     async function action(name, extra) {
       setPending(true); setMessage('');
       try {
         await SDK.fetchJSON(API + name, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({board:item.board,task_id:item.task_id},extra || {}))});
-        setValue(''); setMode(''); setMessage(t('doneMessage'));
-        await reload();
-      } catch (e) { setMessage(readError(e)); }
+        setValue(''); clearReason(); setMode(''); setMessage(name === 'reply' && extra && (extra.text || (extra.images && extra.images.length)) ? t('replySent') : t('doneMessage'));
+        await reload().catch(()=>{}); return true;
+      } catch (e) { setMessage(readError(e)); return false; }
       finally { setPending(false); }
     }
     const park = h(Menu,{label:t('parkMenu'),disabled:pending},
       button(t('month1'),()=>action('park',{months:1})), button(t('month3'),()=>action('park',{months:3})), button(triage ? t('never') : t('undated'),()=>action('park',{months:null})));
     const extra = triage ? [button(t('resume'),()=>action('resume'),'btn primary',pending),park,button(t('abandon'),()=>setMode('abandon'),'btn ghost',pending)] : [
-      button(t('reply'),()=>setMode(mode === 'reply' ? '' : 'reply'),'btn primary',pending),
-      h(Menu,{label:t('more'),disabled:pending},button(t('restart'),()=>action('reply',{text:''})),button(t('reassign'),()=>setMode('reassign')),button(t('park'),()=>setMode('park')))];
+      h(Composer,{key:'composer',draft:cardDraft('reply',item),busy:pending,placeholder:t('replyPlaceholder'),onSend:(text,images,quick)=>quick && holdReply ? holdReply(item,text) : action('reply',{text,images}),menu:h(Menu,{iconName:'more',ariaLabel:t('moreActions'),disabled:pending},button(t('restart'),()=>action('reply',{text:''})),button(t('reassign'),()=>setMode('reassign')),button(t('park'),()=>setMode('park')))})];
     const head = [h('div',{className:'card-top',key:'p'},h('span',{className:'ptag'},text(item.project)),cardId(item.board,item.task_id)),
       // What tells this card apart (its title) leads; its first action comes second (docs/pilotage.md).
-      h('div',{key:'q'},h('div',{className:'q'},text(triage ? item.idea : item.title || item.question)),!triage && item.title && item.question !== item.title && h('div',{className:'act'},text(item.question)),h('div',{className:'sub'},text([triage ? item.source : item.sub, triage ? '' : item.since ? t('since',{time:when(item.since)}) : ''].filter(Boolean).join(' · '))))];
+      h('div',{key:'q'},h('div',{className:'q'},cardLink(item, triage ? item.idea : item.title || item.question)),!triage && item.title && item.question !== item.title && h('div',{className:'act'},...linked(item.question)),h('div',{className:'sub'},...linked([triage ? item.source : item.sub, triage ? '' : item.since ? t('since',{time:when(item.since)}) : ''].filter(Boolean).join(' · '))))];
     const panels = [
-      (mode === 'reply' || mode === 'abandon') && h('div',{className:'reply',key:'r'},h('textarea',{value,autoFocus:true,disabled:pending,placeholder:mode === 'reply' ? t('replyPlaceholder') : t('abandonPlaceholder'),onChange:e=>setValue(e.target.value)}),button(mode === 'reply' ? t('sendUnblock') : t('confirmAbandon'),()=>action(mode === 'reply' ? 'reply' : 'abandon', mode === 'reply' ? {text:value} : {reason:value}),'btn primary',pending || !value.trim())),
+      mode === 'abandon' && h('div',{className:'reply',key:'r'},h('textarea',{value:reason,autoFocus:true,disabled:pending,placeholder:t('abandonPlaceholder'),onChange:e=>setReason(e.target.value)}),button(t('confirmAbandon'),()=>action('abandon',{reason}),'btn primary',pending || !reason.trim())),
       mode === 'reassign' && h('div',{className:'reply',key:'a',style:{display:'flex'}},h('select',{value,onChange:e=>setValue(e.target.value),disabled:pending},h('option',{value:''},t('chooseProfile')),...profiles.map(p=>h('option',{key:p,value:p},text(p)))),button(t('reassign'),()=>action('reassign',{assignee:value}),'btn primary',pending || !value)),
       mode === 'park' && h('div',{className:'reply',key:'k',style:{display:'flex'}},park),
+      replyErrors && replyErrors[key] && h('div',{className:'composer-error',key:'e',role:'alert'},text(replyErrors[key])),
       message && h('div',{className:'feedback',key:'m',role:'status'},text(message))];
     const acts = h('div',{className:'acts',key:'x'},...extra);
     // In the deck the card body scrolls inside a fixed frame; actions and navigation never move.
-    if (deck) return h('div',{className:'ask deck-ask'+(mode ? ' deck-open' : '')},h('div',{className:'deck-body'},...head),h('div',{className:'deck-panels'},...panels),acts);
-    return h('div',{className:'ask' + (mode === 'reply' || mode === 'abandon' ? ' open' : '')},...head,acts,...panels);
+    if (deck) return h('div',{ref:rowRef,className:'ask deck-ask'+(mode ? ' deck-open' : '')},h('div',{className:'deck-body'},...head),h('div',{className:'deck-panels'},...panels),acts);
+    return h('div',{ref:rowRef,className:'ask' + (mode === 'reply' || mode === 'abandon' ? ' open' : '')},...head,acts,...panels);
   }
 
   function Ask({projects, reload}) {
-    const [open,setOpen] = useState(false), [value,setValue] = useState(''), [project,setProject] = useState(''), [pending,setPending] = useState(false), [message,setMessage] = useState(''), [sent,setSent] = useState(null);
+    // A request being written survives a reload: its panel reopens with the text and the project.
+    const [value,setValue,clearValue] = useDraft('request'), [project,setProject,clearProject] = useDraft('request-project');
+    const [open,setOpen] = useState(() => !!value.trim()), [pending,setPending] = useState(false), [message,setMessage] = useState(''), [sent,setSent] = useState(null);
+    useEffect(()=>{ const show=()=>setOpen(true); window.addEventListener('pilotage-open-request',show); return ()=>window.removeEventListener('pilotage-open-request',show); },[]);
     useEffect(()=>{ if (!open) return; const esc=e=>{if (e.key === 'Escape') setOpen(false);}; window.addEventListener('keydown',esc); return ()=>window.removeEventListener('keydown',esc); },[open]);
     async function send() {
       setPending(true); setMessage('');
       try {
         const r = await SDK.fetchJSON(API + 'feedback', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:value,project:project || null})});
-        setSent(r); setValue(''); setProject('');
+        setSent(r); clearValue(); clearProject();
         await reload();
       } catch (e) { setMessage(readError(e)); }
       finally { setPending(false); }
@@ -313,9 +461,9 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       catch(e) {setError(readError(e));} finally {setBusy(false);}
     }
     const states={ok:t('aspectDone'),encours:t('aspectProgress'),manque:t('missing'),na:t('notApplicable')};
-    return h('article',{className:'op-aspect',id:'aspect-'+item.key},h('div',{className:'op-aspect-head'},h('span',{className:'op-ico'},icon(item.key)),h('h3',null,text(item.label)),h('span',{className:'op-state op-'+item.state},stateIcon(item.state),states[item.state])),h('p',null,text(item.summary)),
+    return h('article',{className:'op-aspect',id:'aspect-'+item.key,role:'tabpanel','aria-labelledby':'tab-'+item.key,tabIndex:0},h('div',{className:'op-aspect-head'},h('span',{className:'op-ico'},icon(item.key)),h('h3',null,text(item.label)),h('span',{className:'op-state op-'+item.state},stateIcon(item.state),states[item.state])),h('p',null,...linked(item.summary)),
       item.numbers.length>0 && h('div',{className:'op-numbers'},...item.numbers.map((n,i)=>h('div',{key:i,className:'op-number'},h('span',null,text(n.label)),h('strong',null,text(n.value)),n.before != null && h('small',null,text(t('previousWeek',{value:n.before})))))),
-      item.checks.length>0 && h('ul',{className:'op-checks'},...item.checks.map((c,i)=>h('li',{key:i},h('span',{'aria-label':c.ok === null ? t('check') : c.ok ? t('yes') : t('no')},c.ok === null ? '…' : c.ok ? '✓' : '✗'),' ',text(c.label),c.detail && h('small',null,' — ',text(c.detail))))),
+      item.checks.length>0 && h('ul',{className:'op-checks'},...item.checks.map((c,i)=>h('li',{key:i},h('span',{'aria-label':c.ok === null ? t('check') : c.ok ? t('yes') : t('no')},c.ok === null ? '…' : c.ok ? '✓' : '✗'),' ',text(c.label),c.detail && h('small',null,' — ',...linked(c.detail))))),
       item.cards.length>0 && h('div',{className:'op-next'},h('strong',null,t('next')),h('ul',null,...item.cards.map(c=>h(NextCard,{key:c.board+c.task_id,card:c,label:CARD_STATUS[c.status] || CARD_STATUS.running,reload})))),
       h('div',{className:'op-actions'},...item.links.map((l,i)=>h('a',{key:i,className:'btn',href:l.url,target:'_blank',rel:'noopener'},icon(linkIcon(l.label)),text(l.label))),item.create && !created && button(t('createCard',{title:item.create.title}),create,'btn primary',busy)),
       created && h('p',{role:'status',className:'op-created'},t('cardCreated'),cardId(created.board,created.task_id)),error && h('p',{role:'alert'},text(error)));
@@ -323,29 +471,32 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   // A next-up card: its number copies to paste in the Kanban; when it waits on the owner,
   // the owner answers here (same /reply as Waiting on you: comment + unblock).
   function NextCard({card, label, reload}) {
-    const [open,setOpen]=useState(false),[value,setValue]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+    const [busy,setBusy]=useState(false),[message,setMessage]=useState('');
     const waiting=card.status==='blocked';
-    async function send() {
+    async function send(value, images) {
       setBusy(true);setMessage('');
-      try {await SDK.fetchJSON(API+'reply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board:card.board,task_id:card.task_id,text:value})});setValue('');setOpen(false);setMessage(t('replySent'));await reload();}
-      catch(e){setMessage(readError(e));} finally {setBusy(false);}
+      try {await SDK.fetchJSON(API+'reply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board:card.board,task_id:card.task_id,text:value,images})});setMessage(t('replySent'));await reload().catch(()=>{});return true;}
+      catch(e){setMessage(readError(e));return false;} finally {setBusy(false);}
     }
     return h('li',{className:'next-card'+(waiting ? ' waiting' : '')},
-      h('div',{className:'next-line'},h('span',{className:'next-title'},text(card.title)),h('span',{className:'next-meta'},h('small',{className:'next-status'},stateIcon(waiting ? 'toi' : CARD_STATUS[card.status] ? card.status : 'running'),text(waiting ? t('waitingReply') : label)),cardId(card.board,card.task_id))),
-      waiting && !open && button(t('reply'),()=>setOpen(true),'btn primary next-reply',busy),
-      open && h('div',{className:'reply'},h('textarea',{value,autoFocus:true,disabled:busy,placeholder:t('replyPlaceholder'),onChange:e=>setValue(e.target.value)}),button(t('sendUnblock'),send,'btn primary',busy || !value.trim()),button(t('cancel'),()=>setOpen(false),'btn ghost',busy)),
+      h('div',{className:'next-line'},h('span',{className:'next-title'},cardLink(card, card.title)),h('span',{className:'next-meta'},h('small',{className:'next-status'},stateIcon(waiting ? 'toi' : CARD_STATUS[card.status] ? card.status : 'running'),text(waiting ? t('waitingReply') : label)),cardId(card.board,card.task_id))),
+      waiting && h(Composer,{onSend:send,busy,draft:cardDraft('reply',card),placeholder:t('replyPlaceholder')}),
       message && h('p',{className:'feedback',role:'status'},text(message)));
   }
   function readError(e) {
     const message=String((e && e.message) || '');
+    if (e instanceof TypeError || /Failed to fetch|NetworkError|Load failed/i.test(message)) return t('networkReadFailed');
     return /\b404\b/.test(message) ? t('restartRequired') : message || t('readFailed');
+  }
+  function ReadFailed({what, retry}) {
+    return h('div',{className:'read-failed',role:'alert'},h('div',{className:'read-failed-text'},h('b',null,t('readTitle')),h('small',null,what)),button(t('readRetry'),retry,'btn'));
   }
   function ProjectPark({slug,parked,reload,compact=false}) {
     const [error,setError]=useState(''),[busy,setBusy]=useState(false);
     async function run(months) {setBusy(true);setError('');try {await SDK.fetchJSON(API+'projects/'+encodeURIComponent(slug)+'/'+(parked?'reprendre':'de-cote'),{method:'POST',body:JSON.stringify(parked?{}:{months})});await reload();}catch(e){setError(readError(e));}finally{setBusy(false);}}
     return h('div',{className:'park'},parked?button(t('resume'),()=>run(null),'btn',busy):h(Menu,{label:compact?'⋯':t('parkMenu'),ariaLabel:compact?t('park'):undefined,disabled:busy},button(t('month1'),()=>run(1)),button(t('month3'),()=>run(3)),button(t('undated'),()=>run(null))),error&&h('p',{role:'alert'},text(error)));
   }
-  function Deck({items,profiles,reload,jump}) {
+  function Deck({items,profiles,reload,jump,holdReply,replyErrors,focusReply}) {
     const [index,setIndex]=useState(0),[all,setAll]=useState(false),frame=useRef(null);
     useEffect(()=>{if(jump){setIndex(jump.index);setAll(false);}},[jump]);
     const at=Math.min(index,Math.max(0,items.length-1)),current=items[at];
@@ -359,7 +510,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     return h('section',{className:'section deck-section'},h('div',{className:'section-head'},h('div',null,h('div',{className:'eyebrow'},t('oneAtATime')),h('h2',null,t('waitingOnYou'),h('span',{className:'count'},items.length))),items.length>1&&button(all?t('seeOne'):t('seeAll'),()=>setAll(!all),'btn')),
       !current?h('p',{className:'none'},t('noneWaiting')):all?h('div',{className:'compact-list'},...items.map((item,i)=>h('button',{key:item.board+item.task_id,type:'button',onClick:()=>{setIndex(i);setAll(false);}},h('span',{className:'ptag'},text(item.project)),' ',text(item.title || item.question)))):
       h('div',{className:'deck',ref:frame,onTouchStart:e=>{x=e.touches[0].clientX;},onTouchEnd:e=>{if(x!==null && Math.abs(e.changedTouches[0].clientX-x)>50)move(e.changedTouches[0].clientX<x?1:-1);}},
-        h(Row,{key:shown,item:current,profiles,reload,deck:true}),
+        h(Row,{key:shown,item:current,profiles,reload,deck:true,holdReply,replyErrors,focusReply}),
         h('div',{className:'deck-nav'},button(t('previous'),()=>move(-1),'btn',items.length<2),h('span',{className:'deck-count','aria-live':'polite'},h('b',null,pad(at+1)),' / '+pad(items.length)),button(t('nextCard'),()=>move(1),'btn',items.length<2))));
   }
   // The page compares itself with the version deployed on the VM (overview.version). A client that
@@ -403,15 +554,17 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   function Board({products, loading, error, onPick, onRefresh, only, parked, generatedAt}) {
     const away = slug => (parked || []).some(x => x.slug === slug);
     const list = (products || []).filter(p => !only || p.project === only).sort((a, b) => Number(away(a.project)) - Number(away(b.project)));
+    const allEmpty = !!products && list.length > 0 && list.every(p => !metrics.some(([key]) => measured((p.kpis || {})[key])));
     if (only && !list.length) return null;   // not a public product: no figures to show
     return h('section',{className:'section departure-board' + (only ? ' board-single' : '')},
       h('div',{className:'section-head'},
         h('div',null,h('h2',null,only ? t('figures') : t('departures')),
-          h('p',{className:'caption'},t('lastSeven'),h('span',{className:'board-legend'},t('legend')))),
+          h('p',{className:'caption'},t('lastSeven'),!allEmpty && h('span',{className:'board-legend'},t('legend')))),
         button(t('refresh'),onRefresh,'btn',loading)),
       error && h('p',{role:'alert'},text(error)),
-      h('div',{className:'board-head','aria-hidden':true},h('span',null,t('product')),...metrics.map(([key, label]) => h('span',{key,title:(list.map(p => (p.kpis || {})[key]).find(k => k && k.about && k.about.counts) || {}).about?.counts || (t(label) + ' · ' + (((list[0] || {}).kpis || {})[key]?.about?.source || ''))},t(label)))),
-      !products ? (error ? null : h('div',{className:'board-loading','aria-busy':true},...[0,1,2].map(i => h('div',{key:i,className:'board-row'},sk('70%','sk-title')))))
+      allEmpty && h('p',{className:'figures-empty'},only ? t('figuresEmpty') : t('figuresEmptyMany',{count:list.length}),!only && h('small',null,text(list.map(p => p.name).join(' · ')))),
+      !allEmpty && h('div',{className:'board-head','aria-hidden':true},h('span',null,t('product')),...metrics.map(([key, label]) => h('span',{key,title:(list.map(p => (p.kpis || {})[key]).find(k => k && k.about && k.about.counts) || {}).about?.counts || (t(label) + ' · ' + (((list[0] || {}).kpis || {})[key]?.about?.source || ''))},t(label)))),
+      !allEmpty && (!products ? (error ? null : h('div',{className:'board-loading','aria-busy':true},...[0,1,2].map(i => h('div',{key:i,className:'board-row'},sk('70%','sk-title')))))
         : list.map(p => {
           const kpis = p.kpis || {}, none = !metrics.some(([key]) => measured(kpis[key]));
           return h('div',{className:'board-row' + (none ? ' board-empty' : ''),key:p.slug,'data-slug':p.slug},
@@ -427,8 +580,9 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
                 h('small',{className:'board-prev'},!ok ? t('unmeasured') : k.before == null ? t('beforeUnmeasured')
                   : [k.week > k.before ? '▲' : k.week < k.before ? '▼' : '=',h('span',{key:'w',className:'board-avant'},t('before')),' ' + k.before]));
             }));
-        }),
-      only && list.map(p => h('dl',{className:'figures-list',key:p.slug},...metrics.map(([key,label]) => { const k=(p.kpis || {})[key] || {}, about=k.about || {}; return h('div',{key},h('dt',null,text(k.label || t(label))),h('dd',null,h('span',{className:about.counts ? '' : 'figure-muted'},text(about.counts || t('definitionMissing'))),h('small',{className:'figure-muted'},text(t('figureSource',{source:about.source || '—',time:generatedAt ? formatTime(new Date(generatedAt * 1000)) : '—'}))))); }))));
+        })),
+      h('details',{className:'figures-how'},h('summary',null,t('figuresHow')),
+      list.map(p => h('dl',{className:'figures-list',key:p.slug},...metrics.map(([key,label]) => { const k=(p.kpis || {})[key] || {}, about=k.about || {}; return h('div',{key},h('dt',null,text(k.label || t(label))),h('dd',null,h('span',{className:about.counts ? '' : 'figure-muted'},text(about.counts || t('definitionMissing'))),h('small',{className:'figure-muted'},text(t('figureSource',{source:about.source || '—',time:generatedAt ? formatTime(new Date(generatedAt * 1000)) : '—'}))))); })))));
   }
   const mine = p => (p.attend || []).filter(a => a.me).length;
   // 3.6 « Depuis ta dernière visite ». The visit time lives in the page's local storage, never on the
@@ -475,17 +629,17 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   // Posts still waiting for his approval (drafts not validated), counted on each board refresh.
   const comTodoCount = r => ((r && r.posts) || []).filter(p => p.status === 'draft' && !p.validated && !p.discarded).length;
   function useComTodo(enabled, stamp) {
-    const [count, setCount] = useState(0);
+    const [count, setCount] = useState(null), [error,setError] = useState(false), [attempt,setAttempt] = useState(0);
     useEffect(() => {
       if (!enabled) return undefined;
       let live = true;
-      SDK.fetchJSON(API + 'communications').then(r => { if (live) setCount(comTodoCount(r)); }).catch(() => {});
+      SDK.fetchJSON(API + 'communications').then(r => { if (live) { setCount(comTodoCount(r)); setError(false); } }).catch(() => { if (live) { setCount(null); setError(true); } });
       // The open Communications list shares each reload, so « Écarter » lowers the badge at once.
-      const shared = e => setCount(e.detail);
+      const shared = e => { setCount(e.detail); setError(false); };
       window.addEventListener('pilotage-com-todo', shared);
       return () => { live = false; window.removeEventListener('pilotage-com-todo', shared); };
-    }, [enabled, stamp]);
-    return count;
+    }, [enabled, stamp, attempt]);
+    return [count,error,() => setAttempt(n => n+1)];
   }
   function Rack({data, selected, onSelect, counts, narrow, doneDays, onDoneDays, visit, onSeen, onlyChanged, onOnlyChanged}) {
     const box = useRef(null);
@@ -499,7 +653,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       mine(p) > 0 && h('b',{className:'strip-badge',title:t('rackQuestion' + plural(mine(p)),{count:mine(p)})},mine(p)));
     const of = key => list.filter(p => situation(p) === key);
     const lists = [['trier',t('rackSort'),data.a_trier.length],['hors',t('rackUnassigned'),data.hors_projet.length],['cote',t('rackParked'),parked.length]];
-    const comTodo = useComTodo(config.modules.communications, data.generated_at);
+    const [comTodo,comError,retryCom] = useComTodo(config.modules.communications, data.generated_at);
     return h('nav',{className:'rack',ref:box,'aria-label':t('rackProjects')},
       h('header',{className:'rack-header'},h('h1',null,'Pilotage'),
         h('button',{type:'button',className:'rack-search',title:t('searchTitle',{keys:SEARCH_KEYS()}),onClick:openSearch},icon('search'),h('span',null,t('searchButton')),h('kbd',null,SEARCH_KEYS())),
@@ -525,13 +679,36 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         h('div',{className:'rack-group rack-lists'},...lists.filter(([id, , n]) => n || id === 'trier').map(([id, label, n]) =>
           h('button',{type:'button',key:id,className:'strip strip-list','aria-current':selected === '#liste/' + id ? 'page' : undefined,onClick:() => onSelect('#liste/' + id)},label,n != null && h('b',null,n))))),
       // Communications is not a project: it sits apart, pinned at the foot of the column.
-      config.modules.communications && h('footer',{className:'rack-foot'},
-        h('button',{type:'button',className:'strip strip-foot','aria-current':selected === '#liste/communications' ? 'page' : undefined,onClick:() => onSelect('#liste/communications')},
+      (config.modules.communications || config.modules.requests) && h('footer',{className:'rack-foot'},
+        config.modules.communications && h('button',{type:'button',className:'strip strip-foot','aria-current':selected === '#liste/communications' ? 'page' : undefined,onClick:() => onSelect('#liste/communications')},
           icon('comms'),h('span',{className:'strip-foot-label'},'Communications'),
-          comTodo > 0 && h('b',{className:'strip-badge',title:t('comTodo' + plural(comTodo),{count:comTodo}),'aria-label':t('comTodo' + plural(comTodo),{count:comTodo})},comTodo))));
+          comTodo > 0 && h('b',{className:'strip-badge',title:t('comTodo' + plural(comTodo),{count:comTodo}),'aria-label':t('comTodo' + plural(comTodo),{count:comTodo})},comTodo)),
+        config.modules.communications && comError && h(ReadFailed,{what:t('communicationsReadFailed'),retry:retryCom}),
+        config.modules.requests && h('button',{type:'button',className:'strip strip-foot ask-mobile',onClick:()=>window.dispatchEvent(new CustomEvent('pilotage-open-request'))},icon('plus'),h('span',null,t('request')))));
+  }
+  // « Écarter » asks first (owner, 16/12: « il faudrait une pop up de confirmation »); « Remettre » does not, it undoes.
+  // Escape, Annuler and a click outside only close this box, never the post window under it.
+  function ConfirmDiscard({post, onCancel, onConfirm}) {
+    const cancelButton = useRef(null), cancel = useRef(onCancel);
+    cancel.current = onCancel;
+    useEffect(() => {
+      if (cancelButton.current) cancelButton.current.focus();
+      const esc = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); cancel.current(); } };
+      window.addEventListener('keydown',esc,true); return () => window.removeEventListener('keydown',esc,true);
+    }, []);
+    const channel = {linkedin:'LinkedIn',x:'X',facebook:'Facebook',instagram:'Instagram'}[post.channel] || post.channel;
+    const where = [channel,text(post.project_name || post.tag || post.project || ''),post.due_at ? fmt(new Date(post.due_at),{day:'numeric',month:'short'}) : ''].filter(Boolean).join(' · ');
+    return h('div',(() => { const b = backdrop(onCancel); return {className:'comms-overlay comms-confirm-overlay',onPointerDown:b.onPointerDown,onClick:e => { e.stopPropagation(); b.onClick(e); }}; })(),
+      h('div',{className:'comms-dialog comms-confirm',role:'alertdialog','aria-modal':'true','aria-labelledby':'comms-confirm-title','aria-describedby':'comms-confirm-help'},
+        h('h2',{id:'comms-confirm-title'},t('comDiscardAsk')),
+        h('p',{className:'comms-confirm-post'},h('small',null,where),h('strong',null,text(post.hook || ''))),
+        h('p',{id:'comms-confirm-help',className:'caption'},t('comDiscardHelp')),
+        h('div',{className:'comms-dialog-actions'},
+          h('button',{type:'button',className:'btn',ref:cancelButton,onClick:onCancel},t('cancel')),
+          h('button',{type:'button',className:'btn primary',onClick:onConfirm},icon('minus'),t('comDiscard')))));
   }
   function CommunicationDialog({post, items, close, load}) {
-    const [value,setValue] = useState(post.text || ''), [expected,setExpected] = useState(post.text || ''), [request,setRequest] = useState(null), [sending,setSending] = useState(false), [error,setError] = useState(''), [approved,setApproved] = useState(!!post.validated);
+    const [expected,setExpected] = useState(post.text || ''), [value,setValue] = useDraft('post:' + post.id, expected), [request,setRequest] = useState(null), [sending,setSending] = useState(false), [error,setError] = useState(''), [approved,setApproved] = useState(!!post.validated), [confirming,setConfirming] = useState(false);
     useEffect(() => { const esc = e => { if (e.key === 'Escape') close(); }; window.addEventListener('keydown',esc); return () => window.removeEventListener('keydown',esc); }, [close]);
     const entry = request && items.find(i => i.id === request.id);
     const pending = sending || items.some(i => ['pending','creating'].includes(i.state) && ['a','b','post_id'].some(k => (i.args || {})[k] === post.id)) || (request && (!entry || entry.state === 'pending' || entry.state === 'creating'));
@@ -546,14 +723,14 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       } catch (e) { setError(readError(e)); } finally { setSending(false); }
     }
     async function discard() {
-      setSending(true); setError('');
+      setConfirming(false); setSending(true); setError('');
       try { await SDK.fetchJSON(API + 'communications/discard',{method:'POST',body:JSON.stringify({post_id:post.id})}); await load(); close(); }
       catch (e) { setError(readError(e)); setSending(false); }
     }
     const channel = post.channel === 'linkedin' ? 'LinkedIn' : 'X';
     const date = post.due_at ? fmt(new Date(post.due_at),{weekday:'long',day:'numeric',month:'short'}) + ' · ' + fmt(new Date(post.due_at),{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}) : t('undated');
     const safe = url => typeof url === 'string' && url.startsWith('https://');
-    return h('div',{className:'comms-overlay',onClick:e => { if (e.target === e.currentTarget) close(); }},
+    return h('div',Object.assign({className:'comms-overlay'},backdrop(() => close())),
       h('div',{className:'comms-dialog',role:'dialog','aria-modal':'true','aria-labelledby':'comms-dialog-title'},
         h('header',null,h('h2',{id:'comms-dialog-title'},[channel,text(post.project_name || post.tag || post.project || ''),date].filter(Boolean).join(' · ')),h('button',{type:'button',className:'btn','aria-label':t('close'),onClick:close},icon('xmark'))),
         h('p',null,post.status === 'scheduled' ? t('comScheduled') : approved ? t('comApprovedFull') : t('comReview')),
@@ -566,12 +743,13 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         h('div',{className:'comms-dialog-actions'},
           h('button',{type:'button',className:'btn',disabled:pending || !changed || !valid,onClick:() => submit(false)},icon('edit'),t('comSave')),
           post.status === 'draft' && !approved && !post.discarded && h('button',{type:'button',className:'btn',disabled:pending || !valid,onClick:() => submit(true)},icon('done'),changed ? t('comSaveApprove') : t('comApprove')),
-          post.status === 'draft' && !approved && !post.discarded && h('button',{type:'button',className:'btn',disabled:pending,title:t('comDiscardHelp'),onClick:discard},icon('minus'),t('comDiscard')),
-          h('button',{type:'button',className:'btn',onClick:close},icon('xmark'),t('close')))));
+          post.status === 'draft' && !approved && !post.discarded && h('button',{type:'button',className:'btn',disabled:pending,title:t('comDiscardHelp'),onClick:() => setConfirming(true)},icon('minus'),t('comDiscard')),
+          h('button',{type:'button',className:'btn',onClick:close},icon('xmark'),t('close')))),
+      confirming && h(ConfirmDiscard,{post,onCancel:() => setConfirming(false),onConfirm:discard}));
   }
   function Communications({scope, onPick}) {
     const [data,setData] = useState(null), [error,setError] = useState(''), [busy,setBusy] = useState('');
-    const [onlyTodo,setOnlyTodo] = useState(false), [showDiscarded,setShowDiscarded] = useState(false), [selected,setSelected] = useState(null), [syncing,setSyncing] = useState(false), [syncMessage,setSyncMessage] = useState('');
+    const [onlyTodo,setOnlyTodo] = useState(false), [showDiscarded,setShowDiscarded] = useState(false), [selected,setSelected] = useState(null), [syncing,setSyncing] = useState(false), [syncMessage,setSyncMessage] = useState(''), [confirming,setConfirming] = useState(null);
     const load = useCallback(async () => {
       try { const result = await SDK.fetchJSON(API + 'communications'); setData(result); setError(''); window.dispatchEvent(new CustomEvent('pilotage-com-todo',{detail:comTodoCount(result)})); return result; }
       catch (e) { setError(readError(e)); }
@@ -622,6 +800,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         discarded.length > 0 && h('button',{type:'button',className:'btn','aria-pressed':!!listing,onClick:() => setShowDiscarded(!listing)},icon('minus'),t('comDiscardedCount',{count:discarded.length}))),
       syncMessage && h('p',{role:data && data.error === syncMessage ? 'alert' : 'status'},data && data.error === syncMessage ? text(syncMessage) : syncMessage),
       selected && h(CommunicationDialog,{post:selected,items,close:() => setSelected(null),load}),
+      confirming && h(ConfirmDiscard,{post:confirming,onCancel:() => setConfirming(null),onConfirm:() => { setConfirming(null); action('discard',{post_id:confirming.id},confirming.id); }}),
       (error || (data && data.error)) && h('p',{role:'alert'},text(error || data.error)),
       ...failures.map(i => { const p = all.find(p => touched(i,p.id)); return h('p',{role:'alert',key:i.id},text((p ? p.hook + ' : ' : '') + (i.error || t('comSyncFailed')))); }),
       data && !posts.length && h('p',{className:'none'},t('comEmpty')),
@@ -646,7 +825,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
             pair ? h('span',{className:'comms-pair'},channelMark(pair.channel),channel(pair.channel) + ' · ' + (pair.due_at ? fmt(new Date(pair.due_at),{day:'numeric',month:'short'}) : t('comNoDate'))) :
               h('button',{type:'button',className:'btn',disabled,onClick:() => action('channel',{post_id:p.id,channel:other,action:'add'},p.id)},icon('plus'),channelMark(other),channel(other)),
             (p.validated || p.status === 'scheduled') && h('button',{type:'button',className:'btn',disabled,onClick:() => { if (window.confirm(t('comRemoveConfirm',{channel:channel(p.channel)}))) action('channel',{post_id:p.id,channel:p.channel,action:'remove'},p.id); }},icon('minus'),t('comRemove')),
-            todo(p) && h('button',{type:'button',className:'btn',disabled,title:t('comDiscardHelp'),onClick:() => action('discard',{post_id:p.id},p.id)},icon('minus'),t('comDiscard')),
+            todo(p) && h('button',{type:'button',className:'btn',disabled,title:t('comDiscardHelp'),onClick:() => setConfirming(p)},icon('minus'),t('comDiscard')),
             h('span',{className:'comms-moves'},move('up',prev),move('down',next))]), syncing && h('span',{className:'comms-sync',role:'status'},t('comSync')));
         }))));
   }
@@ -665,7 +844,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         h('h3',null,dayLabel(day).join(' · '),h('span',{className:'timeline-count'},d.items.length > 5 ? ' · ' + t('deliveries' + plural(d.items.length),{count:d.items.length}) : '')),
         ...d.items.slice(0, 5).map((i, n) => h('div',{className:'timeline-line',key:i.board + i.task_id + n},
           onPick && h('button',{type:'button',className:'news-project',onClick:() => onPick(i.project.slug)},text(i.project.name)),
-          h('span',{className:'timeline-text',title:i.text},text(i.text)),
+          h('span',{className:'timeline-text',title:i.text},cardLink(i, i.text)),
           cardId(i.board, i.task_id))));
     }));
   }
@@ -688,19 +867,19 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const [width,setWidth] = useState(() => clamp(storage.get('historyWidth',560)));
     const panel = useRef(null), drag = useRef(false), widthRef = useRef(width);
     const updateWidth = w => { const v = clamp(w); widthRef.current = v; setWidth(v); return v; };
-    useEffect(() => { panel.current.focus(); const animation = !reduced() && MotionMini.animate(panel.current,{transform:['translateX(24px)','none'],opacity:[0,1]},{duration:0.2,ease:'easeOut'}); const resize=()=>updateWidth(widthRef.current); window.addEventListener('resize',resize); return ()=>{window.removeEventListener('resize',resize); if(animation) animation.cancel(); document.body.style.userSelect='';}; },[]);
+    useEffect(() => { panel.current.focus(); const animation = !reduced() && MotionMini.animate(panel.current,{transform:['translateX(24px)','none'],opacity:[0,1]},{duration:0.2,ease:'easeOut'}); const resize=()=>updateWidth(widthRef.current); window.addEventListener('resize',resize); return ()=>{window.removeEventListener('resize',resize); if(animation) animation.cancel(); delete document.documentElement.dataset.pilotageResizing;}; },[]);
     useEffect(() => { let live=true; setBusy(true); setError(''); const params=new URLSearchParams(); if(day) params.set('day',day); if(selected.length) params.set('project',selected.join(',')); SDK.fetchJSON(API+'history'+(params.size ? '?'+params.toString() : '')).then(r=>{if(live)setResult(r);}).catch(e=>{if(live)setError(readError(e));}).finally(()=>{if(live)setBusy(false);}); return ()=>{live=false;}; },[day,selected]);
     const filter = value => {setResult(null);setDay('');setSelected(value);};
     const key = e => { if(e.key==='Escape'){e.preventDefault();e.stopPropagation(); if(pickerOpen) { setPickerOpen(false); panel.current.querySelector('.picker-toggle').focus(); } else close(); return;} if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || e.target.closest('.history-resize')) return; const target=e.key==='ArrowLeft' ? result && result.previous : e.key==='ArrowRight' ? result && result.next : null; if(target && !busy){e.preventDefault();setDay(target);} };
-    return h('div',{className:'history-overlay',onClick:e=>{if(e.target===e.currentTarget && !drag.current)close();}},
+    return h('div',Object.assign({className:'history-overlay'},backdrop(() => { if (!drag.current) close(); })),
       h('div',{className:'history-panel',ref:panel,style:{'--history-width':width+'px'},role:'dialog','aria-modal':'true','aria-labelledby':'history-title',tabIndex:-1,onKeyDown:key},
         h('div',{className:'history-resize',role:'separator',tabIndex:0,'aria-orientation':'vertical','aria-label':t('historyWidth'),'aria-valuenow':Math.round(width),'aria-valuemin':420,'aria-valuemax':limit(),
-          onPointerDown:e=>{drag.current=true;e.currentTarget.setPointerCapture(e.pointerId);document.body.style.userSelect='none';},onPointerMove:e=>{if(drag.current)updateWidth(innerWidth-e.clientX);},onPointerUp:e=>{if(!drag.current)return;updateWidth(innerWidth-e.clientX);storage.set('historyWidth',widthRef.current);drag.current=false;document.body.style.userSelect='';},onPointerCancel:()=>{drag.current=false;document.body.style.userSelect='';},onKeyDown:e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();storage.set('historyWidth',updateWidth(widthRef.current+(e.key==='ArrowLeft'?20:-20)));}}}),
+          onPointerDown:e=>{drag.current=true;e.currentTarget.setPointerCapture(e.pointerId);document.documentElement.dataset.pilotageResizing='1';},onPointerMove:e=>{if(drag.current)updateWidth(innerWidth-e.clientX);},onPointerUp:e=>{if(!drag.current)return;updateWidth(innerWidth-e.clientX);storage.set('historyWidth',widthRef.current);drag.current=false;delete document.documentElement.dataset.pilotageResizing;},onPointerCancel:()=>{drag.current=false;delete document.documentElement.dataset.pilotageResizing;},onKeyDown:e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();storage.set('historyWidth',updateWidth(widthRef.current+(e.key==='ArrowLeft'?20:-20)));}}}),
         h('header',{className:'history-header'},h('h2',{id:'history-title'},t('history')),h(ProjectPicker,{projects,selected,onChange:filter,open:pickerOpen,setOpen:setPickerOpen}),h('button',{type:'button',className:'btn history-close','aria-label':t('close'),onClick:close},'×'),
           h('div',{className:'history-date'},h('button',{type:'button',className:'btn','aria-label':t('historyPrevious'),disabled:busy || !result || !result.previous,onClick:()=>setDay(result.previous)},'←'),h('span',{'aria-live':'polite'},result && result.day ? fmt(new Date(result.day+'T12:00:00Z'),{weekday:'long',day:'numeric',month:'long'}) : '—'),h('button',{type:'button',className:'btn','aria-label':t('historyNext'),disabled:busy || !result || !result.next,onClick:()=>setDay(result.next)},'→'))),
         h('div',{className:'history-body'},busy && !result && h('div',{'aria-busy':true},sk('80%','sk-title'),sk('65%','sk-title')),error && h('p',{role:'alert'},text(error)),
           result && !result.items.length && h('p',{className:'none'},t('historyEmpty')),
-          result && result.items.length > 0 && h('div',{className:'timeline-day'},...result.items.map((i,n)=>h('div',{className:'timeline-line',key:i.board+i.task_id+n},h('button',{type:'button',className:'news-project',onClick:()=>{onPick(i.project.slug);close();}},text(i.project.name)),h('span',{className:'timeline-text',title:i.text},text(i.text)),cardId(i.board,i.task_id)))))));
+          result && result.items.length > 0 && h('div',{className:'timeline-day'},...result.items.map((i,n)=>h('div',{className:'timeline-line',key:i.board+i.task_id+n},h('button',{type:'button',className:'news-project',onClick:()=>{onPick(i.project.slug);close();}},text(i.project.name)),h('span',{className:'timeline-text',title:i.text},cardLink(i, i.text)),cardId(i.board,i.task_id)))))));
   }
   // The four figures above Waiting on you (/metrics, docs/pilotage.md):
   // each tile gives its value over the chosen window and a 14-day curve; a tap lists it by project.
@@ -754,28 +933,102 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
           ...shown.row(p, metrics.days).map((v, i) => h(i ? 'small' : 'b',{key:i},text(v))))),
         !metrics.projects.some(shown.has) && h('p',{className:'none'},t('metricEmpty'))));
   }
-  function CardSheet({item, close}) {
-    const [card,setCard] = useState(null), [error,setError] = useState(''), panel = useRef(null);
+  // The card's sheet, laid out like the Kanban's task dialog: body, comments, attachments (image thumbnails,
+  // click to enlarge) and history on the left, properties on the right. Full screen under 500 px. A card that
+  // waits on the owner gets the card row's reply field under its comments (owner, 19/12).
+  const RICH = /(\*\*[^*\n]+\*\*|`[^`\n]+`)/;
+  const raw = v => v;
+  const rich = s => String(s || '').split(RICH).flatMap((part, i) => /^\*\*[^*]+\*\*$/.test(part) ? [h('strong',{key:i},...linked(part.slice(2, -2), raw))]
+    : /^`[^`]+`$/.test(part) ? [h('code',{key:i},...linked(part.slice(1, -1), raw))] : linked(part, raw, i + '-'));
+  const bytes = n => n < 1024 ? n + ' o' : n < 1048576 ? Math.round(n / 1024) + ' Ko' : num(n / 1048576) + ' Mo';
+  const attachmentUrl = (card, id) => API + 'card/attachment?board=' + encodeURIComponent(card.board) + '&task_id=' + encodeURIComponent(card.task_id) + '&attachment_id=' + id;
+  function blobUrl(value) {
+    const raw = atob(value.data), data = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) data[i] = raw.charCodeAt(i);
+    return URL.createObjectURL(new Blob([data], {type:value.content_type}));
+  }
+  function SheetAttachment({card, att, onZoom}) {
+    const image = /^image\//.test(att.content_type || ''), [src,setSrc] = useState(''), [error,setError] = useState('');
+    useEffect(() => {
+      if (!image) return undefined;
+      let live = true, url = '';
+      SDK.fetchJSON(attachmentUrl(card, att.id)).then(v => { url = blobUrl(v); if (live) setSrc(url); else URL.revokeObjectURL(url); }).catch(e => { if (live) setError(readError(e)); });
+      return () => { live = false; if (url) URL.revokeObjectURL(url); };
+    }, [card.board, card.task_id, att.id]);
+    async function download() {
+      try {
+        const url = src || blobUrl(await SDK.fetchJSON(attachmentUrl(card, att.id)));
+        const a = document.createElement('a'); a.href = url; a.download = att.filename; document.body.appendChild(a); a.click(); a.remove();
+        if (!src) setTimeout(() => URL.revokeObjectURL(url), 10000);
+      } catch (e) { setError(readError(e)); }
+    }
+    return h('li',{className:'sheet-att'},
+      image && h('button',{type:'button',className:'sheet-thumb','aria-label':att.filename,disabled:!src,onClick:() => onZoom({src,name:att.filename})},src ? h('img',{src,alt:''}) : null),
+      h('div',{className:'sheet-att-meta'},h('span',{className:'sheet-att-name'},att.filename),
+        h('button',{type:'button',className:'btn sheet-att-get','aria-label':t('sheetDownload',{name:att.filename}),title:t('sheetDownload',{name:att.filename}),onClick:download},icon('download'))),
+      h('small',null,bytes(att.size || 0) + ' · ' + when(att.created_at)),
+      error && h('small',{role:'alert'},error));
+  }
+  function CardSheet({item, close, onChanged, onMissing}) {
+    const [card,setCard] = useState(null), [error,setError] = useState(''), [zoom,setZoom] = useState(null), panel = useRef(null);
+    const [busy,setBusy] = useState(false), [message,setMessage] = useState('');
+    const read = () => SDK.fetchJSON(API + 'card?board=' + encodeURIComponent(item.board) + '&task_id=' + encodeURIComponent(item.task_id));
     useEffect(() => {
       let live = true;
-      SDK.fetchJSON(API + 'card?board=' + encodeURIComponent(item.board) + '&task_id=' + encodeURIComponent(item.task_id))
-        .then(value => { if (live) setCard(value); }).catch(() => { if (live) setError(t('readFailed')); });
+      setCard(null); setError(''); setMessage('');
+      read().then(value => { if (live) setCard(value); }).catch(e => { if (live) { if (onMissing && /\b404\b/.test(String(e && e.message))) onMissing(); else setError(t('readFailed')); } });
       const previous = document.activeElement;
       if (panel.current) panel.current.focus();
       return () => { live = false; if (previous && previous.focus) previous.focus(); };
     }, [item.board,item.task_id]);
-    const field = (label,value) => value ? h('p',null,h('b',null,t('queueField',{label:t(label)})),text(value)) : null;
-    return h('div',{className:'comms-overlay',onClick:close},
-      h('div',{className:'comms-dialog queue-sheet',ref:panel,role:'dialog','aria-modal':'true','aria-label':item.title,tabIndex:-1,onClick:e=>e.stopPropagation(),onKeyDown:e=>{if(e.key==='Escape') close();}},
-        h('header',null,h('h2',null,text(card ? card.title : item.title)),h('button',{type:'button',className:'btn','aria-label':t('close'),onClick:close},icon('xmark'))),
-        error && h('p',{role:'alert'},error), card && h('div',null,
-          h('p',{className:'queue-status'},stateIcon(card.status),text(CARD_STATUS[card.status] || card.status),cardId(card.board,card.task_id)),
-          field('project',card.project),field('queueAssignee',card.assignee),field('queueModel',[card.model,card.provider].filter(Boolean).join(' · ')),
-          field('queueCreated',when(card.created_at)),field('queueStarted',when(card.started_at)),field('queueHeartbeat',when(card.last_heartbeat_at)),
-          card.parents.length > 0 && h('div',null,h('b',null,t('queueParents')), ...card.parents.map(p=>h('p',{key:p.task_id},text(p.title + ' · ' + (CARD_STATUS[p.status] || p.status))))),
-          field('queueFailure',card.last_failure_error),card.body && h('div',null,h('b',null,t('queueBody')),h('p',{className:'queue-pre'},card.body)),
-          card.comments.length > 0 && h('div',null,h('b',null,t('queueComments')),...card.comments.map((c,i)=>h('p',{key:i,className:'queue-pre'},text(c.author + ' · ' + when(c.created_at) + '\n' + c.body)))),
-          host && typeof host.navigate === 'function' && button(t('queueKanban'),()=>host.navigate('/kanban'),'btn'))));
+    // Same /reply as the card row: comment + images, then unblock. The sheet then shows the card as it now is.
+    async function reply(value, images) {
+      setBusy(true); setMessage('');
+      try {
+        await SDK.fetchJSON(API + 'reply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board:item.board,task_id:item.task_id,text:value,images})});
+        setMessage(t('replySent'));
+        read().then(setCard).catch(() => {}); if (onChanged) Promise.resolve(onChanged()).catch(() => {});
+        return true;
+      } catch (e) { setMessage(readError(e)); return false; }
+      finally { setBusy(false); }
+    }
+    const prop = (label,value) => value ? h('div',{className:'sheet-prop'},h('dt',null,t(label)),h('dd',null,value)) : null;
+    const section = (label, count, body) => h('section',{className:'sheet-part'},h('h3',null,t(label),count != null && h('span',{className:'count'},count)),body);
+    const comments = card ? card.comments || [] : [], attachments = card ? card.attachments || [] : [], history = card ? card.history || [] : [];
+    return h('div',Object.assign({className:'comms-overlay'},backdrop(close)),
+      h('div',{className:'comms-dialog queue-sheet card-sheet',ref:panel,role:'dialog','aria-modal':'true','aria-label':item.title,tabIndex:-1,onClick:e=>e.stopPropagation(),
+        onKeyDown:e=>{if(e.key!=='Escape') return; e.stopPropagation(); if (zoom) setZoom(null); else close();}},
+        h('header',{className:'sheet-head'},
+          h('div',{className:'sheet-title'},
+            card && h('p',{className:'queue-status'},stateIcon(card.status),text(CARD_STATUS[card.status] || card.status),h('span',{className:'ptag'},text(card.project))),
+            h('h2',null,text(card ? card.title : item.title))),
+          h('button',{type:'button',className:'btn sheet-close','aria-label':t('close'),onClick:close},icon('xmark'))),
+        error && h('p',{role:'alert',className:'sheet-error'},error),
+        !card && !error && h('div',{className:'sheet-cols','aria-busy':true},h('div',{className:'sheet-main'},h('div',{className:'sk',style:{height:'120px'}}))),
+        card && h('div',{className:'sheet-cols'},
+          h('div',{className:'sheet-main'},
+            card.last_failure_error && h('p',{className:'sheet-failure',role:'note'},h('b',null,t('queueField',{label:t('queueFailure')})),...linked(card.last_failure_error)),
+            card.body && section('queueBody', null, h('div',{className:'queue-pre sheet-body'},rich(card.body))),
+            section('sheetComments', comments.length, comments.length ? h('ol',{className:'sheet-comments'},...comments.map((c,i)=>h('li',{key:i},
+              h('div',{className:'sheet-who'},h('b',null,text(c.author || '—')),h('small',null,when(c.created_at))),h('div',{className:'queue-pre'},rich(c.body)))))
+              : h('p',{className:'none'},t('sheetNoComments'))),
+            (card.status === 'blocked' || message) && h('div',{className:'sheet-reply'},
+              card.status === 'blocked' && h(Composer,{onSend:reply,busy,draft:cardDraft('reply',card),placeholder:t('replyPlaceholder')}),
+              message && h('p',{className:'feedback',role:'status'},text(message))),
+            attachments.length > 0 && section('sheetAttachments', attachments.length, h('ul',{className:'sheet-atts'},...attachments.map(a=>h(SheetAttachment,{key:a.id,card,att:a,onZoom:setZoom})))),
+            history.length > 0 && section('sheetHistory', null, h('ol',{className:'sheet-history'},...history.slice().reverse().map((e,i)=>h('li',{key:i},
+              h('div',{className:'sheet-who'},h('b',null,t('ev_' + e.kind) === 'ev_' + e.kind ? e.kind : t('ev_' + e.kind)),h('small',null,when(e.created_at))),
+              e.detail && h('div',{className:'queue-pre'},rich(e.detail))))))),
+          h('aside',{className:'sheet-side'},
+            h('dl',null,
+              prop('sheetNumber',h(CopyButton,{value:card.task_id,cls:'card-id sheet-number-copy',title:t('copyCard',{ref:ref(card.board,card.task_id)})})),
+              prop('queueAssignee',card.assignee),prop('queueModel',[card.model,card.provider].filter(Boolean).join(' · ')),
+              prop('queueCreated',when(card.created_at)),prop('queueStarted',when(card.started_at)),prop('sheetCompleted',when(card.completed_at)),prop('queueHeartbeat',when(card.last_heartbeat_at)),
+              card.parents.length > 0 && h('div',{className:'sheet-prop'},h('dt',null,t('queueParents')),...card.parents.map(p=>h('dd',{key:p.task_id},text(p.title + ' · ' + (CARD_STATUS[p.status] || p.status)))))),
+            host && typeof host.navigate === 'function' && button(t('queueKanban'),()=>host.navigate('/kanban'),'btn'))),
+        zoom && h('div',{className:'sheet-zoom',role:'dialog','aria-label':zoom.name,onClick:()=>setZoom(null)},
+          h('img',{src:zoom.src,alt:zoom.name}),
+          h('button',{type:'button',className:'btn sheet-close','aria-label':t('sheetZoomClose'),onClick:()=>setZoom(null)},icon('xmark')))));
   }
   // One slot per running worker (named by its project), then free slots up to the host limit.
   function slotsOf(data) {
@@ -797,8 +1050,8 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       kind==='quota' && h('div',{className:'queue-command'},i.alias && h('small',null,t('queueOther',{alias:i.alias})),h('code',null,i.command),h(CopyButton,{value:i.command,cls:'btn',label:t('copyCommand')}))));
     return h('section',{className:'section queue-section'},h('h2',null,t('queueTitle')),
       error && h('p',{role:'alert'},error),data && h('div',null,
-        h('p',null,t(data.running.total >= data.limit.max?'queueFull':'queueHeadline',{running:data.running.total,max:data.limit.max,ready:data.counts.ready})),
-        h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{key:'free'+n,className:'queue-slot'}) : p.slug && onPick ? h('button',{key:'busy'+n,type:'button',className:'queue-slot busy',onClick:()=>onPick(p.slug)},text(p.project)) : h('span',{key:'busy'+n,className:'queue-slot busy'},text(p.project)))),
+        h('p',null,t(data.running.total >= data.limit.max?'queueFull':'queueHeadline',{agents:t('queueAgents' + plural(data.running.total),{running:data.running.total}),max:data.limit.max,queued:t('queueQueued' + (data.counts.ready === 0 ? 'Zero' : plural(data.counts.ready)),{ready:data.counts.ready})})),
+h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{key:'free'+n,className:'queue-slot'}) : p.slug && onPick ? h('button',{key:'busy'+n,type:'button',className:'queue-slot busy',onClick:()=>onPick(p.slug)},text(p.project)) : h('span',{key:'busy'+n,className:'queue-slot busy'},text(p.project)))),
         data.ready.length>0 && h('div',null,h('h3',null,t('queueReady')), ...rows(data.ready,'ready')),
         data.stale.length>0 && h('div',null,h('h3',null,t('queueStale',{hours:data.stale_hours})), ...rows(data.stale,'stale')),
         data.quota.length>0 && h('div',null,h('h3',null,t('queueQuota')), ...rows(data.quota,'quota')),
@@ -807,15 +1060,15 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   }
   // `part`: a computer shows everything; a phone shows the question on the home screen ('deck')
   // and the board with the news on their own screen ('rest').
-  function Overview({data, products, loading, productError, onPick, onHistory, onRefresh, reload, part, onBack, metrics, metricDays, onMetricDays}) {
+  function Overview({data, products, loading, productError, onPick, onHistory, onRefresh, reload, part, onBack, metrics, metricError, onMetricRetry, metricDays, onMetricDays, holdReply, replyErrors, focusReply}) {
     const [jump, setJump] = useState(null);
     const next = data.a_toi.slice(1, 5), parked = data.de_cote || [];
-    const pulse = h(Pulse,{metrics,days:metricDays,onDays:onMetricDays,onPick});
+    const pulse = metricError ? h(ReadFailed,{what:t('metricsReadFailed'),retry:onMetricRetry}) : h(Pulse,{metrics,days:metricDays,onDays:onMetricDays,onPick});
     const deck = h('div',{className:'deck-layout'},
-      h(Deck,{items:data.a_toi,profiles:data.profiles,reload,jump}),
+      h(Deck,{items:data.a_toi,profiles:data.profiles,reload,jump,holdReply,replyErrors,focusReply}),
       next.length > 0 && h('aside',{className:'next-up'},h('h3',null,t('overviewNext')),
         ...next.map((i, n) => h('button',{key:i.board + i.task_id,type:'button',onClick:() => setJump({index:n + 1})},
-          h('small',null,text(i.project)),h('span',null,text(i.title || i.question)),i.title && i.question !== i.title && h('em',null,text(i.question))))));
+          h('small',null,text(i.project)),h('span',null,text(i.title || i.question)),i.title && i.question !== i.title && h('em',null,...linked(i.question))))));
     if (part === 'deck') return h('div',{className:'overview'},pulse,deck);
     return h('div',{className:'overview'},
       part === 'rest' ? h('header',{className:'pane-bar'},
@@ -851,18 +1104,18 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   }
   // Objective: the measurable line of the README's ## Objective section, never invented.
   function ProjectGoal({slug}) {
-    const [goal, setGoal] = useState(undefined);
+    const [goal, setGoal] = useState(undefined), [failed,setFailed] = useState(false), [slow,setSlow] = useState(false), [attempt,setAttempt] = useState(0);
     useEffect(() => {
-      let live = true; setGoal(undefined);
-      SDK.fetchJSON(API + 'projects/' + encodeURIComponent(slug)).then(r => live && setGoal(r.objective || null), () => live && setGoal(null));
-      return () => { live = false; };
-    }, [slug]);
-    if (goal === undefined) return null;
+      let live = true; setGoal(undefined); setFailed(false); setSlow(false);
+      const timer = setTimeout(() => { if (live) setSlow(true); },1000);
+      SDK.fetchJSON(API + 'projects/' + encodeURIComponent(slug)).then(r => { if (live) setGoal(r.objective || null); }, () => { if (live) setFailed(true); });
+      return () => { live = false; clearTimeout(timer); };
+    }, [slug,attempt]);
     const target = goal && goal.target, vision = goal && goal.vision;
     return h('section',{className:'goal' + (target ? '' : ' goal-none')},
       h('h2',null,icon('strategie'),t('goal')),
-      h('p',{className:'goal-target'},target ? text(target) : t('goalUndefined')),
-      vision && h('p',{className:'goal-vision'},text(vision)));
+      failed ? h(ReadFailed,{what:t('goalReadFailed'),retry:() => setAttempt(n => n+1)}) : goal === undefined ? (slow && h('p',{className:'goal-reading'},t('goalReading'))) : h('p',{className:'goal-target'},target ? text(target) : t('goalUndefined')),
+      !failed && vision && h('p',{className:'goal-vision'},text(vision)));
   }
   // The project's last Desktop sessions, from the same projects.project_sessions call as the sidebar.
   function sessionRows(node) {
@@ -877,19 +1130,19 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     return [...out.values()].filter(s => !s.parent_session_id).sort((a, b) => at(b) - at(a));
   }
   function RecentThreads({projectId}) {
-    const [rows, setRows] = useState(null), [error, setError] = useState('');
+    const [rows, setRows] = useState(null), [error, setError] = useState(''), [attempt,setAttempt] = useState(0);
     useEffect(() => {
       if (!projectId || !canOpenSessions()) return undefined;
       let live = true; setRows(null); setError('');
       host.request('projects.project_sessions', {project_id:projectId, limit:20})
-        .then(r => live && setRows(sessionRows(r && r.project).slice(0, 5)), e => live && setError(readError(e)));
+        .then(r => live && setRows(sessionRows(r && r.project).slice(0, 5)), e => { if (live && !/\b404\b/.test(String(e && e.message))) setError(readError(e)); });
       return () => { live = false; };
-    }, [projectId]);
+    }, [projectId,attempt]);
     if (!projectId || !canOpenSessions()) return null;
     const open = id => Promise.resolve(host.openSession(id)).catch(e => setError(t('threadsFailed',{error:readError(e)})));
     return h('section',{className:'section threads'},
       h('h2',null,icon('thread'),t('recentThreads')),
-      error ? h('p',{className:'none'},t('threadsFailed',{error})) :
+      error ? h(ReadFailed,{what:t('threadsFailed',{error}),retry:() => setAttempt(n => n+1)}) :
       !rows ? null : rows.length === 0 ? h('p',{className:'none'},t('noThreads')) :
       h('ul',{className:'thread-list'},...rows.map(s => h('li',{key:s.id},
         h('button',{type:'button',className:'thread-row',onClick:() => open(s.id)},
@@ -898,12 +1151,12 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   }
   // New card: a triage card on the project's board, linked to the project; nothing assigned or started.
   function NewCardForm({slug, onClose, reload}) {
-    const [title, setTitle] = useState(''), [body, setBody] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState(''), [made, setMade] = useState(null);
+    const [title, setTitle, clearTitle] = useDraft('card-title:' + slug), [body, setBody, clearBody] = useDraft('card-text:' + slug), [busy, setBusy] = useState(false), [error, setError] = useState(''), [made, setMade] = useState(null);
     async function create() {
       setBusy(true); setError('');
       try {
         const r = await SDK.fetchJSON(API + 'projects/' + encodeURIComponent(slug) + '/card', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title, text:body})});
-        setMade(r); setTitle(''); setBody('');
+        setMade(r); clearTitle(); clearBody();
         if (reload) reload();
       } catch (e) { setError(readError(e)); }
       finally { setBusy(false); }
@@ -975,9 +1228,9 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       h('span',{className:'qs-text'},
         h('span',{className:'qs-title'},text(item.kind === 'action' ? item.label : item.kind === 'project' ? item.name : item.title)),
         h('small',null,item.kind === 'action' ? t('searchAction') : item.kind === 'project' ? t('searchProject')
-          : [item.task_id, item.project && item.project.name, item.board_name, CARD_STATUS[item.status] || item.status].filter(Boolean).join(' · '))));
+          : [item.project && item.project.name, CARD_STATUS[item.status] || item.status].filter(Boolean).join(' · '))));
     const empty = query.trim() && !busy && found.q === query.trim() && !items.length;
-    return h('div',{className:'comms-overlay qs-overlay',onClick:close},
+    return h('div',Object.assign({className:'comms-overlay qs-overlay'},backdrop(close)),
       h('div',{className:'picker-popover qs-panel',role:'dialog','aria-modal':'true','aria-label':t('searchLabel'),onClick:e => e.stopPropagation()},
         h('div',{className:'qs-field'},icon('search'),
           h('input',{ref:input,type:'search',value:query,role:'combobox','aria-expanded':items.length > 0,'aria-controls':'qs-list','aria-activedescendant':items.length ? 'qs-' + index : undefined,
@@ -990,7 +1243,27 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         error && h('p',{className:'ask-err',role:'alert'},text(error)),
         h('p',{className:'qs-keys','aria-hidden':true},t('searchKeys'))));
   }
-  function ProjectPane({slug, data, products, loading, productError, onRefresh, reload, onBack, onHistory, generatedAt}) {
+  function CheckpointTabs({aspects,slug,reload,point,onPoint}) {
+    const [selected,setSelected] = useState(() => (aspects.find(a => a.key === point) || aspects.find(a => a.state === 'manque') || aspects[0] || {}).key);
+    useEffect(() => { if (point && aspects.some(a => a.key === point)) setSelected(point); }, [point, aspects]);
+    const choose = key => { setSelected(key); onPoint(key); };
+    const current = aspects.find(a => a.key === selected) || aspects.find(a => a.state === 'manque') || aspects[0];
+    const states = {ok:t('aspectDone'),encours:t('aspectProgress'),manque:t('missing'),na:t('notApplicable')};
+    const onKeyDown = (e, i) => {
+      let next;
+      if (e.key === 'ArrowRight') next = (i + 1) % aspects.length;
+      else if (e.key === 'ArrowLeft') next = (i + aspects.length - 1) % aspects.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = aspects.length - 1;
+      else return;
+      e.preventDefault(); choose(aspects[next].key);
+      e.currentTarget.parentElement.querySelectorAll('[role=tab]')[next].focus();
+    };
+    return h('div',null,
+      h('div',{className:'op-index',role:'tablist','aria-label':t('projectCheckpointsAria')},...aspects.map((a,i) => h('button',{type:'button',key:a.key,id:'tab-'+a.key,role:'tab','aria-selected':!!current && current.key === a.key,'aria-controls':'aspect-'+a.key,tabIndex:current && current.key === a.key ? 0 : -1,className:'op-chip op-'+a.state,onClick:()=>choose(a.key),onKeyDown:e=>onKeyDown(e,i)},text(a.label),h('span',{className:'tab-state'},stateIcon(a.state),states[a.state])))),
+      current && h('div',{className:'op-grid'},h(Aspect,{key:current.key,item:current,slug,reload})));
+  }
+  function ProjectPane({slug, data, products, loading, productError, onRefresh, reload, onBack, onHistory, generatedAt, point, onPoint, holdReply, replyErrors, focusReply}) {
     const OFF = {site:t('offSite'),admin:t('offAdmin'),analytics:t('offAnalytics'),logs:t('offLogs'),
       database:t('offDatabase'),users:t('offUsers'),repo:t('offRepo')};
     const LINKS = [['site','Site'],['admin','Admin'],['analytics','Analytics'],['logs','Logs'],['database',t('linkDatabase')],['users',t('linkUsers')],['repo',t('linkRepo')]];
@@ -1002,13 +1275,13 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       try { setDetail(await SDK.fetchJSON(API + 'products/' + encodeURIComponent(slug))); setError(''); }
       catch (e) { setError(readError(e)); }
     }, [slug]);
-    useEffect(() => { if (isProduct) load(); }, [isProduct, load]);
+    useEffect(() => { setDetail(null); if (isProduct) load(); }, [isProduct, load]);
     const name = (p && p.name) || (parked && parked.name) || (detail && detail.name) || slug, status = (p && p.status) || 'rien';
     const waiting = data.a_toi.filter(i => i.project === name), others = ((p && p.attend) || []).filter(a => !a.me);
-    const native = (data.projects || []).find(x => x.slug === slug) || {}, [cardOpen, setCardOpen] = useState(false);
+    const native = (data.projects || []).find(x => x.slug === slug) || {}, [cardOpen, setCardOpen] = useState(() => !!(draftRead('card-title:' + slug) || draftRead('card-text:' + slug)));
     useEffect(() => { const open = () => setCardOpen(true); window.addEventListener('pilotage-new-card', open); return () => window.removeEventListener('pilotage-new-card', open); }, []);
     const lines = items => items && items.length
-      ? items.map(i => h('p',{className:'card-line',key:i.board + i.task_id},h('span',null,text(i.text)),cardId(i.board, i.task_id)))
+      ? items.map(i => h('p',{className:'card-line',key:i.board + i.task_id},h('span',null,cardLink(i, i.text)),cardId(i.board, i.task_id)))
       : h('p',{className:'none'},t('projectNothing'));
     return h('div',{className:'project-pane'},
       h('header',{className:'pane-bar'},
@@ -1020,7 +1293,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
           h('button',{type:'button',className:'btn new-card-btn','aria-expanded':cardOpen,onClick:() => setCardOpen(!cardOpen)},icon('plus'),t('newCard')))),
       cardOpen && h(NewCardForm,{slug, reload, onClose:() => setCardOpen(false)}),
       h(ProjectGoal,{slug}),
-      p && p.objective && h('p',{className:'op-objective'},text(p.objective)),
+      p && p.objective && h('p',{className:'op-objective'},...linked(p.objective)),
       h(RecentThreads,{projectId:native.id}),
       detail && h('div',{className:'op-links'},...LINKS.map(([key, label]) => {
         const link = (detail.links && detail.links[key]) || {}, picto = ICONS[key] ? icon(key) : null;
@@ -1032,7 +1305,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       detail && why && h('p',{className:'op-why',role:'status'},h('b',null,text(why.label + ' : ')),text(/[.!?…]$/.test(why.reason) ? why.reason : why.reason + '.')),
       h('section',{className:'section pane-waiting'},
         h('h2',null,t('projectWaitingHere'),h('span',{className:'count'},waiting.length)),
-        waiting.length ? waiting.map(i => h(Row,{key:i.board + i.task_id,item:i,profiles:data.profiles,reload}))
+        waiting.length ? waiting.map(i => h(Row,{key:i.board + i.task_id,item:i,profiles:data.profiles,reload,holdReply,replyErrors,focusReply}))
           : h('p',{className:'none'},t('projectNoWaiting'))),
       config.modules.products && h(Board,{products,loading,error:productError,onRefresh,only:slug,parked:data.de_cote,generatedAt}),
       h('section',{className:'section'},h('h2',null,t('projectWork')),
@@ -1043,15 +1316,39 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       isProduct && h('section',{className:'section'},h('h2',null,t('projectCheckpoints')),
         error ? h('p',{role:'alert'},text(error),' ',button(t('projectRetry'),load,'btn'))
           : !detail ? h('div',{className:'op-skeleton','aria-busy':true},sk('80%','sk-title'),sk('60%','sk-title'),sk('70%','sk-title'))
-            : h('div',null,
-              h('nav',{className:'op-index','aria-label':t('projectCheckpointsAria')},...detail.aspects.map(a => h('a',{href:'#aspect-' + a.key,key:a.key,className:'op-chip op-' + a.state},icon(a.key),text(a.label)))),
-              h('div',{className:'op-grid'},...detail.aspects.map(a => h(Aspect,{key:a.key,item:a,slug,reload:load}))))),
+            : h(CheckpointTabs,{key:slug,aspects:detail.aspects,slug,reload:load,point,onPoint})),
       config.modules.communications && h(Communications,{scope:slug}),
       h('section',{className:'section'},h('h2',null,t('projectTimeline')),
         h(Timeline,{projects:p ? [p] : []}),button(t('overviewHistory'),() => onHistory(slug),'btn')),
       h('section',{className:'section op-park'},
         h('div',null,h('h2',null,t('projectPark')),h('p',{className:'caption'},t('projectParkHelp'))),
         h(ProjectPark,{slug,parked:!!parked,reload})));
+  }
+  function groupTriage(items) {
+    const prefix = item => String(item.idea || '').trim().split(/\s+/).slice(0,2).join(' ');
+    const key = item => prefix(item).replace(/[’‘ʼ`]/g,"'").toLocaleLowerCase();
+    const counts = new Map();
+    items.forEach(item => { const k=key(item); if (prefix(item).split(/\s+/).length === 2) counts.set(k,(counts.get(k)||0)+1); });
+    const seen = new Set(), groups = [];
+    items.forEach(item => {
+      const k=key(item);
+      if ((counts.get(k)||0) < 3) groups.push({items:[item]});
+      else if (!seen.has(k)) { seen.add(k); groups.push({label:prefix(item),items:items.filter(i => key(i) === k)}); }
+    });
+    return groups;
+  }
+  function TriageList({items,profiles,reload}) {
+    const groups = groupTriage(items);
+    const id = i => i.board + ':' + i.task_id;
+    const first = groups.find(g => !g.label);
+    const [opened,setOpened] = useState(() => first ? id(first.items[0]) : null);
+    const row = i => h('div',{className:'triage-entry',key:id(i)},
+      h('button',{type:'button',className:'triage-toggle','aria-expanded':opened === id(i),onClick:()=>setOpened(opened === id(i) ? null : id(i))},
+        h('span',{className:'triage-project'},text(i.project || i.source || '')),h('span',{className:'triage-title'},text(i.idea)),h('span',{'aria-hidden':true},'›')),
+      opened === id(i) && h(Row,{item:i,triage:true,profiles,reload}));
+    return h('div',{className:'triage-list'},...groups.map((g,n) => g.label
+      ? h('details',{className:'triage-group',key:'g'+n},h('summary',null,h('strong',null,text(g.label),' …'),h('span',{className:'triage-count'},g.items.length)),...g.items.map(row))
+      : row(g.items[0])));
   }
   function ListPane({kind, data, reload, onBack, onPick}) {
     const title = {trier:t('rackSort'),hors:t('rackUnassigned'),cote:t('rackParked'),communications:t('comPlanned')}[kind] || t('rackSort'), parked = data.de_cote || [];
@@ -1061,14 +1358,14 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         h('button',{type:'button',className:'pane-back','aria-label':t('historyProjects'),onClick:onBack},'←'),
         h('h1',null,title)),
       kind === 'communications' ? h(Communications,{scope:'all',onPick}) : kind === 'hors' ? h('section',{className:'section'},h('p',{className:'caption'},t('listNoProject') + (config.steward ? ' ' + t('listSteward', {who: config.steward.charAt(0).toUpperCase() + config.steward.slice(1)}) : '')),
-          data.hors_projet.length ? data.hors_projet.map(i => h('p',{key:i.board + i.task_id,className:'card-line'},h('span',null,text(i.title)),cardId(i.board, i.task_id))) : empty)
+          data.hors_projet.length ? data.hors_projet.map(i => h('p',{key:i.board + i.task_id,className:'card-line'},h('span',null,cardLink(i, i.title)),cardId(i.board, i.task_id))) : empty)
         : kind === 'cote' ? h('section',{className:'section'},
           parked.length ? parked.map(p => h('div',{className:'parked-row',key:p.slug},
             h('strong',null,text(p.name)),
             h('span',null,(p.until ? t('listUntil',{date:dayLabel(p.until).pop()}) : t('comNoDate')) + ' · ' + t('listWaiting' + plural((p.attend || 0)),{count:p.attend || 0})),
             h(ProjectPark,{slug:p.slug,parked:true,reload}))) : empty)
           : h('section',{className:'section'},h('p',{className:'caption'},t('listIdeas')),
-            data.a_trier.length ? data.a_trier.map(i => h(Row,{key:i.board + i.task_id,item:i,triage:true,profiles:data.profiles,reload})) : empty));
+            data.a_trier.length ? h(TriageList,{items:data.a_trier,profiles:data.profiles,reload}) : empty));
   }
   // First paint: the rack and the pane drawn in dither, no waiting text.
   function Skeleton() {
@@ -1081,32 +1378,44 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         h('div',{className:'section'},sk('30%','sk-title'),sk('95%','sk-title'),sk('95%','sk-title'))));
   }
   function Body() {
-    const [settings, setSettings] = useState(() => config), [configReady, setConfigReady] = useState(false);
+    const [settings, setSettings] = useState(() => config), [configReady, setConfigReady] = useState(false), [configError,setConfigError] = useState(false), [configAttempt,setConfigAttempt] = useState(0);
     useEffect(() => {
       let live = true;
       SDK.fetchJSON(API + 'config').then(value => {
         if (!live) return;
         config = normalizeConfig(value);
         try { localStorage.setItem('pilotage:config', JSON.stringify(config)); } catch (_) {}
-        setSettings(config);
+        setSettings(config); setConfigError(false);
       }).catch(() => {
-        if (live) { config = defaultConfig(); setSettings(config); }
+        if (live) setConfigError(true);
       }).finally(() => { if (live) setConfigReady(true); });
       return () => { live = false; };
-    }, []);
-    const [sel, setSel] = useState(() => storage.get('page','') || ''), [data, setData] = useState(null), [error, setError] = useState('');
-    const [history, setHistory] = useState(null);
-    const [searchOpen, setSearchOpen] = useState(false), [sheet, setSheet] = useState(null);
+    }, [configAttempt]);
+    const initialAddress = useRef(readAddress());
+    const initialHasKeys = initialAddress.current && ADDRESS_KEYS.some(key => initialAddress.current[key]);
+    const addressSelection = address => address.projet ? '#projet/' + address.projet : address.vue === 'ensemble' ? '#ensemble' : address.vue ? '#liste/' + address.vue : '';
+    const addressCard = address => {
+      const parts = (address.carte || '').split('~');
+      return parts.length === 2 && parts.every(Boolean) ? {board:parts[0],task_id:parts[1],title:''} : null;
+    };
+    const [sel, setSel] = useState(() => initialHasKeys ? addressSelection(initialAddress.current) : storage.get('page','') || ''), [rawData, setData] = useState(null), [error, setError] = useState('');
+    const [hiddenReplies,setHiddenReplies] = useState({}), [toast,setToast] = useState(null), [replyErrors,setReplyErrors] = useState({}), [focusReply,setFocusReply] = useState('');
+    const heldReply = useRef(null), mountedReply = useRef(true);
+    const data = rawData && {...rawData,a_toi:rawData.a_toi.filter(item => !hiddenReplies[cardDraft('reply',item)])};
+    const [history, setHistory] = useState(() => initialHasKeys && initialAddress.current.historique ? {project:initialAddress.current.historique === '1' ? '' : initialAddress.current.historique} : null);
+    const [point,setPoint] = useState(() => initialHasKeys ? initialAddress.current.point : '');
+    const [searchOpen, setSearchOpen] = useState(false), [sheet, setSheet] = useState(() => initialHasKeys ? addressCard(initialAddress.current) : null);
     useEffect(() => {
       searchOpener = () => setSearchOpen(true);
+      cardOpener = item => { setSheet(item); const address = readAddress(); if (address) writeAddress({...address,carte:item.board + '~' + item.task_id}); };
       if (searchPending) { searchPending = false; setSearchOpen(true); }
-      return () => { searchOpener = null; };
+      return () => { searchOpener = null; cardOpener = null; };
     }, []);
     const [generatedAt,setGeneratedAt] = useState(null);
     const [products, setProducts] = useState(null), [productError, setProductError] = useState(''), [loading, setLoading] = useState(false);
     const [doneDays, setDoneDays] = useState(() => DONE_DAYS.includes(Number(storage.get('doneDays', 7))) ? Number(storage.get('doneDays', 7)) : 7);
     const pickDoneDays = d => { setDoneDays(d); storage.set('doneDays', d); };
-    const [metrics, setMetrics] = useState(null), [metricDays, setMetricDays] = useState(() => METRIC_DAYS.includes(Number(storage.get('metricDays', 7))) ? Number(storage.get('metricDays', 7)) : 7);
+    const [metrics, setMetrics] = useState(null), [metricError,setMetricError] = useState(false), [metricDays, setMetricDays] = useState(() => METRIC_DAYS.includes(Number(storage.get('metricDays', 7))) ? Number(storage.get('metricDays', 7)) : 7);
     const pickMetricDays = d => { setMetricDays(d); storage.set('metricDays', d); };
     const home = useRef(0), pane = useRef(null), narrow = useNarrow();
     // The visit shown stays fixed for this session; the stored one moves on after VISIT_DWELL on the
@@ -1125,12 +1434,53 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const markSeen = () => { if (!data) return; since.current = data.generated_at; setVisit(data.generated_at); storage.set('lastVisit', data.generated_at); reload(); };
     // Pilotage scrolls inside the Webapp pane; a plain document (tests, a bare tab) scrolls the window.
     const scroller = () => { const root = document.querySelector('.pilotage-scroll'); return root && getComputedStyle(root).overflowY !== 'visible' ? root : null; };
-    const select = next => {
+    const select = (next, fromAddress = false) => {
       const root = scroller();
       if (!sel && next) home.current = root ? root.scrollTop : window.scrollY;
       setSel(next); storage.set('page', next);
+      if (!fromAddress) {
+        const address = readAddress();
+        if (address) writeAddress({...address,projet:next.startsWith('#projet/') ? next.slice(8) : '',vue:next === '#ensemble' ? 'ensemble' : next.startsWith('#liste/') ? next.slice(7) : '',carte:'',point:''});
+        setPoint(''); setSheet(null);
+      }
       requestAnimationFrame(() => { const y = next ? 0 : home.current; if (root) root.scrollTop = y; else window.scrollTo(0, y); });
     };
+    useEffect(() => {
+      const apply = () => {
+        const address = readAddress();
+        if (!address) return;
+        const validProject = !address.projet || !data || data.projets.some(p => p.slug === address.projet) || (data.de_cote || []).some(p => p.slug === address.projet) || (data.projects || []).some(p => p.slug === address.projet);
+        const validList = !address.vue || ['ensemble','trier','hors','cote'].includes(address.vue) || (address.vue === 'communications' && settings.modules.communications);
+        if (!validProject || !validList || (address.carte && !addressCard(address))) {
+          if (sel) select('', true);
+          setPoint(''); setSheet(null); setHistory(null);
+          return;
+        }
+        const next = addressSelection(address);
+        if (next !== sel) select(next, true);
+        setPoint(address.point);
+        setSheet(previous => {
+          const card = addressCard(address);
+          return card && previous && card.board === previous.board && card.task_id === previous.task_id ? previous : card;
+        });
+        setHistory(previous => {
+          const project = address.historique === '1' ? '' : address.historique;
+          return address.historique ? previous && previous.project === project ? previous : {project} : null;
+        });
+      };
+      window.addEventListener('hashchange', apply); window.addEventListener('popstate', apply);
+      return () => { window.removeEventListener('hashchange', apply); window.removeEventListener('popstate', apply); };
+    }, [sel, rawData, settings.modules.communications]);
+    useEffect(() => {
+      if (initialAddress.current && !initialHasKeys) {
+        const next = storage.get('page','') || '';
+        writeAddress({projet:next.startsWith('#projet/') ? next.slice(8) : '',vue:next === '#ensemble' ? 'ensemble' : next.startsWith('#liste/') ? next.slice(7) : ''}, {replace:true});
+      }
+    }, []);
+    const closeSheet = () => { setSheet(null); const address = readAddress(); if (address) writeAddress({...address,carte:''}); };
+    const openHistory = project => { setHistory({project:project || ''}); const address = readAddress(); if (address) writeAddress({...address,historique:project || '1'}); };
+    const closeHistory = () => { setHistory(null); const address = readAddress(); if (address) writeAddress({...address,historique:''}); };
+    const choosePoint = key => { setPoint(key); const address = readAddress(); if (address) writeAddress({...address,point:key},{replace:true}); };
     useEffect(() => {
       const onClick = e => {
         const a = e.target.closest && e.target.closest('.pilotage a[href]');
@@ -1156,9 +1506,41 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const reload = useCallback(async () => {
       try { setData(await SDK.fetchJSON(API + 'overview?done_days=' + doneDays + (since.current ? '&since=' + since.current : ''))); setError(''); } catch (e) { setError(readError(e)); }
     }, [doneDays]);
+    // A held reply is owned by the page, not the row that disappears.
+    const flushReply = useCallback(() => {
+      const held = heldReply.current;
+      if (!held) return;
+      heldReply.current = null; clearTimeout(held.timer);
+      if (mountedReply.current) setToast(null);
+      SDK.fetchJSON(API + 'reply',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({board:held.item.board,task_id:held.item.task_id,text:held.label,images:[]})})
+        .then(() => reload()).catch(e => { if (mountedReply.current) setReplyErrors(old => ({...old,[held.key]:readError(e)})); })
+        .finally(() => { if (mountedReply.current) setHiddenReplies(old => { const next={...old}; delete next[held.key]; return next; }); });
+    }, [reload]);
+    const holdReply = (item,label) => {
+      flushReply();
+      const key = cardDraft('reply',item), held = {item,label,key};
+      setFocusReply(''); setReplyErrors(old => { const next={...old}; delete next[key]; return next; });
+      setHiddenReplies(old => ({...old,[key]:true}));
+      heldReply.current = held; setToast(held); held.timer = setTimeout(flushReply,UNDO_MS);
+      return true;
+    };
+    const undoReply = () => {
+      const held = heldReply.current;
+      if (!held) return;
+      heldReply.current = null; clearTimeout(held.timer); setToast(null);
+      setHiddenReplies(old => { const next={...old}; delete next[held.key]; return next; });
+      setFocusReply(held.key);
+    };
+    const flushRef = useRef(flushReply); flushRef.current = flushReply;
+    useEffect(() => {
+      mountedReply.current = true;
+      const flush = () => flushRef.current(), hidden = () => { if (document.visibilityState === 'hidden') flush(); };
+      window.addEventListener('pagehide',flush); document.addEventListener('visibilitychange',hidden);
+      return () => { mountedReply.current = false; window.removeEventListener('pagehide',flush); document.removeEventListener('visibilitychange',hidden); flush(); };
+    }, []);
     // The four figures load on their own: an older API without /metrics simply shows no band.
     const loadMetrics = useCallback(async () => {
-      try { setMetrics(await SDK.fetchJSON(API + 'metrics?days=' + metricDays)); } catch (e) { setMetrics(null); }
+      try { setMetrics(await SDK.fetchJSON(API + 'metrics?days=' + metricDays)); setMetricError(false); } catch (e) { setMetrics(null); setMetricError(!/\b404\b/.test(String(e && e.message))); }
     }, [metricDays]);
     useEffect(() => { if (!configReady) return; loadMetrics(); const timer = setInterval(loadMetrics, 300000); return () => clearInterval(timer); }, [configReady, loadMetrics]);
     const loadProducts = useCallback(async () => {
@@ -1171,21 +1553,32 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       if (!configReady) return;
       reload(); loadProducts();
       // Refresh every minute, unless a reply is being written.
-      const timer = setInterval(() => { if (!Array.from(document.querySelectorAll('.pilotage textarea')).some(a => a === document.activeElement || a.value.trim())) reload(); }, 60000);
+      const timer = setInterval(() => { if (!Array.from(document.querySelectorAll('.pilotage textarea, .pilotage input[type=text]')).some(a => a === document.activeElement || a.value.trim())) reload(); }, 60000);
       return () => clearInterval(timer);
     }, [configReady, reload, loadProducts]);
+    useEffect(() => {
+      if (!data) return;
+      const address = readAddress();
+      if (!address) return;
+      const projectKnown = !address.projet || data.projets.some(p => p.slug === address.projet) || (data.de_cote || []).some(p => p.slug === address.projet) || (data.projects || []).some(p => p.slug === address.projet);
+      const listKnown = !address.vue || ['ensemble','trier','hors','cote'].includes(address.vue) || (address.vue === 'communications' && settings.modules.communications);
+      if (!projectKnown || !listKnown || (address.carte && !addressCard(address))) {
+        select('', true); setSheet(null); setHistory(null); setPoint(''); writeAddress({}, {replace:true});
+      }
+    }, [rawData, settings.modules.communications]);
     useEffect(() => { const runs = enter(pane.current ? pane.current.children : []); return () => runs && runs.forEach(r => r.cancel()); }, [sel, data != null]);
     if (!data) return h('div',{className:'pilotage'},error
       ? h('div',{className:'load-error'},h('p',{role:'alert'},text(error)),button(t('projectRetry'),reload,'btn primary')) : h(Skeleton));
     boardNames = data.boards || {};
     const today = dayKey(new Date(data.generated_at * 1000)), delivered = data.projets.reduce((n, p) => n + (p.frise || []).filter(d => d.day === today).reduce((m, d) => m + d.items.length, 0), 0);
     const counts = [[data.a_toi.length,t('countWaiting')],[data.projets.reduce((n, p) => n + p.en_cours.length, 0),t('rackRunningOther')],[delivered,t('countDelivered' + plural(delivered))],[data.a_trier.length,t('countSort')]];
-    const asked = sel.startsWith('#projet/') ? decodeURIComponent(sel.slice(8)) : '';
+    const asked = sel.startsWith('#projet/') ? sel.slice(8) : '';
     const slug = asked && (data.projets.some(p => p.slug === asked) || (data.de_cote || []).some(p => p.slug === asked) || (data.projects || []).some(p => p.slug === asked)) ? asked : '';
     const list = sel.startsWith('#liste/') && (sel !== '#liste/communications' || settings.modules.communications) ? sel.slice(7) : '', open = slug || list || (narrow && sel === '#ensemble' ? 'ensemble' : '');
-    const common = {data,products,generatedAt,loading,productError,onPick:s => select('#projet/' + s),onHistory:s => setHistory({project:s}),onRefresh:loadProducts,reload,metrics,metricDays,onMetricDays:pickMetricDays};
+    const common = {data,products,generatedAt,loading,productError,onPick:s => select('#projet/' + s),onHistory:openHistory,onRefresh:loadProducts,reload,metrics,metricError,onMetricRetry:loadMetrics,metricDays,onMetricDays:pickMetricDays,point,onPoint:choosePoint,holdReply,replyErrors,focusReply};
     return h('div',{className:'pilotage' + (open ? ' has-selection' : '')},
       h(VersionBanner,{deployed:data.version}),
+      configError && h(ReadFailed,{what:t('configReadFailed'),retry:() => setConfigAttempt(n => n+1)}),
       error && h('p',{className:'stale',role:'alert'},text(error)),
       h('div',{className:'shell'},
         h(Rack,{data,selected:open ? sel : '',onSelect:select,counts,narrow,doneDays,onDoneDays:pickDoneDays,visit,onSeen:markSeen,onlyChanged,onOnlyChanged:pickOnlyChanged}),
@@ -1193,22 +1586,49 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
           slug ? h(ProjectPane,Object.assign({key:slug,slug,onBack:() => select('')}, common))
             : list ? h(ListPane,{key:list,kind:list,data,reload,onPick:common.onPick,onBack:() => select('')})
               : h(Overview,Object.assign({part:!narrow ? 'all' : open ? 'rest' : 'deck',onBack:() => select('')}, common)))),
+      toast && h('div',{key:toast.key,className:'undo-toast',role:'status','aria-live':'polite',onKeyDown:e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();undoReply();}}},
+        h('div',{className:'undo-copy'},h('div',null,t('undoReply',{label:toast.label})),h('div',{className:'undo-title'},text(toast.item.title || toast.item.question))),
+        h('button',{type:'button',className:'btn',onClick:undoReply},t('undoAction')),
+        h('div',{className:'undo-progress','aria-hidden':true,style:{animationDuration:UNDO_MS+'ms'}})),
       settings.modules.requests && h(Ask,{projects:data.projects || [],reload}),
-      history && h(HistoryPanel,{initialProject:history.project,projects:data.projects || [],close:() => setHistory(null),onPick:common.onPick}),
+      history && h(HistoryPanel,{key:history.project,initialProject:history.project,projects:data.projects || [],close:closeHistory,onPick:common.onPick}),
       searchOpen && h(QuickSearch,{project:slug ? {slug, name:((data.projects || []).find(x => x.slug === slug) || data.projets.find(x => x.slug === slug) || {name:slug}).name} : null,
         folder:slug ? ((data.projects || []).find(x => x.slug === slug) || {}).path : null,
-        onProject:common.onPick,onCard:setSheet,close:() => setSearchOpen(false)}),
-      sheet && h(CardSheet,{item:sheet,close:() => setSheet(null)}));
+        onProject:common.onPick,onCard:item => cardOpener && cardOpener(item),close:() => setSearchOpen(false)}),
+      sheet && h(CardSheet,{item:sheet,close:closeSheet,onChanged:reload,onMissing:() => { setSheet(null); setHistory(null); setPoint(''); select('',true); writeAddress({}, {replace:true}); }}));
   }
   // The Webapp page is a pane, not the document: Pilotage scrolls inside it.
   function Page() { return h('div',{className:'pilotage-scroll'},h(Body)); }
 
-  const CSS = "\n.pilotage-scroll,.pilotage{--r-chip:var(--portal-radius-chip,var(--radius-xs));--r-control:var(--portal-radius-control,var(--radius-sm));--r-card:var(--portal-radius-settings-card,var(--radius-xl));--r-floating:var(--portal-radius-floating,var(--radius-lg));--r-round:var(--portal-radius-round,999px);--bg:var(--portal-page-background,var(--background,Canvas));--panel:var(--ui-bg-card,color-mix(in srgb,CanvasText 4%,transparent));--raised:var(--ui-bg-elevated,var(--bg));--line:var(--ui-stroke-secondary,color-mix(in srgb,CanvasText 16%,transparent));--line-soft:var(--ui-stroke-tertiary,color-mix(in srgb,CanvasText 9%,transparent));--line-strong:var(--ui-stroke-primary,color-mix(in srgb,CanvasText 26%,transparent));--ink:var(--ui-text-primary,CanvasText);--muted:var(--ui-text-secondary,color-mix(in srgb,CanvasText 74%,transparent));--faint:var(--ui-text-quaternary,color-mix(in srgb,CanvasText 36%,transparent));--amber:var(--ui-accent,var(--dt-primary,LinkText));--accent-soft:color-mix(in srgb,var(--amber) 12%,transparent);--red:var(--ui-red,var(--dt-destructive,crimson));--on-red:var(--dt-destructive-foreground,Canvas);--ok:var(--ui-green,seagreen);--primary:var(--dt-primary-solid,var(--dt-primary,var(--amber)));--on-primary:var(--dt-primary-solid-foreground,Canvas);--hover:var(--ui-control-hover-background,color-mix(in srgb,var(--ink) 6%,transparent));--dot:color-mix(in srgb,var(--ink) 7%,transparent);--shadow:var(--shadow-nous,0 8px 22px color-mix(in srgb,CanvasText 18%,transparent));--font:var(--font-sans,var(--dt-font-sans,system-ui,sans-serif));--mono:var(--font-mono,var(--dt-font-mono,ui-monospace,monospace))}.pilotage-scroll{height:100%;overflow:auto;background:var(--bg);color:var(--ink)}.pilotage{color:var(--ink);background:var(--bg);font:13px/1.5 var(--font);min-height:100%}.pilotage *{box-sizing:border-box;min-width:0}.pilotage a{color:inherit;overflow-wrap:anywhere}.pilotage button,.pilotage select,.pilotage textarea{font:inherit}.pilotage button{cursor:pointer}.pilotage h1,.pilotage h2,.pilotage h3{font-family:var(--font);font-weight:600;line-height:1.15;margin:0}.pilotage h1{font-size:38px}.pilotage h2{font-size:30px}.pilotage h3{font-size:22px}.pilotage p{margin:8px 0;overflow-wrap:anywhere}.pilotage .top{display:flex;align-items:center;justify-content:space-between;gap:15px;border-bottom:1px solid var(--line);padding:20px 0}.pilotage .top>div:first-child{display:flex;align-items:baseline;gap:14px}.pilotage .eyebrow,.pilotage .caption{color:var(--muted);font-size:10px;letter-spacing:.08em}.pilotage .eyebrow{color:var(--amber);margin-bottom:6px}.pilotage .section{border:1px solid var(--line);background:var(--panel);margin-top:20px;padding:20px}.pilotage .section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.pilotage .btn,.pilotage .ask-open,.pilotage .ask-x{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 12px;border:1px solid var(--line-strong);background:transparent;color:inherit;text-decoration:none}.pilotage .btn:hover{background:var(--hover)}.pilotage .btn.primary,.pilotage .ask-open{background:var(--primary);border-color:var(--primary);color:var(--on-primary);font-weight:bold}.pilotage :focus-visible{outline:2px solid var(--amber);outline-offset:2px}.pilotage .parked{opacity:.6}.pilotage .deck{background:var(--panel);color:var(--ink);border-left:5px solid var(--red);padding:24px}.pilotage .deck .q{font:27px/1.2 var(--font);margin:14px 0}.pilotage .deck .sub{color:var(--muted)}.pilotage .ptag{font-weight:bold;color:var(--amber)}.pilotage .acts,.pilotage .reply,.pilotage .deck-nav,.pilotage .op-actions,.pilotage .op-links{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.pilotage .deck-nav{justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:12px}.pilotage textarea,.pilotage select{background:var(--bg);color:var(--ink);border:1px solid var(--line-strong);padding:10px;max-width:100%;min-height:44px}.pilotage textarea{width:100%;min-height:90px}.pilotage .menu{position:relative}.pilotage .menu-list{position:absolute;z-index:5;right:0;top:100%;background:var(--raised);color:var(--ink);border:1px solid var(--line-strong);min-width:150px;padding:5px;box-shadow:var(--shadow)}.pilotage .menu-list>*{width:100%;justify-content:flex-start}.pilotage .compact-list{display:grid}.pilotage .compact-list button{text-align:left;padding:13px;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;min-height:44px}.pilotage .news p{border-bottom:1px solid var(--line);padding:12px 0}.pilotage time,.pilotage .none{color:var(--muted)}.pilotage details summary{cursor:pointer;min-height:44px;display:flex;align-items:center}.pilotage details summary:before{content:'▸';color:var(--amber);margin-right:12px}.pilotage details[open] summary:before{content:'▾'}.pilotage .count{font:12px var(--mono);color:var(--red)}.pilotage .op-back{display:inline-flex;align-items:center;min-height:50px;color:var(--amber)}.pilotage .op-page>h1{font-size:48px;margin:12px 0}.pilotage .op-objective{max-width:850px}.pilotage .op-aspect{display:grid;grid-template-columns:220px minmax(0,1fr);gap:8px 20px;border:1px solid var(--line);background:var(--panel);padding:20px;margin-top:8px}.pilotage .op-aspect>*:not(.op-aspect-head){grid-column:2}.pilotage .op-state{color:var(--amber);font-size:11px}.pilotage .op-manque{color:var(--red)}.pilotage .op-numbers{display:flex;gap:8px;flex-wrap:wrap}.pilotage .op-number{border:1px solid var(--line);padding:8px;display:grid}.pilotage .op-number span,.pilotage .op-number small,.pilotage .op-muted{border-style:dashed;border-color:var(--line-strong);color:var(--muted);opacity:.62;cursor:not-allowed;font:inherit}.pilotage .op-muted>span{text-decoration:line-through;text-decoration-color:var(--muted);text-decoration-thickness:1px}.pilotage .op-muted .ico{opacity:.5}.pilotage .op-muted:hover{background:transparent;opacity:.8}.pilotage .op-muted[aria-pressed=true]{opacity:.9;border-color:var(--amber)}.pilotage .op-why{margin:-6px 0 14px;color:var(--muted);font-size:13px}.pilotage .op-why b{color:var(--ink,inherit);font-weight:600}.pilotage .timeline-count{color:var(--muted);letter-spacing:.06em}.pilotage .op-checks,.pilotage .op-next ul{padding-left:20px}.pilotage .op-link{display:grid}.pilotage .ask-fab{position:fixed;right:18px;bottom:18px;z-index:20}.pilotage .ask-panel{background:var(--raised);border:1px solid var(--line-strong);padding:16px;width:min(380px,calc(100vw - 36px));margin-bottom:8px;box-shadow:var(--shadow)}.pilotage .ask-head{display:flex;justify-content:space-between;align-items:center}.pilotage .ask-form{display:grid;gap:8px}.pilotage .ask-x{font-size:20px}.pilotage .top:after,.pilotage .op-page:before{content:'';position:absolute;left:0;top:0;width:100%;height:2px;background:linear-gradient(90deg,transparent 0%,var(--amber) 50%,transparent 100%);background-size:140px 100%;background-repeat:no-repeat;animation:scan 12s linear infinite}.pilotage .top,.pilotage .op-page{position:relative}@keyframes scan{from{background-position:0 0}to{background-position:100% 0}}@keyframes fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes flap{from{transform:rotateX(70deg)}to{transform:rotateX(0)}}@media(prefers-reduced-motion:reduce){.pilotage .top:after,.pilotage .op-page:before{animation-duration:20s}.pilotage-scroll{scroll-behavior:auto}}@media(max-width:850px){.pilotage .op-aspect{display:block}.pilotage .op-aspect>*{margin-top:12px}}@media(max-width:430px){.pilotage .top{align-items:flex-start}.pilotage .top>div:first-child{display:block}.pilotage .top h1{font-size:29px}.pilotage .section{padding:14px}.pilotage h2{font-size:25px}.pilotage .deck{padding:16px}.pilotage .deck .q{font-size:23px}.pilotage .op-page>h1{font-size:38px}}.pilotage-scroll{height:calc(100% - 78px);overflow:auto}@media(max-width:600px){.pilotage .section-head{flex-wrap:wrap}.pilotage .section-head h2{flex:1 1 220px}}.pilotage .ico{width:16px;height:16px;flex:none}.pilotage .btn .ico{margin-right:8px;opacity:.85}.pilotage .sk{display:block;position:relative;overflow:hidden;height:10px;margin:9px 0;background:radial-gradient(var(--dot) 1px,transparent 1.3px) 0 0/4px 4px}.pilotage .sk-glint{position:absolute;inset:0;width:40%;background:linear-gradient(90deg,transparent,var(--accent-soft),transparent);transform:translateX(-110%)}.pilotage .sk-title{height:16px;margin-top:4px}.pilotage .sk-q{height:22px}.pilotage .load-error{padding:40px 0}.pilotage .deck{display:flex;flex-direction:column;height:420px;background:var(--panel) radial-gradient(var(--dot) 1px,transparent 1.2px) 0 0/4px 4px;color:var(--ink);border:1px solid var(--line);border-left:3px solid var(--amber);padding:0}.pilotage .deck-ask{flex:1;min-height:0;display:flex;flex-direction:column;margin:0;padding:0;border:0;background:none}.pilotage .deck-body{flex:1;min-height:0;overflow:auto;padding:22px 24px 8px}.pilotage .deck .ptag{color:var(--amber);font-size:10px;letter-spacing:.08em;text-transform:uppercase}.pilotage .deck .q{color:var(--ink);font:26px/1.25 var(--font);margin:12px 0}.pilotage .deck .sub{color:var(--muted);font-size:11px}.pilotage .deck-ask>.acts{margin:0;padding:10px 24px 14px}.pilotage .deck-nav{margin:0;padding:10px 24px;border-top:1px solid var(--line);flex:none}.pilotage .deck-count{color:var(--muted);font-size:11px;letter-spacing:.1em}.pilotage .deck-count b{display:inline-block;color:var(--amber);font-size:16px}.pilotage .btn:disabled{opacity:.35;cursor:default}.pilotage .deck-panels{flex:none;padding:0 24px}.pilotage .deck-panels:empty{display:none}.pilotage .deck-panels .reply{margin-top:8px;flex-wrap:nowrap}.pilotage .deck-panels .feedback{margin:6px 0 0}.pilotage .deck textarea{flex:1;height:72px;resize:none;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:10px}.pilotage .deck .reply{align-items:flex-end}.pilotage .compact-list .ptag{color:var(--amber)}.pilotage .op-page:before{display:none}.pilotage .op-bar{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:14px;margin:0 -36px;padding:10px 36px;background:var(--bg);border-bottom:1px solid var(--line);backdrop-filter:blur(6px)}.pilotage .op-bar:after{content:'';position:absolute;left:0;bottom:-1px;width:100%;height:1px;background:linear-gradient(90deg,transparent 0%,var(--amber) 50%,transparent 100%);background-size:140px 100%;background-repeat:no-repeat;animation:scan 12s linear infinite}.pilotage .op-bar h1{flex:1;font-size:26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}.pilotage .op-bar .op-back{gap:6px;min-height:44px;min-width:44px;padding:0 10px 0 4px;text-decoration:none;border:1px solid transparent}.pilotage .op-bar .op-back:hover{border-color:var(--line)}.pilotage .op-bar .op-back .ico{width:20px;height:20px}.pilotage .op-bar .park{flex:none}.pilotage .op-site{margin-top:18px}.pilotage .op-site a{display:inline-flex;align-items:center;gap:8px}.pilotage .op-skeleton{padding-top:18px}.pilotage .op-aspect{scroll-margin-top:84px}.pilotage .op-aspect-head{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;align-content:start}.pilotage .op-aspect-head h3{align-self:end}.pilotage .op-ico{grid-row:span 2;display:grid;place-items:center;width:42px;height:42px;border:1px solid var(--line);color:var(--amber);background:radial-gradient(var(--accent-soft) 1px,transparent 1.2px) 0 0/4px 4px}.pilotage .op-ico .ico{width:22px;height:22px}.pilotage .op-aspect-head .op-state{grid-column:2}.pilotage .op-index{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 12px}.pilotage .op-chip{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 12px;border:1px solid var(--line);text-decoration:none;font-size:11px;color:var(--ink)}.pilotage .op-chip .ico{color:var(--amber)}.pilotage .op-chip.op-manque .ico{color:var(--red)}.pilotage .op-chip.op-ok .ico{color:var(--ok)}.pilotage .op-chip.op-na{color:var(--muted)}.pilotage .op-chip:hover{background:var(--hover)}.pilotage .card-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.pilotage .card-id{flex:none;font-size:10px;letter-spacing:.06em;color:var(--muted);text-decoration:none;border:1px solid var(--line);padding:2px 7px}.pilotage .card-id:hover{color:var(--amber);border-color:var(--amber)}.pilotage .menu-list .btn{display:flex;width:100%;margin:0;justify-content:flex-start;border-color:transparent;text-align:left;white-space:nowrap}.pilotage .menu-list .btn:hover{border-color:var(--line)}.pilotage .deck .menu-list{top:auto;bottom:calc(100% + 6px);left:0;right:auto;min-width:230px}.pilotage .op-next ul{list-style:none;padding:0;margin:8px 0 0}.pilotage .next-card{border-top:1px solid var(--line);padding:8px 0}.pilotage .next-line{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}.pilotage .next-title{flex:1 1 240px}.pilotage .next-meta{display:inline-flex;align-items:baseline;gap:8px;flex:none}.pilotage .next-status{color:var(--muted)}.pilotage .next-card.waiting .next-status{color:var(--red)}.pilotage .next-card .reply{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.pilotage .next-card textarea{flex:1 1 100%;height:70px;resize:vertical;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:8px}.pilotage .next-reply{margin-top:8px}.pilotage .deck-body{-webkit-mask-image:linear-gradient(to bottom,black calc(100% - 22px),transparent);mask-image:linear-gradient(to bottom,black calc(100% - 22px),transparent);padding-bottom:20px!important}.pilotage .deck-nav{flex-wrap:nowrap!important}.pilotage .deck-nav .btn{white-space:nowrap}@media(max-width:420px){.pilotage .deck-nav .btn{padding-left:10px;padding-right:10px}}.pilotage .op-park{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.pilotage .op-park h2{font-size:22px}.pilotage .op-park .menu-list{top:auto;bottom:calc(100% + 6px)}.pilotage .card-id{display:inline-flex;align-items:center;gap:6px;min-height:28px;background:transparent;font:inherit;font-size:10px;cursor:copy;vertical-align:middle}.pilotage .card-id .ico{width:12px;height:12px;opacity:.75}.pilotage .card-id span{min-width:10ch;text-align:left}.pilotage .card-id.copied{color:var(--ok);border-color:var(--ok)}@media(pointer:coarse){.pilotage .card-id{min-height:36px}}.pilotage .ask-card,.pilotage .op-created{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}.pilotage .ico.st{width:14px;height:14px;margin-right:6px;vertical-align:-2px;flex:none}.pilotage .op-state,.pilotage .next-status,.pilotage .status{display:inline-flex;align-items:center}.pilotage .next-card.waiting .next-status .ico{color:var(--red)}.pilotage .op-state.op-ok{color:var(--ok)}.pilotage .op-state.op-manque{color:var(--red)}.pilotage .op-state.op-na{color:var(--muted)}.pilotage .version-banner{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:14px;padding:10px 14px;border:1px solid var(--amber);background:var(--accent-soft) radial-gradient(var(--accent-soft) 1px,transparent 1.2px) 0 0/4px 4px;font-size:12px}.pilotage .version-banner>.ico{color:var(--amber)}.pilotage .vb-step{color:var(--muted)}.pilotage .vb-copy{min-height:36px;font-family:var(--mono)}.pilotage .vb-copy .ico{margin-right:8px}.pilotage .vb-copy.copied{border-color:var(--ok);color:var(--ok)}@media(max-width:850px){.pilotage .op-bar{margin:0 -14px;padding:8px 14px;gap:8px}}.pilotage .card-line>span{flex:1 1 auto;overflow-wrap:anywhere}.pilotage .card-line{display:flex;align-items:center;justify-content:space-between;gap:8px}.pilotage .card-line.me>span{color:var(--red)}@media(max-width:600px){.pilotage .deck{height:500px}.pilotage .deck-panels{padding:0 16px}.pilotage .deck-panels .reply{flex-wrap:wrap}.pilotage .deck textarea{flex:1 1 100%}.pilotage .deck-body{padding:16px 16px 6px}.pilotage .deck-ask>.acts{padding:8px 16px 12px}.pilotage .deck-nav{padding:8px 16px}.pilotage .deck .q{font-size:21px}.pilotage .op-bar h1{font-size:20px}.pilotage .op-back-label{display:none}.pilotage .op-chip span{display:none}.pilotage .op-chip{padding:0 12px}.pilotage .op-ico{width:36px;height:36px}}.pilotage{background:var(--bg);color:var(--ink);min-height:100%;font-size:14px}.pilotage *{box-sizing:border-box}.pilotage .section{margin:0 0 32px}.pilotage .section h2{font:600 26px var(--font)}.pilotage .op-links{display:flex;gap:6px;flex-wrap:wrap;margin:15px 0}.pilotage .card-line{display:flex;gap:8px;align-items:center;justify-content:space-between}.pilotage .card-id{font-size:11px}.pilotage .sk{display:block}@media(max-width:899px){.pilotage button:not(.card-id),.pilotage a.btn,.pilotage summary{min-height:44px}.pilotage .deck{height:390px}}@media(max-width:700px){.pilotage .deck{height:390px}.pilotage .deck .q{font-size:19px}}.pilotage .deck-count{white-space:nowrap}@media(max-width:899px){.pilotage .card-id span{min-width:0}}.pilotage .project-pane .ptag{color:var(--amber)}.pilotage .shell{display:grid;grid-template-columns:320px minmax(0,1fr);max-width:1500px;margin:0 auto}.pilotage .rack{position:sticky;top:0;align-self:start;height:var(--pane-h,100vh);overflow-y:auto;padding:24px 16px 96px 20px;border-right:1px solid var(--line);min-width:0;scrollbar-width:thin}.pilotage .rack-header{margin-bottom:16px}.pilotage .rack-header h1{font-size:30px}.pilotage .rack-header span{display:block;margin-top:4px;color:var(--muted);font-size:11px}.pilotage .config-warnings{margin:8px 0 0;padding:6px 8px;border-left:2px solid var(--amber);color:var(--muted);font-size:11px;overflow-wrap:anywhere}.pilotage .strip{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:48px;padding:7px 10px 7px 12px;border:0;border-left:3px solid transparent;border-bottom:1px solid var(--line-soft);background:transparent;color:inherit;font:inherit;text-align:left}.pilotage button.strip:hover{background:var(--hover)}.pilotage .strip[aria-current=page]{background:var(--panel) radial-gradient(var(--dot) 1px,transparent 1.2px) 0 0/4px 4px;border-left-color:var(--amber)}.pilotage .strip-text{display:grid;min-width:0}.pilotage .strip strong{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pilotage .strip small{color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pilotage .strip-badge{flex:none;min-width:26px;padding:2px 6px;background:var(--red);color:var(--on-red);font-size:12px;font-weight:700;text-align:center}.pilotage .strip-home{display:block;padding:12px;border:1px solid var(--line);border-left:3px solid var(--line)}.pilotage .strip-home[aria-current=page]{border-left-color:var(--amber)}.pilotage .strip-home>strong{display:block;font:600 19px var(--font)}.pilotage .rack-counts{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:8px;margin-top:10px}.pilotage .rack-counts span{display:grid;min-width:0}.pilotage .rack-counts b{color:var(--amber);font-size:22px;font-weight:600;line-height:1.1}.pilotage .rack-counts span:first-child b{color:var(--red)}.pilotage .rack-counts small{max-width:11ch;font-size:10px;line-height:1.25;white-space:normal;overflow:visible}.pilotage .rack-group{margin-top:18px}.pilotage .strip-counts{display:flex;gap:10px;margin-top:3px;color:var(--muted);font:11px/1.2 var(--mono)}.pilotage .sc{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}.pilotage .sc .ico{width:12px;height:12px}.pilotage .sc.zero{opacity:.45}.pilotage .sc-running .ico{color:var(--amber)}.pilotage .sc-blocked:not(.zero){color:var(--red)}.pilotage .sc-done .ico{color:var(--ok)}.pilotage .rack-legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:14px;padding-left:12px;color:var(--muted);font-size:11px}.pilotage .rack-legend select{font:11px var(--font);color:var(--ink);background:var(--panel);border:1px solid var(--line);padding:2px 4px;min-height:24px;margin-left:2px}.pilotage .rack-group h2,.pilotage .rack-group summary{margin:0 0 4px;padding-left:12px;color:var(--muted);font:600 10px/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase}.pilotage .rack-toi h2{color:var(--red)}.pilotage .rack-group summary{display:flex;align-items:center;min-height:36px;margin:0;cursor:pointer}.pilotage .rack-group summary:hover{color:var(--ink)}.pilotage .rack-lists{border-top:1px solid var(--line);padding-top:6px}.pilotage .strip-list{color:var(--muted)}.pilotage .strip-list b{color:var(--ink);font-weight:600}.pilotage .pane{min-width:0;padding:24px 32px 96px}.pilotage .stale{margin:0;padding:8px 20px;border-bottom:1px solid var(--red);color:var(--red)}.pilotage .deck-layout{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:16px;margin-bottom:32px}.pilotage .deck-layout>:only-child{grid-column:1/-1}.pilotage .deck-layout .section{margin:0;min-width:0}.pilotage .next-up{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);background:var(--panel);padding:20px 0 0}.pilotage .next-up h3{padding:0 16px 10px;color:var(--muted);font:600 10px/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase}.pilotage .next-up button{flex:1 1 0;display:grid;align-content:center;gap:3px;min-height:0;padding:8px 16px;border:0;border-top:1px solid var(--line);background:transparent;color:inherit;font:inherit;text-align:left;overflow:hidden}.pilotage .next-up button:hover{background:var(--hover)}.pilotage .next-up small{color:var(--amber);font-size:10px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pilotage .next-up button span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;line-height:1.4}.pilotage .next-up button em{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;color:var(--muted);font-size:11px;font-style:normal;line-height:1.35}.pilotage .ask .act{margin:2px 0 6px;padding-left:10px;border-left:2px solid var(--amber);color:var(--ink);font-size:14px;line-height:1.4}.pilotage .deck .act{font-size:15px}.pilotage .ask:not(.deck-ask) .q{font-size:16px;font-weight:600;line-height:1.35}.pilotage .departure-board .section-head{align-items:flex-start}.pilotage .departure-board .caption{margin:6px 0 0}.pilotage .board-head,.pilotage .board-row{display:grid;grid-template-columns:minmax(150px,1.5fr) repeat(5,minmax(0,1fr));gap:0 12px;align-items:center}.pilotage .board-head{padding:8px 0;border-bottom:1px solid var(--line);color:var(--muted);font-size:10px;letter-spacing:.12em;text-transform:uppercase}.pilotage .board-row{padding:8px 0;border-bottom:1px solid var(--line-soft)}.pilotage .board-row:last-child{border-bottom:0}.pilotage .board-name{display:grid;justify-items:start;min-width:0}.pilotage .board-name button{max-width:100%;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-weight:600;text-align:left;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:4px}.pilotage .board-name button:hover{color:var(--amber);text-decoration-color:var(--amber)}.pilotage .board-name small{color:var(--muted);font-size:10px}.pilotage .board-none{display:none}.pilotage .board-cell{display:grid;justify-items:start;gap:3px;min-width:0}.pilotage .board-label{display:none;color:var(--muted);font-size:9px;letter-spacing:.08em;text-transform:uppercase}.pilotage .board-label.board-custom{display:block}.pilotage .board-prev{color:var(--muted);font-size:10px;white-space:nowrap}.pilotage .flap{display:inline-flex;gap:2px;perspective:300px}.pilotage .flap-digit{display:inline-block;min-width:1.15em;padding:2px 0;border:1px solid var(--line);border-radius:var(--r-chip);background:linear-gradient(var(--raised) 0 48%,var(--line-soft) 48% 53%,var(--raised) 53%);color:var(--amber);font:600 19px/1.25 var(--mono);text-align:center;transform-origin:50% 50%;backface-visibility:hidden}.pilotage .flap-missing .flap-digit{color:var(--faint);border-color:var(--line-soft)}.pilotage .board-empty .board-cell{opacity:.6}.pilotage .board-single .board-head{display:none}.pilotage .board-single .board-row{grid-template-columns:repeat(5,minmax(0,1fr));padding-bottom:0}.pilotage .board-single .board-name{display:none}.pilotage .board-single .board-label{display:block}.pilotage .timeline-day+.timeline-day{margin-top:18px}.pilotage .timeline-day h3{padding-bottom:6px;border-bottom:1px solid var(--line);color:var(--amber);font:600 11px/1.4 var(--mono);letter-spacing:.1em;text-transform:uppercase}.pilotage .timeline-line{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line-soft)}.pilotage .timeline-line:has(.news-project){grid-template-columns:150px minmax(0,1fr) auto}.pilotage .news-project{min-width:0;padding:0;border:0;background:none;color:var(--amber);font:inherit;font-size:11px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pilotage .news-project:hover{text-decoration:underline}.pilotage .timeline-text{min-width:0;overflow-wrap:anywhere}.pilotage .timeline-line:has(.news-project) .timeline-text{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.pilotage .news-section h2{margin-bottom:14px}.pilotage .pane-bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:-24px -32px 16px;padding:16px 32px 12px;background:var(--bg);border-bottom:1px solid var(--line)}.pilotage .pane-bar h1{flex:1 1 200px;min-width:0;font-size:30px;overflow-wrap:anywhere}.pilotage .pane-back{display:none;flex:none;width:44px;border:1px solid var(--line-strong);background:transparent;color:inherit;font-size:18px}.pilotage .pane-status{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--line);color:var(--muted);font-size:11px;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}.pilotage .pane-status.is-toi{border-color:var(--red);color:var(--red)}.pilotage .pane-status.is-avance{color:var(--amber)}.pilotage .pane-waiting .ptag{display:none}.pilotage .pane-waiting .ask+.ask,.pilotage .list-pane .ask+.ask{margin-top:18px;padding-top:18px;border-top:1px solid var(--line-soft)}.pilotage .strip-more{display:none;margin-top:10px;color:var(--muted);font-size:11px}.pilotage .project-pane .section>h2,.pilotage .list-pane .section>h2{margin-bottom:12px}.pilotage .work{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 32px}.pilotage .work h3{margin-bottom:4px;color:var(--muted);font:600 10px/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase}.pilotage .work .card-line{margin:0;padding:6px 0;border-bottom:1px solid var(--line-soft)}.pilotage .work .none{margin:6px 0}.pilotage .parked-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;padding:10px 0;border-bottom:1px solid var(--line-soft)}.pilotage .parked-row strong{flex:1 1 200px}.pilotage .parked-row span{color:var(--muted);font-size:12px}.pilotage .list-pane .card-line{padding:6px 0;border-bottom:1px solid var(--line-soft);margin:0}@media(max-width:899px){.pilotage .shell{display:flex;flex-direction:column;padding:16px 16px 96px}.pilotage .rack,.pilotage .pane{display:contents}.pilotage .rack-header{order:1}.pilotage .strip-home{order:2;margin-bottom:20px}.pilotage .deck-layout{order:3;display:block;margin-bottom:20px}.pilotage .next-up{display:none}.pilotage .rack-legend{order:4;margin:0 0 8px}.pilotage .rack-legend select{min-height:36px}.pilotage .rack-groups{order:4;margin-bottom:28px}.pilotage .rack-groups .rack-group:first-child{margin-top:0}.pilotage .strip-more{display:block}.pilotage .rack-group summary{min-height:44px}.pilotage .section{margin-bottom:20px}.pilotage.has-selection .rack{display:none}.pilotage.has-selection .pane{display:block}.pilotage .pane-back{display:inline-flex;align-items:center;justify-content:center}.pilotage .pane-bar{margin:-16px -16px 14px;padding:10px 16px;gap:10px}.pilotage .pane-bar h1{font-size:22px}.pilotage .strip{min-height:52px}.pilotage .strip:has(.strip-badge){justify-content:flex-start}.pilotage .strip-badge{order:-1}.pilotage .rack-counts small{max-width:none}.pilotage .board-head{display:none}.pilotage .board-row{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px 4px;padding:12px 0;align-items:start}.pilotage .board-name{grid-column:1/-1;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.pilotage .board-label{display:block;font-size:8.5px;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.pilotage .flap-digit{font-size:15px;min-width:1.1em}.pilotage .flap{gap:1px}.pilotage .board-avant,.pilotage .flap-missing+.board-prev{display:none}.pilotage .board-empty .board-cell{display:none}.pilotage .board-empty{padding:6px 0}.pilotage .board-none{display:inline}.pilotage .board-single .board-name{display:none}.pilotage .board-single .board-empty .board-cell{display:grid}.pilotage .timeline-line:has(.news-project){grid-template-columns:minmax(0,1fr) auto;gap:0 12px}.pilotage .timeline-line:has(.news-project) .timeline-text{grid-column:1/-1;grid-row:2;padding-bottom:4px}.pilotage .work{grid-template-columns:1fr}}\n.pilotage .pulse{margin-bottom:20px}.pilotage .pulse-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:8px}.pilotage .pulse-head .eyebrow{margin:0}.pilotage .pulse-days{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:11px}.pilotage .pulse-days select{font:11px var(--font);color:var(--ink);background:var(--panel);border:1px solid var(--line);padding:2px 4px}.pilotage .pulse-days small{color:var(--faint)}.pilotage .pulse-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--line);background:var(--panel)}.pilotage .pulse-tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;padding:14px 16px 10px;border:0;border-left:1px solid var(--line-soft);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.pilotage .pulse-tile:first-child{border-left:0}.pilotage .pulse-tile:hover{background:var(--hover)}.pilotage .pulse-tile.on{background:var(--accent-soft);box-shadow:inset 0 -2px 0 var(--amber)}.pilotage .pulse-label{color:var(--muted);font-size:11px;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.pilotage .pulse-value{font:600 30px/1.1 var(--font);font-variant-numeric:tabular-nums;white-space:nowrap}.pilotage .pulse-sub{color:var(--muted);font-size:11px;line-height:1.3;min-height:2.6em}.pilotage .pulse-curve{width:100%;height:36px;margin-top:6px;overflow:visible}.pilotage .pulse-curve path{fill:none;stroke:var(--amber);stroke-width:1.6;vector-effect:non-scaling-stroke;stroke-linejoin:round}.pilotage .pulse-curve circle{fill:var(--amber)}.pilotage .pulse-curve .pulse-window{fill:var(--accent-soft)}.pilotage .pulse-detail{border:1px solid var(--line);border-top:0;background:var(--panel);padding:14px 16px}.pilotage .pulse-detail h3{font-size:15px;margin-bottom:8px}.pilotage .pulse-detail h3 small{color:var(--muted);font-weight:400}.pilotage .pulse-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 16px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line-soft)}.pilotage .pulse-row .news-project{font-size:13px}.pilotage .pulse-row b{font-variant-numeric:tabular-nums;text-align:right}.pilotage .pulse-row small{color:var(--muted);text-align:right;min-width:8ch}@media(max-width:899px){.pilotage .pulse-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.pilotage .pulse-tile:nth-child(3){border-left:0}.pilotage .pulse-tile:nth-child(n+3){border-top:1px solid var(--line-soft)}.pilotage .pulse-value{font-size:24px}.pilotage .pulse-tile{padding:12px 12px 8px}.pilotage .pulse-detail .news-project{min-height:44px}}\n/* Shape: the host's radii (Hermes v1), so the page follows the client when it changes. */\n.pilotage .section,.pilotage .op-aspect,.pilotage .next-up,.pilotage .deck,.pilotage .version-banner,.pilotage .strip-home,.pilotage .pulse-tiles,.pilotage .history-panel,.pilotage .comms-dialog{border-radius:var(--r-card)}.pilotage .btn,.pilotage .ask-open,.pilotage .ask-x,.pilotage textarea,.pilotage select,.pilotage input,.pilotage .op-back,.pilotage .pane-back,.pilotage .op-chip,.pilotage .strip,.pilotage .picker-field,.pilotage .picker-toggle,.pilotage .picker-clear,.pilotage .pulse-tile{border-radius:var(--r-control)}.pilotage .strip-home{border-radius:var(--r-card)} /* after .strip: the overview strip is a card */\n.pilotage .flap-digit,.pilotage .op-number,.pilotage .op-ico,.pilotage .card-id,.pilotage .comms-channel,.pilotage .comms-pair,.pilotage .comms-status{border-radius:var(--r-chip)}.pilotage .pane-status,.pilotage .strip-badge{border-radius:var(--r-round)}.pilotage .menu-list,.pilotage .ask-panel,.pilotage .picker-popover{border-radius:var(--r-floating)}.pilotage .next-up button:last-child{border-radius:0 0 var(--r-card) var(--r-card)}.pilotage .history-header{border-radius:var(--r-card) var(--r-card) 0 0}.pilotage .pulse-tiles:has(+ .pulse-detail){border-radius:var(--r-card) var(--r-card) 0 0}.pilotage .pulse-detail{border-radius:0 0 var(--r-card) var(--r-card)}.pilotage .pulse-tile:first-child{border-top-left-radius:var(--r-card);border-bottom-left-radius:var(--r-card)}.pilotage .pulse-tile:last-child{border-top-right-radius:var(--r-card);border-bottom-right-radius:var(--r-card)}.pilotage .pulse-tiles:has(+ .pulse-detail) .pulse-tile{border-bottom-left-radius:0;border-bottom-right-radius:0}@media(max-width:899px){.pilotage .pulse-tile:first-child{border-bottom-left-radius:0}.pilotage .pulse-tile:nth-child(2){border-top-right-radius:var(--r-card)}.pilotage .pulse-tile:nth-child(3){border-bottom-left-radius:var(--r-card)}.pilotage .pulse-tile:last-child{border-top-right-radius:0}.pilotage .pulse-tiles:has(+ .pulse-detail) .pulse-tile:nth-child(3){border-bottom-left-radius:0}}";
+  const CSS = "\n.pilotage-scroll,.pilotage{--r-chip:var(--portal-radius-chip,var(--radius-xs));--r-control:var(--portal-radius-control,var(--radius-sm));--r-card:var(--portal-radius-settings-card,var(--radius-xl));--r-floating:var(--portal-radius-floating,var(--radius-lg));--r-round:var(--portal-radius-round,999px);--bg:var(--portal-page-background,var(--background,Canvas));--panel:var(--ui-bg-card,color-mix(in srgb,CanvasText 4%,transparent));--raised:var(--ui-bg-elevated,var(--bg));--line:var(--ui-stroke-secondary,color-mix(in srgb,CanvasText 16%,transparent));--line-soft:var(--ui-stroke-tertiary,color-mix(in srgb,CanvasText 9%,transparent));--line-strong:var(--ui-stroke-primary,color-mix(in srgb,CanvasText 26%,transparent));--ink:var(--ui-text-primary,CanvasText);--muted:var(--ui-text-secondary,color-mix(in srgb,CanvasText 74%,transparent));--faint:var(--ui-text-quaternary,color-mix(in srgb,CanvasText 36%,transparent));--amber:var(--ui-accent,var(--dt-primary,LinkText));--accent-soft:color-mix(in srgb,var(--amber) 12%,transparent);--red:var(--ui-red,var(--dt-destructive,crimson));--red-text:color-mix(in srgb,var(--red) 80%,var(--ink));--amber-text:color-mix(in srgb,var(--amber) 60%,var(--ink));--on-red:var(--dt-destructive-foreground,Canvas);--ok:var(--ui-green,seagreen);--primary:var(--dt-primary-solid,var(--dt-primary,var(--amber)));--on-primary:var(--dt-primary-solid-foreground,Canvas);--hover:var(--ui-control-hover-background,color-mix(in srgb,var(--ink) 6%,transparent));--dot:color-mix(in srgb,var(--ink) 7%,transparent);--shadow:var(--shadow-nous,0 8px 22px color-mix(in srgb,CanvasText 18%,transparent));--font:var(--font-sans,var(--dt-font-sans,system-ui,sans-serif));--mono:var(--font-mono,var(--dt-font-mono,ui-monospace,monospace))}.pilotage-scroll{height:100%;overflow:auto;background:var(--bg);color:var(--ink)}.pilotage{color:var(--ink);background:var(--bg);font:13px/1.5 var(--font);min-height:100%}.pilotage *{box-sizing:border-box;min-width:0}.pilotage a{color:inherit;overflow-wrap:anywhere}.pilotage button,.pilotage select,.pilotage textarea{font:inherit}.pilotage button{cursor:pointer}.pilotage h1,.pilotage h2,.pilotage h3{font-family:var(--font);font-weight:600;line-height:1.15;margin:0}.pilotage h1{font-size:38px}.pilotage h2{font-size:30px}.pilotage h3{font-size:22px}.pilotage p{margin:8px 0;overflow-wrap:anywhere}.pilotage .top{display:flex;align-items:center;justify-content:space-between;gap:15px;border-bottom:1px solid var(--line);padding:20px 0}.pilotage .top>div:first-child{display:flex;align-items:baseline;gap:14px}.pilotage .eyebrow,.pilotage .caption{color:var(--muted);font-size:12px;letter-spacing:.08em}.pilotage .eyebrow{color:var(--amber);margin-bottom:6px}.pilotage .section{border:1px solid var(--line);background:var(--panel);margin-top:20px;padding:20px}.pilotage .section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.pilotage .btn,.pilotage .ask-open,.pilotage .ask-x{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 12px;border:1px solid var(--line-strong);background:transparent;color:inherit;text-decoration:none}.pilotage .btn:hover{background:var(--hover)}.pilotage .btn.primary,.pilotage .ask-open{background:var(--primary);border-color:var(--primary);color:var(--on-primary);font-weight:bold}.pilotage small{font-size:12px}.pilotage :focus-visible{outline:2px solid var(--amber);outline-offset:2px}.pilotage .deck{background:var(--panel);color:var(--ink);border-left:5px solid var(--red);padding:24px}.pilotage .deck .q{font:27px/1.2 var(--font);margin:14px 0}.pilotage .deck .sub{color:var(--muted)}.pilotage .ptag{font-weight:bold;color:var(--amber)}.pilotage .acts,.pilotage .reply,.pilotage .deck-nav,.pilotage .op-actions,.pilotage .op-links{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.pilotage .deck-nav{justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:12px}.pilotage textarea,.pilotage select{background:var(--bg);color:var(--ink);border:1px solid var(--line-strong);padding:10px;max-width:100%;min-height:44px}.pilotage textarea{width:100%;min-height:90px}.pilotage .menu{position:relative}.pilotage .menu-list{position:absolute;z-index:5;right:0;top:100%;background:var(--raised);color:var(--ink);border:1px solid var(--line-strong);min-width:150px;padding:5px;box-shadow:var(--shadow)}.pilotage .menu-list>*{width:100%;justify-content:flex-start}.pilotage .compact-list{display:grid}.pilotage .compact-list button{text-align:left;padding:13px;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;min-height:44px}.pilotage .news p{border-bottom:1px solid var(--line);padding:12px 0}.pilotage time,.pilotage .none{color:var(--muted)}.pilotage details summary{cursor:pointer;min-height:44px;display:flex;align-items:center}.pilotage details summary:before{content:'▸';color:var(--amber);margin-right:12px}.pilotage details[open] summary:before{content:'▾'}.pilotage .count{font:12px var(--mono);color:var(--red-text)}.pilotage .op-back{display:inline-flex;align-items:center;min-height:50px;color:var(--amber)}.pilotage .op-page>h1{font-size:48px;margin:12px 0}.pilotage .op-objective{max-width:850px}.pilotage .op-aspect{display:grid;grid-template-columns:220px minmax(0,1fr);gap:8px 20px;border:1px solid var(--line);background:var(--panel);padding:20px;margin-top:8px}.pilotage .op-aspect>*:not(.op-aspect-head){grid-column:2}.pilotage .op-state{color:var(--amber);font-size:12px}.pilotage .op-manque{color:var(--red-text)}.pilotage .op-numbers{display:flex;gap:8px;flex-wrap:wrap}.pilotage .op-number{border:1px solid var(--line);padding:8px;display:grid}.pilotage .op-number span,.pilotage .op-number small,.pilotage .op-muted{border-style:dashed;border-color:var(--line-strong);color:var(--muted);cursor:not-allowed;font:inherit}.pilotage .op-muted>span{text-decoration:line-through;text-decoration-color:var(--muted);text-decoration-thickness:1px}.pilotage .op-muted .ico{opacity:.5}.pilotage .op-muted:hover{background:transparent}.pilotage .op-muted[aria-pressed=true]{border-color:var(--amber)}.pilotage .op-why{margin:-6px 0 14px;color:var(--muted);font-size:13px}.pilotage .op-why b{color:var(--ink,inherit);font-weight:600}.pilotage .timeline-count{color:var(--muted);letter-spacing:.06em}.pilotage .op-checks,.pilotage .op-next ul{padding-left:20px}.pilotage .op-link{display:grid}.pilotage .ask-fab{position:fixed;right:18px;bottom:18px;z-index:20}.pilotage .ask-panel{background:var(--raised);border:1px solid var(--line-strong);padding:16px;width:min(380px,calc(100vw - 36px));margin-bottom:8px;box-shadow:var(--shadow)}.pilotage .ask-head{display:flex;justify-content:space-between;align-items:center}.pilotage .ask-form{display:grid;gap:8px}.pilotage .ask-x{font-size:20px}.pilotage .top:after,.pilotage .op-page:before{content:'';position:absolute;left:0;top:0;width:100%;height:2px;background:linear-gradient(90deg,transparent 0%,var(--amber) 50%,transparent 100%);background-size:140px 100%;background-repeat:no-repeat;animation:scan 12s linear infinite}.pilotage .top,.pilotage .op-page{position:relative}@keyframes scan{from{background-position:0 0}to{background-position:100% 0}}@keyframes fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes flap{from{transform:rotateX(70deg)}to{transform:rotateX(0)}}@media(prefers-reduced-motion:reduce){.pilotage .top:after,.pilotage .op-page:before{animation-duration:20s}.pilotage-scroll{scroll-behavior:auto}}@media(max-width:850px){.pilotage .op-aspect{display:block}.pilotage .op-aspect>*{margin-top:12px}}@media(max-width:430px){.pilotage .top{align-items:flex-start}.pilotage .top>div:first-child{display:block}.pilotage .top h1{font-size:29px}.pilotage .section{padding:14px}.pilotage h2{font-size:25px}.pilotage .deck{padding:16px}.pilotage .deck .q{font-size:23px}.pilotage .op-page>h1{font-size:38px}}@media(max-width:600px){.pilotage .section-head{flex-wrap:wrap}.pilotage .section-head h2{flex:1 1 220px}}.pilotage .ico{width:16px;height:16px;flex:none}.pilotage .btn .ico{margin-right:8px;opacity:.85}.pilotage .sk{display:block;position:relative;overflow:hidden;height:10px;margin:9px 0;background:radial-gradient(var(--dot) 1px,transparent 1.3px) 0 0/4px 4px}.pilotage .sk-glint{position:absolute;inset:0;width:40%;background:linear-gradient(90deg,transparent,var(--accent-soft),transparent);transform:translateX(-110%)}.pilotage .sk-title{height:16px;margin-top:4px}.pilotage .sk-q{height:22px}.pilotage .load-error{padding:40px 0}.pilotage .deck{display:flex;flex-direction:column;height:420px;background:var(--panel) radial-gradient(var(--dot) 1px,transparent 1.2px) 0 0/4px 4px;color:var(--ink);border:1px solid var(--line);border-left:3px solid var(--amber);padding:0}.pilotage .deck-ask{flex:1;min-height:0;display:flex;flex-direction:column;margin:0;padding:0;border:0;background:none}.pilotage .deck-body{flex:1;min-height:0;overflow:auto;padding:22px 24px 8px}.pilotage .deck .ptag{color:var(--amber);font-size:12px;letter-spacing:.08em;text-transform:uppercase}.pilotage .deck .q{color:var(--ink);font:26px/1.25 var(--font);margin:12px 0}.pilotage .deck .sub{color:var(--muted);font-size:12px}.pilotage .deck-ask>.acts{margin:0;padding:10px 24px 14px}.pilotage .deck-nav{margin:0;padding:10px 24px;border-top:1px solid var(--line);flex:none}.pilotage .deck-count{color:var(--muted);font-size:12px;letter-spacing:.1em}.pilotage .deck-count b{display:inline-block;color:var(--amber);font-size:16px}.pilotage .btn:disabled{opacity:.35;cursor:default}.pilotage .deck-panels{flex:none;padding:0 24px}.pilotage .deck-panels:empty{display:none}.pilotage .deck-panels .reply{margin-top:8px;flex-wrap:nowrap}.pilotage .deck-panels .feedback{margin:6px 0 0}.pilotage .deck textarea{flex:1;height:72px;resize:none;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:10px}.pilotage .deck .reply{align-items:flex-end}.pilotage .compact-list .ptag{color:var(--amber)}.pilotage .op-page:before{display:none}.pilotage .op-bar{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:14px;margin:0 -36px;padding:10px 36px;background:var(--bg);border-bottom:1px solid var(--line);backdrop-filter:blur(6px)}.pilotage .op-bar:after{content:'';position:absolute;left:0;bottom:-1px;width:100%;height:1px;background:linear-gradient(90deg,transparent 0%,var(--amber) 50%,transparent 100%);background-size:140px 100%;background-repeat:no-repeat;animation:scan 12s linear infinite}.pilotage .op-bar h1{flex:1;font-size:26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}.pilotage .op-bar .op-back{gap:6px;min-height:44px;min-width:44px;padding:0 10px 0 4px;text-decoration:none;border:1px solid transparent}.pilotage .op-bar .op-back:hover{border-color:var(--line)}.pilotage .op-bar .op-back .ico{width:20px;height:20px}.pilotage .op-bar .park{flex:none}.pilotage .op-site{margin-top:18px}.pilotage .op-site a{display:inline-flex;align-items:center;gap:8px}.pilotage .op-skeleton{padding-top:18px}.pilotage .op-aspect{scroll-margin-top:84px}.pilotage .op-aspect-head{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;align-content:start}.pilotage .op-aspect-head h3{align-self:end}.pilotage .op-ico{grid-row:span 2;display:grid;place-items:center;width:42px;height:42px;border:1px solid var(--line);color:var(--amber);background:radial-gradient(var(--accent-soft) 1px,transparent 1.2px) 0 0/4px 4px}.pilotage .op-ico .ico{width:22px;height:22px}.pilotage .op-aspect-head .op-state{grid-column:2}.pilotage .card-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.pilotage .card-id{flex:none;font-size:12px;letter-spacing:.06em;color:var(--muted);text-decoration:none;border:1px solid var(--line);padding:2px 7px}.pilotage .card-id:hover{color:var(--amber);border-color:var(--amber)}.pilotage .menu-list .btn{display:flex;width:100%;margin:0;justify-content:flex-start;border-color:transparent;text-align:left;white-space:nowrap}.pilotage .menu-list .btn:hover{border-color:var(--line)}.pilotage .deck .menu-list{top:auto;bottom:calc(100% + 6px);left:0;right:auto;min-width:230px}.pilotage .op-next ul{list-style:none;padding:0;margin:8px 0 0}.pilotage .next-card{border-top:1px solid var(--line);padding:8px 0}.pilotage .next-line{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}.pilotage .next-title{flex:1 1 240px}.pilotage .next-meta{display:inline-flex;align-items:baseline;gap:8px;flex:none}.pilotage .next-status{color:var(--muted)}.pilotage .next-card.waiting .next-status{color:var(--red-text)}.pilotage .next-card .reply{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.pilotage .next-card textarea{flex:1 1 100%;height:70px;resize:vertical;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:8px}.pilotage .next-reply{margin-top:8px}.pilotage .deck-body{-webkit-mask-image:linear-gradient(to bottom,black calc(100% - 22px),transparent);mask-image:linear-gradient(to bottom,black calc(100% - 22px),transparent);padding-bottom:20px!important}.pilotage .deck-nav{flex-wrap:nowrap!important}.pilotage .deck-nav .btn{white-space:nowrap}@media(max-width:420px){.pilotage .deck-nav .btn{padding-left:10px;padding-right:10px}}.pilotage .op-park{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.pilotage .op-park h2{font-size:22px}.pilotage .op-park .menu-list{top:auto;bottom:calc(100% + 6px)}.pilotage .card-id{display:inline-flex;align-items:center;gap:6px;min-height:28px;background:transparent;font:inherit;font-size:12px;cursor:copy;vertical-align:middle}.pilotage .card-id .ico{width:12px;height:12px;opacity:.75}.pilotage .card-id span{min-width:10ch;text-align:left}.pilotage .card-id.copied{color:var(--ok);border-color:var(--ok)}@media(pointer:coarse){.pilotage .card-id{min-height:36px}}.pilotage .ask-card,.pilotage .op-created{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}.pilotage .ico.st{width:14px;height:14px;margin-right:6px;vertical-align:-2px;flex:none}.pilotage .op-state,.pilotage .next-status,.pilotage .status{display:inline-flex;align-items:center}.pilotage .next-card.waiting .next-status .ico{color:var(--red-text)}.pilotage .op-state.op-ok{color:var(--ok)}.pilotage .op-state.op-manque{color:var(--red-text)}.pilotage .op-state.op-na{color:var(--muted)}.pilotage .version-banner{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:14px;padding:10px 14px;border:1px solid var(--amber);background:var(--accent-soft) radial-gradient(var(--accent-soft) 1px,transparent 1.2px) 0 0/4px 4px;font-size:12px}.pilotage .version-banner>.ico{color:var(--amber)}.pilotage .vb-step{color:var(--muted)}.pilotage .vb-copy{min-height:36px;font-family:var(--mono)}.pilotage .vb-copy .ico{margin-right:8px}.pilotage .vb-copy.copied{border-color:var(--ok);color:var(--ok)}@media(max-width:850px){.pilotage .op-bar{margin:0 -14px;padding:8px 14px;gap:8px}}.pilotage .card-line>span{flex:1 1 auto;overflow-wrap:anywhere}.pilotage .card-line{display:flex;align-items:center;justify-content:space-between;gap:8px}.pilotage .card-line.me>span{color:var(--red-text)}@media(max-width:600px){.pilotage .deck{height:500px}.pilotage .deck-panels{padding:0 16px}.pilotage .deck-panels .reply{flex-wrap:wrap}.pilotage .deck textarea{flex:1 1 100%}.pilotage .deck-body{padding:16px 16px 6px}.pilotage .deck-ask>.acts{padding:8px 16px 12px}.pilotage .deck-nav{padding:8px 16px}.pilotage .deck .q{font-size:21px}.pilotage .op-bar h1{font-size:20px}.pilotage .op-back-label{display:none}.pilotage .op-ico{width:36px;height:36px}}.pilotage{background:var(--bg);color:var(--ink);min-height:100%;font-size:14px}.pilotage *{box-sizing:border-box}.pilotage .section{margin:0 0 32px}.pilotage .section h2{font:600 26px var(--font)}.pilotage .op-links{display:flex;gap:6px;flex-wrap:wrap;margin:15px 0}.pilotage .card-line{display:flex;gap:8px;align-items:center;justify-content:space-between}.pilotage .card-id{font-size:12px}.pilotage .sk{display:block}@media(max-width:899px){.pilotage button:not(.card-id),.pilotage a.btn,.pilotage summary{min-height:44px}.pilotage .deck{height:390px}}@media(max-width:700px){.pilotage .deck{height:390px}.pilotage .deck .q{font-size:19px}}.pilotage .deck-count{white-space:nowrap}@media(max-width:899px){.pilotage .card-id span{min-width:0}}.pilotage .project-pane .ptag{color:var(--amber)}.pilotage .shell{display:grid;grid-template-columns:320px minmax(0,1fr)}.pilotage .rack{position:sticky;top:0;align-self:start;height:var(--pane-h,100vh);overflow-y:auto;padding:20px 16px 16px;border-right:1px solid var(--line);min-width:0;scrollbar-width:thin}.pilotage .rack-header{margin-bottom:16px}.pilotage .rack-header h1{font-size:30px}.pilotage .rack-header span{display:block;margin-top:4px;color:var(--muted);font-size:12px}.pilotage .config-warnings{margin:8px 0 0;padding:6px 8px;border-left:2px solid var(--amber);color:var(--muted);font-size:12px;overflow-wrap:anywhere}.pilotage .strip{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:48px;padding:7px 10px 7px 12px;border:0;border-left:3px solid transparent;border-bottom:1px solid var(--line-soft);background:transparent;color:inherit;font:inherit;text-align:left}.pilotage button.strip:hover{background:var(--hover)}.pilotage .strip[aria-current=page]{background:var(--panel) radial-gradient(var(--dot) 1px,transparent 1.2px) 0 0/4px 4px;border-left-color:var(--amber)}.pilotage .strip-text{display:grid;min-width:0}.pilotage .strip strong{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pilotage .strip small{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pilotage .strip-badge{flex:none;min-width:26px;padding:2px 6px;background:var(--red);color:var(--on-red);font-size:12px;font-weight:700;text-align:center}.pilotage .strip-home{display:block;padding:12px;border:1px solid var(--line);border-left:3px solid var(--line)}.pilotage .strip-home[aria-current=page]{border-left-color:var(--amber)}.pilotage .strip-home>strong{display:block;font:600 19px var(--font)}.pilotage .rack-counts{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:8px;margin-top:10px}.pilotage .rack-counts span{display:grid;min-width:0}.pilotage .rack-counts b{color:var(--amber);font-size:22px;font-weight:600;line-height:1.1}.pilotage .rack-counts span:first-child b{color:var(--red-text)}.pilotage .rack-counts small{max-width:11ch;font-size:12px;line-height:1.25;white-space:normal;overflow:visible}.pilotage .rack-group{margin-top:18px}.pilotage .strip-counts{display:flex;gap:10px;margin-top:3px;color:var(--muted);font:12px/1.2 var(--mono)}.pilotage .sc{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}.pilotage .sc .ico{width:12px;height:12px}.pilotage .sc.zero .ico{opacity:.45}.pilotage .sc:not(.zero){color:var(--ink)}.pilotage .sc-running .ico{color:var(--amber)}.pilotage .sc-blocked:not(.zero){color:var(--red-text)}.pilotage .sc-done .ico{color:var(--ok)}.pilotage .rack-legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:14px;padding-left:12px;color:var(--muted);font-size:12px}.pilotage .rack-legend select{font:12px var(--font);color:var(--ink);background:var(--panel);border:1px solid var(--line);padding:2px 4px;min-height:24px;margin-left:2px}.pilotage .rack-group h2,.pilotage .rack-group summary{margin:0 0 4px;padding-left:12px;color:var(--muted);font:600 12px/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase}.pilotage .rack-toi h2{color:var(--red-text)}.pilotage .rack-group summary{display:flex;align-items:center;min-height:36px;margin:0;cursor:pointer}.pilotage .rack-group summary:hover{color:var(--ink)}.pilotage .rack-lists{border-top:1px solid var(--line);padding-top:6px}.pilotage .strip-list{color:var(--muted)}.pilotage .strip-list b{color:var(--ink);font-weight:600}.pilotage .pane{min-width:0;padding:20px 20px 24px}.pilotage .pane>*>:last-child{margin-bottom:0}.pilotage .stale{margin:0;padding:8px 20px;border-bottom:1px solid var(--red);color:var(--red-text)}.pilotage .deck-layout{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:16px;margin-bottom:32px}.pilotage .deck-layout>:only-child{grid-column:1/-1}.pilotage .deck-layout .section{margin:0;min-width:0}.pilotage .next-up{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);background:var(--panel);padding:20px 0 0}.pilotage .next-up h3{padding:0 16px 10px;color:var(--muted);font:600 12px/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase}.pilotage .next-up button{flex:1 1 0;display:grid;align-content:center;gap:3px;min-height:0;padding:8px 16px;border:0;border-top:1px solid var(--line);background:transparent;color:inherit;font:inherit;text-align:left;overflow:hidden}.pilotage .next-up button:hover{background:var(--hover)}.pilotage .next-up small{color:var(--amber);font-size:12px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pilotage .next-up button span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;line-height:1.4}.pilotage .next-up button em{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;color:var(--muted);font-size:12px;font-style:normal;line-height:1.35}.pilotage .ask .act{margin:2px 0 6px;padding-left:10px;border-left:2px solid var(--amber);color:var(--ink);font-size:14px;line-height:1.4}.pilotage .deck .act{font-size:15px}.pilotage .ask:not(.deck-ask) .q{font-size:16px;font-weight:600;line-height:1.35}.pilotage .departure-board .section-head{align-items:flex-start}.pilotage .departure-board .caption{margin:6px 0 0}.pilotage .board-head,.pilotage .board-row{display:grid;grid-template-columns:minmax(150px,1.5fr) repeat(5,minmax(0,1fr));gap:0 12px;align-items:center}.pilotage .board-head{padding:8px 0;border-bottom:1px solid var(--line);color:var(--muted);font-size:12px;letter-spacing:.12em;text-transform:uppercase}.pilotage .board-row{padding:8px 0;border-bottom:1px solid var(--line-soft)}.pilotage .board-row:last-child{border-bottom:0}.pilotage .board-name{display:grid;justify-items:start;min-width:0}.pilotage .board-name button{max-width:100%;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-weight:600;text-align:left;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:4px}.pilotage .board-name button:hover{color:var(--amber);text-decoration-color:var(--amber)}.pilotage .board-name small{color:var(--muted);font-size:12px}.pilotage .board-none{display:none}.pilotage .board-cell{display:grid;justify-items:start;gap:3px;min-width:0}.pilotage .board-label{display:none;color:var(--ink);font-size:12px;letter-spacing:.08em;text-transform:uppercase}.pilotage .board-label.board-custom{display:block}.pilotage .board-prev{color:var(--ink);font-size:12px;white-space:nowrap}.pilotage .flap{display:inline-flex;gap:2px;perspective:300px}.pilotage .flap-digit{display:inline-block;min-width:1.15em;padding:2px 0;border:1px solid var(--line);border-radius:var(--r-chip);background:linear-gradient(var(--raised) 0 48%,var(--line-soft) 48% 53%,var(--raised) 53%);color:var(--amber-text);font:600 19px/1.25 var(--mono);text-align:center;transform-origin:50% 50%;backface-visibility:hidden}.pilotage .flap-missing .flap-digit{color:var(--faint);border-color:var(--line-soft)}.pilotage .board-single .board-head{display:none}.pilotage .board-single .board-row{grid-template-columns:repeat(5,minmax(0,1fr));padding-bottom:0}.pilotage .board-single .board-name{display:none}.pilotage .board-single .board-label{display:block}.pilotage .timeline-day+.timeline-day{margin-top:18px}.pilotage .timeline-day h3{padding-bottom:6px;border-bottom:1px solid var(--line);color:var(--amber);font:600 12px/1.4 var(--mono);letter-spacing:.1em;text-transform:uppercase}.pilotage .timeline-line{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line-soft)}.pilotage .timeline-line:has(.news-project){grid-template-columns:150px minmax(0,1fr) auto}.pilotage .news-project{min-width:0;padding:0;border:0;background:none;color:var(--amber);font:inherit;font-size:12px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pilotage .news-project:hover{text-decoration:underline}.pilotage .timeline-text{min-width:0;overflow-wrap:anywhere}.pilotage .timeline-line:has(.news-project) .timeline-text{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.pilotage .news-section h2{margin-bottom:14px}.pilotage .pane-bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:-20px -20px 16px;padding:14px 20px 12px;background:var(--bg);border-bottom:1px solid var(--line)}.pilotage .pane-bar h1{flex:1 1 200px;min-width:0;font-size:30px;overflow-wrap:anywhere}.pilotage .pane-back{display:none;flex:none;width:44px;border:1px solid var(--line-strong);background:transparent;color:inherit;font-size:18px}.pilotage .pane-status{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--line);color:var(--muted);font-size:12px;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}.pilotage .pane-status.is-toi{border-color:var(--red);color:var(--red-text)}.pilotage .pane-status.is-avance{color:var(--amber)}.pilotage .pane-waiting .ptag{display:none}.pilotage .pane-waiting .ask+.ask,.pilotage .list-pane .ask+.ask{margin-top:18px;padding-top:18px;border-top:1px solid var(--line-soft)}.pilotage .strip-more{display:none;margin-top:10px;color:var(--muted);font-size:12px}.pilotage .project-pane .section>h2,.pilotage .list-pane .section>h2{margin-bottom:12px}.pilotage .work{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 32px}.pilotage .work h3{margin-bottom:4px;color:var(--muted);font:600 12px/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase}.pilotage .work .card-line{margin:0;padding:6px 0;border-bottom:1px solid var(--line-soft)}.pilotage .work .none{margin:6px 0}.pilotage .parked-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;padding:10px 0;border-bottom:1px solid var(--line-soft)}.pilotage .parked-row strong{flex:1 1 200px}.pilotage .parked-row span{color:var(--muted);font-size:12px}.pilotage .list-pane .card-line{padding:6px 0;border-bottom:1px solid var(--line-soft);margin:0}@media(max-width:899px){.pilotage .shell{display:flex;flex-direction:column;padding:12px 12px 72px}.pilotage .rack,.pilotage .pane{display:contents}.pilotage .rack-header{order:1}.pilotage .strip-home{order:2;margin-bottom:20px}.pilotage .deck-layout{order:3;display:block;margin-bottom:20px}.pilotage .next-up{display:none}.pilotage .rack-legend{order:4;margin:0 0 8px}.pilotage .rack-legend select{min-height:36px}.pilotage .rack-groups{order:4;margin-bottom:28px}.pilotage .rack-groups .rack-group:first-child{margin-top:0}.pilotage .strip-more{display:block}.pilotage .rack-group summary{min-height:44px}.pilotage .section{margin-bottom:20px}.pilotage.has-selection .rack{display:none}.pilotage.has-selection .pane{display:block}.pilotage .pane-back{display:inline-flex;align-items:center;justify-content:center}.pilotage .pane-bar{margin:-12px -12px 12px;padding:10px 12px;gap:10px}.pilotage .pane-bar h1{font-size:22px}.pilotage .strip{min-height:52px}.pilotage .strip:has(.strip-badge){justify-content:flex-start}.pilotage .strip-badge{order:-1}.pilotage .rack-counts small{max-width:none}.pilotage .board-head{display:none}.pilotage .board-row,.pilotage .board-single .board-row{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px;padding:12px 0;align-items:start}.pilotage .board-name{grid-column:1/-1;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.pilotage .board-label{display:block;font-size:12px;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.pilotage .flap-digit{font-size:15px;min-width:1.1em}.pilotage .flap{gap:1px}.pilotage .board-avant,.pilotage .flap-missing+.board-prev{display:none}.pilotage .board-empty .board-cell{display:none}.pilotage .board-empty{padding:6px 0}.pilotage .board-none{display:inline}.pilotage .board-single .board-name{display:none}.pilotage .board-single .board-empty .board-cell{display:grid}.pilotage .timeline-line:has(.news-project){grid-template-columns:minmax(0,1fr) auto;gap:0 12px}.pilotage .timeline-line:has(.news-project) .timeline-text{grid-column:1/-1;grid-row:2;padding-bottom:4px}.pilotage .work{grid-template-columns:1fr}}\n.pilotage .pulse{margin-bottom:20px}.pilotage .pulse-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:8px}.pilotage .pulse-head .eyebrow{margin:0}.pilotage .pulse-days{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}.pilotage .pulse-days select{font:12px var(--font);color:var(--ink);background:var(--panel);border:1px solid var(--line);padding:2px 4px}.pilotage .pulse-days small{color:var(--faint)}.pilotage .pulse-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--line);background:var(--panel)}.pilotage .pulse-tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;padding:14px 16px 10px;border:0;border-left:1px solid var(--line-soft);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.pilotage .pulse-tile:first-child{border-left:0}.pilotage .pulse-tile:hover{background:var(--hover)}.pilotage .pulse-tile.on{background:var(--accent-soft);box-shadow:inset 0 -2px 0 var(--amber)}.pilotage .pulse-label{color:var(--muted);font-size:12px;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.pilotage .pulse-value{font:600 30px/1.1 var(--font);font-variant-numeric:tabular-nums;white-space:nowrap}.pilotage .pulse-sub{color:var(--muted);font-size:12px;line-height:1.3;min-height:2.6em}.pilotage .pulse-curve{width:100%;height:36px;margin-top:6px;overflow:visible}.pilotage .pulse-curve path{fill:none;stroke:var(--amber);stroke-width:1.6;vector-effect:non-scaling-stroke;stroke-linejoin:round}.pilotage .pulse-curve circle{fill:var(--amber)}.pilotage .pulse-curve .pulse-window{fill:var(--accent-soft)}.pilotage .pulse-detail{border:1px solid var(--line);border-top:0;background:var(--panel);padding:14px 16px}.pilotage .pulse-detail h3{font-size:15px;margin-bottom:8px}.pilotage .pulse-detail h3 small{color:var(--muted);font-weight:400}.pilotage .pulse-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 16px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line-soft)}.pilotage .pulse-row .news-project{font-size:13px}.pilotage .pulse-row b{font-variant-numeric:tabular-nums;text-align:right}.pilotage .pulse-row small{color:var(--muted);text-align:right;min-width:8ch}@media(max-width:899px){.pilotage .pulse-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.pilotage .pulse-tile:nth-child(3){border-left:0}.pilotage .pulse-tile:nth-child(n+3){border-top:1px solid var(--line-soft)}.pilotage .pulse-value{font-size:24px}.pilotage .pulse-tile{padding:12px 12px 8px}.pilotage .pulse-detail .news-project{min-height:44px}}\n/* Shape: the host's radii (Hermes v1), so the page follows the client when it changes. */\n.pilotage .section,.pilotage .op-aspect,.pilotage .next-up,.pilotage .deck,.pilotage .version-banner,.pilotage .strip-home,.pilotage .pulse-tiles,.pilotage .history-panel,.pilotage .comms-dialog{border-radius:var(--r-card)}.pilotage .btn,.pilotage .ask-open,.pilotage .ask-x,.pilotage textarea,.pilotage select,.pilotage input,.pilotage .op-back,.pilotage .pane-back,.pilotage .op-chip,.pilotage .strip,.pilotage .picker-field,.pilotage .picker-toggle,.pilotage .picker-clear,.pilotage .pulse-tile{border-radius:var(--r-control)}.pilotage .strip-home{border-radius:var(--r-card)} /* after .strip: the overview strip is a card */\n.pilotage .flap-digit,.pilotage .op-number,.pilotage .op-ico,.pilotage .card-id,.pilotage .comms-channel,.pilotage .comms-pair,.pilotage .comms-status{border-radius:var(--r-chip)}.pilotage .pane-status,.pilotage .strip-badge{border-radius:var(--r-round)}.pilotage .menu-list,.pilotage .ask-panel,.pilotage .picker-popover{border-radius:var(--r-floating)}.pilotage .next-up button:last-child{border-radius:0 0 var(--r-card) var(--r-card)}.pilotage .history-header{border-radius:var(--r-card) var(--r-card) 0 0}.pilotage .pulse-tiles:has(+ .pulse-detail){border-radius:var(--r-card) var(--r-card) 0 0}.pilotage .pulse-detail{border-radius:0 0 var(--r-card) var(--r-card)}.pilotage .pulse-tile:first-child{border-top-left-radius:var(--r-card);border-bottom-left-radius:var(--r-card)}.pilotage .pulse-tile:last-child{border-top-right-radius:var(--r-card);border-bottom-right-radius:var(--r-card)}.pilotage .pulse-tiles:has(+ .pulse-detail) .pulse-tile{border-bottom-left-radius:0;border-bottom-right-radius:0}@media(max-width:899px){.pilotage .pulse-tile:first-child{border-bottom-left-radius:0}.pilotage .pulse-tile:nth-child(2){border-top-right-radius:var(--r-card)}.pilotage .pulse-tile:nth-child(3){border-bottom-left-radius:var(--r-card)}.pilotage .pulse-tile:last-child{border-top-right-radius:0}.pilotage .pulse-tiles:has(+ .pulse-detail) .pulse-tile:nth-child(3){border-bottom-left-radius:0}}";
 
   const CSS_COMMS = `
+.pilotage .read-failed{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 14px;border:1px solid var(--red);border-left-width:3px;border-radius:var(--r-control);background:var(--panel);color:var(--ink);font-size:14px}
+.pilotage .read-failed-text{flex:1;min-width:0}.pilotage .read-failed small{display:block;color:var(--muted);font-size:12px}.pilotage .goal-reading{margin:0;color:var(--muted);font-size:14px}
+.pilotage .composer{width:100%;min-width:0;border:1px solid var(--line-strong);border-radius:var(--r-card);background:var(--raised);padding:5px}
+.pilotage .composer-row{display:flex;align-items:flex-end;gap:3px;min-width:0}
+.pilotage .composer textarea{flex:1 1 0;min-width:0;width:0;height:36px;min-height:36px;max-height:192px;resize:none;overflow-y:auto;border:0;outline:0;background:transparent;color:var(--ink);padding:8px 3px;line-height:20px}
+.pilotage .composer button.composer-btn:not(.card-id){display:grid;place-items:center;flex:none;min-height:36px;height:36px;width:36px;padding:0;border:0;border-radius:var(--r-control);color:var(--ink);background:transparent;cursor:pointer}
+.pilotage .composer button.composer-send:not(.card-id){border-radius:var(--r-round);background:var(--primary);color:var(--on-primary)}
+.pilotage .composer button.composer-ok:not(.card-id){width:auto;min-width:44px;padding:0 14px;font-weight:600;letter-spacing:.04em}
+.pilotage .composer button:disabled{opacity:.45;cursor:default}
+.pilotage .composer-images{display:flex;gap:8px;flex-wrap:wrap;padding:4px}
+.pilotage .composer-thumb{position:relative;width:56px;height:56px}.pilotage .composer-thumb img{width:100%;height:100%;object-fit:cover;border-radius:var(--r-control)}
+.pilotage .composer button.composer-remove:not(.card-id){position:absolute;top:-4px;right:-4px;min-height:22px;height:22px;width:22px;border:1px solid var(--line-strong);border-radius:var(--r-round);background:var(--raised);color:var(--ink);padding:0;line-height:1}
+.pilotage .composer-error{color:var(--red-text);font-size:12px;padding:3px}
+/* Project page « Waiting on you here »: the project tag is hidden, so the card number leaves its own line and sits
+   at the right of the short « since … » line; the title keeps the full width, down to a phone. */
+.pilotage .pane-waiting .ask{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:center}
+.pilotage .pane-waiting .ask>*{grid-column:1/-1;order:2}
+.pilotage .pane-waiting .ask>.card-top,.pilotage .pane-waiting .ask>.card-top+div{display:contents}
+.pilotage .pane-waiting .ask>.card-top+div>*{grid-column:1/-1;order:0}
+.pilotage .pane-waiting .ask>.card-top+div>.sub{grid-column:1}
+.pilotage .pane-waiting .ask>.card-top>.card-id{grid-column:2;order:1;justify-self:end}
+.pilotage .composer textarea::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pilotage .deck .composer .menu-list{left:auto;right:0;min-width:150px}
 .pilotage .comms-day h3{font-size:18px;margin:18px 0 6px;color:var(--amber)}
 .pilotage .comms-row{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);padding:7px 0;max-width:100%}
-.pilotage .comms-time,.pilotage .comms-channel,.pilotage .comms-status,.pilotage .comms-pair{white-space:nowrap;font-size:10px}
+.pilotage .comms-time,.pilotage .comms-channel,.pilotage .comms-status,.pilotage .comms-pair{white-space:nowrap;font-size:12px}
 .pilotage .comms-channel,.pilotage .comms-pair,.pilotage .comms-status{border:1px solid var(--line);padding:4px}
 .pilotage .channel-mark{color:var(--amber);font-weight:700}.pilotage .comms-pair .channel-mark,.pilotage .btn .channel-mark{margin-right:6px}
 .pilotage .comms-hook{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:40px;text-align:left;border:0;background:transparent;color:inherit}
@@ -1223,37 +1643,77 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 .pilotage .comms-dialog textarea{display:block;width:100%;resize:vertical;color:var(--ink);background:var(--bg);border:1px solid var(--line-strong);padding:10px}
 .pilotage .comms-counter.over{color:var(--amber)}
 @media(max-width:500px){.pilotage .comms-overlay{padding:0}.pilotage .comms-dialog{width:100%;height:100%;max-height:100vh}}
+.pilotage .comms-confirm-overlay{z-index:1001;padding:16px}.pilotage .comms-confirm{max-width:440px;height:auto}.pilotage .comms-confirm h2{font-size:20px;margin-bottom:8px}
+.pilotage .comms-confirm-post{display:grid;gap:2px;padding:10px 12px;border-left:2px solid var(--amber);background:var(--panel)}.pilotage .comms-confirm-post small{color:var(--muted);font-size:12px}
+.pilotage .comms-confirm .comms-dialog-actions{justify-content:flex-end;margin-top:12px}
 .pilotage .comms-project{min-height:40px;max-width:100px;border:0;background:transparent;color:var(--amber);text-align:left;overflow:hidden;text-overflow:ellipsis}
-.pilotage .comms-row .btn{min-width:40px;min-height:40px;padding:5px;font-size:10px;white-space:nowrap}
-.pilotage .comms-moves{display:flex;gap:2px}.pilotage .comms-sync{color:var(--amber);font-size:10px;flex:none}
-.pilotage:has(.communications) .ask-fab{position:static;display:flex;justify-content:flex-end;margin:0 18px 18px}
+.pilotage .comms-row .btn{min-width:40px;min-height:40px;padding:5px;font-size:12px;white-space:nowrap}
+.pilotage .comms-moves{display:flex;gap:2px}.pilotage .comms-sync{color:var(--amber);font-size:12px;flex:none}
+/* The request button floats in the corner on every page (3.10.1): the pane keeps room under its last block,
+   and on a phone it sits above the pinned Communications footer. */
+.pilotage:has(.ask-fab) .pane{padding-bottom:76px}
+@media(max-width:899px){.pilotage:not(.has-selection):has(.rack-foot) .ask-fab{bottom:calc(84px + env(safe-area-inset-bottom))}.pilotage:not(.has-selection):has(.rack-foot) .shell{padding-bottom:148px}}
 @media(max-width:899px){.pilotage .comms-row{flex-wrap:wrap}.pilotage .comms-hook{order:1;flex:0 0 100%;white-space:normal;overflow-wrap:anywhere}.pilotage .comms-status,.pilotage .comms-pair,.pilotage .comms-row>.btn,.pilotage .comms-moves,.pilotage .comms-sync{order:2}}
 `;
 
   // 3.3: Communications pinned at the foot of the column; « Nouveau thread » in a project header.
   const CSS_FOOT = `
+.pilotage .op-index{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--line);margin:14px 0 0}
+.pilotage .op-index .op-chip{display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:48px;padding:6px 14px;border:0;border-bottom:2px solid transparent;border-radius:var(--r-control);background:transparent;color:var(--muted);text-align:left;white-space:normal}
+.pilotage .op-index .op-chip[aria-selected=true]{border-bottom-color:var(--primary);color:var(--ink);background:var(--accent-soft)}
+.pilotage .op-index .tab-state{display:inline-flex;align-items:center;gap:4px;font-size:12px}
+.pilotage .op-index .op-manque .tab-state{color:var(--red-text)}.pilotage .op-index .op-ok .tab-state{color:var(--ok)}
+.pilotage .op-index .op-chip[aria-selected=true] .tab-state{color:var(--ink)}
+.pilotage .op-grid .op-aspect{margin-top:0}
+@media(max-width:600px){.pilotage .op-index{display:grid;grid-template-columns:1fr 1fr}.pilotage .op-index .op-chip{padding:6px 10px}}
+.pilotage .triage-list{border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden}
+.pilotage .triage-group>summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:52px;padding:0 14px;cursor:pointer;color:var(--ink);border-bottom:1px solid var(--line)}
+.pilotage .triage-group>summary::-webkit-details-marker{display:none}.pilotage .triage-group>summary:after{content:'›';margin-left:auto;font-size:20px;color:var(--muted)}
+.pilotage .triage-count{font:600 12px var(--mono);padding:2px 8px;border-radius:var(--r-chip);border:1px solid var(--line);color:var(--muted)}
+.pilotage .triage-toggle{width:100%;min-height:48px;display:flex;align-items:center;gap:12px;padding:8px 14px;border:0;border-bottom:1px solid var(--line-soft);background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.pilotage .triage-project{color:var(--muted);flex:0 0 170px}.pilotage .triage-title{flex:1;min-width:0}.pilotage .triage-entry .ask{margin:0;border-radius:var(--r-card)}
+@media(max-width:600px){.pilotage .triage-toggle{flex-wrap:wrap;gap:2px 10px}.pilotage .triage-project{flex-basis:100%}}
+.pilotage .figures-how{margin-top:10px;border-top:1px solid var(--line-soft)}.pilotage .figures-how>summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--muted)}.pilotage .figures-empty{margin:10px 0 0;color:var(--ink)}.pilotage .figures-empty small{display:block;color:var(--muted);font-size:12px;margin-top:4px}
+.pilotage .card-id:not(.sheet-number-copy)>span{position:absolute;width:1px;height:1px;min-width:0;overflow:hidden;clip-path:inset(50%)}
+.pilotage .card-id:not(.sheet-number-copy){justify-content:center;gap:0}
+.pilotage .ask-mobile{display:none}
+@media(min-width:600px){.pilotage .rack-foot:not(:has(.strip-foot:not(.ask-mobile))){display:none}}
+@media(max-width:599px){
+ .pilotage .rack-foot{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px}
+ .pilotage .rack-foot .ask-mobile{display:flex;justify-content:center;min-width:0;border:1px solid var(--primary)}
+ .pilotage .rack-foot .strip-foot{min-width:0}
+ .pilotage .ask-open{display:none}
+ .pilotage .ask-fab{pointer-events:none;bottom:calc(80px + env(safe-area-inset-bottom))}
+ .pilotage .ask-panel{pointer-events:auto}
+ .pilotage.has-selection .rack:has(.rack-foot){display:contents}
+ .pilotage.has-selection .rack>*:not(.rack-foot){display:none}
+ .pilotage.has-selection .rack-foot{position:fixed;left:0;right:0;bottom:0;margin:0;z-index:10}
+ .pilotage.has-selection .shell{padding-bottom:100px}
+ .pilotage .pulse-tiles .pulse-sub,.pilotage .pulse-tiles svg,.pilotage .pulse-head small{display:none}
+ .pilotage .pulse-tile{min-height:60px;padding:8px 12px;justify-content:center}
+}
 @media(min-width:900px){.pilotage .rack:has(.rack-foot){display:flex;flex-direction:column;padding-bottom:0}.pilotage .rack:has(.rack-foot)>*{flex-shrink:0}}
-.pilotage .rack-foot{position:sticky;bottom:0;z-index:2;margin:auto -16px 0 -20px;padding:8px 16px 12px 20px;background:var(--bg);border-top:1px solid var(--line-strong)}
+.pilotage .rack-foot{position:sticky;bottom:0;z-index:2;margin:auto -16px 0;padding:8px 16px 12px;background:var(--bg);border-top:1px solid var(--line-strong)}
 .pilotage .rack-groups+.rack-foot{margin-top:auto}
 .pilotage .strip-foot{justify-content:flex-start;border-bottom:0;color:var(--ink);font-weight:600}.pilotage .strip-foot .ico{opacity:.85}.pilotage .strip-foot-label{flex:1 1 auto;min-width:0}.pilotage .strip-foot .strip-badge{order:0}
-.pilotage .new-thread{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}.pilotage .pane-actions{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}.pilotage .new-card-btn{white-space:nowrap}.pilotage .new-card{margin:0 0 16px;padding:14px;border:1px solid var(--line-strong);border-radius:var(--r-card);background:var(--raised)}.pilotage .new-card-form{display:grid;gap:8px}.pilotage .new-card input{width:100%;min-height:44px;padding:8px 10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line-strong)}.pilotage .new-card textarea{display:block;width:100%;resize:vertical;padding:8px 10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line-strong)}.pilotage .new-card-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.pilotage .new-card .ok{margin:0 0 10px}.pilotage .goal{margin:0 0 18px;padding:12px 14px;border-left:3px solid var(--amber);background:var(--panel);border-radius:var(--r-chip)}.pilotage .goal h2{display:flex;align-items:center;gap:6px;margin:0 0 4px;color:var(--muted);font:600 10px/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase}.pilotage .goal h2 .ico{width:12px;height:12px}.pilotage .goal-target{margin:0;font-size:17px;font-weight:600;line-height:1.4;overflow-wrap:anywhere;max-width:850px}.pilotage .goal-none{border-left-color:var(--line-strong)}.pilotage .goal-none .goal-target{color:var(--muted);font-weight:500}.pilotage .goal-vision{margin:6px 0 0;color:var(--muted);font-size:13px;max-width:850px}.pilotage .threads h2{display:flex;align-items:center;gap:6px}.pilotage .thread-list{list-style:none;margin:0;padding:0}.pilotage .thread-list li{border-bottom:1px solid var(--line-soft)}.pilotage .thread-row{display:grid;grid-template-columns:150px minmax(0,1fr);gap:2px 12px;align-items:center;width:100%;padding:8px 6px;border:0;background:transparent;color:inherit;font:inherit;text-align:left;border-radius:var(--r-chip)}.pilotage .thread-row:hover{background:var(--hover)}.pilotage .thread-row time{color:var(--amber);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pilotage .thread-row span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:899px){.pilotage .thread-row{grid-template-columns:1fr}.pilotage .thread-row span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.pilotage .pane-actions{flex-basis:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.pilotage .pane-actions .new-thread{display:contents}.pilotage .pane-actions .btn{justify-content:center;padding-left:8px;padding-right:8px}.pilotage .goal-target{font-size:15px}}.pilotage .new-thread-btn{white-space:nowrap}.pilotage .new-thread-error{flex-basis:100%;color:var(--red);font-size:12px}
-@media(max-width:899px){.pilotage .rack-foot{order:5;margin:0 -16px;padding:8px 16px calc(10px + env(safe-area-inset-bottom))}.pilotage .rack-groups+.rack-foot{margin-top:0}}
+.pilotage .new-thread{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}.pilotage .pane-actions{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}.pilotage .new-card-btn{white-space:nowrap}.pilotage .new-card{margin:0 0 16px;padding:14px;border:1px solid var(--line-strong);border-radius:var(--r-card);background:var(--raised)}.pilotage .new-card-form{display:grid;gap:8px}.pilotage .new-card input{width:100%;min-height:44px;padding:8px 10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line-strong)}.pilotage .new-card textarea{display:block;width:100%;resize:vertical;padding:8px 10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line-strong)}.pilotage .new-card-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.pilotage .new-card .ok{margin:0 0 10px}.pilotage .goal{margin:0 0 18px;padding:12px 14px;border-left:3px solid var(--amber);background:var(--panel);border-radius:var(--r-chip)}.pilotage .goal h2{display:flex;align-items:center;gap:6px;margin:0 0 4px;color:var(--muted);font:600 12px/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase}.pilotage .goal h2 .ico{width:12px;height:12px}.pilotage .goal-target{margin:0;font-size:17px;font-weight:600;line-height:1.4;overflow-wrap:anywhere;max-width:850px}.pilotage .goal-none{border-left-color:var(--line-strong)}.pilotage .goal-none .goal-target{color:var(--muted);font-weight:500}.pilotage .goal-vision{margin:6px 0 0;color:var(--muted);font-size:13px;max-width:850px}.pilotage .threads h2{display:flex;align-items:center;gap:6px}.pilotage .thread-list{list-style:none;margin:0;padding:0}.pilotage .thread-list li{border-bottom:1px solid var(--line-soft)}.pilotage .thread-row{display:grid;grid-template-columns:150px minmax(0,1fr);gap:2px 12px;align-items:center;width:100%;padding:8px 6px;border:0;background:transparent;color:inherit;font:inherit;text-align:left;border-radius:var(--r-chip)}.pilotage .thread-row:hover{background:var(--hover)}.pilotage .thread-row time{color:var(--amber);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pilotage .thread-row span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:899px){.pilotage .thread-row{grid-template-columns:1fr}.pilotage .thread-row span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.pilotage .pane-actions{flex-basis:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.pilotage .pane-actions .new-thread{display:contents}.pilotage .pane-actions .btn{justify-content:center;padding-left:8px;padding-right:8px}.pilotage .goal-target{font-size:15px}}.pilotage .new-thread-btn{white-space:nowrap}.pilotage .new-thread-error{flex-basis:100%;color:var(--red-text);font-size:12px}
+@media(max-width:899px){.pilotage .rack-foot{order:5;margin:0 -12px;padding:8px 12px calc(10px + env(safe-area-inset-bottom))}.pilotage .rack-groups+.rack-foot{margin-top:0}}
 `;
   // 3.6: what changed since the last visit.
   const CSS_VISIT = `
-.pilotage .visit-line{margin:3px 0 0;color:var(--muted);font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+.pilotage .visit-line{margin:3px 0 0;color:var(--muted);font-size:12px;line-height:1.45;overflow-wrap:anywhere}
 .pilotage .rack-header .visit-seen{display:inline;min-height:0;padding:0;border:0;background:none;color:var(--amber);font:inherit;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
 .pilotage .rack-header .visit-seen:hover{color:var(--ink)}
 @media(pointer:coarse){.pilotage .rack-header .visit-seen{padding:8px 0}}
 .pilotage .strip-name{display:flex;align-items:center;gap:6px;min-width:0}
-.pilotage .strip-new{flex:none;padding:0 6px;border:1px solid var(--amber);border-radius:var(--r-round);background:var(--accent-soft);color:var(--amber);font:700 10px/1.4 var(--mono)}
+.pilotage .strip-new{flex:none;padding:0 6px;border:1px solid var(--amber);border-radius:var(--r-round);background:var(--accent-soft);color:var(--amber);font:700 12px/1.4 var(--mono)}
 .pilotage .visit-only{display:inline-flex;align-items:center;gap:6px;color:var(--muted);cursor:pointer;white-space:nowrap}.pilotage .visit-only input{margin:0;accent-color:var(--amber)}
 .pilotage .visit-nothing{margin:4px 0 10px;padding-left:12px;color:var(--muted);font-size:12px}
 @media(max-width:899px){.pilotage .visit-only{min-height:36px}}
 `;
   const CSS_HISTORY = `
 .pilotage .history-header .history-close{height:36px;min-height:36px;max-height:36px;padding:0 12px}.pilotage .news-section .history-open{margin-top:12px}
-.pilotage .figures-list{margin:18px 0 0}.pilotage .figures-list>div{padding:9px 0;border-top:1px solid var(--line)}.pilotage .figures-list dt{font-weight:700}.pilotage .figures-list dd{margin:2px 0 0}.pilotage .figure-muted,.pilotage .board-source{color:var(--muted)}.pilotage .figures-list small,.pilotage .board-source{display:block;font-size:11px}.pilotage .board-source{overflow-wrap:anywhere}
+.pilotage .figures-list{margin:18px 0 0}.pilotage .figures-list>div{padding:9px 0;border-top:1px solid var(--line)}.pilotage .figures-list dt{font-weight:700}.pilotage .figures-list dd{margin:2px 0 0}.pilotage .figure-muted,.pilotage .board-source{color:var(--muted)}.pilotage .figures-list small,.pilotage .board-source{display:block;font-size:12px}.pilotage .board-source{overflow-wrap:anywhere;color:var(--ink)}
 .pilotage .history-header{flex-wrap:wrap}.pilotage .history-header h2{flex:1 1 auto}.pilotage .history-close,.pilotage .picker-field{height:36px;min-height:36px}.pilotage .picker-field{box-sizing:border-box;align-items:stretch}.pilotage .history-header .picker-field button{min-height:0;height:auto}.pilotage .history-close{display:block}.pilotage .project-picker{position:relative;max-width:48%;flex:0 1 210px}.pilotage .picker-field{display:flex;border:1px solid var(--line-strong);background:var(--bg)}.pilotage .picker-toggle,.pilotage .picker-clear{border:0;background:transparent;color:var(--ink)}.pilotage .picker-toggle{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;padding:0 8px}.pilotage .picker-clear{width:32px;font-size:20px}.pilotage .picker-popover{position:absolute;right:0;top:calc(100% + 4px);width:min(280px,85vw);padding:10px;background:var(--raised);border:1px solid var(--line-strong);box-shadow:var(--shadow);z-index:5}.pilotage .picker-popover input[type=search]{width:100%;padding:6px;color:var(--ink);background:var(--bg);border:1px solid var(--line-strong)}.pilotage .picker-options{max-height:240px;overflow:auto}.pilotage .picker-options label{display:flex;align-items:center;gap:8px;padding:7px}.pilotage .history-date{flex:1 0 100%;display:flex;justify-content:center;align-items:center;gap:12px}.pilotage .history-date .btn{min-height:36px;height:36px}.pilotage .history-date span{text-align:center}
 
 .pilotage .history-overlay{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.35)}
@@ -1270,7 +1730,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 .pilotage .rack-search{display:flex;align-items:center;gap:8px;width:100%;margin-top:12px;padding:0 10px;height:34px;border:1px solid var(--line-strong);border-radius:var(--r-control);background:var(--bg);color:var(--muted);font:inherit;font-size:13px;cursor:pointer;text-align:left}
 .pilotage .rack-search span{flex:1;margin:0;color:var(--muted);font-size:13px}
 .pilotage .rack-search:hover,.pilotage .rack-search:focus-visible{border-color:var(--amber);color:var(--ink)}
-.pilotage kbd{font:inherit;font-size:11px;padding:1px 6px;border:1px solid var(--line-strong);border-radius:var(--r-chip);color:var(--muted);white-space:nowrap}
+.pilotage kbd{font:inherit;font-size:12px;padding:1px 6px;border:1px solid var(--line-strong);border-radius:var(--r-chip);color:var(--muted);white-space:nowrap}
 .pilotage .qs-overlay{align-items:flex-start;padding-top:12vh}
 .pilotage .qs-panel{position:relative;right:auto;top:auto;width:min(620px,94vw);padding:0;display:flex;flex-direction:column;max-height:70vh}
 .pilotage .qs-field{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
@@ -1281,10 +1741,25 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 .pilotage .qs-row[aria-selected="true"]{background:color-mix(in srgb,var(--amber) 16%,transparent);color:var(--ink)}
 .pilotage .qs-text{display:flex;flex-direction:column;min-width:0;flex:1}
 .pilotage .qs-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pilotage .qs-text small{color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pilotage .qs-text small{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pilotage .qs-list .none{padding:10px;margin:0}
-.pilotage .qs-keys{margin:0;padding:8px 14px;border-top:1px solid var(--line);color:var(--muted);font-size:11px}
+.pilotage .qs-keys{margin:0;padding:8px 14px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
 @media(max-width:600px){.pilotage .qs-overlay{padding-top:8px}.pilotage .qs-panel{max-height:calc(100vh - 16px)}.pilotage .qs-keys{display:none}}
+`;
+
+  // Last in the cascade: keep every interactive target usable on phones and touch devices.
+  const CSS_UNDO = `
+.pilotage .undo-toast{position:fixed;z-index:100;bottom:24px;left:50%;transform:translateX(-50%);width:max-content;max-width:min(520px,calc(100vw - 24px));box-sizing:border-box;background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--r-card);box-shadow:var(--shadow);color:var(--ink);font-size:14px;padding:10px 12px;display:flex;align-items:center;gap:12px;overflow:hidden}
+.pilotage .undo-copy{min-width:0;flex:1}.pilotage .undo-title{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pilotage .undo-toast button{min-height:44px;flex:none}
+.pilotage .undo-progress{position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--primary);transform-origin:left;animation:undo-countdown linear forwards}
+@keyframes undo-countdown{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@media(max-width:760px){.pilotage .undo-toast{left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));width:auto;max-width:none;transform:none}}
+`;
+  const CSS_TOUCH = `
+@media (pointer:coarse),(max-width:760px){
+.pilotage :is(button,a[href],select,input,textarea,[role=button],summary,[tabindex="0"]){min-height:44px !important;min-width:44px !important}
+.pilotage :is(button.card-open,a.inline-link){display:inline-flex;align-items:center}
+}
 `;
 
 export default {
@@ -1295,11 +1770,45 @@ export default {
     rest = ctx.rest;
     os = ctx.os || null;
     storage = ctx.storage;
+    draftSweep();
     const style = document.createElement('style');
     style.dataset.plugin = 'pilotage';
-    style.textContent = CSS + CSS_COMMS + CSS_HISTORY + CSS_FOOT + CSS_VISIT + CSS_SEARCH + `
+    style.textContent = CSS + CSS_COMMS + CSS_HISTORY + CSS_FOOT + CSS_VISIT + CSS_SEARCH + CSS_UNDO + `
+.pilotage-scroll,.pilotage-scroll *{-webkit-user-select:text;user-select:text}
+.pilotage-scroll :is(button,[role=button],summary,select,svg){-webkit-user-select:none;user-select:none}
+html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-select:none}
+.pilotage-scroll:has(.comms-overlay,.history-overlay) *:not(:is(.comms-overlay,.history-overlay) *){-webkit-user-select:none;user-select:none}
+.pilotage .card-open{display:inline;min-height:0;padding:0;margin:0;border:0;background:none;color:inherit;font:inherit;text-align:inherit;line-height:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px;overflow-wrap:anywhere}
+.pilotage button.card-open{min-height:0}.pilotage .card-open:hover,.pilotage .card-open:focus-visible{text-decoration-color:currentColor;color:var(--ink)}\n.pilotage .inline-link{color:var(--amber);text-decoration:underline;text-decoration-color:currentColor;text-underline-offset:3px;overflow-wrap:anywhere;cursor:pointer}\n.pilotage .inline-link:hover{text-decoration-thickness:2px}\n.pilotage .sheet-reply{display:grid;gap:8px}\n.pilotage .sheet-reply .feedback{margin:0}
+.pilotage .card-sheet{max-width:1040px;padding:0;overflow:auto;display:flex;flex-direction:column}
+.pilotage .card-sheet .sheet-head{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 20px;background:var(--raised);border-bottom:1px solid var(--line)}
+.pilotage .sheet-title{min-width:0}.pilotage .sheet-title h2{margin:6px 0 0;font-size:22px;line-height:1.25;overflow-wrap:anywhere}
+.pilotage .sheet-title .queue-status{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;color:var(--muted)}
+.pilotage .card-sheet .sheet-close{flex:none;height:36px;min-height:36px;width:36px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.pilotage .sheet-error{padding:0 20px}
+.pilotage .sheet-cols{display:grid;grid-template-columns:minmax(0,1fr) 260px;align-items:start}
+.pilotage .sheet-main{min-width:0;padding:20px;display:grid;gap:24px}
+.pilotage .sheet-side{position:sticky;top:76px;padding:20px;border-left:1px solid var(--line);display:grid;gap:16px;align-content:start}
+.pilotage .sheet-side dl{margin:0;display:grid;gap:12px}.pilotage .sheet-prop dt{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}.pilotage .sheet-prop dd{margin:2px 0 0;overflow-wrap:anywhere}
+.pilotage .sheet-part h3{margin:0 0 10px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px}
+.pilotage .sheet-body{line-height:1.55}.pilotage .sheet-body code,.pilotage .sheet-comments code{font-family:var(--mono);font-size:.92em}
+.pilotage .sheet-failure{margin:0;padding:10px 12px;border:1px solid var(--red);border-radius:var(--r-control)}
+.pilotage .sheet-comments,.pilotage .sheet-history{list-style:none;margin:0;padding:0}
+.pilotage .sheet-comments li,.pilotage .sheet-history li{padding:10px 0;border-top:1px solid var(--line-soft)}.pilotage .sheet-comments li:first-child,.pilotage .sheet-history li:first-child{border-top:0;padding-top:0}
+.pilotage .sheet-who{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;margin-bottom:4px}.pilotage .sheet-who small{color:var(--muted)}
+.pilotage .sheet-history .queue-pre{color:var(--muted)}
+.pilotage .sheet-atts{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.pilotage .sheet-att{min-width:0;display:grid;gap:4px}.pilotage .sheet-att small{color:var(--muted)}
+.pilotage .sheet-thumb{display:block;width:100%;aspect-ratio:4/3;min-height:0;padding:0;border:1px solid var(--line);border-radius:var(--r-control);overflow:hidden;background:radial-gradient(var(--dot) 1px,transparent 1.3px) 0 0/4px 4px;cursor:zoom-in}
+.pilotage button.sheet-thumb{min-height:0}.pilotage .sheet-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.pilotage .sheet-att-meta{display:flex;align-items:center;gap:6px;min-width:0}.pilotage .sheet-att-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.pilotage button.sheet-att-get{flex:none;height:32px;min-height:32px;width:32px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.pilotage .sheet-zoom{position:fixed;inset:0;z-index:1100;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:56px 16px 16px;cursor:zoom-out}
+.pilotage .sheet-zoom img{max-width:100%;max-height:100%;object-fit:contain}.pilotage .sheet-zoom .sheet-close{position:absolute;top:12px;right:12px}
+@media(max-width:760px){.pilotage .sheet-cols{grid-template-columns:minmax(0,1fr)}.pilotage .sheet-side{position:static;border-left:0;border-top:1px solid var(--line)}.pilotage .sheet-main,.pilotage .sheet-side{padding:16px}.pilotage .card-sheet .sheet-head{padding:12px 16px}.pilotage .sheet-title h2{font-size:19px}}
+@media(max-width:500px){.pilotage .card-sheet{border-radius:0;border:0}.pilotage .sheet-atts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .pilotage .queue-section{min-width:0}.pilotage .queue-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;margin:12px 0}.pilotage .queue-slot{display:flex;align-items:center;justify-content:center;min-width:0;min-height:56px;padding:6px;border:1px dashed var(--line);border-radius:var(--r-chip);font-family:inherit;font-size:13px;font-weight:600;line-height:1.2;text-align:center;overflow-wrap:anywhere;color:inherit}.pilotage button.queue-slot{background:none;cursor:pointer}.pilotage .queue-slot.busy{border-style:solid;border-color:var(--ink);background:var(--ink);color:var(--bg)}.pilotage .queue-section h3{margin:18px 0 8px}.pilotage .queue-row{min-width:0;border-top:1px solid var(--line);padding:10px 0}.pilotage .queue-row-button{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;color:inherit;cursor:pointer}.pilotage .queue-row-button span{min-width:0}.pilotage .queue-row-button b,.pilotage .queue-row-button small{display:block;overflow-wrap:anywhere}.pilotage .queue-command{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0 0 28px}.pilotage .queue-command code{min-width:0;flex:1 1 100%;overflow-wrap:anywhere}.pilotage .queue-sheet{border-radius:var(--r-card);overflow-wrap:anywhere}.pilotage .queue-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pilotage .queue-status>*{margin:0}.pilotage .queue-pre{white-space:pre-wrap;overflow-wrap:anywhere}
-`;
+` + CSS_TOUCH;
     document.head.appendChild(style);
     ctx.onDispose(() => style.remove());
     ctx.registerMany([
@@ -1322,8 +1831,10 @@ export default {
     const query = new URLSearchParams(location.search);
     if (query.has('pilotage')) {
       query.delete('pilotage');
+      const carry = ADDRESS_KEYS.filter(key => query.get(key)).map(key => key + '=' + encodeURIComponent(query.get(key))).join('&');
+      ADDRESS_KEYS.forEach(key => query.delete(key));
       history.replaceState(history.state, '', location.pathname + (query.size ? '?' + query : '') + location.hash);
-      setTimeout(() => host.navigate('/pilotage'), 0);
+      setTimeout(() => host.navigate('/pilotage' + (carry ? '?' + carry : '')), 0);
     }
   }
 };

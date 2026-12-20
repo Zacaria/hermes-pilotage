@@ -6,22 +6,35 @@ A control page for the [Hermes Agent](https://hermes-agent.nousresearch.com/docs
 
 It reads the Kanban boards and native projects of your Hermes install. It keeps no tracker of its own.
 
-- **Waiting on you**: blocked cards that need your answer, one at a time, with Reply, Park and Abandon.
-- **Queue**: host capacity as one slot per worker, each named by its project (free slots stay empty), waiting cards and their reasons, silent workers and quota requeues, with read-only card details.
-- **Pace**: deliveries per day, idea-to-delivery time, time cards wait on you, retry rate, with 14-day trends.
+- **Waiting on you**: blocked cards that need your answer, one at a time, with reply, park and abandon. Replies can include images, stored as card attachments. With the field empty, the send button reads « OK »: one click comments « OK » and unblocks the card; typing or attaching an image brings the arrow back.
+  A one-click « OK » disappears immediately and can be undone for five seconds; the reply is sent after that delay, or immediately when leaving the page. A typed reply or image is sent immediately.
+- **Drafts**: a reply, an abandon reason, a request, a new card or a post being edited keeps its text in the page's local storage while you type, so a reload, a Pilotage update or an app restart gives it back (the request panel and the new-card form reopen with it). The draft goes once sent, and after 14 days. Attached images are not kept.
+- **Card sheet**: click a card title anywhere in Pilotage (waiting on you, delivered, ideas, queue, history) to read the card without leaving the page, like the Kanban's task dialog: body, every comment, attachments (image thumbnails, click to enlarge, download), history, and its profile, model and dates. When the card waits on you, the reply field sits under the comments (text and images, « Send and unblock »), as on the card row. Escape, a click outside or the cross closes it, and it fills the screen on a phone. Its text can be highlighted and copied; a selection dragged past the edge of the sheet does not close it.
+- **Copy text**: every text in Pilotage (questions, delivery lines, history, card sheets) can be highlighted and copied, although the Hermes app makes its own interface unselectable.
+- **Links**: a web address in a card text (questions, delivery lines, history, the card sheet's body, comments and history) is a link; it opens outside Hermes without opening the card.
+- **Queue**: host capacity as one slot per worker, each named by its project (free slots stay empty), queued cards and their reasons, silent agents and quota requeues.
+- **Pace**: deliveries per day, idea-to-delivery time, time cards wait on you, retry rate, with 14-day trends. `GET /metrics` also gives `sans_toi` / `sans_toi_pct`: deliveries that never waited on you and carry no comment of yours.
+- **Improvement-loop KPIs**: `scripts/kpi_tokens_per_card.py` prints, over 7 whole days ending at local midnight (same output on every run that day), the share of tickets delivered without you and the tokens and estimated $ per delivered card, by model and by source (crons, Kanban, direct sessions), read from every profile's `state.db`. `--end YYYY-MM-DD` picks another week, `--board-now` adds today's « outside any project » and « waiting on you » counts, `--langfuse` checks whether Langfuse holds traces for the window. Run it with the Hermes venv.
 - **Projects**: one row per project with its in-progress, ready, blocked and delivered counts (1, 7, 14 or 30 days).
 - **Since your last visit**: a line under the column title says what changed since you last looked (« Since your visit yesterday 18:40: 4 delivered, 2 waiting on you ») with **Mark all as seen**; each project shows a « +N » pill next to its name (cards delivered, blocked or created since then) and **Only what changed** filters the column. The visit time is kept in the page's local storage, never on the server; it moves forward after 60 s on the page or when you leave it, not when you open it.
 - **New thread**: in the Hermes app, a project's page opens a new Hermes session in the project's main folder, so it is filed under that project in the sidebar.
 - **Project page**: the objective on top (the measurable line of the `## Objective`/`## Objectif` section of the main folder's README, or « Objective to be defined » when that section has no figure), the project's 5 most recent Hermes threads (in the Hermes app only; a click opens one), and **New card**: a title and a text create a `triage` card on the project's board, linked to the project (the requests board when the project has none). Nothing is assigned or started.
+- **Progressive disclosure**: project checkpoints are keyboard-navigable tabs, initially selecting the first missing checkpoint. The triage view groups repeated title prefixes and expands one card at a time; the first ungrouped card opens initially. Figure definitions are folded under « How it is calculated »; a board with no measured figures shows a sentence instead of an empty table.
 - **Quick search**: ⌥⌘K (Ctrl+Alt+K on Windows and Linux), the **Search** button at the top of the column, or « Pilotage: search a project or a card » in the Hermes ⌘K palette (⌘K itself belongs to that palette). A few letters find a project or a card of any board by its title, or a card by its number `t_…`; ↑ ↓ choose, Enter opens the project page or the card, Escape closes. On a project page it also offers that project's **New thread** and **New card**. The search runs on the API (20 results at most) and reads only card titles and numbers, never their text. The shortcut can be changed in the Hermes Shortcuts panel.
 - **Latest news and History**: what shipped today and yesterday, and a side panel going back one day at a time, filtered by one or several projects.
 - **Optional modules**, off by default: a request form that files cards, a product board (analytics, feedback, uptime, security headers) and a Buffer communications planner.
 
-The page follows the Hermes app's theme (light or dark) and works down to a 390 px phone screen. Its corners and pictograms come from the Hermes client, following Hermes v1's shape and icon set.
+The page follows the Hermes app's theme (light or dark) and works down to a 390 px phone screen. On touch and narrow screens, interactive controls have touch targets at least 44 px wide and 44 px high; no text is under 12 px and text meets AA contrast (4.5:1) in both themes: quieter text takes a theme text colour instead of opacity, and alert or accent text is mixed with the ink (`--red-text`, `--amber-text`). On a phone the figures board lays its five measures on two rows so each label shows in full. The owner's queue uses one name throughout. Card numbers stay searchable and copyable via the icon on each row; the number is also readable in the card sheet. Search results show the project and state, not the board or number. Its corners and pictograms come from the Hermes client, following Hermes v1's shape and icon set.
+
+A failed read is distinguished from an empty result: the project objective offers a retry instead of suggesting that no objective exists, and connection failures are explained in the selected language. A slow objective read shows a quiet progress message after one second.
 
 | Light | Project | Phone |
 | --- | --- | --- |
 | ![Light theme](docs/screenshots/overview-light.png) | ![Project page](docs/screenshots/project.png) | ![Phone](docs/screenshots/mobile.png) |
+
+### Addresses
+
+Pilotage's route keeps the open view in its hash query: `projet`, `vue`, `carte`, `historique` and `point` identify a project, list, card, history panel and checkpoint. Back and Forward restore those views. For a cold start use `https://<host>/?pilotage&projet=<slug>`; a card can be linked as `https://<host>/?pilotage&projet=<slug>&carte=<board>~<task_id>`. Search and the request form remain temporary.
 
 ## Install
 
@@ -51,7 +64,7 @@ Unknown keys and wrong types are ignored, and a warning appears at the top of th
 
 ### Request form
 
-Adds a « What do you need? » box that files a card for one assignee.
+Adds a « What do you need? » button on every page; it opens a box that files a card for one assignee. At widths below 600 px it sits beside Communications in the bottom bar instead of floating over the page. Its draft is kept when the form closes.
 
 ```yaml
 requests:
@@ -106,7 +119,7 @@ The keys are `actions`, `inscrits`, `prospects`, `retours` and `revenus`. The qu
 
 ### Communications
 
-Pinned at the foot of the project column, with the number of posts waiting for your approval. Shows your scheduled Buffer posts by date. You can reorder them, add or remove a channel, and validate drafts. « Set aside » takes a draft out of the review list and its count without touching Buffer (ids kept in `discarded.json` in the data folder); « Set aside (n) » lists them with « Put back ». A set-aside draft cannot be validated, so a job that only schedules validated posts never picks it up. Pilotage updates Buffer and reads each post back. It never publishes or deletes a post.
+Pinned at the foot of the project column, with the number of posts waiting for your approval. Shows your scheduled Buffer posts by date. You can reorder them, add or remove a channel, and validate drafts. « Set aside » asks for confirmation, then takes a draft out of the review list and its count without touching Buffer (ids kept in `discarded.json` in the data folder); « Set aside (n) » lists them with « Put back » (one click, no confirmation). A set-aside draft cannot be validated, so a job that only schedules validated posts never picks it up. Pilotage updates Buffer and reads each post back. It never publishes or deletes a post.
 
 ```yaml
 communications:

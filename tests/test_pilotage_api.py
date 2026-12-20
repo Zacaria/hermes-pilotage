@@ -1,5 +1,6 @@
 """Pilotage API against isolated native Hermes databases."""
 import importlib.util
+import base64
 import json
 import os
 import sys
@@ -85,6 +86,30 @@ def test_queue_and_card_are_read_only(env):
     assert client.get('/card', params={'board': 'unknown', 'task_id': tid}).status_code == 404
     assert client.get('/card', params={'board': 'default', 'task_id': 'bad'}).status_code == 404
     assert (path.read_bytes(), path.stat().st_mtime_ns) == before
+
+
+def test_card_sheet_shows_what_the_kanban_dialog_shows(env, tmp_path):
+    # 3.9.0: « afficher la même pop up du ticket que dans le Kanban, directement dans le Pilotage ».
+    client, pid = env
+    tid = create(project_id=pid, title='Carte bloquée', body='Corps **complet**')
+    other = create(project_id=pid, title='Autre carte')
+    with kbc.connect_closing(board='default') as conn:
+        for n in range(8):
+            kb.add_comment(conn, tid, 'zacaria', f'Commentaire {n}')
+        att = kb.store_attachment_bytes(conn, tid, 'capture.png', b'\x89PNG fake', content_type='image/png', board='default')
+        foreign = kb.store_attachment_bytes(conn, other, 'autre.png', b'\x89PNG other', content_type='image/png', board='default')
+        kb.block_task(conn, tid, reason='Une question pour Zacaria', kind='needs_input')
+    card = client.get('/card', params={'board': 'default', 'task_id': tid}).json()
+    assert [c['body'] for c in card['comments']] == [f'Commentaire {n}' for n in range(8)]
+    assert card['attachments'] == [{'id': att, 'filename': 'capture.png', 'content_type': 'image/png', 'size': 9, 'created_at': card['attachments'][0]['created_at']}]
+    kinds = [e['kind'] for e in card['history']]
+    assert kinds[0] == 'created' and 'blocked' in kinds and 'commented' not in kinds
+    assert any(e['detail'] == 'Une question pour Zacaria' for e in card['history'])
+    got = client.get('/card/attachment', params={'board': 'default', 'task_id': tid, 'attachment_id': att})
+    assert got.status_code == 200 and base64.b64decode(got.json()['data']) == b'\x89PNG fake' and got.json()['content_type'] == 'image/png'
+    # An attachment is only served through its own card.
+    assert client.get('/card/attachment', params={'board': 'default', 'task_id': tid, 'attachment_id': foreign}).status_code == 404
+    assert client.get('/card/attachment', params={'board': 'unknown', 'task_id': tid, 'attachment_id': att}).status_code == 404
 
 
 def test_queue_capacity_dependencies_stale_and_quota(env, monkeypatch):
@@ -287,6 +312,70 @@ def test_reply_comments_and_unblocks(env):
     with kbc.connect_closing(board='default') as conn:
         row = conn.execute('SELECT author, body FROM task_comments WHERE task_id=?', (tid,)).fetchone()
         assert tuple(row) == ('Alex', 'Oui, allons-y')
+
+
+def test_reply_with_image_stores_attachment_and_comment(env):
+    client, _ = env
+    tid = create(initial_status='ready')
+    with kbc.connect_closing(board='default') as conn:
+        kb.block_task(conn, tid, reason='Question', kind='needs_input')
+    image = {'name': 'test.png', 'type': 'image/png', 'data': 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2ioAAAAASUVORK5CYII='}
+    r = post(client, 'reply', tid, text='Voici', images=[image])
+    assert r.status_code == 200, r.text
+    with kbc.connect_closing(board='default') as conn:
+        assert kb.get_task(conn, tid).status != 'blocked'
+        attachments = kb.list_attachments(conn, tid)
+        assert len(attachments) == 1 and attachments[0].content_type == 'image/png'
+        comment = conn.execute('SELECT body FROM task_comments WHERE task_id=?', (tid,)).fetchone()[0]
+        assert 'Voici' in comment and attachments[0].stored_path in comment
+
+
+@pytest.mark.parametrize('bad', [
+    {'name':'x.txt', 'type':'text/plain', 'data':'aGVsbG8='},
+    {'name':'x.png', 'type':'image/png', 'data':'aGVsbG8='},
+    {'name':'x.png', 'type':'image/png', 'data':'%%%invalid'},
+])
+def test_reply_invalid_images_do_not_write(env, bad):
+    client, _ = env
+    tid = create(initial_status='ready')
+    with kbc.connect_closing(board='default') as conn:
+        kb.block_task(conn, tid, reason='Question', kind='needs_input')
+    valid = {'name':'x.png', 'type':'image/png', 'data':'iVBORw0KGgo='}
+    r = post(client, 'reply', tid, text='yes', images=[valid, bad])
+    assert r.status_code == 400
+    with kbc.connect_closing(board='default') as conn:
+        assert kb.get_task(conn, tid).status == 'blocked'
+        assert not kb.list_attachments(conn, tid)
+        assert not conn.execute('SELECT * FROM task_comments WHERE task_id=?', (tid,)).fetchall()
+
+
+def test_reply_image_only_and_limit(env):
+    client, _ = env
+    tid = create(initial_status='ready')
+    with kbc.connect_closing(board='default') as conn:
+        kb.block_task(conn, tid, reason='Question', kind='needs_input')
+    image = {'name':'x.png', 'type':'image/png', 'data':'iVBORw0KGgo='}
+    assert post(client, 'reply', tid, text='', images=[image]*5).status_code in (400, 422)
+    r = post(client, 'reply', tid, text='', images=[image])
+    assert r.status_code == 200
+    with kbc.connect_closing(board='default') as conn:
+        attachment = kb.list_attachments(conn, tid)[0]
+        assert attachment.stored_path in conn.execute('SELECT body FROM task_comments WHERE task_id=?', (tid,)).fetchone()[0]
+        assert kb.get_task(conn, tid).status != 'blocked'
+
+
+def test_reply_oversize_image_does_not_write(env):
+    import base64
+    client, _ = env
+    tid = create(initial_status='ready')
+    with kbc.connect_closing(board='default') as conn:
+        kb.block_task(conn, tid, reason='Question', kind='needs_input')
+    data = base64.b64encode(b'\x89PNG' + b'x' * (10 * 1024 * 1024)).decode()
+    r = post(client, 'reply', tid, text='', images=[{'name':'large.png', 'type':'image/png', 'data':data}])
+    assert r.status_code == 400
+    with kbc.connect_closing(board='default') as conn:
+        assert kb.get_task(conn, tid).status == 'blocked'
+        assert not kb.list_attachments(conn, tid)
 
 
 def test_abandon_archives_with_reason(env):
@@ -688,9 +777,35 @@ def test_metrics_four_figures(env):
     assert (w['livraisons'], w['idee_livraison_h']) == (3, 4.0)   # A, B, C; questions and tries left out
     assert (w['essais'], w['reprises'], w['reprise']) == (3, 2, 0.67)
     assert w['attente_h'] == 3.0 and w['attentes'] == 1
-    assert len(data['curve']) == 14 and data['curve'][-1]['livraisons'] >= 2
+    # The last two deliveries may fall yesterday when this test runs just after midnight in Paris.
+    assert len(data['curve']) == 14 and sum(day['livraisons'] for day in data['curve'][-2:]) >= 2
     assert data['projects'][0]['slug'] == 'recipe-box'
     assert client.get('/metrics?days=31').status_code == 422
+
+def test_metrics_delivered_without_owner(env):
+    # « Tickets livrés sans toi »: deliveries never blocked on the owner and never commented by him.
+    client, pid = env
+    def done(title, assignee='builder', block=None, comment=None):
+        tid = create(title=title, project_id=pid, assignee=assignee, initial_status='ready')
+        with kbc.connect_closing(board='default') as conn:
+            if block:
+                kb.block_task(conn, tid, reason='?', kind=block)
+                kb.unblock_task(conn, tid)
+            if comment:
+                kb.add_comment(conn, tid, comment, 'une remarque')
+            kb.complete_task(conn, tid, summary='ok')
+        return tid
+    done('Livrer seul')
+    done('Livrer après un échec passager', block='transient')
+    done('Livrer avec un commentaire de reviewer', comment='reviewer')
+    done('Livrer après une question', block='needs_input')
+    done('Livrer après son commentaire', comment='Desktop')
+    done('Dire quel prix', comment='alex')                 # question card: not a delivery at all
+    w = client.get('/metrics?days=7').json()['window']
+    assert w['livraisons'] == 5
+    assert (w['sans_toi'], w['sans_toi_pct']) == (3, 60.0)
+    assert client.get('/metrics?days=7').json()['curve'][-1]['sans_toi'] == 3
+
 
 def test_neutral_aspect_roles_use_configured_assignees(env):
     api = sys.modules['pilotage_test_api']

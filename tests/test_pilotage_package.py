@@ -7,12 +7,24 @@ from pathlib import Path
 PKG = Path(__file__).resolve().parent.parent
 
 
+def test_pilotage_address_navigation_and_cold_start():
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    assert 'function readAddress()' in js and 'function writeAddress(' in js
+    for key in ('projet', 'vue', 'carte', 'historique', 'point'):
+        assert key in js.split('const ADDRESS_KEYS', 1)[1].split(';', 1)[0]
+    assert "!== '/pilotage'" in js
+    assert "addEventListener('hashchange'" in js
+    assert "addEventListener('popstate'" in js
+    bookmark = js.split("if (query.has('pilotage'))", 1)[1]
+    assert 'ADDRESS_KEYS' in bookmark and "host.navigate('/pilotage'" in bookmark
+
+
 def test_package_has_both_halves_and_one_version():
     yaml = (PKG / "plugin.yaml").read_text()
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.7.2'
+    assert version == '3.14.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -25,6 +37,34 @@ def test_package_loads_as_an_agent_plugin_without_effect():
     namespace = {}
     exec((PKG / "__init__.py").read_text(), namespace)
     assert namespace["register"](object()) is None
+
+
+def test_touch_targets_have_44px_minimum_on_coarse_or_narrow_screens():
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    css = re.search(r'const CSS_TOUCH = `(.*?)`;', js, re.S).group(1)
+    assert '@media (pointer:coarse),(max-width:760px)' in css
+    selector, declarations = css.split('{', 2)[1:]
+    for control in ('button', 'a[href]', 'select', 'input', 'textarea', '[role=button]', 'summary', '[tabindex="0"]'):
+        assert control in selector
+    assert 'min-width:44px' in declarations
+    assert 'min-height:44px' in declarations
+    assert re.search(r'`\s*\+\s*CSS_TOUCH\s*;', js)
+
+
+def test_text_is_never_under_12px_nor_dimmed_by_opacity():
+    # Rule 10 (WCAG 1.4.3): labels stay readable. No font under 12 px, and no text block dimmed with
+    # opacity: a quieter text takes a theme text colour, accent and alert text are mixed with the ink.
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    page = js.split("// Pilotage, ", 1)[1]
+    sizes = [float(v) for v in re.findall(r'font(?:-size)?:[^;}]*?(?<![\w.])(\d+(?:\.\d+)?)px', page)]
+    assert sizes and min(sizes) >= 12, sorted(set(sizes))[:5]
+    assert '.pilotage small{font-size:12px}' in page  # the browser default for <small> is relative
+    assert '--amber-text:color-mix(in srgb,var(--amber)' in page
+    assert '--red-text:color-mix(in srgb,var(--red)' in page
+    assert not re.search(r'(?<![-\w])color:var\(--red\)', page)
+    for rule in re.findall(r'[^{}]+\{[^{}]*opacity:\.\d+[^{}]*\}', page):
+        selector = rule.split('{')[0]
+        assert re.search(r'\.ico|:disabled', selector), selector
 
 
 def test_page_uses_the_host_theme_only():
@@ -101,6 +141,13 @@ cleanup(); assert(disconnected);
     subprocess.run(['node', '-e', script, str(PKG / 'desktop' / 'plugin.js')], check=True)
 
 
+def test_quick_search_hides_internal_card_and_board_labels():
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    search = js.split('function QuickSearch(', 1)[1].split('\n  function ProjectPane(', 1)[0]
+    assert '[item.project && item.project.name, CARD_STATUS[item.status] || item.status]' in search
+    assert "searchPlaceholder:'Projet ou titre de carte'" in js
+
+
 def test_counted_words_agree_with_their_number():
     # « 1 attempt out of 3 », not « 1 attempts »: the noun follows the number it counts,
     # and no counted string hedges with « (s) ».
@@ -114,6 +161,43 @@ def test_counted_words_agree_with_their_number():
             if key.endswith(("One", "Other")):
                 assert "(s)" not in text, (lang, key)
         assert len(keys) > 100, lang
+        expected = {
+            'fr': {'queueAgentsOne': '{running} agent au travail', 'queueAgentsOther': '{running} agents au travail', 'queueQueuedZero': 'aucune carte en file', 'queueQueuedOne': '{ready} carte en file', 'queueQueuedOther': '{ready} cartes en file'},
+            'en': {'queueAgentsOne': '{running} agent at work', 'queueAgentsOther': '{running} agents at work', 'queueQueuedZero': 'no cards queued', 'queueQueuedOne': '{ready} card queued', 'queueQueuedOther': '{ready} cards queued'},
+        }
+        for key, value in expected[lang].items():
+            assert keys[key] == value
+    assert "'queueAgents' + plural(data.running.total)" in js
+    assert "'queueQueued' + (data.counts.ready === 0 ? 'Zero' : plural(data.counts.ready))" in js
+    import subprocess
+    script = r"""
+const fs=require('fs'), vm=require('vm'), assert=require('assert');
+const src=fs.readFileSync(process.argv[1],'utf8');
+const dict=src.slice(src.indexOf('  const I18N ='),src.indexOf('  const typo ='));
+const line=src.split('\n').find(l=>l.includes("h('p',null,t(data.running.total >="));
+const expr=line.trim().replace(/,$/,'');
+const ctx={config:{language:'fr'}, data:null, h:(_tag,_props,child)=>child};
+vm.createContext(ctx);
+vm.runInContext(dict+'\nthis.headline = () => '+expr+';',ctx);
+function render(lang,running,max,ready) {ctx.config.language=lang; ctx.data={running:{total:running},limit:{max},counts:{ready}}; return ctx.headline();}
+assert.equal(render('fr',0,3,0),'0 agent au travail sur 3 · aucune carte en file');
+assert.equal(render('fr',1,3,1),'1 agent au travail sur 3 · 1 carte en file');
+assert.equal(render('fr',2,3,2),'2 agents au travail sur 3 · 2 cartes en file');
+assert.equal(render('fr',3,3,0),'3 agents au travail sur 3 : limite atteinte · aucune carte en file');
+assert.equal(render('en',0,3,0),'0 agents at work out of 3 · no cards queued');
+assert.equal(render('en',1,3,1),'1 agent at work out of 3 · 1 card queued');
+assert.equal(render('en',2,3,2),'2 agents at work out of 3 · 2 cards queued');
+assert.equal(render('en',3,3,1),'3 agents at work out of 3: limit reached · 1 card queued');
+"""
+    subprocess.run(['node', '-e', script, str(PKG / 'desktop' / 'plugin.js')], check=True)
+
+
+def test_french_dictionary_uses_consistent_queue_words():
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    fr = js.split('\n    fr: {', 1)[1].split('\n    }', 1)[0]
+    for old in ("T'attendent", 'T’attendent', 'Ce qui t', 'Attend ta réponse'):
+        assert old.lower() not in fr.lower()
+    assert not re.search(r'\bworkers?\b', fr, re.I)
 
 
 def test_linkedin_and_x_show_their_text_marks():
@@ -258,3 +342,393 @@ def test_catalog_surfaces_only_sdk_doors_and_hermes_secrets():
     api = (PKG / "dashboard" / "plugin_api.py").read_text()
     assert "get_env_value" not in api
     assert "from agent.secret_scope import get_secret" in api
+
+
+def test_discard_asks_for_confirmation_first():
+    # Owner, 16/12 on 3.6.1: « OK mais il faudrait une pop up de confirmation ». Both « Écarter »
+    # buttons (list row and post window) open the box; only its « Écarter » calls the API.
+    # Escape / Annuler / a click outside close the box alone. « Remettre » stays one click.
+    import shutil, subprocess
+    import pytest
+    js = (PKG / "desktop" / "plugin.js").read_text()
+    comms = js.split("function Communications(", 1)[1].split("\n  function ", 1)[0]
+    dialog = js.split("function CommunicationDialog(", 1)[1].split("\n  function ", 1)[0]
+    assert "onClick:() => setConfirming(p)},icon('minus'),t('comDiscard'))" in comms
+    assert "onClick:() => action('discard'" not in comms
+    assert "action('restore',{post_id:p.id},p.id)" in comms
+    assert "onClick:() => setConfirming(true)},icon('minus'),t('comDiscard'))" in dialog
+    assert "h(ConfirmDiscard,{post,onCancel:() => setConfirming(false),onConfirm:discard})" in dialog
+    assert "cancel:'Annuler'" in js and "cancel:'Cancel'" in js and 'comDiscardAsk:"Écarter ce post ?"' in js
+    assert "window.confirm" not in js.split("function ConfirmDiscard(", 1)[1].split("\n  function ", 1)[0]
+    if not shutil.which('node'):
+        pytest.skip('node unavailable')
+    script = r"""
+const fs = require('fs'), vm = require('vm'), assert = require('assert');
+const src = fs.readFileSync(process.argv[1], 'utf8');
+const fragment = src.slice(src.indexOf('  function ConfirmDiscard('), src.indexOf('  function CommunicationDialog('));
+const listeners = [];
+let effect, focused = false;
+const ctx = {
+  h:(type, props, ...kids) => ({type, props:props || {}, kids:kids.filter(k => k !== false && k != null)}),
+  useRef:v => ({current:v}), useEffect:fn => {effect = fn},
+  t:k => k, text:s => s, icon:n => ({icon:n}), fmt:() => '20 déc.',
+  window:{addEventListener:(type, fn, capture) => listeners.push({type, fn, capture}), removeEventListener:(type, fn) => { const i = listeners.findIndex(l => l.fn === fn); if (i >= 0) listeners.splice(i, 1); }},
+};
+vm.runInNewContext(src.slice(src.indexOf('  let pressedBackdrop = null;'), src.indexOf('  // A card title opens its sheet')) + fragment + '\nthis.Confirm=ConfirmDiscard;', ctx);
+const calls = [];
+const find = (node, pred) => !node || typeof node !== 'object' ? null : pred(node) ? node : (node.kids || []).reduce((hit, k) => hit || find(k, pred), null);
+const tree = ctx.Confirm({post:{channel:'linkedin', project_name:'Bagaj', hook:'Trois sacs, un voyage', due_at:'2026-12-20T08:00:00Z'},
+  onCancel:() => calls.push('cancel'), onConfirm:() => calls.push('confirm')});
+const box = tree.kids[0];
+assert.equal(box.props.role, 'alertdialog');
+assert(JSON.stringify(tree).includes('Trois sacs, un voyage') && JSON.stringify(tree).includes('LinkedIn · Bagaj'));
+const buttons = []; (function walk(n){ if (n && typeof n === 'object') { if (n.type === 'button') buttons.push(n); (n.kids || []).forEach(walk); } })(tree);
+assert.deepEqual(buttons.map(b => b.kids.filter(k => typeof k === 'string').join('')), ['cancel', 'comDiscard']);
+// The cancel button takes the focus, so Enter right after opening does not discard.
+buttons[0].props.ref.current = {focus:() => { focused = true; }};
+const cleanup = effect();
+assert(focused);
+const esc = listeners.find(l => l.type === 'keydown');
+assert.equal(esc.capture, true);
+let stopped = false;
+esc.fn({key:'Escape', preventDefault(){}, stopImmediatePropagation(){ stopped = true; }});
+assert(stopped); assert.deepEqual(calls, ['cancel']);
+esc.fn({key:'Enter', preventDefault(){}, stopImmediatePropagation(){ throw new Error('only Escape is caught'); }});
+buttons[0].props.onClick(); assert.deepEqual(calls, ['cancel', 'cancel']);
+const outside = {stopPropagation(){}}; outside.target = outside.currentTarget = 'overlay';
+tree.props.onPointerDown(outside); tree.props.onClick(outside); assert.deepEqual(calls, ['cancel', 'cancel', 'cancel']);
+tree.props.onPointerDown({target:'box', currentTarget:'overlay'}); tree.props.onClick(outside); assert.equal(calls.length, 3);
+tree.props.onClick({stopPropagation(){}, target:'box', currentTarget:'overlay'}); assert.equal(calls.length, 3);
+buttons[1].props.onClick(); assert.deepEqual(calls, ['cancel', 'cancel', 'cancel', 'confirm']);
+cleanup(); assert.equal(listeners.length, 0);
+"""
+    subprocess.run(['node', '-e', script, str(PKG / "desktop" / "plugin.js")], check=True)
+
+def test_page_fills_the_pane_without_wide_margins():
+    # 3.8.1: « padding beaucoup trop grand en bas et sur les côtés ». The page reaches the bottom of the
+    # host pane, uses its full width, and keeps at most 24 px under the last block.
+    js = (PKG / "desktop" / "plugin.js").read_text()
+    css = (PKG / "dashboard" / "dist" / "style.css").read_text()
+    assert '100% - 78px' not in js
+    assert re.search(r"\.pilotage \.shell\{display:grid;grid-template-columns:320px minmax\(0,1fr\)\}", js)
+    pane = re.search(r"\.pilotage \.pane\{min-width:0;padding:(\d+)px (\d+)px (\d+)px\}", js)
+    assert pane and int(pane.group(2)) <= 20 and int(pane.group(3)) <= 24
+    assert not re.search(r"padding:[^;}]* 96px", js)
+    wrap = re.search(r"\.pilotage \.wrap\{([^}]*)\}", css).group(1)
+    assert 'max-width' not in wrap and '64px' not in wrap
+
+
+def test_waiting_here_puts_the_card_number_beside_the_title():
+    # 3.8.2: « le code du ticket peut aller à droite du bloc pour gagner de l'espace vertical ».
+    # On the project page the card number leaves its own line: it sits at the right of the « since … » line,
+    # so the title keeps the full width (a 390 px phone squeezed it when the number sat beside the title).
+    js = (PKG / "desktop" / "plugin.js").read_text()
+    assert ".pilotage .card-id:not(.sheet-number-copy)>span" in js
+    sheet = js.split('function CardSheet(', 1)[1].split('\n  function ', 1)[0]
+    assert "prop('sheetNumber'," in sheet
+    assert "cardId(card.board,card.task_id)" not in sheet.split("h('aside',{className:'sheet-side'}", 1)[0]
+
+
+def test_empty_reply_field_answers_ok_in_one_click():
+    # Owner, 18/12 (choice A): the reply field stays visible; empty and without an image, its send button
+    # reads « OK » and one click comments « OK » and unblocks the card. Text or an image brings the arrow back.
+    import shutil, subprocess
+    import pytest
+    if not shutil.which('node'):
+        pytest.skip('node unavailable')
+    script = r"""
+const fs = require('fs'), vm = require('vm'), assert = require('assert');
+const src = fs.readFileSync(process.argv[1], 'utf8');
+const start = src.indexOf('  function Composer('), end = src.indexOf('  function Row(');
+assert(start > 0 && end > start);
+let slots = [], i = 0;
+const useState = init => { const k = i++; if (!(k in slots)) slots[k] = init; return [slots[k], v => { slots[k] = v; }]; };
+const useRef = init => { const k = i++; if (!(k in slots)) slots[k] = {current:init}; return [slots[k]][0]; };
+const useDraft = () => { const [v, s] = useState(''); return [v, s, () => s('')]; };
+const ctx = {useState, useRef, useDraft, useEffect:() => {}, t:k => k, icon:n => ({icon:n}), Array, Promise, String, Math,
+  h:(type, props, ...kids) => ({type, props:props || {}, kids})};
+vm.runInNewContext(src.slice(start, end) + '\nthis.Composer = Composer;', ctx);
+const sent = [];
+let resolveSend;
+const props = {busy:false, placeholder:'p', onSend:(text, images) => { sent.push([text, images]); return new Promise(r => { resolveSend = r; }); }};
+const render = () => { i = 0; return ctx.Composer(props); };
+const find = (node, pred) => { if (!node || typeof node !== 'object') return null; if (pred(node)) return node;
+  for (const kid of node.kids || []) { const f = find(kid, pred); if (f) return f; } return null; };
+const sendButton = tree => find(tree, n => n.type === 'button' && /composer-send/.test(n.props.className || ''));
+(async () => {
+  // Empty field: « OK », enabled, labelled as the one-click answer.
+  let b = sendButton(render());
+  assert.deepEqual(b.kids, ['OK']);
+  assert.equal(b.props['aria-label'], 'replyOk');
+  assert(/composer-ok/.test(b.props.className));
+  assert.equal(b.props.disabled, false);
+  // Two fast clicks send one « OK » only.
+  const first = b.props.onClick(); b.props.onClick(); sendButton(render()).props.onClick();
+  assert.deepEqual(sent, [['OK', []]]);
+  resolveSend(true); await first;
+  // Typed text: the arrow comes back and sends the text as before.
+  const area = find(render(), n => n.type === 'textarea');
+  area.props.onChange({target:{value:'Vas-y', style:{}, scrollHeight:20}});
+  b = sendButton(render());
+  assert.deepEqual(b.kids, [{icon:'send-arrow'}]);
+  assert.equal(b.props['aria-label'], 'sendUnblock');
+  const second = b.props.onClick(); resolveSend(true); await second;
+  assert.deepEqual(sent[1], ['Vas-y', []]);
+  // Spaces only still count as empty: « OK ».
+  find(render(), n => n.type === 'textarea').props.onChange({target:{value:'   ', style:{}, scrollHeight:20}});
+  assert.deepEqual(sendButton(render()).kids, ['OK']);
+  find(render(), n => n.type === 'textarea').props.onChange({target:{value:'', style:{}, scrollHeight:20}});
+  // An image without text: the arrow, and the image goes with an empty text.
+  // Composer's second state slot is `images`, its third ref `imageRef` (the one addFiles fills).
+  const picked = [{name:'a.png', type:'image/png', data:'QQ==', preview:'data:'}];
+  assert(Array.isArray(slots[1]) && Array.isArray(slots[6].current));
+  slots[1] = picked; slots[6].current = picked;
+  b = sendButton(render());
+  assert.deepEqual(b.kids, [{icon:'send-arrow'}]);
+  const third = b.props.onClick(); resolveSend(true); await third;
+  assert.deepEqual(sent[2], ['', [{name:'a.png', type:'image/png', data:'QQ=='}]]);
+  // While a reply is sending, « OK » is disabled.
+  props.busy = true;
+  assert.equal(sendButton(render()).props.disabled, true);
+  assert.equal(sent.length, 3);
+})().catch(e => { console.error(e); process.exit(1); });
+"""
+    subprocess.run(['node', '-e', script, str(PKG / 'desktop' / 'plugin.js')], check=True)
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    assert "replyOk:'Reply OK and unblock'" in js
+    assert "replyOk:'Répondre OK et débloquer'" in js
+
+def test_request_button_floats_on_every_page():
+    # 3.10.1: « Le module de feedback doit redevenir flottant, là j'ai du scroller pour le chercher ».
+    # Since 3.3 every project page lists its Communications, and a 2.2 rule made the button static
+    # (at the very bottom of the page) whenever that list was on screen.
+    js = (PKG / "desktop" / "plugin.js").read_text()
+    assert ".pilotage .ask-fab{position:fixed;right:18px;bottom:18px" in js
+    assert not re.search(r"\.ask-fab\{[^}]*position:static", js)
+    # Room under the last block so the button never hides it, and above the phone's pinned footer.
+    assert ".pilotage:has(.ask-fab) .pane{padding-bottom:76px}" in js
+    assert "className:'strip strip-foot ask-mobile'" in js
+    assert "@media(max-width:599px)" in js
+    assert "pilotage-open-request" in js
+
+
+def test_web_addresses_in_card_texts_are_links():
+    # Owner, 19/12 on 3.9.0: « Les liens qui s'affichent dans Pilotage devraient être cliquables, même dans
+    # la pop up de ticket kanban ». A URL becomes a link (trailing punctuation stays text); inside a card
+    # title that opens the sheet, a click on the link opens the link, not the sheet.
+    import shutil, subprocess
+    import pytest
+    js = (PKG / "desktop" / "plugin.js").read_text()
+    sheet = js.split("function CardSheet(", 1)[1].split("\n  function ", 1)[0]
+    assert "rich(card.body)" in sheet and "rich(c.body)" in sheet and "rich(e.detail)" in sheet
+    row = js.split("function Row(", 1)[1].split("\n  function ", 1)[0]
+    assert "...linked(item.question)" in row
+    if not shutil.which('node'):
+        pytest.skip('node unavailable')
+    script = r"""
+const fs = require('fs'), vm = require('vm'), assert = require('assert');
+const src = fs.readFileSync(process.argv[1], 'utf8');
+const start = src.indexOf('  // Web addresses in card texts');
+const fragment = src.slice(start, src.indexOf('  // A status word always'));
+const rich = src.slice(src.indexOf('  const RICH = '), src.indexOf('  const bytes = '));
+const opened = [];
+const ctx = {h:(type, props, ...kids) => ({type, props:props || {}, kids:kids.filter(k => k !== false && k != null)}), text:s => s, t:k => k};
+vm.runInNewContext(fragment + rich + '\nthis.linked=linked;this.cardLink=cardLink;this.rich=rich;this.setOpener=f=>{cardOpener=f};', ctx);
+ctx.setOpener(item => opened.push(item.title));
+const flat = parts => parts.reduce((out, p) => typeof p === 'string' && typeof out[out.length - 1] === 'string' && !out.link ? (out[out.length - 1] += p, out) : (out.push(typeof p === 'string' ? p : p.type + '[' + p.props.href + ']'), out.link = typeof p !== 'string', out), []).slice();
+assert.deepEqual(flat(ctx.linked('Ouvrir https://towako.havesomecode.io/ (ordi ou téléphone).')), ['Ouvrir ', 'a[https://towako.havesomecode.io/]', ' (ordi ou téléphone).']);
+assert.deepEqual(flat(ctx.linked('en ligne sur https://www.havesomecode.io/sites-vitrines : « T’as »')), ['en ligne sur ', 'a[https://www.havesomecode.io/sites-vitrines]', ' : « T’as »']);
+assert.deepEqual(flat(ctx.linked('(voir https://a.io/b).')), ['(voir ', 'a[https://a.io/b]', ').']);
+assert.deepEqual(flat(ctx.linked('https://fr.wikipedia.org/wiki/Foo_(bar), fin')), ['a[https://fr.wikipedia.org/wiki/Foo_(bar)]', ', fin']);
+assert.deepEqual(flat(ctx.linked('pas de lien, javascript:alert(1) ni ftp://x')), ['pas de lien, javascript:alert(1) ni ftp://x']);
+const a = ctx.linked('https://a.io')[0];
+assert.equal(a.props.target, '_blank'); assert(/noopener/.test(a.props.rel)); assert.deepEqual(a.kids, ['https://a.io']);
+let stopped = false; a.props.onClick({stopPropagation(){ stopped = true; }}); assert(stopped);
+// Bold and code keep their marks, with their URLs linked too.
+const r = ctx.rich('**Voir** `curl -s https://x.io/version.txt` puis https://y.io.');
+assert.deepEqual(r.slice(0, 3).map(k => typeof k === 'string' ? k : k.type), ['strong', ' ', 'code']);
+assert.deepEqual(flat(r[2].kids), ['curl -s ', 'a[https://x.io/version.txt]']);
+assert.deepEqual(flat(r.slice(3)), [' puis ', 'a[https://y.io]', '.']);
+assert.equal(new Set(r.filter(k => typeof k !== 'string').map(k => k.props.key)).size, 3);
+// A title without a URL stays a plain button; with one it is a button-like span holding the link.
+assert.equal(ctx.cardLink({board:'b', task_id:'t'}, 'Sans lien').type, 'button');
+const title = ctx.cardLink({board:'b', task_id:'t'}, 'Livré sur https://a.io');
+assert.equal(title.type, 'span'); assert.equal(title.props.role, 'button'); assert.equal(title.props.tabIndex, 0);
+assert.equal(title.kids[1].type, 'a');
+title.props.onClick(); assert.deepEqual(opened, ['Livré sur https://a.io']);
+const self = {key:'Enter', preventDefault(){}}; self.target = self.currentTarget = 'span';
+title.props.onKeyDown(self); assert.equal(opened.length, 2);
+title.props.onKeyDown({key:'Enter', target:'a', currentTarget:'span', preventDefault(){ throw new Error('the link handles its own Enter'); }});
+assert.equal(opened.length, 2);
+assert.equal(ctx.cardLink({}, 'Hors carte https://a.io').kids[1].type, 'a');
+"""
+    subprocess.run(['node', '-e', script, str(PKG / "desktop" / "plugin.js")], check=True)
+
+
+def test_card_sheet_has_the_reply_field_when_the_card_waits():
+    # Owner, 19/12: « Et remets aussi dans la pop up, l'input pour répondre ». A blocked card's sheet carries
+    # the same composer as the card row (text + images, « Envoyer et débloquer ») under its comments; the
+    # reply goes to /reply, then the sheet reloads the card and the page refreshes.
+    js = (PKG / "desktop" / "plugin.js").read_text()
+    sheet = js.split("function CardSheet(", 1)[1].split("\n  function ", 1)[0]
+    assert "card.status === 'blocked' && h(Composer,{" in sheet
+    assert "SDK.fetchJSON(API + 'reply',{method:'POST'" in sheet
+    assert "placeholder:t('replyPlaceholder')" in sheet and "t('replySent')" in sheet
+    assert "h(CardSheet,{item:sheet,close:closeSheet,onChanged:reload" in js
+    assert "The 3.8 reply field stays on the card row, not here." not in js
+
+
+def test_fields_keep_their_draft_across_a_reload():
+    # Owner, 19/12: « une mise à jour est arrivée, la page s'est rechargée et j'ai perdu ce que j'écrivais.
+    # Possible de garder le contenu des input en cours sans impacter les perfs ? » Each text field keeps its
+    # draft in localStorage (written 300 ms after the last keystroke or when the page hides), restored at
+    # mount, removed once sent; a value equal to its starting text (a post) is no draft.
+    import shutil, subprocess
+    import pytest
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    for wired in ("useDraft(cardDraft('abandon',item))", "draft:cardDraft('reply',item)", "useDraft('request')",
+                  "useDraft('post:' + post.id, expected)", "useDraft('card-title:' + slug)", "useDraft('card-text:' + slug)"):
+        assert wired in js, wired
+    assert js.count("draft:cardDraft('reply',card)") == 2  # next-up card and card sheet
+    assert "draftSweep();" in js.split("register(ctx) {", 1)[1]
+    if not shutil.which('node'):
+        pytest.skip('node unavailable')
+    script = r"""
+const fs = require('fs'), vm = require('vm'), assert = require('assert');
+const src = fs.readFileSync(process.argv[1], 'utf8');
+const start = src.indexOf("  const DRAFT = 'pilotage:draft:'"), end = src.indexOf('  function Composer(');
+assert(start > 0 && end > start);
+const store = new Map(), writes = [];
+const localStorage = {getItem:k => store.has(k) ? store.get(k) : null, setItem:(k, v) => { writes.push(k); store.set(k, String(v)); },
+  removeItem:k => store.delete(k), key:n => [...store.keys()][n], get length() { return store.size; }};
+const listeners = {};
+const on = (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); }, off = (type, fn) => { listeners[type] = (listeners[type] || []).filter(f => f !== fn); };
+const timers = [];
+let slots = [], i = 0, effects = [], cleanups = [];
+const useState = init => { const k = i++; if (!(k in slots)) slots[k] = typeof init === 'function' ? init() : init; return [slots[k], v => { slots[k] = v; }]; };
+const useRef = init => { const k = i++; if (!(k in slots)) slots[k] = {current:init}; return slots[k]; };
+const useCallback = fn => { const k = i++; if (!(k in slots)) slots[k] = fn; return slots[k]; };
+const useEffect = fn => { const k = i++; if (!(k in slots)) { slots[k] = true; effects.push(fn); } };
+const ctx = {useState, useRef, useCallback, useEffect, localStorage, JSON, Date, Object, String,
+  window:{addEventListener:on, removeEventListener:off}, document:{visibilityState:'visible', addEventListener:on, removeEventListener:off},
+  setTimeout:fn => { timers.push(fn); return timers.length; }, clearTimeout:id => { if (id) timers[id - 1] = null; }};
+vm.runInNewContext(src.slice(start, end) + '\nthis.useDraft = useDraft; this.draftRead = draftRead; this.draftSweep = draftSweep;', ctx);
+const mount = () => { slots = []; effects = []; i = 0; };
+const run = (key, initial) => { i = 0; const r = ctx.useDraft(key, initial); effects.splice(0).forEach(fn => cleanups.push(fn())); return r; };
+const tick = () => timers.splice(0).forEach(fn => fn && fn());
+// Typing writes nothing per keystroke; one write 300 ms after the last one.
+mount(); let [v, set, clear] = run('reply:b:t1');
+assert.equal(v, '');
+set('Bon'); set('Bonjour'); set('Bonjour, vas-y');
+assert.equal(writes.length, 0);
+tick(); assert.equal(writes.length, 1);
+// Reload: a new mount reads the draft back.
+mount(); [v, set, clear] = run('reply:b:t1');
+assert.equal(v, 'Bonjour, vas-y');
+// A reload before the 300 ms: pagehide writes the pending text.
+set('Bonjour, vas-y !'); listeners.pagehide.forEach(fn => fn());
+mount(); assert.equal(run('reply:b:t1')[0], 'Bonjour, vas-y !');
+// Sent: clear empties the field and forgets the draft.
+[v, set, clear] = run('reply:b:t1'); clear();
+mount(); assert.equal(run('reply:b:t1')[0], '');
+assert(!store.has('pilotage:draft:reply:b:t1'));
+// Each card keeps its own draft.
+mount(); [v, set] = run('reply:b:t2'); set('autre'); tick();
+mount(); assert.equal(run('reply:b:t1')[0], ''); mount(); assert.equal(run('reply:b:t2')[0], 'autre');
+// Same component, new card (deck slot): it shows that card's draft, not the previous text.
+mount(); [v, set] = run('reply:b:t3'); set('pour t3');
+assert.equal(run('reply:b:t2')[0], 'autre'); assert.equal(JSON.parse(store.get('pilotage:draft:reply:b:t3')).v, 'pour t3');
+// A post edited back to its own text is no draft; spaces only are no draft.
+mount(); [v, set] = run('post:p1', 'Texte du post'); assert.equal(v, 'Texte du post');
+set('Texte du post modifié'); tick(); assert(store.has('pilotage:draft:post:p1'));
+set('Texte du post'); tick(); assert(!store.has('pilotage:draft:post:p1'));
+mount(); [v, set] = run('request'); set('   '); tick(); assert(!store.has('pilotage:draft:request'));
+// Old drafts go: older than 14 days at read time or at the sweep.
+store.set('pilotage:draft:old', JSON.stringify({v:'vieux', at:Date.now() - 15 * 864e5}));
+store.set('pilotage:draft:keep', JSON.stringify({v:'récent', at:Date.now()}));
+store.set('pilotage:config', '{}');
+ctx.draftSweep();
+assert(!store.has('pilotage:draft:old') && store.has('pilotage:draft:keep') && store.has('pilotage:config'));
+// Unmount with a pending write flushes it.
+mount(); [v, set] = run('card-title:x'); set('Titre'); cleanups.splice(0).forEach(fn => fn && fn());
+assert.equal(ctx.draftRead('card-title:x'), 'Titre');
+"""
+    subprocess.run(['node', '-e', script, str(PKG / 'desktop' / 'plugin.js')], check=True)
+
+
+def test_text_can_be_highlighted_and_copied():
+    # Owner, 19/12 on 3.11.0: « J'arrive pas à surligner du texte pour copier tes propositions dans la pop up
+    # de kanban ». The Hermes app sets user-select:none on its body; Pilotage opts its own text back in, and a
+    # selection dragged out of a popup and released on the backdrop does not close that popup.
+    import shutil, subprocess
+    import pytest
+    js = (PKG / "desktop" / "plugin.js").read_text()
+    assert ".pilotage-scroll,.pilotage-scroll *{-webkit-user-select:text;user-select:text}" in js
+    assert "document.body.style.userSelect" not in js
+    for overlay in ("'comms-overlay'", "'history-overlay'", "'comms-overlay qs-overlay'"):
+        assert overlay + "},backdrop(" in js
+    assert "backdrop(onCancel)" in js
+    if not shutil.which('node'):
+        pytest.skip('node unavailable')
+    script = r"""
+const fs = require('fs'), vm = require('vm'), assert = require('assert');
+const src = fs.readFileSync(process.argv[1], 'utf8');
+const ctx = {};
+vm.runInNewContext(src.slice(src.indexOf('  let pressedBackdrop = null;'), src.indexOf('  // A card title opens its sheet')) + '\nthis.backdrop=backdrop;', ctx);
+let closed = 0;
+const b = ctx.backdrop(() => closed++), overlay = {}, panel = {};
+const press = target => b.onPointerDown({target, currentTarget:overlay});
+const click = target => b.onClick({target, currentTarget:overlay});
+press(panel); click(overlay); assert.equal(closed, 0, 'selection dragged out of the panel closed it');
+press(overlay); click(overlay); assert.equal(closed, 1, 'a click outside no longer closes');
+press(overlay); click(panel); assert.equal(closed, 1);
+click(overlay); assert.equal(closed, 1, 'a click with no press on the backdrop closed it');
+"""
+    out = subprocess.run(['node', '-e', script, str(PKG / "desktop" / "plugin.js")], capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+
+
+def test_checkpoint_tabs_keyboard_pattern():
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    for token in ("role:'tablist'", "role:'tab'", "role:'tabpanel'", "'aria-selected'", "'aria-controls'", "'aria-labelledby'", "'ArrowRight'", "'ArrowLeft'", "'Home'", "'End'"):
+        assert token in js
+
+
+def test_triage_prefix_grouping():
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    assert 'function groupTriage(' in js
+    import subprocess
+    script = r"""
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const src=fs.readFileSync(process.argv[1],'utf8');
+const code=src.split('  function groupTriage(')[1].split('  function TriageList(')[0];
+const ctx={}; vm.runInNewContext('function groupTriage('+code+'; this.groupTriage=groupTriage;',ctx);
+const items=[{idea:'Valider l’objectif A'}, {idea:'Autre sujet'}, {idea:"VALIDER l'objectif B"}, {idea:'valider l’objectif C'}, {idea:'Deux seuls A'}, {idea:'deux seuls B'}];
+const g=ctx.groupTriage(items); assert.equal(g.length,4); assert.equal(g[0].items.length,3); assert.equal(g[0].items[2].idea,items[3].idea); assert.equal(g[1].items[0].idea,items[1].idea);
+"""
+    subprocess.run(['node', '-e', script, str(PKG / 'desktop' / 'plugin.js')], check=True)
+
+
+def test_a_failed_read_is_said_not_shown_as_empty():
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    assert 'function ReadFailed(' in js
+    component = js.split('function ReadFailed(')[1].split('\n  function ', 1)[0]
+    assert "role:'alert'" in component and 'retry' in component
+    goal = js.split('function ProjectGoal(')[1].split('\n  function ', 1)[0]
+    assert '() => live && setGoal(null)' not in goal
+    for token in ('Lecture impossible', 'Could not read', 'Réessayer', 'Retry', 'Lecture de l’objectif…', 'Reading the objective…', 'L’objectif de ce projet n’a pas pu être lu.', 'This project’s objective could not be read.', 'Lecture impossible. Vérifie la connexion.', 'Could not read. Check the connection.'):
+        assert token in js
+    assert 'Failed to fetch' in js.split('function readError(')[1].split('\n  function ', 1)[0]
+
+
+def test_one_click_reply_can_be_undone_for_five_seconds():
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    for token in ('UNDO_MS = 5000', "role:'status'", "addEventListener('pagehide'", "addEventListener('visibilitychange'", 'Réponse « {label} » envoyée', 'Reply “{label}” sent', 'Annuler', 'Undo'):
+        assert token in js
+
+
+def test_figures_disclosure_and_empty_board_translations():
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    for token in ('Comment c’est calculé', 'How it is calculated', 'Rien de mesuré pour l’instant.', 'Nothing measured yet.', 'Rien de mesuré sur {count} produits.', 'Nothing measured across {count} products.'):
+        assert token in js
+    assert "className:'figures-how'" in js

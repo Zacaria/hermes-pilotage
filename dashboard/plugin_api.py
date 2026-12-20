@@ -1,4 +1,6 @@
 """Live, storage-free Pilotage view of native Hermes projects and Kanban."""
+import base64
+import binascii
 import fcntl
 import json
 import os
@@ -217,6 +219,14 @@ def card_endpoint(board: str, task_id: str):
     return result
 
 
+@router.get('/card/attachment')
+def card_attachment_endpoint(board: str, task_id: str, attachment_id: int):
+    result = pilotage_queue.attachment(board, task_id, attachment_id, ro)
+    if result is None:
+        raise HTTPException(404, _tr('attachment_missing'))
+    return result
+
+
 SEARCH_LIMIT = 20
 CARD_NUMBER = re.compile(r'(?:t_)?([0-9a-f]{4,})')
 
@@ -425,18 +435,22 @@ def metric_facts(now):
             tasks = {t.id: t for t in kb.list_tasks(conn, include_archived=False)}
             created_blocked = {r['task_id'] for r in conn.execute("SELECT task_id FROM task_events WHERE kind='blocked' AND payload LIKE '%\"initial_status\"%'")}
             waits = human_waits(conn)
+            waited = {tid for tid, _, _ in waits}
             children = {r['parent_id'] for r in conn.execute('SELECT parent_id FROM task_links')}
-            answers = {}
-            for r in conn.execute('SELECT task_id, author, body FROM task_comments WHERE created_at >= ?', (since - 30 * 86400,)):
+            answers, commented = {}, set()
+            for r in conn.execute('SELECT task_id, author, body, created_at FROM task_comments'):
                 if r['author'].lower() in owner_authors:
-                    answers.setdefault(r['task_id'], []).append(r['body'])
+                    commented.add(r['task_id'])
+                    if r['created_at'] >= since - 30 * 86400:
+                        answers.setdefault(r['task_id'], []).append(r['body'])
         for t in tasks.values():
             if t.status != 'done' or not t.completed_at or t.completed_at < since:
                 continue
             p = mapping(t, slug, projects)
             base = {'at': t.completed_at, 'project': p, 'board': slug, 'task_id': t.id}
             if not question_card(t, created_blocked):
-                facts['deliveries'].append(dict(base, lead=t.completed_at - (t.created_at or t.completed_at)))
+                facts['deliveries'].append(dict(base, lead=t.completed_at - (t.created_at or t.completed_at),
+                                                alone=t.id not in waited and t.id not in commented))
             elif TRY_TITLE.search(t.title or '') and (t.id in answers or t.id in children):
                 # His comments decide; with none (answered in chat), a follow-up card means rework.
                 said = answers.get(t.id)
@@ -451,7 +465,8 @@ def metric_facts(now):
 
 
 def summarize(facts, start, end):
-    """The four figures over [start, end): deliveries, median idea→delivery and wait (hours), rework share."""
+    """The four figures over [start, end): deliveries, median idea→delivery and wait (hours), rework share,
+    plus the share of deliveries made without the owner."""
     pick = lambda key: [f for f in facts[key] if start <= f['at'] < end]
     deliveries, waits, tries = pick('deliveries'), pick('waits'), pick('tries')
     hours = lambda v: None if v is None else round(v / 3600, 1)
@@ -459,7 +474,10 @@ def summarize(facts, start, end):
             'idee_livraison_h': hours(median([f['lead'] for f in deliveries])),
             'attente_h': hours(median([f['wait'] for f in waits])),
             'reprise': round(sum(f['rework'] for f in tries) / len(tries), 2) if tries else None,
-            'essais': len(tries), 'reprises': sum(f['rework'] for f in tries), 'attentes': len(waits)}
+            'essais': len(tries), 'reprises': sum(f['rework'] for f in tries), 'attentes': len(waits),
+            # « Tickets livrés sans toi »: deliveries never blocked on the owner nor commented by him.
+            'sans_toi': sum(f['alone'] for f in deliveries),
+            'sans_toi_pct': round(100 * sum(f['alone'] for f in deliveries) / len(deliveries), 1) if deliveries else None}
 
 
 @router.get('/metrics')
@@ -643,8 +661,14 @@ class TaskBody(BaseModel):
     board: str
     task_id: str
 
+class ReplyImage(BaseModel):
+    name: str = Field(max_length=200)
+    type: str
+    data: str
+
 class Reply(TaskBody):
     text: str
+    images: list[ReplyImage] = Field(default_factory=list, max_length=4)
 
 class Reassign(TaskBody):
     assignee: str
@@ -677,9 +701,36 @@ def perform(body, allowed, fn):
 
 @router.post('/reply')
 def reply(b: Reply):
+    decoded = []
+    for image in b.images:
+        if image.type not in ('image/png', 'image/jpeg', 'image/gif', 'image/webp'):
+            raise HTTPException(400, _tr('image_type'))
+        encoded = image.data.split(',', 1)[1] if image.data.startswith('data:') and ',' in image.data else image.data
+        if len(encoded) > ((10 * 1024 * 1024 + 2) // 3) * 4:
+            raise HTTPException(400, _tr('image_large'))
+        try:
+            data = base64.b64decode(encoded, validate=True)
+            kb._safe_attachment_name(image.name)
+        except (ValueError, binascii.Error):
+            raise HTTPException(400, _tr('image_data'))
+        if len(data) > 10 * 1024 * 1024:
+            raise HTTPException(400, _tr('image_large'))
+        valid = {'image/png': data.startswith(b'\x89PNG'), 'image/jpeg': data.startswith(b'\xff\xd8\xff'),
+                 'image/gif': data.startswith(b'GIF8'), 'image/webp': len(data) >= 12 and data[:4] == b'RIFF' and data[8:12] == b'WEBP'}
+        if not valid[image.type]:
+            raise HTTPException(400, _tr('image_data'))
+        decoded.append((image, data))
     def action(c,t):
-        if b.text.strip():
-            kb.add_comment(c,t.id,author=config()['owner']['name'],body=b.text.strip())
+        owner = config()['owner']['name']
+        lines = [b.text.strip()] if b.text.strip() else []
+        for image, data in decoded:
+            attachment_id = kb.store_attachment_bytes(c, t.id, image.name, data, content_type=image.type, uploaded_by=owner, board=b.board, max_bytes=10 * 1024 * 1024)
+            attachment = kb.get_attachment(c, attachment_id)
+            if not attachment:
+                raise RuntimeError('attachment missing after storage')
+            lines.append(_tr('image_attached', name=attachment.filename, path=attachment.stored_path))
+        if lines:
+            kb.add_comment(c,t.id,author=owner,body='\n'.join(lines))
         return kb.unblock_task(c,t.id)
     return perform(b, {'blocked'}, action)
 

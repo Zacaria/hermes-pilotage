@@ -14,7 +14,7 @@
 .pilotage a.ref{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink-3);white-space:nowrap}
 .pilotage .ask .sub a.ref{display:block;margin-top:2px}
 .pilotage button{font:inherit;cursor:pointer}
-.pilotage .wrap{max-width:1120px;margin:0 auto;padding:28px 32px 64px}
+.pilotage .wrap{padding:20px 20px 24px}
 .pilotage .top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:28px}
 .pilotage .kicker{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--forest);font-weight:600}
 .pilotage h1{font:500 46px/1.05 var(--serif);margin:6px 0 0;letter-spacing:-.01em}
