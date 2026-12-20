@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.17.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.17.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point'];
   function readAddress() {
     const [path, query = ''] = location.hash.slice(1).split('?');
@@ -270,6 +270,8 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   // Web addresses in card texts are links (README « Links »). Trailing punctuation stays text, unless it closes
   // a parenthesis the address opened. The click opens the address only: Body sends it out of Hermes
   // (openOutside), and stopping it here keeps a surrounding card title from opening the sheet too.
+  // (The regex also permits the isolated card-text renderer to run without a URL global.)
+  const webUrl = u => { try { if (typeof u !== 'string' || /[\s\x00-\x1f\x7f\\]/.test(u) || !/^https?:\/\/[^/?#@]+(?:[/?#]|$)/i.test(u)) return null; if (typeof URL === 'undefined') return u; const x = new URL(u); return (x.protocol === 'http:' || x.protocol === 'https:') && !x.username && !x.password ? u : null; } catch (e) { return null; } };
   const LINK = /(https?:\/\/[^\s<>"'`«»]+)/;
   const countOf = (s, c) => s.split(c).length - 1;
   function linked(value, plain, prefix) {
@@ -278,7 +280,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       if (i % 2 === 0) { if (part) out.push(show(part)); return; }
       let url = part, tail = '';
       while (/[.,;:!?)\]]$/.test(url) && !(url.endsWith(')') && countOf(url, '(') >= countOf(url, ')'))) { tail = url.slice(-1) + tail; url = url.slice(0, -1); }
-      out.push(h('a',{key:(prefix || '') + 'u' + i,className:'inline-link',href:url,target:'_blank',rel:'noopener noreferrer',onClick:e => e.stopPropagation()},url));
+      out.push(webUrl(url) ? h('a',{key:(prefix || '') + 'u' + i,className:'inline-link',href:url,target:'_blank',rel:'noopener noreferrer',onClick:e => e.stopPropagation()},url) : show(url));
       if (tail) out.push(show(tail));
     });
     return out;
@@ -480,7 +482,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       item.numbers.length>0 && h('div',{className:'op-numbers'},...item.numbers.map((n,i)=>h('div',{key:i,className:'op-number'},h('span',null,text(n.label)),h('strong',null,text(n.value)),n.before != null && h('small',null,text(t('previousWeek',{value:n.before})))))),
       item.checks.length>0 && h('ul',{className:'op-checks'},...item.checks.map((c,i)=>h('li',{key:i},h('span',{'aria-label':c.ok === null ? t('check') : c.ok ? t('yes') : t('no')},c.ok === null ? '…' : c.ok ? '✓' : '✗'),' ',text(c.label),c.detail && h('small',null,' — ',...linked(c.detail))))),
       item.cards.length>0 && h('div',{className:'op-next'},h('strong',null,t('next')),h('ul',null,...item.cards.map(c=>h(NextCard,{key:c.board+c.task_id,card:c,label:CARD_STATUS[c.status] || CARD_STATUS.running,reload})))),
-      h('div',{className:'op-actions'},...item.links.map((l,i)=>h('a',{key:i,className:'btn',href:l.url,target:'_blank',rel:'noopener'},icon(linkIcon(l.label)),text(l.label))),item.create && !created && button(t('createCard',{title:item.create.title}),create,'btn primary',busy)),
+      h('div',{className:'op-actions'},...item.links.filter(l=>webUrl(l.url)).map((l,i)=>h('a',{key:i,className:'btn',href:l.url,target:'_blank',rel:'noopener'},icon(linkIcon(l.label)),text(l.label))),item.create && !created && button(t('createCard',{title:item.create.title}),create,'btn primary',busy)),
       created && h('p',{role:'status',className:'op-created'},t('cardCreated'),cardId(created.board,created.task_id)),error && h('p',{role:'alert'},text(error)));
   }
   // A next-up card: its number copies to paste in the Kanban; when it waits on the owner,
@@ -1328,7 +1330,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       detail && h('div',{className:'op-links'},...LINKS.map(([key, label]) => {
         const link = (detail.links && detail.links[key]) || {}, picto = ICONS[key] ? icon(key) : null;
         const reason = link.missing && link.missing !== I18N.fr.projectMissingSentinel ? link.missing : OFF[key];
-        return link.url ? h('a',{key,className:'btn',href:link.url,target:'_blank',rel:'noopener'},picto,label)
+        return webUrl(link.url) ? h('a',{key,className:'btn',href:link.url,target:'_blank',rel:'noopener'},picto,label)
           : h('button',{key,type:'button',className:'btn op-muted','aria-disabled':'true',title:reason,'aria-label':t('projectUnavailable',{label,reason}),
               'aria-pressed':why && why.key === key,onClick:() => setWhy(why && why.key === key ? null : {key, label, reason})},picto,h('span',null,label));
       })),

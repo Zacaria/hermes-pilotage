@@ -1,5 +1,6 @@
 """Communication relay tests use isolated files and never contact Buffer."""
 import json
+import os
 import sys
 from datetime import datetime, timedelta, timezone
 
@@ -175,13 +176,14 @@ def test_trigger_sync_process_contract(env, monkeypatch, tmp_path):
     monkeypatch.setattr(api, 'data_dir', lambda: tmp_path / 'sync')
     captured = []
     def popen(args, **kw):
-        captured.append((args, kw, api.os.readlink(f'/proc/self/fd/{kw["stdout"].fileno()}')))
+        captured.append((args, kw, os.fstat(kw["stdout"].fileno())))
     monkeypatch.setattr(api.subprocess, 'Popen', popen)
     api.trigger_sync()
     args, kw, log_path = captured[0]
     assert args == [sys.executable, str(api.Path(api.__file__).resolve().parent.parent / 'buffer_sync.py')]
     assert kw['start_new_session'] and kw['stdin'] == api.subprocess.DEVNULL
-    assert kw['stdout'] is kw['stderr'] and log_path == str(api.data_dir() / 'buffer-sync.log')
+    # Same file as the log, checked by inode: /proc/self/fd does not exist on macOS.
+    assert kw['stdout'] is kw['stderr'] and os.path.samestat(log_path, os.stat(api.data_dir() / 'buffer-sync.log'))
     assert kw['env']['HERMES_HOME'] == str(tmp_path / '.hermes')
     assert kw['env']['PILOTAGE_DATA_DIR'] == str(tmp_path / 'sync')
     def fail(*args, **kwargs):

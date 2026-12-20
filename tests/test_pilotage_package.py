@@ -39,7 +39,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.17.0'
+    assert version == '3.17.1'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -355,8 +355,27 @@ def test_catalog_surfaces_only_sdk_doors_and_hermes_secrets():
     assert "hermesDesktop" not in js
     assert "os.openExternal(href)" in js and "os.writeClipboard(value)" in js
     api = (PKG / "dashboard" / "plugin_api.py").read_text()
-    assert "get_env_value" not in api
     assert "from agent.secret_scope import get_secret" in api
+
+
+def test_no_shipped_python_reads_credential_files():
+    # Catalog review of 3.14.0 (rule 11): every Python file the install ships, not only the API,
+    # gets secrets through Hermes. The KPI script that read ~/.hermes/.env and every profile's
+    # state.db left the package in 3.17.1 (it is operator tooling, not plugin runtime).
+    shipped = sorted(p for p in PKG.rglob("*.py") if not ({"tests", ".git", "__pycache__"} & set(p.relative_to(PKG).parts)))
+    assert PKG / "dashboard" / "plugin_api.py" in shipped and PKG / "buffer_sync.py" in shipped
+    for path in shipped:
+        text = path.read_text()
+        for needle in ("get_env_value", "load_dotenv", "dotenv_values", "'.env'", '".env"', "auth.json", "state.db"):
+            assert needle not in text, f"{path.relative_to(PKG)} contains {needle}"
+    assert not (PKG / "scripts").exists()
+
+
+def test_catalog_platforms_match_the_locking_code():
+    # The API and the Buffer sync lock files with fcntl (POSIX only): the package says so.
+    yaml = (PKG / "plugin.yaml").read_text()
+    assert re.search(r"^platforms: \[linux, macos\]$", yaml, re.M)
+    assert "import fcntl" in (PKG / "buffer_sync.py").read_text()
 
 
 def test_discard_asks_for_confirmation_first():

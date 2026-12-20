@@ -36,6 +36,7 @@ from hermes_cli.sqlite_util import write_txn
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pilotage_config import load_config, timezone_name, home as config_home
 import pilotage_queue
+from pilotage_urls import fetch, legal_url, web_url
 from agent.secret_scope import get_secret
 
 router = APIRouter()
@@ -1096,17 +1097,16 @@ def wa_query(token, tag, start, end):
 
 def http_fetch(url):
     try:
-        req = urllib.request.Request(url, headers={'User-Agent':'hermes-pilotage'})
-        with urllib.request.urlopen(req, timeout=5) as response:
-            return response.status, response.read(2_000_000).decode('utf-8', 'replace'), {k.lower():v for k,v in response.headers.items()}
+        return fetch(url)
     except Exception:
         return None, '', {}
 
 
 def gatus_fetch():
-    url = config()['products']['gatus']['url']
+    url = web_url(config()['products']['gatus']['url'])
     if not url: return []
-    status, body, _ = http_fetch(url.rstrip('/') + '/api/v1/endpoints/statuses')
+    # Gatus is the operator's own service and may be on the LAN.
+    status, body, _ = safely(lambda: fetch(url.rstrip('/') + '/api/v1/endpoints/statuses', allow_private=True), (None, '', {}))
     if status != 200:
         return []
     try:
@@ -1238,7 +1238,7 @@ def _products_data():
                 else:
                     kpis[k]['about'] = {'counts':_tr('counts_' + k), 'source':defaults[k]}
             readme = jobs[(key,'readme')].result()
-            entry['product'] = {'slug':slug,'name':p.name if p else row['name'],'project':p.slug if p else None,'site':m.get('site') or row.get('site_url'), 'objective':objective(readme), 'mode':launch_mode(readme), 'kpis':kpis}
+            entry['product'] = {'slug':slug,'name':p.name if p else row['name'],'project':p.slug if p else None,'site':web_url(m.get('site')) or web_url(row.get('site_url')), 'objective':objective(readme), 'mode':launch_mode(readme), 'kpis':kpis}
             entry['revenus'] = jobs[(key,'revenus')].result() if (key,'revenus') in jobs else None
             entry['feedback_slug'] = feedback_slug
             entry['usage_recent'] = None if usage is None else bool(usages.get(feedback_slug,{}).get('recent'))
@@ -1474,7 +1474,7 @@ def remote_url(p):
         url = r.stdout.strip() if r.returncode == 0 else ''
         url = re.sub(r'^git@github\.com:', 'https://github.com/', url)
         url = re.sub(r'^ssh://git@github\.com/', 'https://github.com/', url)
-        return url.removesuffix('.git') if url.startswith(('https://','http://')) else None
+        return web_url(url.removesuffix('.git'))
     except (OSError, subprocess.TimeoutExpired): return None
 
 
@@ -1532,7 +1532,8 @@ def referrers(token, tag, start, end):
 
 
 def aspects(entry, cards, endpoints, home, paths, extra, urls, crm):
-    p = entry['product']; m = entry['manifest'] or {}; row = entry['row']; html = home[1]; headers = home[2]
+    p = entry['product']; m = dict(entry['manifest'] or {}); row = entry['row']; html = home[1]; headers = home[2]
+    m['legal'] = [path for path in (m.get('legal') if isinstance(m.get('legal'), list) else []) if isinstance(path, str)]
     k = p['kpis']; all_cards = list(cards)
     if crm and not any(b == crm[0] and t.id == crm[1].id for b,t in all_cards): all_cards.append(crm)
     beacon = any(x in html.lower() for x in ('cloudflareinsights.com/beacon','/_vercel/insights','posthog'))
@@ -1553,6 +1554,7 @@ def aspects(entry, cards, endpoints, home, paths, extra, urls, crm):
         checks=[]; numbers=[]; links=[]
         def check(label, ok, detail=''): checks.append(dict(label=label,ok=ok,detail=detail))
         def addlink(label,url):
+            url = web_url(url)
             if url: links.append(dict(label=label,url=url))
         def metric(label, metric):
             numbers.append(dict(label=metric.get('label') or label,value=metric.get('week','—'),**({'before':metric['before']} if 'before' in metric else {})))
@@ -1636,14 +1638,14 @@ def product(slug: str):
     rawlinks = m.get('links') or {}; notes = m.get('notes') or {}
     urls = {'site':p['site'], **{k:rawlinks.get(k) for k in ('admin','database','logs','users','analytics','repo')}}
     urls['analytics'] = urls['analytics'] or row.get('analytics_url'); urls['repo'] = urls['repo'] or remote_url(entry['native'])
-    paths = list(dict.fromkeys((m.get('legal') or []) + ['/sitemap.xml','/llms.txt']))
+    paths = list(dict.fromkeys([path for path in (m.get('legal') if isinstance(m.get('legal'), list) else []) if isinstance(path, str)] + ['/sitemap.xml','/llms.txt']))
     def query(sql, params): return d1_query(token,config()['products']['feedback']['database_id'],sql,params)
     def rows(sql, params, prefix): return [dict(label=prefix+str(r['name']),value=r['n']) for r in query(sql,params)]
     with ThreadPoolExecutor(max_workers=16) as pool:
         home = pool.submit(safely,lambda:http_fetch(p['site']),(None,'',{})) if p['site'] else None
         gatus = pool.submit(safely,gatus_fetch,[]) if config()['products']['gatus']['url'] else None
         crm = pool.submit(safely,crm_card)
-        legal = [(path,pool.submit(safely,lambda path=path:http_fetch(urllib.parse.urljoin(p['site'].rstrip('/')+'/',path)),(None,'',{}))) for path in paths] if p['site'] else []
+        legal = [(path, pool.submit(safely, lambda url=url: http_fetch(url), (None,'',{}))) for path in paths if (url := legal_url(p['site'], path))]
         jobs={}
         if fs:
             jobs['sources']=pool.submit(safely,lambda:rows("SELECT substr(j.value,5) AS name, count(*) AS n FROM usage_events, json_each(usage_events.features) AS j WHERE project=?1 AND created_at>?2 AND created_at<=?3 AND j.value LIKE 'src-%' AND j.value != 'src-test' GROUP BY j.value ORDER BY n DESC LIMIT 3",(fs,now-WEEK,now),_tr('aspect_text_67')),[])
@@ -1655,5 +1657,5 @@ def product(slug: str):
         if tag: jobs['referrers']=pool.submit(safely,lambda:referrers(token,tag,now-WEEK,now),[])
         cards=project_cards(native,entry['native'])
         data=aspects(entry,cards,gatus.result() if gatus else [],home.result() if home else (None,'',{}),{path:f.result()[0] for path,f in legal},{key:f.result() for key,f in jobs.items()},urls,crm.result())
-    links = {k:({'url':v} if v else {'missing':notes.get(k) or _tr('aspect_text_66')}) for k,v in urls.items()}
+    links = {k:({'url':valid} if (valid := web_url(v)) else {'missing':notes.get(k) or _tr('aspect_text_66')}) for k,v in urls.items()}
     return {**p,'links':links,'aspects':data}

@@ -569,6 +569,45 @@ def public_fixture(env, monkeypatch):
     return api
 
 
+def test_manifest_urls_are_untrusted(env, monkeypatch):
+    api = public_fixture(env, monkeypatch)
+    manifest = {'project': 'recipe-box', 'site': 'javascript:alert(1)',
+                'links': {'admin': 'file:///etc/passwd', 'logs': 'https://user:pw@example.com/'},
+                'legal': ['http://169.254.169.254/', {'path': '/bad'}]}
+    monkeypatch.setattr(api, 'git_show', lambda path, name: json.dumps(manifest) if name == 'pilotage.json' else '')
+    calls = []
+    monkeypatch.setattr(api, 'http_fetch', lambda url: (calls.append(url) or (200, '', {})))
+    response = env[0].get('/products/recipe-box')
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result['site'] is None
+    assert 'missing' in result['links']['site']
+    assert 'missing' in result['links']['admin']
+    assert 'missing' in result['links']['logs']
+    assert not calls
+    security = next(a for a in result['aspects'] if a['key'] == 'securite')
+    assert next(c for c in security['checks'] if c['label'] == 'http://169.254.169.254/')['ok'] is False
+    assert all(not isinstance(c['label'], dict) for c in security['checks'])
+
+
+def test_absolute_legal_entries_never_leave_the_product_host(env, monkeypatch):
+    # Review of the catalog PR: an absolute `legal` entry overrode the product host through urljoin.
+    api = public_fixture(env, monkeypatch)
+    manifest = {'project': 'recipe-box', 'site': 'https://recipes.example.com/app',
+                'legal': ['http://169.254.169.254/latest/meta-data', 'file:///etc/passwd', '/mentions']}
+    monkeypatch.setattr(api, 'git_show', lambda path, name: json.dumps(manifest) if name == 'pilotage.json' else '')
+    calls = []
+    monkeypatch.setattr(api, 'http_fetch', lambda url: (calls.append(url) or (200, '', {})))
+    response = env[0].get('/products/recipe-box')
+    assert response.status_code == 200, response.text
+    assert sorted(calls) == ['https://recipes.example.com/app', 'https://recipes.example.com/llms.txt',
+                             'https://recipes.example.com/mentions', 'https://recipes.example.com/sitemap.xml']
+    security = next(a for a in response.json()['aspects'] if a['key'] == 'securite')
+    by_label = {c['label']: c['ok'] for c in security['checks']}
+    assert by_label['http://169.254.169.254/latest/meta-data'] is False and by_label['file:///etc/passwd'] is False
+    assert by_label['/mentions'] is True
+
+
 def test_products_merge_and_compare_weeks(env, monkeypatch):
     public_fixture(env, monkeypatch)
     response = env[0].get('/products')
