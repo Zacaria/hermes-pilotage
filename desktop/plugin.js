@@ -777,6 +777,13 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
           card.comments.length > 0 && h('div',null,h('b',null,t('queueComments')),...card.comments.map((c,i)=>h('p',{key:i,className:'queue-pre'},text(c.author + ' · ' + when(c.created_at) + '\n' + c.body)))),
           host && typeof host.navigate === 'function' && button(t('queueKanban'),()=>host.navigate('/kanban'),'btn'))));
   }
+  // One slot per running worker (named by its project), then free slots up to the host limit.
+  function slotsOf(data) {
+    const slots = [];
+    data.running.by_project.forEach(p => { for (let n = 0; n < p.count; n++) slots.push(p); });
+    while (slots.length < data.limit.max) slots.push(null);
+    return slots;
+  }
   function Queue({onPick, refresh}) {
     const [data,setData] = useState(null), [error,setError] = useState(''), [selected,setSelected] = useState(null);
     useEffect(() => {
@@ -791,8 +798,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     return h('section',{className:'section queue-section'},h('h2',null,t('queueTitle')),
       error && h('p',{role:'alert'},error),data && h('div',null,
         h('p',null,t(data.running.total >= data.limit.max?'queueFull':'queueHeadline',{running:data.running.total,max:data.limit.max,ready:data.counts.ready})),
-        h('div',{className:'queue-meter',role:'meter','aria-valuemin':0,'aria-valuemax':data.limit.max,'aria-valuenow':Math.min(data.running.total,data.limit.max)},h('span',{style:{width:Math.min(100,100*data.running.total/data.limit.max)+'%'}})),
-        h('div',{className:'queue-chips'},...data.running.by_project.map(p=>p.slug && onPick ? h('button',{key:p.slug,type:'button',className:'btn',onClick:()=>onPick(p.slug)},text(p.project + ' · ' + p.count)) : h('span',{key:p.project,className:'queue-chip'},text(p.project + ' · ' + p.count)))),
+        h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{key:'free'+n,className:'queue-slot'}) : p.slug && onPick ? h('button',{key:'busy'+n,type:'button',className:'queue-slot busy',onClick:()=>onPick(p.slug)},text(p.project)) : h('span',{key:'busy'+n,className:'queue-slot busy'},text(p.project)))),
         data.ready.length>0 && h('div',null,h('h3',null,t('queueReady')), ...rows(data.ready,'ready')),
         data.stale.length>0 && h('div',null,h('h3',null,t('queueStale',{hours:data.stale_hours})), ...rows(data.stale,'stale')),
         data.quota.length>0 && h('div',null,h('h3',null,t('queueQuota')), ...rows(data.quota,'quota')),
@@ -1292,8 +1298,7 @@ export default {
     const style = document.createElement('style');
     style.dataset.plugin = 'pilotage';
     style.textContent = CSS + CSS_COMMS + CSS_HISTORY + CSS_FOOT + CSS_VISIT + CSS_SEARCH + `
-.pilotage .queue-section{min-width:0}.pilotage .queue-meter{width:100%;height:8px;background:var(--line);border-radius:var(--r-chip);overflow:hidden}.pilotage .queue-meter span{display:block;height:100%;background:var(--ink)}
-.pilotage .queue-chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.pilotage .queue-section h3{margin:18px 0 8px}.pilotage .queue-row{min-width:0;border-top:1px solid var(--line);padding:10px 0}.pilotage .queue-row-button{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;color:inherit;cursor:pointer}.pilotage .queue-row-button span{min-width:0}.pilotage .queue-row-button b,.pilotage .queue-row-button small{display:block;overflow-wrap:anywhere}.pilotage .queue-command{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0 0 28px}.pilotage .queue-command code{min-width:0;flex:1 1 100%;overflow-wrap:anywhere}.pilotage .queue-chip{display:inline-flex;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-chip)}.pilotage .queue-sheet{border-radius:var(--r-card);overflow-wrap:anywhere}.pilotage .queue-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pilotage .queue-status>*{margin:0}.pilotage .queue-pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.pilotage .queue-section{min-width:0}.pilotage .queue-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;margin:12px 0}.pilotage .queue-slot{display:flex;align-items:center;justify-content:center;min-width:0;min-height:56px;padding:6px;border:1px dashed var(--line);border-radius:var(--r-chip);font-family:inherit;font-size:13px;font-weight:600;line-height:1.2;text-align:center;overflow-wrap:anywhere;color:inherit}.pilotage button.queue-slot{background:none;cursor:pointer}.pilotage .queue-slot.busy{border-style:solid;border-color:var(--ink);background:var(--ink);color:var(--bg)}.pilotage .queue-section h3{margin:18px 0 8px}.pilotage .queue-row{min-width:0;border-top:1px solid var(--line);padding:10px 0}.pilotage .queue-row-button{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;color:inherit;cursor:pointer}.pilotage .queue-row-button span{min-width:0}.pilotage .queue-row-button b,.pilotage .queue-row-button small{display:block;overflow-wrap:anywhere}.pilotage .queue-command{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0 0 28px}.pilotage .queue-command code{min-width:0;flex:1 1 100%;overflow-wrap:anywhere}.pilotage .queue-sheet{border-radius:var(--r-card);overflow-wrap:anywhere}.pilotage .queue-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pilotage .queue-status>*{margin:0}.pilotage .queue-pre{white-space:pre-wrap;overflow-wrap:anywhere}
 `;
     document.head.appendChild(style);
     ctx.onDispose(() => style.remove());
