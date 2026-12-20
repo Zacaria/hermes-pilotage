@@ -24,7 +24,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.14.0'
+    assert version == '3.15.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -439,7 +439,7 @@ def test_empty_reply_field_answers_ok_in_one_click():
     script = r"""
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
 const src = fs.readFileSync(process.argv[1], 'utf8');
-const start = src.indexOf('  function Composer('), end = src.indexOf('  function Row(');
+const start = src.indexOf('  function Composer('), end = src.indexOf('  function Row(');  // useImages sits in between
 assert(start > 0 && end > start);
 let slots = [], i = 0;
 const useState = init => { const k = i++; if (!(k in slots)) slots[k] = init; return [slots[k], v => { slots[k] = v; }]; };
@@ -479,10 +479,10 @@ const sendButton = tree => find(tree, n => n.type === 'button' && /composer-send
   assert.deepEqual(sendButton(render()).kids, ['OK']);
   find(render(), n => n.type === 'textarea').props.onChange({target:{value:'', style:{}, scrollHeight:20}});
   // An image without text: the arrow, and the image goes with an empty text.
-  // Composer's second state slot is `images`, its third ref `imageRef` (the one addFiles fills).
+  // Hook slots after the draft: useImages' `images` state (1), then its refs fileInput (4) and imageRef (5, filled by addFiles).
   const picked = [{name:'a.png', type:'image/png', data:'QQ==', preview:'data:'}];
-  assert(Array.isArray(slots[1]) && Array.isArray(slots[6].current));
-  slots[1] = picked; slots[6].current = picked;
+  assert(Array.isArray(slots[1]) && Array.isArray(slots[5].current));
+  slots[1] = picked; slots[5].current = picked;
   b = sendButton(render());
   assert.deepEqual(b.kids, [{icon:'send-arrow'}]);
   const third = b.props.onClick(); resolveSend(true); await third;

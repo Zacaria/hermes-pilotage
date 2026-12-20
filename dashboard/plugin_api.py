@@ -699,10 +699,10 @@ def perform(body, allowed, fn):
         return {'ok':True, 'task':{'id':t.id, 'status':t.status, 'assignee':t.assignee}}
 
 
-@router.post('/reply')
-def reply(b: Reply):
+def decode_images(images):
+    """Check every image before any write: a bad one refuses the whole reply or request."""
     decoded = []
-    for image in b.images:
+    for image in images:
         if image.type not in ('image/png', 'image/jpeg', 'image/gif', 'image/webp'):
             raise HTTPException(400, _tr('image_type'))
         encoded = image.data.split(',', 1)[1] if image.data.startswith('data:') and ',' in image.data else image.data
@@ -720,15 +720,29 @@ def reply(b: Reply):
         if not valid[image.type]:
             raise HTTPException(400, _tr('image_data'))
         decoded.append((image, data))
+    return decoded
+
+
+def attach_images(conn, task_id, decoded, board):
+    """Store checked images as the card's attachments; returns them (filename, stored_path)."""
+    owner = config()['owner']['name']
+    stored = []
+    for image, data in decoded:
+        attachment_id = kb.store_attachment_bytes(conn, task_id, image.name, data, content_type=image.type, uploaded_by=owner, board=board, max_bytes=10 * 1024 * 1024)
+        attachment = kb.get_attachment(conn, attachment_id)
+        if not attachment:
+            raise RuntimeError('attachment missing after storage')
+        stored.append(attachment)
+    return stored
+
+
+@router.post('/reply')
+def reply(b: Reply):
+    decoded = decode_images(b.images)
     def action(c,t):
         owner = config()['owner']['name']
         lines = [b.text.strip()] if b.text.strip() else []
-        for image, data in decoded:
-            attachment_id = kb.store_attachment_bytes(c, t.id, image.name, data, content_type=image.type, uploaded_by=owner, board=b.board, max_bytes=10 * 1024 * 1024)
-            attachment = kb.get_attachment(c, attachment_id)
-            if not attachment:
-                raise RuntimeError('attachment missing after storage')
-            lines.append(_tr('image_attached', name=attachment.filename, path=attachment.stored_path))
+        lines += [_tr('image_attached', name=a.filename, path=a.stored_path) for a in attach_images(c, t.id, decoded, b.board)]
         if lines:
             kb.add_comment(c,t.id,author=owner,body='\n'.join(lines))
         return kb.unblock_task(c,t.id)
@@ -763,6 +777,7 @@ def park(b: Park):
 class Feedback(BaseModel):
     text: str
     project: str | None = None
+    images: list[ReplyImage] = Field(default_factory=list, max_length=4)
 
 
 def repo_name(primary, repos):
@@ -789,7 +804,8 @@ def workspace_path(project, slug):
     return str(Path(settings['workspace_root']).expanduser() / repo / f'{slug}-{secrets.token_hex(3)}')
 
 
-def create_request_card(text, project=None, source=None, idempotency_key=None) -> str:
+def create_request_card(text, project=None, source=None, idempotency_key=None, images=()) -> str:
+    """``images``: checked by :func:`decode_images`; stored as the card's attachments and named in its body."""
     text = text.strip()
     if not text:
         raise HTTPException(400, _tr('request_empty'))
@@ -818,12 +834,17 @@ def create_request_card(text, project=None, source=None, idempotency_key=None) -
         tid = kb.create_task(conn, title=_tr('request_title', short=short), body=body, assignee=settings['requests']['assignee'], created_by=owner,
                              workspace_kind='worktree' if worktree else 'scratch', workspace_path=worktree,
                              board=board, project_id=project.id if project else '', idempotency_key=idempotency_key)
+        if images:
+            # The body names each image with its path right after creation, before a worker reads it.
+            stored = attach_images(conn, tid, images, board)
+            lines = '\n'.join(_tr('request_image', name=a.filename, path=a.stored_path) for a in stored)
+            kb.edit_task(conn, tid, body=f"{body}\n**{_tr('request_images')}**\n\n{lines}\n", board=board)
     return tid
 
 
 @router.post('/feedback', dependencies=[Depends(lambda: require_module('requests'))])
 def feedback(b: Feedback):
-    tid = create_request_card(b.text, project=b.project)
+    tid = create_request_card(b.text, project=b.project, images=decode_images(b.images))
     return {'ok': True, 'board': config()['requests']['board'], 'task_id': tid}
 
 

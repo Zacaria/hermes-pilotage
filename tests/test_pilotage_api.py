@@ -455,6 +455,31 @@ def test_feedback_creates_builder_card_with_rule(env, tmp_path):
     assert {'id': pid, 'slug': 'recipe-box', 'name': 'Recipe Box', 'path': ''} in client.get('/overview').json()['projects']
 
 
+def test_feedback_images_become_card_attachments(env):
+    # Owner, 20/12: « je voudrais pouvoir joindre des images à ces demandes de feedback ». The images are stored
+    # as the card's attachments and the body names each one with its path, so the worker can open it.
+    client, _ = env
+    from hermes_cli.kanban_db_boards import create_board
+    create_board('work')
+    png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2ioAAAAASUVORK5CYII='
+    r = client.post('/feedback', json={'text': 'Le bouton déborde', 'images': [{'name': 'capture.png', 'type': 'image/png', 'data': png}]})
+    assert r.status_code == 200, r.text
+    tid = r.json()['task_id']
+    with kbc.connect_closing(board='work') as conn:
+        t = kb.get_task(conn, tid)
+        attachments = kb.list_attachments(conn, tid)
+        count = conn.execute('SELECT count(*) FROM tasks').fetchone()[0]
+    assert [a.content_type for a in attachments] == ['image/png']
+    assert Path(attachments[0].stored_path).read_bytes() == base64.b64decode(png)
+    assert '**Images jointes :**' in t.body and f'- capture.png : {attachments[0].stored_path}' in t.body
+    # A bad image refuses the whole request: no card, no file.
+    bad = client.post('/feedback', json={'text': 'x', 'images': [{'name': 'x.png', 'type': 'image/png', 'data': 'aGVsbG8='}]})
+    assert bad.status_code == 400
+    assert client.post('/feedback', json={'text': 'x', 'images': [{'name': 'x.png', 'type': 'image/png', 'data': png}] * 5}).status_code in (400, 422)
+    with kbc.connect_closing(board='work') as conn:
+        assert conn.execute('SELECT count(*) FROM tasks').fetchone()[0] == count
+
+
 def test_products_route_exists_and_handles_missing_token(env):
     client, _ = env
     response = client.get('/products')
