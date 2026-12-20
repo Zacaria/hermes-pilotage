@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.14.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.15.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point'];
   function readAddress() {
     const [path, query = ''] = location.hash.slice(1).split('?');
@@ -156,7 +156,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     en: {
       undoReply:'Reply “{label}” sent', undoAction:'Undo',
       readTitle:'Could not read', readRetry:'Retry', goalReading:'Reading the objective…', goalReadFailed:'This project’s objective could not be read.', networkReadFailed:'Could not read. Check the connection.', metricsReadFailed:'The figures could not be read.', configReadFailed:'The settings could not be read.', communicationsReadFailed:'The communications count could not be read.',
-      sheetNumber:'Number',
+      sheetSave:'Save', sheetLoading:'Loading…', sheetEdit:'Edit description', sheetResult:'Result', sheetSummary:'Latest summary', sheetActivity:'Activity', sheetRuns:'Runs', sheetLog:'Log', sheetNoLog:'No log yet.', sheetComment:'Comment', sheetCommentPlaceholder:'Add a comment…', sheetRequeue:'Note & requeue', sheetLocked:'This status is managed by the dispatcher.', sheetCopyId:'Copy id', sheetCopyTitle:'Copy title', sheetArchive:'Archive', sheetProfileDefault:'Profile default', sheetUnassigned:'Unassigned', sheetPriority:'Priority', sheetBlockReason:'Block reason', sheetRecurrences:'Block recurrences', sheetFailures:'Consecutive failures', sheetWorkspace:'Workspace', sheetBlockedBy:'Blocked by', sheetBlocks:'Blocks', sheetCreatedBy:'Created by', sheetWorker:'Worker pid', sheetAttach:'Attach a file',
       attachImage:'Attach an image', removeImage:'Remove image', moreActions:'More actions', imageType:'Choose a PNG, JPEG, GIF or WebP image.', imageSize:'Images must be at most 10 MB.', imageCount:'You can attach up to 4 images.', imageRead:'Could not read the image.',
       searchButton:'Search', searchLabel:'Quick search', searchPlaceholder:'Project or card title', searchEmpty:'Nothing found.',
       searchHint:'A few letters of a project or a card', searchProject:'Project', searchAction:'Action', searchNewThread:'New thread · {project}',
@@ -186,7 +186,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     fr: {
       undoReply:'Réponse « {label} » envoyée', undoAction:'Annuler',
       readTitle:'Lecture impossible', readRetry:'Réessayer', goalReading:'Lecture de l’objectif…', goalReadFailed:'L’objectif de ce projet n’a pas pu être lu.', networkReadFailed:'Lecture impossible. Vérifie la connexion.', metricsReadFailed:'Les chiffres n’ont pas pu être lus.', configReadFailed:'Les réglages n’ont pas pu être lus.', communicationsReadFailed:'Le nombre de communications n’a pas pu être lu.',
-      sheetNumber:'Numéro',
+      sheetSave:'Enregistrer', sheetLoading:'Chargement…', sheetEdit:'Modifier la description', sheetResult:'Résultat', sheetSummary:'Dernier résumé', sheetActivity:'Activité', sheetRuns:'Exécutions', sheetLog:'Journal', sheetNoLog:'Aucun journal pour le moment.', sheetComment:'Commenter', sheetCommentPlaceholder:'Ajouter un commentaire…', sheetRequeue:'Note et relance', sheetLocked:'Ce statut est géré par le répartiteur.', sheetCopyId:'Copier l’identifiant', sheetCopyTitle:'Copier le titre', sheetArchive:'Archiver', sheetProfileDefault:'Par défaut du profil', sheetUnassigned:'Non affectée', sheetPriority:'Priorité', sheetBlockReason:'Motif du blocage', sheetRecurrences:'Blocages répétés', sheetFailures:'Échecs consécutifs', sheetWorkspace:'Espace de travail', sheetBlockedBy:'Bloquée par', sheetBlocks:'Bloque', sheetCreatedBy:'Créée par', sheetWorker:'PID de l’agent', sheetAttach:'Joindre un fichier',
       attachImage:'Joindre une image', removeImage:'Retirer l’image', moreActions:'Plus d’actions', imageType:'Choisis une image PNG, JPEG, GIF ou WebP.', imageSize:'Une image ne peut pas dépasser 10 Mo.', imageCount:'4 images maximum.', imageRead:'Impossible de lire l’image.',
       searchButton:'Rechercher', searchLabel:'Recherche rapide', searchPlaceholder:'Projet ou titre de carte', searchEmpty:'Rien trouvé.',
       searchHint:'Quelques lettres d’un projet ou d’une carte', searchProject:'Projet', searchAction:'Action', searchNewThread:'Nouveau thread · {project}',
@@ -307,9 +307,9 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   function button(label, fn, cls, disabled) {
     return h('button', {type:'button', className:cls || 'btn', onClick:fn, disabled:!!disabled}, text(label));
   }
-  function Menu({label, children, disabled, ariaLabel, iconName}) {
+  function Menu({label, children, disabled, ariaLabel, iconName, leading}) {
     const [open,setOpen] = useState(false);
-    return h('div',{className:'menu'}, h('button',{type:'button',className:iconName ? 'composer-btn' : 'btn ghost',title:ariaLabel||undefined,onClick:()=>setOpen(!open),disabled:!!disabled,'aria-label':ariaLabel||undefined,'aria-expanded':open},iconName ? icon(iconName) : text(label)), open && h('div',{className:'menu-list',onClick:()=>setOpen(false)},children));
+    return h('div',{className:'menu'}, h('button',{type:'button',className:iconName ? 'composer-btn' : 'btn ghost',title:ariaLabel||undefined,onClick:()=>setOpen(!open),disabled:!!disabled,'aria-label':ariaLabel||undefined,'aria-expanded':open},iconName ? icon(iconName) : h('span',null,leading,text(label))), open && h('div',{className:'menu-list',onClick:()=>setOpen(false)},children));
   }
   // Drafts (3.12): what is being typed survives a page reload, a plugin update or an app restart.
   // One localStorage entry per field, written 300 ms after the last keystroke and when the page hides,
@@ -969,69 +969,104 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       h('small',null,bytes(att.size || 0) + ' · ' + when(att.created_at)),
       error && h('small',{role:'alert'},error));
   }
-  function CardSheet({item, close, onChanged, onMissing}) {
-    const [card,setCard] = useState(null), [error,setError] = useState(''), [zoom,setZoom] = useState(null), panel = useRef(null);
-    const [busy,setBusy] = useState(false), [message,setMessage] = useState('');
-    const read = () => SDK.fetchJSON(API + 'card?board=' + encodeURIComponent(item.board) + '&task_id=' + encodeURIComponent(item.task_id));
+  function CardSheet({item, close, onChanged, onMissing, onOpen, profiles = []}) {
+    const [card,setCard] = useState(null), [error,setError] = useState(''), [zoom,setZoom] = useState(null);
+    const [busy,setBusy] = useState(false), [message,setMessage] = useState(''), [tab,setTab] = useState('comments');
+    const [editing,setEditing] = useState(false), [models,setModels] = useState(null), [log,setLog] = useState(null);
+    const panel = useRef(null), file = useRef(null), logBox = useRef(null), active = useRef(true);
+    const [body,setBody,clearBody] = useDraft(cardDraft('body',item), card && card.body || '');
+    const [comment,setComment,clearComment] = useDraft(cardDraft('comment',item));
+    const query = 'board=' + encodeURIComponent(item.board) + '&task_id=' + encodeURIComponent(item.task_id);
+    const read = () => SDK.fetchJSON(API + 'card?' + query);
+    const reload = async () => { try { const value = await read(); if (active.current) { setCard(value); setError(''); } } catch (e) { if (active.current) { if (onMissing && /\b404\b/.test(String(e && e.message))) onMissing(); else setError(readError(e)); } } };
     useEffect(() => {
-      let live = true;
-      setCard(null); setError(''); setMessage('');
-      read().then(value => { if (live) setCard(value); }).catch(e => { if (live) { if (onMissing && /\b404\b/.test(String(e && e.message))) onMissing(); else setError(t('readFailed')); } });
-      const previous = document.activeElement;
+      active.current = true; setCard(null); setError(''); setMessage(''); setTab('comments'); setEditing(false); setLog(null);
+      reload(); const timer = setInterval(reload, 30000); const previous = document.activeElement;
       if (panel.current) panel.current.focus();
-      return () => { live = false; if (previous && previous.focus) previous.focus(); };
+      return () => { active.current = false; clearInterval(timer); if (previous && previous.focus) previous.focus(); };
     }, [item.board,item.task_id]);
-    // Same /reply as the card row: comment + images, then unblock. The sheet then shows the card as it now is.
-    async function reply(value, images) {
+    const status = card && card.status;
+    useEffect(() => {
+      if (tab !== 'log') return undefined;
+      let live = true;
+      const load = () => SDK.fetchJSON(API + 'card/log?' + query + '&tail=100000').then(v => { if (live) setLog(v); }).catch(e => { if (live) setMessage(readError(e)); });
+      load(); const timer = setInterval(load, status === 'running' ? 3000 : 15000);
+      return () => { live = false; clearInterval(timer); };
+    }, [tab,status,item.board,item.task_id]);
+    useEffect(() => { if (tab === 'log' && logBox.current) logBox.current.scrollTop = logBox.current.scrollHeight; }, [tab,log]);
+    async function write(path, fields) {
       setBusy(true); setMessage('');
       try {
-        await SDK.fetchJSON(API + 'reply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board:item.board,task_id:item.task_id,text:value,images})});
-        setMessage(t('replySent'));
-        read().then(setCard).catch(() => {}); if (onChanged) Promise.resolve(onChanged()).catch(() => {});
-        return true;
-      } catch (e) { setMessage(readError(e)); return false; }
-      finally { setBusy(false); }
+        await SDK.fetchJSON(API + path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({board:item.board,task_id:item.task_id},fields))});
+        await reload(); if (onChanged) await Promise.resolve(onChanged()); return true;
+      } catch (e) { setMessage(readError(e)); return false; } finally { setBusy(false); }
     }
-    const prop = (label,value) => value ? h('div',{className:'sheet-prop'},h('dt',null,t(label)),h('dd',null,value)) : null;
-    const section = (label, count, body) => h('section',{className:'sheet-part'},h('h3',null,t(label),count != null && h('span',{className:'count'},count)),body);
-    const comments = card ? card.comments || [] : [], attachments = card ? card.attachments || [] : [], history = card ? card.history || [] : [];
+    async function move(next) {
+      if (!card || next === card.status || ['running','review','scheduled'].includes(next)) return;
+      const old = card; setCard({...card,status:next,task:{...card.task,status:next}});
+      if (!await write('card/move',{status:next})) setCard(old);
+    }
+    async function reply(value, images) {
+      const ok = await write('reply',{text:value,images}); if (ok) setMessage(t('replySent')); return ok;
+    }
+    async function sendComment(requeue) {
+      if (!comment.trim() || busy) return;
+      if (await write('card/comment',{text:comment,requeue})) clearComment();
+    }
+    async function upload(e) {
+      const chosen = e.target.files && e.target.files[0]; e.target.value = ''; if (!chosen) return;
+      try {
+        const data = await new Promise((resolve,reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(',')[1]); reader.onerror = reject; reader.readAsDataURL(chosen); });
+        await write('card/attach',{name:chosen.name,type:chosen.type || 'application/octet-stream',data});
+      } catch (err) { setMessage(readError(err)); }
+    }
+    const section = (label, content, action) => h('section',{className:'sheet-part'},h('div',{className:'sheet-part-head'},h('h3',null,t(label)),action),content);
+    const meta = (label,value) => value != null && value !== '' ? h('div',{className:'sheet-meta'},h('div',{className:'sheet-meta-label'},t(label)),h('div',{className:'sheet-meta-value'},value)) : null;
+    const task = card && (card.task || card), comments = card && card.comments || [], events = card && card.events || [], runs = card && card.runs || [];
+    const links = card && card.links || {parents:[],children:[]}, linkedTasks = card && card.link_tasks || [];
+    const chips = ids => h('div',{className:'sheet-links'},...(ids || []).map(id => { const found = linkedTasks.find(x => x.id === id) || {}; const label = found.title || String(id).replace(/^t_/, '').slice(0,6); return h('button',{key:id,type:'button',className:'btn',title:label,onClick:() => onOpen && onOpen({board:item.board,task_id:id,title:label})},stateIcon(found.status),text(label)); }));
+    const modelItems = models && models.providers || [];
+    const modelLabel = task && [task.model_override,task.provider_override,task.reasoning_effort].filter(Boolean).join(' · ') || t('sheetProfileDefault');
+    const tabs = [['comments','sheetComments',comments.length],['activity','sheetActivity',events.length],['runs','sheetRuns',runs.length],['log','sheetLog',null]];
     return h('div',Object.assign({className:'comms-overlay'},backdrop(close)),
-      h('div',{className:'comms-dialog queue-sheet card-sheet',ref:panel,role:'dialog','aria-modal':'true','aria-label':item.title,tabIndex:-1,onClick:e=>e.stopPropagation(),
-        onKeyDown:e=>{if(e.key!=='Escape') return; e.stopPropagation(); if (zoom) setZoom(null); else close();}},
-        h('header',{className:'sheet-head'},
-          h('div',{className:'sheet-title'},
-            card && h('p',{className:'queue-status'},stateIcon(card.status),text(CARD_STATUS[card.status] || card.status),h('span',{className:'ptag'},text(card.project))),
-            h('h2',null,text(card ? card.title : item.title))),
+      h('div',{className:'comms-dialog queue-sheet card-sheet',ref:panel,role:'dialog','aria-modal':'true','aria-label':item.title || item.task_id,tabIndex:-1,onClick:e=>e.stopPropagation(),onKeyDown:e=>{if(e.key!=='Escape') return; e.stopPropagation(); if (zoom) setZoom(null); else close();}},
+        h('header',{className:'sheet-head'},h('div',{className:'sheet-head-row'},
+          card && h(Menu,{leading:stateIcon(card.status),label:(CARD_STATUS[card.status] || card.status) + ' ▾',disabled:busy},...['triage','todo','ready','running','blocked','review','done'].map(s=>h('button',{key:s,type:'button',disabled:busy || (s !== card.status && ['running','review'].includes(s)),title:['running','review'].includes(s) && s !== card.status ? t('sheetLocked') : '',onClick:()=>move(s)},stateIcon(s),text(CARD_STATUS[s] || s)))),
+          h(CopyButton,{value:item.task_id,label:String(item.task_id).replace(/^t_/, '').slice(0,6),cls:'card-id sheet-id',title:t('copyCard',{ref:ref(item.board,item.task_id)})}),
+          h('span',{className:'sheet-spacer'}),card && h(Menu,{iconName:'more',ariaLabel:t('moreActions'),disabled:busy},
+            button(t('sheetCopyId'),()=>copyText(item.task_id)),button(t('sheetCopyTitle'),()=>copyText(card.title)),button(t('sheetArchive'),async()=>{if(await write('card/archive',{})) close();})),
           h('button',{type:'button',className:'btn sheet-close','aria-label':t('close'),onClick:close},icon('xmark'))),
-        error && h('p',{role:'alert',className:'sheet-error'},error),
-        !card && !error && h('div',{className:'sheet-cols','aria-busy':true},h('div',{className:'sheet-main'},h('div',{className:'sk',style:{height:'120px'}}))),
-        card && h('div',{className:'sheet-cols'},
+          h('h2',null,...linked(card ? card.title : item.title || item.task_id))),
+        error && h('p',{role:'alert',className:'sheet-error'},text(error)),
+        message && h('p',{role:'status',className:'sheet-error'},text(message)),
+        !card && !error && h('div',{'aria-busy':true,className:'sheet-loading'},t('sheetLoading')),
+        card && h('div',{className:'sheet-columns'},
           h('div',{className:'sheet-main'},
-            card.last_failure_error && h('p',{className:'sheet-failure',role:'note'},h('b',null,t('queueField',{label:t('queueFailure')})),...linked(card.last_failure_error)),
-            card.body && section('queueBody', null, h('div',{className:'queue-pre sheet-body'},rich(card.body))),
-            section('sheetComments', comments.length, comments.length ? h('ol',{className:'sheet-comments'},...comments.map((c,i)=>h('li',{key:i},
-              h('div',{className:'sheet-who'},h('b',null,text(c.author || '—')),h('small',null,when(c.created_at))),h('div',{className:'queue-pre'},rich(c.body)))))
-              : h('p',{className:'none'},t('sheetNoComments'))),
-            (card.status === 'blocked' || message) && h('div',{className:'sheet-reply'},
-              card.status === 'blocked' && h(Composer,{onSend:reply,busy,draft:cardDraft('reply',card),placeholder:t('replyPlaceholder')}),
-              message && h('p',{className:'feedback',role:'status'},text(message))),
-            attachments.length > 0 && section('sheetAttachments', attachments.length, h('ul',{className:'sheet-atts'},...attachments.map(a=>h(SheetAttachment,{key:a.id,card,att:a,onZoom:setZoom})))),
-            history.length > 0 && section('sheetHistory', null, h('ol',{className:'sheet-history'},...history.slice().reverse().map((e,i)=>h('li',{key:i},
-              h('div',{className:'sheet-who'},h('b',null,t('ev_' + e.kind) === 'ev_' + e.kind ? e.kind : t('ev_' + e.kind)),h('small',null,when(e.created_at))),
-              e.detail && h('div',{className:'queue-pre'},rich(e.detail))))))),
-          h('aside',{className:'sheet-side'},
-            h('dl',null,
-              prop('sheetNumber',h(CopyButton,{value:card.task_id,cls:'card-id sheet-number-copy',title:t('copyCard',{ref:ref(card.board,card.task_id)})})),
-              prop('queueAssignee',card.assignee),prop('queueModel',[card.model,card.provider].filter(Boolean).join(' · ')),
-              prop('queueCreated',when(card.created_at)),prop('queueStarted',when(card.started_at)),prop('sheetCompleted',when(card.completed_at)),prop('queueHeartbeat',when(card.last_heartbeat_at)),
-              card.parents.length > 0 && h('div',{className:'sheet-prop'},h('dt',null,t('queueParents')),...card.parents.map(p=>h('dd',{key:p.task_id},text(p.title + ' · ' + (CARD_STATUS[p.status] || p.status)))))),
-            host && typeof host.navigate === 'function' && button(t('queueKanban'),()=>host.navigate('/kanban'),'btn'))),
-        zoom && h('div',{className:'sheet-zoom',role:'dialog','aria-label':zoom.name,onClick:()=>setZoom(null)},
-          h('img',{src:zoom.src,alt:zoom.name}),
-          h('button',{type:'button',className:'btn sheet-close','aria-label':t('sheetZoomClose'),onClick:()=>setZoom(null)},icon('xmark')))));
+            ...(task.diagnostics || []).map((d,i)=>h('div',{key:i,className:'sheet-diagnostic'},h('b',null,text(d.title || d.message || d.kind)),d.detail && h('div',{className:'queue-pre'},rich(d.detail)),...(d.actions || []).filter(a=>a.kind === 'unblock').map(a=>button(a.label,()=>move('ready'),'btn',busy)))),
+            section('queueBody',editing ? h('div',{className:'sheet-edit'},h('textarea',{value:body,onChange:e=>setBody(e.target.value),rows:6}),h('div',null,button(t('sheetSave'),async()=>{if(await write('card/edit',{body})) {clearBody();setEditing(false);}},'btn primary',busy),button(t('cancel'),()=>{clearBody();setEditing(false);},'btn',busy))) : h('div',{className:'queue-pre sheet-body'},rich(card.body || '')),button(t('sheetEdit'),()=>{setBody(body || card.body || '');setEditing(true);},'btn',busy || editing)),
+            task.result && section('sheetResult',h('div',{className:'queue-pre'},rich(task.result))),
+            task.latest_summary && section('sheetSummary',h('div',{className:'queue-pre'},rich(task.latest_summary))),
+            h('section',{className:'sheet-feed'},h('div',{className:'sheet-tabs',role:'tablist'},...tabs.map(([id,label,count])=>h('button',{type:'button',key:id,role:'tab','aria-selected':tab===id,className:tab===id?'on':'',onClick:()=>setTab(id)},t(label),count != null ? ' (' + count + ')' : ''))),
+              tab === 'comments' && h('div',null,h('ol',{className:'sheet-comments'},...comments.map((c,i)=>h('li',{key:c.id || i},h('div',{className:'sheet-who'},h('b',null,text(c.author || '—')),h('small',null,when(c.created_at))),h('div',{className:'queue-pre'},rich(c.body))))),
+                card.status === 'blocked' ? h(Composer,{onSend:reply,busy,draft:cardDraft('reply',card),placeholder:t('replyPlaceholder')}) : h('div',{className:'sheet-edit'},h('textarea',{value:comment,onChange:e=>setComment(e.target.value),onKeyDown:e=>{if(e.key==='Enter' && (e.ctrlKey || e.metaKey)){e.preventDefault();sendComment(false);}},placeholder:t('sheetCommentPlaceholder'),rows:3}),h('div',null,button(t('sheetComment'),()=>sendComment(false),'btn primary',busy || !comment.trim()),card.status === 'running' && button(t('sheetRequeue'),()=>sendComment(true),'btn',busy || !comment.trim())))),
+              tab === 'activity' && h('ol',{className:'sheet-events'},...events.map((e,i)=>h('li',{key:e.id || i},h('b',null,t('ev_' + (e.event_type || e.kind)) === 'ev_' + (e.event_type || e.kind) ? (e.event_type || e.kind) : t('ev_' + (e.event_type || e.kind))),h('small',null,when(e.created_at)),(e.detail || e.payload) && h('div',{className:'queue-pre'},rich(typeof (e.detail || e.payload) === 'string' ? (e.detail || e.payload) : JSON.stringify(e.detail || e.payload)))))),
+              tab === 'runs' && h('ol',{className:'sheet-events'},...runs.map((r,i)=>h('li',{key:r.id || i},h('b',null,text(r.outcome || r.status)),h('small',null,text([r.profile,r.model,when(r.started_at),r.started_at && r.ended_at ? Math.max(0,Math.round(r.ended_at-r.started_at)) + 's' : ''].filter(Boolean).join(' · '))), (r.error || r.summary) && h('div',{className:'queue-pre'},rich(r.error || r.summary))))),
+              tab === 'log' && h('pre',{className:'sheet-log',ref:logBox},text(log && log.content || t('sheetNoLog'))))),
+          h('aside',{className:'sheet-aside'},
+            meta('queueAssignee',h(Menu,{label:(task.assignee || t('sheetUnassigned')) + ' ▾',disabled:busy},...profiles.map(p=>button(p,()=>write('reassign',{assignee:p}),'btn',busy)))),
+            meta('sheetPriority',task.priority),task.status === 'blocked' && meta('sheetBlockReason',task.block_kind),task.block_recurrences > 0 && meta('sheetRecurrences','×' + task.block_recurrences),task.consecutive_failures > 0 && meta('sheetFailures',task.consecutive_failures),
+            meta('queueFailure',task.last_failure_error && h('span',{className:'sheet-mono queue-pre'},...linked(task.last_failure_error))),
+            meta('sheetWorkspace',task.workspace_path && h('div',null,text(task.workspace_kind || ''),h(CopyButton,{value:task.workspace_path,cls:'btn sheet-path'}))),
+            meta('queueModel',h('div',{onClick:()=>{if (!models) SDK.fetchJSON(API + 'card/models').then(setModels).catch(e=>setMessage(readError(e)));}},h(Menu,{label:modelLabel + ' ▾',disabled:busy},
+              button(t('sheetProfileDefault'),()=>write('card/edit',{model_override:null,provider_override:null,reasoning_effort:null}),'btn',busy),
+              ...modelItems.flatMap(p=>(p.models || []).map(m=>{const name = typeof m === 'string' ? m : m.id || m.model || m.name; return name && button(p.label + ' · ' + name,()=>write('card/edit',{model_override:name,provider_override:p.slug}),'btn',busy);}))))),
+            links.parents && links.parents.length > 0 && meta('sheetBlockedBy',chips(links.parents)),links.children && links.children.length > 0 && meta('sheetBlocks',chips(links.children)),
+            meta('sheetCreatedBy',task.created_by),meta('queueCreated',task.created_at && h('span',{title:new Date(task.created_at * 1000).toLocaleString()},when(task.created_at))),task.status === 'running' && meta('sheetWorker',task.worker_pid),
+            section('sheetAttachments',h('div',null,h('ul',{className:'sheet-atts'},...(card.attachments || []).map(a=>h(SheetAttachment,{key:a.id,card,att:a,onZoom:setZoom}))),h('input',{ref:file,type:'file',hidden:true,onChange:upload}),button(t('sheetAttach'),()=>file.current && file.current.click(),'btn',busy))))),
+        zoom && h('div',Object.assign({className:'sheet-zoom',role:'dialog','aria-modal':'true','aria-label':zoom.name},backdrop(()=>setZoom(null))),h('img',{src:zoom.src,alt:zoom.name}),h('button',{type:'button',className:'btn sheet-close','aria-label':t('sheetZoomClose'),onClick:()=>setZoom(null)},icon('xmark')))));
   }
   function Queue({onPick, refresh}) {
-    const [data,setData] = useState(null), [error,setError] = useState(''), [selected,setSelected] = useState(null);
+    const [data,setData] = useState(null), [error,setError] = useState('');
     useEffect(() => {
       let live = true;
       const load = () => SDK.fetchJSON(API + 'queue').then(value=>{if(live){setData(value);setError('');}}).catch(()=>{if(live)setError(t('readFailed'));});
@@ -1039,7 +1074,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       return () => {live=false;clearInterval(timer);};
     }, [refresh]);
     const rows = (items,kind) => items.map(i=>h('div',{className:'queue-row',key:kind+i.board+i.task_id},
-      h('button',{type:'button',className:'queue-row-button',onClick:()=>setSelected(i)},icon(kind==='ready'?'ready':kind==='stale'?'manque':'blocked'),h('span',null,h('b',null,text(i.title)),h('small',null,text(kind==='ready'?i.reason:kind==='stale'?t('queueSeen',{hours:Math.max(1,Math.round(i.hours))}):[i.model,i.provider,i.project,i.since?t('queueSince',{time:when(i.since)}):''].filter(Boolean).join(' · '))))),
+      h('button',{type:'button',className:'queue-row-button',onClick:()=>cardOpener && cardOpener(i)},icon(kind==='ready'?'ready':kind==='stale'?'manque':'blocked'),h('span',null,h('b',null,text(i.title)),h('small',null,text(kind==='ready'?i.reason:kind==='stale'?t('queueSeen',{hours:Math.max(1,Math.round(i.hours))}):[i.model,i.provider,i.project,i.since?t('queueSince',{time:when(i.since)}):''].filter(Boolean).join(' · '))))),
       kind==='quota' && h('div',{className:'queue-command'},i.alias && h('small',null,t('queueOther',{alias:i.alias})),h('code',null,i.command),h(CopyButton,{value:i.command,cls:'btn',label:t('copyCommand')}))));
     return h('section',{className:'section queue-section'},h('h2',null,t('queueTitle')),
       error && h('p',{role:'alert'},error),data && h('div',null,
@@ -1049,8 +1084,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         data.ready.length>0 && h('div',null,h('h3',null,t('queueReady')), ...rows(data.ready,'ready')),
         data.stale.length>0 && h('div',null,h('h3',null,t('queueStale',{hours:data.stale_hours})), ...rows(data.stale,'stale')),
         data.quota.length>0 && h('div',null,h('h3',null,t('queueQuota')), ...rows(data.quota,'quota')),
-        !data.ready.length && !data.stale.length && !data.quota.length && h('p',{className:'none'},t('queueEmpty'))),
-      selected && h(CardSheet,{item:selected,close:()=>setSelected(null)}));
+        !data.ready.length && !data.stale.length && !data.quota.length && h('p',{className:'none'},t('queueEmpty'))));
   }
   // `part`: a computer shows everything; a phone shows the question on the home screen ('deck')
   // and the board with the news on their own screen ('rest').
@@ -1589,7 +1623,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       searchOpen && h(QuickSearch,{project:slug ? {slug, name:((data.projects || []).find(x => x.slug === slug) || data.projets.find(x => x.slug === slug) || {name:slug}).name} : null,
         folder:slug ? ((data.projects || []).find(x => x.slug === slug) || {}).path : null,
         onProject:common.onPick,onCard:item => cardOpener && cardOpener(item),close:() => setSearchOpen(false)}),
-      sheet && h(CardSheet,{item:sheet,close:closeSheet,onChanged:reload,onMissing:() => { setSheet(null); setHistory(null); setPoint(''); select('',true); writeAddress({}, {replace:true}); }}));
+      sheet && h(CardSheet,{key:sheet.board + sheet.task_id,item:sheet,close:closeSheet,onChanged:reload,onOpen:cardOpener,profiles:data.profiles || [],onMissing:() => { setSheet(null); setHistory(null); setPoint(''); select('',true); writeAddress({}, {replace:true}); }}));
   }
   // The Webapp page is a pane, not the document: Pilotage scrolls inside it.
   function Page() { return h('div',{className:'pilotage-scroll'},h(Body)); }
@@ -1773,36 +1807,20 @@ export default {
 html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-select:none}
 .pilotage-scroll:has(.comms-overlay,.history-overlay) *:not(:is(.comms-overlay,.history-overlay) *){-webkit-user-select:none;user-select:none}
 .pilotage .card-open{display:inline;min-height:0;padding:0;margin:0;border:0;background:none;color:inherit;font:inherit;text-align:inherit;line-height:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px;overflow-wrap:anywhere}
-.pilotage button.card-open{min-height:0}.pilotage .card-open:hover,.pilotage .card-open:focus-visible{text-decoration-color:currentColor;color:var(--ink)}\n.pilotage .inline-link{color:var(--amber);text-decoration:underline;text-decoration-color:currentColor;text-underline-offset:3px;overflow-wrap:anywhere;cursor:pointer}\n.pilotage .inline-link:hover{text-decoration-thickness:2px}\n.pilotage .sheet-reply{display:grid;gap:8px}\n.pilotage .sheet-reply .feedback{margin:0}
-.pilotage .card-sheet{max-width:1040px;padding:0;overflow:auto;display:flex;flex-direction:column}
-.pilotage .card-sheet .sheet-head{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 20px;background:var(--raised);border-bottom:1px solid var(--line)}
-.pilotage .sheet-title{min-width:0}.pilotage .sheet-title h2{margin:6px 0 0;font-size:22px;line-height:1.25;overflow-wrap:anywhere}
-.pilotage .sheet-title .queue-status{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;color:var(--muted)}
-.pilotage .card-sheet .sheet-close{flex:none;height:36px;min-height:36px;width:36px;padding:0;display:inline-flex;align-items:center;justify-content:center}
-.pilotage .sheet-error{padding:0 20px}
-.pilotage .sheet-cols{display:grid;grid-template-columns:minmax(0,1fr) 260px;align-items:start}
-.pilotage .sheet-main{min-width:0;padding:20px;display:grid;gap:24px}
-.pilotage .sheet-side{position:sticky;top:76px;padding:20px;border-left:1px solid var(--line);display:grid;gap:16px;align-content:start}
-.pilotage .sheet-side dl{margin:0;display:grid;gap:12px}.pilotage .sheet-prop dt{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}.pilotage .sheet-prop dd{margin:2px 0 0;overflow-wrap:anywhere}
-.pilotage .sheet-part h3{margin:0 0 10px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px}
-.pilotage .sheet-body{line-height:1.55}.pilotage .sheet-body code,.pilotage .sheet-comments code{font-family:var(--mono);font-size:.92em}
-.pilotage .sheet-failure{margin:0;padding:10px 12px;border:1px solid var(--red);border-radius:var(--r-control)}
-.pilotage .sheet-comments,.pilotage .sheet-history{list-style:none;margin:0;padding:0}
-.pilotage .sheet-comments li,.pilotage .sheet-history li{padding:10px 0;border-top:1px solid var(--line-soft)}.pilotage .sheet-comments li:first-child,.pilotage .sheet-history li:first-child{border-top:0;padding-top:0}
-.pilotage .sheet-who{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;margin-bottom:4px}.pilotage .sheet-who small{color:var(--muted)}
-.pilotage .sheet-history .queue-pre{color:var(--muted)}
-.pilotage .sheet-atts{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
-.pilotage .sheet-att{min-width:0;display:grid;gap:4px}.pilotage .sheet-att small{color:var(--muted)}
-.pilotage .sheet-thumb{display:block;width:100%;aspect-ratio:4/3;min-height:0;padding:0;border:1px solid var(--line);border-radius:var(--r-control);overflow:hidden;background:radial-gradient(var(--dot) 1px,transparent 1.3px) 0 0/4px 4px;cursor:zoom-in}
-.pilotage button.sheet-thumb{min-height:0}.pilotage .sheet-thumb img{display:block;width:100%;height:100%;object-fit:cover}
-.pilotage .sheet-att-meta{display:flex;align-items:center;gap:6px;min-width:0}.pilotage .sheet-att-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
-.pilotage button.sheet-att-get{flex:none;height:32px;min-height:32px;width:32px;padding:0;display:inline-flex;align-items:center;justify-content:center}
-.pilotage .sheet-zoom{position:fixed;inset:0;z-index:1100;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:56px 16px 16px;cursor:zoom-out}
-.pilotage .sheet-zoom img{max-width:100%;max-height:100%;object-fit:contain}.pilotage .sheet-zoom .sheet-close{position:absolute;top:12px;right:12px}
-@media(max-width:760px){.pilotage .sheet-cols{grid-template-columns:minmax(0,1fr)}.pilotage .sheet-side{position:static;border-left:0;border-top:1px solid var(--line)}.pilotage .sheet-main,.pilotage .sheet-side{padding:16px}.pilotage .card-sheet .sheet-head{padding:12px 16px}.pilotage .sheet-title h2{font-size:19px}}
-@media(max-width:500px){.pilotage .card-sheet{border-radius:0;border:0}.pilotage .sheet-atts{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.pilotage .queue-section{min-width:0}.pilotage .queue-meter{width:100%;height:8px;background:var(--line);border-radius:var(--r-chip);overflow:hidden}.pilotage .queue-meter span{display:block;height:100%;background:var(--ink)}
+.pilotage button.card-open{min-height:0}.pilotage .card-open:hover,.pilotage .card-open:focus-visible{text-decoration-color:currentColor;color:var(--ink)}\n.pilotage .inline-link{color:var(--amber);text-decoration:underline;text-decoration-color:currentColor;text-underline-offset:3px;overflow-wrap:anywhere;cursor:pointer}\n.pilotage .inline-link:hover{text-decoration-thickness:2px}
+.pilotage .card-sheet{width:min(62rem,94vw);max-width:none;max-height:min(84vh,54rem);padding:0;overflow:hidden;display:flex;flex-direction:column}
+.pilotage .card-sheet .sheet-head{flex:none;padding:16px 20px 12px;background:var(--raised)}
+.pilotage .sheet-head-row{display:flex;align-items:center;gap:8px}.pilotage .sheet-spacer{flex:1}.pilotage .sheet-head h2{margin:8px 0 0;font-size:18px;line-height:1.35;overflow-wrap:anywhere}
+.pilotage .card-sheet .sheet-close{flex:none;height:36px;min-height:36px;width:36px;padding:0;display:inline-flex;align-items:center;justify-content:center}.pilotage .sheet-id,.pilotage .sheet-mono{font-family:var(--mono)}
+.pilotage .sheet-error{margin:0;padding:8px 20px;color:var(--red-text)}.pilotage .sheet-loading{padding:20px}
+.pilotage .sheet-columns{display:flex;min-height:0;flex:1;overflow:hidden}.pilotage .sheet-main{min-width:0;flex:1;overflow-y:auto;padding:8px 20px 20px;display:flex;flex-direction:column;gap:20px}.pilotage .sheet-aside{width:16rem;flex:none;min-width:0;overflow-y:auto;border-left:1px solid var(--line);padding:8px 16px 20px;display:flex;flex-direction:column;gap:16px}
+.pilotage .sheet-meta-label,.pilotage .sheet-part h3{margin:0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}.pilotage .sheet-meta-value{margin-top:4px;overflow-wrap:anywhere}.pilotage .sheet-part-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.pilotage .sheet-body{line-height:1.55}.pilotage .sheet-edit{display:grid;gap:8px}.pilotage .sheet-edit textarea{width:100%;resize:vertical}.pilotage .sheet-edit>div{display:flex;gap:8px}
+.pilotage .sheet-diagnostic{padding:10px 12px;border:1px solid var(--line-strong);border-radius:var(--r-control)}.pilotage .sheet-comments,.pilotage .sheet-events{list-style:none;margin:0;padding:0;display:grid;gap:12px}.pilotage .sheet-who{display:flex;gap:8px;align-items:baseline}.pilotage .sheet-who small,.pilotage .sheet-events small{color:var(--muted)}.pilotage .sheet-events li{display:grid;gap:3px}.pilotage .sheet-feed{display:grid;gap:12px}.pilotage .sheet-tabs{display:flex;flex-wrap:wrap;gap:3px}.pilotage .sheet-tabs button{border:0;background:var(--panel);color:var(--muted);padding:6px 9px;border-radius:var(--r-control);cursor:pointer}.pilotage .sheet-tabs button.on{background:var(--accent-soft);color:var(--ink)}.pilotage .sheet-log{max-height:12rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--mono)}.pilotage .sheet-links{display:flex;flex-wrap:wrap;gap:4px}.pilotage .sheet-path{max-width:100%;overflow-wrap:anywhere}
+.pilotage .sheet-atts{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:12px}.pilotage .sheet-att{min-width:0;display:grid;gap:4px}.pilotage .sheet-att small{color:var(--muted)}.pilotage .sheet-thumb{display:block;width:100%;aspect-ratio:4/3;min-height:0;padding:0;border:1px solid var(--line);border-radius:var(--r-control);overflow:hidden;background:var(--panel);cursor:zoom-in}.pilotage button.sheet-thumb{min-height:0}.pilotage .sheet-thumb img{display:block;width:100%;height:100%;object-fit:cover}.pilotage .sheet-att-meta{display:flex;align-items:center;gap:6px;min-width:0}.pilotage .sheet-att-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.pilotage button.sheet-att-get{flex:none;height:32px;min-height:32px;width:32px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.pilotage .sheet-zoom{position:fixed;inset:0;z-index:1100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:56px 16px 16px;cursor:zoom-out}.pilotage .sheet-zoom img{max-width:100%;max-height:100%;object-fit:contain}.pilotage .sheet-zoom .sheet-close{position:absolute;top:12px;right:12px}
+@media(max-width:720px){.pilotage .card-sheet{width:100vw;max-width:none;height:100dvh;max-height:none;border:0;border-radius:0}.pilotage .sheet-columns{display:block;overflow-y:auto}.pilotage .sheet-main,.pilotage .sheet-aside{width:auto;overflow:visible;padding:16px}.pilotage .sheet-aside{border-left:0;border-top:1px solid var(--line)}}.pilotage .queue-section{min-width:0}.pilotage .queue-meter{width:100%;height:8px;background:var(--line);border-radius:var(--r-chip);overflow:hidden}.pilotage .queue-meter span{display:block;height:100%;background:var(--ink)}
 .pilotage .queue-chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.pilotage .queue-section h3{margin:18px 0 8px}.pilotage .queue-row{min-width:0;border-top:1px solid var(--line);padding:10px 0}.pilotage .queue-row-button{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;color:inherit;cursor:pointer}.pilotage .queue-row-button span{min-width:0}.pilotage .queue-row-button b,.pilotage .queue-row-button small{display:block;overflow-wrap:anywhere}.pilotage .queue-command{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0 0 28px}.pilotage .queue-command code{min-width:0;flex:1 1 100%;overflow-wrap:anywhere}.pilotage .queue-chip{display:inline-flex;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-chip)}.pilotage .queue-sheet{border-radius:var(--r-card);overflow-wrap:anywhere}.pilotage .queue-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pilotage .queue-status>*{margin:0}.pilotage .queue-pre{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:720px){.pilotage .comms-overlay:has(.card-sheet){padding:0}.pilotage .comms-dialog.card-sheet{width:100%;height:100dvh;max-height:none;border:0;border-radius:0}}
 ` + CSS_TOUCH;
     document.head.appendChild(style);
     ctx.onDispose(() => style.remove());

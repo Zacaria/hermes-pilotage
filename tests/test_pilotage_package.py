@@ -7,6 +7,16 @@ from pathlib import Path
 PKG = Path(__file__).resolve().parent.parent
 
 
+def test_card_sheet_native_drawer_wiring():
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    sheet = js.split('function CardSheet(', 1)[1].split('\n  function Queue(', 1)[0]
+    for endpoint in ('card/move', 'card/comment', 'card/log', 'card/attach', 'card/models'):
+        assert endpoint in sheet
+    for tab in ('comments', 'activity', 'runs', 'log'):
+        assert "'" + tab + "'" in sheet
+    assert '30000' in sheet and '3000' in sheet and '15000' in sheet
+
+
 def test_pilotage_address_navigation_and_cold_start():
     js = (PKG / 'desktop' / 'plugin.js').read_text()
     assert 'function readAddress()' in js and 'function writeAddress(' in js
@@ -24,7 +34,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.14.0'
+    assert version == '3.15.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -425,8 +435,8 @@ def test_waiting_here_puts_the_card_number_beside_the_title():
     js = (PKG / "desktop" / "plugin.js").read_text()
     assert ".pilotage .card-id:not(.sheet-number-copy)>span" in js
     sheet = js.split('function CardSheet(', 1)[1].split('\n  function ', 1)[0]
-    assert "prop('sheetNumber'," in sheet
-    assert "cardId(card.board,card.task_id)" not in sheet.split("h('aside',{className:'sheet-side'}", 1)[0]
+    assert "h(CopyButton,{value:item.task_id" in sheet
+    assert "className:'sheet-head-row'" in sheet
 
 
 def test_empty_reply_field_answers_ok_in_one_click():
@@ -520,7 +530,7 @@ def test_web_addresses_in_card_texts_are_links():
     import pytest
     js = (PKG / "desktop" / "plugin.js").read_text()
     sheet = js.split("function CardSheet(", 1)[1].split("\n  function ", 1)[0]
-    assert "rich(card.body)" in sheet and "rich(c.body)" in sheet and "rich(e.detail)" in sheet
+    assert "rich(card.body || '')" in sheet and "rich(c.body)" in sheet and "rich(typeof (e.detail || e.payload)" in sheet
     row = js.split("function Row(", 1)[1].split("\n  function ", 1)[0]
     assert "...linked(item.question)" in row
     if not shutil.which('node'):
@@ -571,10 +581,10 @@ def test_card_sheet_has_the_reply_field_when_the_card_waits():
     # reply goes to /reply, then the sheet reloads the card and the page refreshes.
     js = (PKG / "desktop" / "plugin.js").read_text()
     sheet = js.split("function CardSheet(", 1)[1].split("\n  function ", 1)[0]
-    assert "card.status === 'blocked' && h(Composer,{" in sheet
-    assert "SDK.fetchJSON(API + 'reply',{method:'POST'" in sheet
+    assert "card.status === 'blocked' ? h(Composer,{" in sheet
+    assert "write('reply',{text:value,images})" in sheet
     assert "placeholder:t('replyPlaceholder')" in sheet and "t('replySent')" in sheet
-    assert "h(CardSheet,{item:sheet,close:closeSheet,onChanged:reload" in js
+    assert "item:sheet,close:closeSheet,onChanged:reload" in js
     assert "The 3.8 reply field stays on the card row, not here." not in js
 
 
