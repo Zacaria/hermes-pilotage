@@ -61,6 +61,10 @@ owner:
 
 Unknown keys and wrong types are ignored, and a warning appears at the top of the page.
 
+### PR sync
+
+Optional `pr_sync.py` brings open pull requests into « Waiting on you » and applies your answers. It is off by default; review the dry run and configuration in [PR sync](docs/pr-sync.md).
+
 ### Request form
 
 Adds a « What do you need? » button on every page; it opens a box that files a card for one assignee. At widths below 600 px it sits beside Communications in the bottom bar instead of floating over the page. Its draft is kept when the form closes. Up to 4 images (button, paste or drop; PNG, JPEG, GIF or WebP, 10 MB each) go with the request: they are stored as the card's attachments and listed with their path at the end of its body, so the worker can open them.
