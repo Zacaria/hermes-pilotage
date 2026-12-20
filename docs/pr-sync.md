@@ -6,8 +6,12 @@ Off by default. Run it every 5–10 minutes as a no-agent cron job once you have
 
 ```sh
 python "$HERMES_HOME/plugins/pilotage/pr_sync.py" --dry-run      # prints the plan, writes nothing
-hermes cron create "every 10m" --no-agent --script "$HERMES_HOME/plugins/pilotage/pr_sync.py"
+printf '#!/bin/sh\nexec python3 "$HERMES_HOME/plugins/pilotage/pr_sync.py"\n' > "$HERMES_HOME/scripts/pilotage-pr-sync.sh"
+chmod +x "$HERMES_HOME/scripts/pilotage-pr-sync.sh"
+hermes cron create "every 10m" --no-agent --script pilotage-pr-sync.sh
 ```
+
+Cron scripts must live in `$HERMES_HOME/scripts/` (a symlink pointing outside is refused), hence the wrapper. Use the Python that has `hermes_cli` and `yaml` (the Hermes venv) when `python3` does not.
 
 ## Settings
 
