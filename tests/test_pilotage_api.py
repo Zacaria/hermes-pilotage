@@ -88,7 +88,7 @@ def test_queue_and_card_are_read_only(env):
     assert (path.read_bytes(), path.stat().st_mtime_ns) == before
 
 
-def test_card_native_detail_and_log(env):
+def test_card_native_detail(env):
     client, _ = env
     tid = create(title='Native detail', body='Description')
     detail = client.get('/card', params={'board': 'default', 'task_id': tid})
@@ -97,13 +97,9 @@ def test_card_native_detail_and_log(env):
     assert data['task']['id'] == tid and data['task']['body'] == 'Description'
     assert isinstance(data['task'].get('diagnostics', []), list)
     assert data['links'] == {'parents': [], 'children': []}
-    assert isinstance(data['events'], list) and isinstance(data['runs'], list)
+    assert 'events' not in data and 'runs' not in data
     assert isinstance(data['link_tasks'], list)
-    log = client.get('/card/log', params={'board': 'default', 'task_id': tid, 'tail': 100})
-    assert log.status_code == 200 and log.json()['content'] == ''
-    for board, task in [('missing', tid), ('default', 't_deadbeef')]:
-        assert client.get('/card/log', params={'board': board, 'task_id': task}).status_code == 404
-    assert client.get('/card/log', params={'board': 'default', 'task_id': tid, 'tail': 0}).status_code == 422
+    assert client.get('/card/log', params={'board': 'default', 'task_id': tid}).status_code == 404
 
 
 def test_card_sheet_mutations(env):

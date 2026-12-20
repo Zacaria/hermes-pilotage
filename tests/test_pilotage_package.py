@@ -10,11 +10,16 @@ PKG = Path(__file__).resolve().parent.parent
 def test_card_sheet_native_drawer_wiring():
     js = (PKG / 'desktop' / 'plugin.js').read_text()
     sheet = js.split('function CardSheet(', 1)[1].split('\n  function Queue(', 1)[0]
-    for endpoint in ('card/move', 'card/comment', 'card/log', 'card/attach', 'card/models'):
+    for endpoint in ('card/move', 'card/comment', 'card/attach', 'card/models'):
         assert endpoint in sheet
-    for tab in ('comments', 'activity', 'runs', 'log'):
-        assert "'" + tab + "'" in sheet
-    assert '30000' in sheet and '3000' in sheet and '15000' in sheet
+    # 3.17: Comments only; Activity, Runs and Log were removed on request.
+    assert "'sheetComments'" in sheet and 'card/log' not in sheet and 'role:\'tab\'' not in sheet
+    for gone in ('sheetActivity', 'sheetRuns', 'sheetLog', 'function eventLine'):
+        assert gone not in js
+    assert '30000' in sheet
+    # Status menu rows: icon and text on one line, current state highlighted on the whole row.
+    assert "'aria-current'" in sheet and ".menu-list .btn.on{" in js
+    assert "more:'MoreHorizontal'" in js and '.sheet-link{' in js
 
 
 def test_pilotage_address_navigation_and_cold_start():
@@ -34,7 +39,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.16.0'
+    assert version == '3.17.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -530,7 +535,7 @@ def test_web_addresses_in_card_texts_are_links():
     import pytest
     js = (PKG / "desktop" / "plugin.js").read_text()
     sheet = js.split("function CardSheet(", 1)[1].split("\n  function ", 1)[0]
-    assert "rich(card.body || '')" in sheet and "rich(c.body)" in sheet and "...linked(line.detail)" in sheet
+    assert "rich(card.body || '')" in sheet and "rich(c.body)" in sheet
     row = js.split("function Row(", 1)[1].split("\n  function ", 1)[0]
     assert "...linked(item.question)" in row
     if not shutil.which('node'):

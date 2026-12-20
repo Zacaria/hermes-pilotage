@@ -245,16 +245,9 @@ def card_endpoint(board: str, task_id: str):
     if result is None:
         raise HTTPException(404, _tr('card_missing'))
     detail = native_kanban().get_task(task_id, board=board, run_state_type=None, run_state_name=None)
-    for key in ('task', 'events', 'links', 'link_tasks', 'child_results', 'runs'):
+    for key in ('task', 'links', 'link_tasks', 'child_results'):
         result[key] = detail[key]
     return result
-
-
-@router.get('/card/log')
-def card_log_endpoint(board: str, task_id: str, tail: Annotated[int | None, Query(ge=1, le=2_000_000)] = None):
-    if pilotage_queue.card(board, task_id, ro, mapping, readable, _tr) is None:
-        raise HTTPException(404, _tr('card_missing'))
-    return native_kanban().get_task_log(task_id, tail=tail, board=board)
 
 
 @router.get('/card/attachment')
