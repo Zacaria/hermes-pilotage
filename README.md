@@ -27,9 +27,9 @@ The page follows the Hermes app's theme (light or dark) and works down to a 390 
 
 A failed read is distinguished from an empty result: the project objective offers a retry instead of suggesting that no objective exists, and connection failures are explained in the selected language. A slow objective read shows a quiet progress message after one second.
 
-| Light | Project | Phone |
-| --- | --- | --- |
-| ![Light theme](docs/screenshots/overview-light.png) | ![Project page](docs/screenshots/project.png) | ![Phone](docs/screenshots/mobile.png) |
+| Light | Project | Card sheet | Phone |
+| --- | --- | --- | --- |
+| ![Light theme](docs/screenshots/overview-light.png) | ![Project page](docs/screenshots/project.png) | ![Card sheet](docs/screenshots/card-sheet.png) | ![Phone](docs/screenshots/mobile.png) |
 
 ### Addresses
 
