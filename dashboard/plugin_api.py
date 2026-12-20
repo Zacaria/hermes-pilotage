@@ -2,7 +2,10 @@
 import base64
 import binascii
 import fcntl
+import importlib.util
 import json
+from functools import lru_cache
+from threading import RLock
 import os
 import re
 import sys
@@ -211,12 +214,47 @@ def queue_endpoint():
     return pilotage_queue.build(ro, mapping, readable, _tr, config())
 
 
+_kanban_load_lock = RLock()
+
+
+@lru_cache(maxsize=1)
+def native_kanban():
+    import hermes_cli
+    path = Path(hermes_cli.__file__).resolve().parents[1] / 'plugins/kanban/dashboard/plugin_api.py'
+    with _kanban_load_lock:
+        for module in list(sys.modules.values()):
+            name = getattr(module, '__file__', None)
+            if name and Path(name).resolve() == path:
+                return module
+        spec = importlib.util.spec_from_file_location('_pilotage_native_kanban', path)
+        if spec is None or spec.loader is None:
+            raise ImportError(f'Cannot load Kanban API at {path}')
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = module
+        try:
+            spec.loader.exec_module(module)
+        except BaseException:
+            sys.modules.pop(spec.name, None)
+            raise
+        return module
+
+
 @router.get('/card')
 def card_endpoint(board: str, task_id: str):
     result = pilotage_queue.card(board, task_id, ro, mapping, readable, _tr)
     if result is None:
         raise HTTPException(404, _tr('card_missing'))
+    detail = native_kanban().get_task(task_id, board=board, run_state_type=None, run_state_name=None)
+    for key in ('task', 'events', 'links', 'link_tasks', 'child_results', 'runs'):
+        result[key] = detail[key]
     return result
+
+
+@router.get('/card/log')
+def card_log_endpoint(board: str, task_id: str, tail: Annotated[int | None, Query(ge=1, le=2_000_000)] = None):
+    if pilotage_queue.card(board, task_id, ro, mapping, readable, _tr) is None:
+        raise HTTPException(404, _tr('card_missing'))
+    return native_kanban().get_task_log(task_id, tail=tail, board=board)
 
 
 @router.get('/card/attachment')
@@ -660,6 +698,105 @@ def new_card(slug: str, b: NewCard):
 class TaskBody(BaseModel):
     board: str
     task_id: str
+
+class CardMove(TaskBody):
+    status: str
+
+
+class CardEdit(TaskBody):
+    body: str | None = None
+    model_override: str | None = None
+    provider_override: str | None = None
+    reasoning_effort: str | None = None
+
+
+class CardComment(TaskBody):
+    text: str
+    requeue: bool = False
+
+
+class CardAttachment(TaskBody):
+    name: str = Field(max_length=200)
+    type: str = 'application/octet-stream'
+    data: str
+
+
+def require_card(body):
+    if pilotage_queue.card(body.board, body.task_id, ro, mapping, readable, _tr) is None:
+        raise HTTPException(404, _tr('card_missing'))
+
+
+def native_update(body, fields):
+    require_card(body)
+    api = native_kanban()
+    return api.update_task(body.task_id, api.UpdateTaskBody(**fields), board=body.board)
+
+
+@router.post('/card/move')
+def card_move(body: CardMove):
+    return native_update(body, {'status': body.status})
+
+
+@router.post('/card/edit')
+def card_edit(body: CardEdit):
+    fields = body.model_dump(exclude_unset=True, exclude={'board', 'task_id'})
+    if not fields:
+        raise HTTPException(400, 'No changes')
+    if 'model_override' in fields and fields['model_override'] is None:
+        fields['clear_model_override'] = True
+    if 'reasoning_effort' in fields and fields['reasoning_effort'] is None:
+        fields['clear_reasoning_effort'] = True
+    return native_update(body, fields)
+
+
+@router.post('/card/archive')
+def card_archive(body: TaskBody):
+    return native_update(body, {'status': 'archived'})
+
+
+@router.post('/card/comment')
+def card_comment(body: CardComment):
+    require_card(body)
+    if not body.text.strip():
+        raise HTTPException(400, 'Comment is required')
+    with kbc.connect_closing(board=body.board) as conn:
+        task = kb.get_task(conn, body.task_id)
+        if task is None:
+            raise HTTPException(404, _tr('card_missing'))
+        if body.requeue and task.status != 'running':
+            raise HTTPException(409, _tr('action_unavailable'))
+        kb.add_comment(conn, body.task_id, author=config()['owner']['name'], body=body.text.strip())
+    if body.requeue:
+        api = native_kanban()
+        api.reclaim_task_endpoint(body.task_id, api.ReclaimBody(), board=body.board)
+    return {'ok': True}
+
+
+@router.post('/card/attach')
+def card_attach(body: CardAttachment):
+    require_card(body)
+    maximum = native_kanban().KANBAN_ATTACHMENT_MAX_BYTES
+    encoded = body.data.split(',', 1)[1] if body.data.startswith('data:') and ',' in body.data else body.data
+    if len(encoded) > ((maximum + 2) // 3) * 4:
+        raise HTTPException(400, _tr('image_large'))
+    try:
+        data = base64.b64decode(encoded, validate=True)
+        kb._safe_attachment_name(body.name)
+        if len(data) > maximum:
+            raise ValueError('attachment too large')
+        with kbc.connect_closing(board=body.board) as conn:
+            attachment_id = kb.store_attachment_bytes(conn, body.task_id, body.name, data,
+                content_type=body.type or 'application/octet-stream', uploaded_by=config()['owner']['name'],
+                board=body.board, max_bytes=maximum)
+    except (ValueError, binascii.Error) as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {'ok': True, 'id': attachment_id}
+
+
+@router.get('/card/models')
+def card_models():
+    return native_kanban().model_options()
+
 
 class ReplyImage(BaseModel):
     name: str = Field(max_length=200)

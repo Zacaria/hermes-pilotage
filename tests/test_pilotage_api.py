@@ -88,6 +88,68 @@ def test_queue_and_card_are_read_only(env):
     assert (path.read_bytes(), path.stat().st_mtime_ns) == before
 
 
+def test_card_native_detail_and_log(env):
+    client, _ = env
+    tid = create(title='Native detail', body='Description')
+    detail = client.get('/card', params={'board': 'default', 'task_id': tid})
+    assert detail.status_code == 200
+    data = detail.json()
+    assert data['task']['id'] == tid and data['task']['body'] == 'Description'
+    assert isinstance(data['task'].get('diagnostics', []), list)
+    assert data['links'] == {'parents': [], 'children': []}
+    assert isinstance(data['events'], list) and isinstance(data['runs'], list)
+    assert isinstance(data['link_tasks'], list)
+    log = client.get('/card/log', params={'board': 'default', 'task_id': tid, 'tail': 100})
+    assert log.status_code == 200 and log.json()['content'] == ''
+    for board, task in [('missing', tid), ('default', 't_deadbeef')]:
+        assert client.get('/card/log', params={'board': board, 'task_id': task}).status_code == 404
+    assert client.get('/card/log', params={'board': 'default', 'task_id': tid, 'tail': 0}).status_code == 422
+
+
+def test_card_sheet_mutations(env):
+    client, _ = env
+    tid = create(body='before')
+    assert post(client, 'card/edit', tid, body='after').status_code == 200
+    assert post(client, 'card/edit', tid).status_code == 400
+    assert client.get('/card', params={'board': 'default', 'task_id': tid}).json()['body'] == 'after'
+    assert post(client, 'card/comment', tid, text='Note').status_code == 200
+    assert post(client, 'card/comment', tid, text='No requeue', requeue=True).status_code == 409
+    with kbc.connect_closing(board='default') as conn:
+        assert [(c.author, c.body) for c in kb.list_comments(conn, tid)] == [('Alex', 'Note')]
+    assert post(client, 'card/comment', tid, text='  ').status_code == 400
+    upload = post(client, 'card/attach', tid, name='file.txt', type='text/plain', data='aGVsbG8=')
+    assert upload.status_code == 200
+    got = client.get('/card/attachment', params={'board': 'default', 'task_id': tid, 'attachment_id': upload.json()['id']})
+    assert base64.b64decode(got.json()['data']) == b'hello'
+    assert post(client, 'card/attach', tid, name='bad', type='text/plain', data='%%%').status_code == 400
+    assert post(client, 'card/move', tid, status='not-a-status').status_code in (400, 409)
+    assert post(client, 'card/move', tid, status='todo').status_code == 200
+    assert post(client, 'card/archive', tid).status_code == 200
+    assert client.get('/card/models').status_code == 200
+
+
+def test_card_attachment_downloads_native_size_limit(env):
+    client, _ = env
+    tid = create()
+    payload = b'x' * (12 * 1024 * 1024 + 1)
+    upload = post(client, 'card/attach', tid, name='large.bin', type='application/octet-stream', data=base64.b64encode(payload).decode())
+    assert upload.status_code == 200
+    got = client.get('/card/attachment', params={'board': 'default', 'task_id': tid, 'attachment_id': upload.json()['id']})
+    assert got.status_code == 200 and base64.b64decode(got.json()['data']) == payload
+
+
+@pytest.mark.parametrize('action,extra', [
+    ('edit', {'body': 'x'}), ('move', {'status': 'todo'}),
+    ('comment', {'text': 'x'}), ('archive', {}),
+    ('attach', {'name': 'a.txt', 'type': 'text/plain', 'data': 'YQ=='}),
+])
+def test_card_mutations_reject_unknown_board_and_card(env, action, extra):
+    client, _ = env
+    tid = create()
+    assert client.post('/card/' + action, json={'board': 'missing', 'task_id': tid, **extra}).status_code == 404
+    assert client.post('/card/' + action, json={'board': 'default', 'task_id': 't_deadbeef', **extra}).status_code == 404
+
+
 def test_card_sheet_shows_what_the_kanban_dialog_shows(env, tmp_path):
     # 3.9.0: « afficher la même pop up du ticket que dans le Kanban, directement dans le Pilotage ».
     client, pid = env

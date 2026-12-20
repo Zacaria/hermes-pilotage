@@ -183,7 +183,7 @@ HISTORY_KINDS = ('created', 'assigned', 'claimed', 'blocked', 'unblocked', 'prom
                  'reclaimed', 'crashed', 'gave_up', 'review_requested', 'changes_requested', 'completed', 'archived', 'linked', 'unlinked')
 HISTORY_LIMIT = 60
 COMMENT_LIMIT = 200
-ATTACHMENT_MAX = 12 * 1024 * 1024
+ATTACHMENT_MAX = kb.KANBAN_ATTACHMENT_MAX_BYTES
 
 
 def card_conn(board, task_id, ro):
