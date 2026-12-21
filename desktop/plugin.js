@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.22.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.23.4'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint'};
   function readAddress() {
@@ -179,6 +179,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       doneMessage:'Done.', parkMenu:'Set aside ▾', month1:'1 month', month3:'3 months', never:'Never', undated:'No date', resume:'Resume', abandon:'Abandon', restart:'Restart', reassign:'Reassign', park:'Set aside', since:'since {time}',
       replyPlaceholder:'Your reply goes back with the card', abandonPlaceholder:'Why abandon?', sendUnblock:'Send and unblock', replyOk:'Reply OK and unblock', confirmAbandon:'Confirm abandonment', chooseProfile:'Choose a profile',
       request:'A request', requestQuestion:'A request?', requestOpen:'A request?', close:'Close', cancel:'Cancel', requestSent:'Request sent.', requestFollowup:'If more detail is needed, the question will appear in Waiting on you.', cardPrefix:'Card ', another:'Another', requestPlaceholder:'What would you like to change, in your own words', project:'Project', noProject:'No project', sending:'Sending…', send:'Send',
+      searchProjects:'Search projects',
       visits:'Visits', actions:'Usage', signups:'Sign-ups', prospects:'Prospects', feedback:'Feedback', aspectDone:'Done', aspectProgress:'In progress', missing:'Missing', notApplicable:'Not applicable', previousWeek:'last week: {value}', check:'To check', yes:'Yes', no:'No', next:'Next up', createCard:'Create card: {title}', cardCreated:'Card created · ',
       replySent:'Reply sent, the card is moving again.', waitingReply:'Waiting on you', cancel:'Cancel', restartRequired:'This section will appear after Hermes restarts.', readFailed:'Could not load.', oneAtATime:'ONE AT A TIME', waitingOnYou:'Waiting on you ', seeOne:'One at a time', seeAll:'See all', noneWaiting:'Nothing is waiting on you.', previous:'← Previous', nextCard:'Next →',
       versionAvailable:'Version {deployed} available (this page: {current}).', macTerminal:'In a Mac terminal:', commandCopied:'Command copied', copyCommand:'Copy command', thenReload:'then Cmd+R.', reloadPage:'Reload the page.', unmeasured:'not measured', figures:'Its figures', departures:'Departure board', lastSeven:'Last 7 days · compared with the previous 7', legend:' · – – : not measured', refresh:'Refresh', product:'Product', setAside:'set aside', nothingMeasured:'nothing measured', beforeUnmeasured:'before: not measured', before:' before'
@@ -208,6 +209,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       doneMessage:'C’est fait.', parkMenu:'Mettre de côté ▾', month1:'1 mois', month3:'3 mois', never:'Jamais', undated:'Sans date', resume:'Reprendre', abandon:'Abandonner', restart:'Relancer', reassign:'Réaffecter', park:'Mettre de côté', since:'depuis {time}',
       replyPlaceholder:'Ta réponse, elle repart avec la carte', abandonPlaceholder:'Pourquoi abandonner ?', sendUnblock:'Envoyer et débloquer', replyOk:'Répondre OK et débloquer', confirmAbandon:'Confirmer l’abandon', chooseProfile:'Choisir un profil',
       request:'Une demande', requestQuestion:'Une demande\u00a0?', requestOpen:'Une demande ?', close:'Fermer', cancel:'Annuler', requestSent:'Demande envoyée.', requestFollowup:'Si une précision est nécessaire, la question arrivera dans « À toi ».', cardPrefix:'Carte ', another:'Une autre', requestPlaceholder:'Ce que tu veux voir changer, avec tes mots', project:'Projet', noProject:'Sans projet', sending:'Envoi…', send:'Envoyer',
+      searchProjects:'Rechercher un projet',
       visits:'Visites', actions:'Usages', signups:'Inscrits', prospects:'Prospects', feedback:'Retours', aspectDone:'Fait', aspectProgress:'En cours', missing:'Manque', notApplicable:'Sans objet', previousWeek:'sem. passée : {value}', check:'À vérifier', yes:'Oui', no:'Non', next:'Ensuite', createCard:'Créer la carte : {title}', cardCreated:'Carte créée · ',
       replySent:'Réponse envoyée, la carte repart.', waitingReply:'À toi', cancel:'Annuler', restartRequired:'Cette partie s’affichera au prochain redémarrage de Hermes.', readFailed:'Lecture impossible.', oneAtATime:'UNE CHOSE À LA FOIS', waitingOnYou:'À toi ', seeOne:'Une à la fois', seeAll:'Tout voir', noneWaiting:'Rien n’attend de toi.', previous:'← Précédente', nextCard:'Suivante →',
       versionAvailable:'Version {deployed} disponible (cette page : {current}).', macTerminal:'Dans un terminal du Mac :', commandCopied:'Commande copiée', copyCommand:'Copier la commande', thenReload:'puis Cmd+R.', reloadPage:'Recharge la page.', unmeasured:'non mesuré', figures:'Ses chiffres', departures:'Tableau des départs', lastSeven:'7 derniers jours · comparés aux 7 précédents', legend:' · – – : non mesuré', refresh:'Actualiser', product:'Produit', setAside:'de côté', nothingMeasured:'rien de mesuré', beforeUnmeasured:'avant : non mesuré', before:' avant'
@@ -440,21 +442,21 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   function Ask({projects, reload}) {
     // A request being written survives a reload: its panel reopens with the text and the project.
     const [value,setValue,clearValue] = useDraft('request'), [project,setProject,clearProject] = useDraft('request-project');
-    const [open,setOpen] = useState(() => !!value.trim()), [pending,setPending] = useState(false), [message,setMessage] = useState(''), [sent,setSent] = useState(null);
+    const [open,setOpen] = useState(() => !!value.trim()), [pending,setPending] = useState(false), [message,setMessage] = useState(''), [sent,setSent] = useState(null), [pickerOpen,setPickerOpen] = useState(false);
     // Images go with the request and land on its card as attachments (owner, 20/12). Not kept as a draft.
     const pick = useImages(pending);
     useEffect(()=>{ const show=()=>setOpen(true); window.addEventListener('pilotage-open-request',show); return ()=>window.removeEventListener('pilotage-open-request',show); },[]);
-    useEffect(()=>{ if (!open) return; const esc=e=>{if (e.key === 'Escape') setOpen(false);}; window.addEventListener('keydown',esc); return ()=>window.removeEventListener('keydown',esc); },[open]);
+    useEffect(()=>{ if (!open) return; const esc=e=>{if (e.key === 'Escape') { setOpen(false); setPickerOpen(false); }}; window.addEventListener('keydown',esc); return ()=>window.removeEventListener('keydown',esc); },[open]);
     async function send() {
       setPending(true); setMessage('');
       try {
         const r = await SDK.fetchJSON(API + 'feedback', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:value,project:project || null,images:pick.payload()})});
-        setSent(r); clearValue(); clearProject(); pick.clear();
+        setSent(r); clearValue(); clearProject(); setProjectSearch(''); pick.clear();
         await reload();
       } catch (e) { setMessage(readError(e)); }
       finally { setPending(false); }
     }
-    const close = () => { setOpen(false); setSent(null); setMessage(''); };
+    const close = () => { setOpen(false); setPickerOpen(false); setSent(null); setMessage(''); };
     return h('div',{className:'ask-fab'},
       open && h('div',{className:'ask-panel',role:'dialog','aria-label':t('request')},
         h('div',{className:'ask-head'},h('h3',null,t('requestQuestion')),h('button',{type:'button',className:'ask-x','aria-label':t('close'),onClick:close},'×')),
@@ -464,7 +466,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
           h('textarea',{value,autoFocus:true,disabled:pending,placeholder:t('requestPlaceholder'),onChange:e=>setValue(e.target.value),onKeyDown:e=>{if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && value.trim() && !pick.reading) send();}}),
           pick.thumbs,
           h('div',{className:'ask-tools'},pick.input,pick.button,
-            h('select',{value:project,disabled:pending,onChange:e=>setProject(e.target.value),'aria-label':t('project')},h('option',{value:''},t('noProject')),...projects.map(p=>h('option',{key:p.slug,value:p.slug},text(p.name))))),
+            h(ProjectPicker,{projects:[{slug:'',name:t('noProject')},...projects],selected:[project],onChange:values=>setProject(values[0]),open:pickerOpen,setOpen:setPickerOpen,single:true,disabled:pending})),
           pick.error && h('p',{className:'ask-err',role:'alert'},pick.error),
           message && h('p',{className:'ask-err',role:'alert'},text(message)),
           button(pending ? t('sending') : t('send'),send,'btn primary',pending || pick.reading || !value.trim()))),
@@ -868,17 +870,17 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
           cardId(i.board, i.task_id))));
     }));
   }
-  function ProjectPicker({projects, selected, onChange, open, setOpen}) {
+  function ProjectPicker({projects, selected, onChange, open, setOpen, single, disabled}) {
     const [query,setQuery] = useState(''), root=useRef(null);
     useEffect(() => { if (!open) return; const outside=e => { if (root.current && !root.current.contains(e.target)) setOpen(false); }; document.addEventListener('pointerdown',outside); return () => document.removeEventListener('pointerdown',outside); },[open]);
     const fold = value => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
     const label = !selected.length ? t('historyProjects') : selected.length === 1 ? ((projects.find(p => p.slug === selected[0]) || {}).name || selected[0]) : t('historyMany',{count:selected.length});
-    return h('div',{className:'project-picker',ref:root},h('div',{className:'picker-field'},
-      h('button',{type:'button',className:'picker-toggle','aria-expanded':open,'aria-haspopup':'dialog',onClick:()=>setOpen(!open)},text(label)),
-      selected.length > 0 && h('button',{type:'button',className:'picker-clear','aria-label':t('historyClear'),onClick:()=>onChange([])},'×')),
+    return h('div',{className:'project-picker'+(single ? ' picker-single' : ''),ref:root,onKeyDown:e=>{if(single && open && e.key==='Escape'){e.preventDefault();e.stopPropagation();setOpen(false);root.current.querySelector('.picker-toggle').focus();}}},h('div',{className:'picker-field'},
+      h('button',{type:'button',className:'picker-toggle','aria-label':single ? t('project') : undefined,'aria-expanded':open,'aria-haspopup':'dialog',disabled:!!disabled,onClick:()=>setOpen(!open)},text(label)),
+      !single && selected.length > 0 && h('button',{type:'button',className:'picker-clear','aria-label':t('historyClear'),onClick:()=>onChange([])},'×')),
       open && h('div',{className:'picker-popover',role:'dialog','aria-label':t('project')},
         h('input',{type:'search',value:query,'aria-label':t('historySearch'),placeholder:t('historySearch'),autoFocus:true,onChange:e=>setQuery(e.target.value)}),
-        h('div',{className:'picker-options'},...projects.filter(p=>fold(p.name).includes(fold(query))).map(p=>h('label',{key:p.slug},h('input',{type:'checkbox',checked:selected.includes(p.slug),onChange:e=>onChange(e.target.checked ? [...selected,p.slug] : selected.filter(s=>s!==p.slug))}),text(p.name))))));
+        h('div',{className:'picker-options'},...projects.filter(p=>fold(p.name + ' ' + p.slug).includes(fold(query.trim()))).map(p=>single ? h('button',{type:'button',key:p.slug,className:'btn picker-choice','aria-pressed':selected.includes(p.slug),onClick:()=>{onChange([p.slug]);setOpen(false);root.current.querySelector('.picker-toggle').focus();}},text(p.name)) : h('label',{key:p.slug},h('input',{type:'checkbox',checked:selected.includes(p.slug),onChange:e=>onChange(e.target.checked ? [...selected,p.slug] : selected.filter(s=>s!==p.slug))}),text(p.name))))));
   }
   function HistoryPanel({initialProject, projects, close, onPick}) {
     const [selected,setSelected] = useState(initialProject ? [initialProject] : []), [day,setDay] = useState(''), [pickerOpen,setPickerOpen] = useState(false);
@@ -1154,6 +1156,15 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     while (slots.length < data.limit.max) slots.push(null);
     return slots;
   }
+  function queueSlot(p, n, onPick) {
+    if (!p) return h('span',{key:'free'+n,className:'queue-slot','aria-hidden':true});
+    const name = text(p.project), clickable = p.slug && onPick;
+    const props = {key:'busy'+n,className:'queue-slot busy',title:name,'aria-label':name};
+    if (clickable) { props.type='button'; props.onClick=()=>onPick(p.slug); }
+    return h(clickable ? 'button' : 'span',props,
+      p.icon && typeof sdk.Codicon === 'function' && /^[a-z0-9-]+$/.test(p.icon) && h(sdk.Codicon,{name:p.icon,className:'queue-slot-icon','aria-hidden':true}),
+      h('span',{className:'queue-slot-name'},name));
+  }
   function Queue({onPick, refresh}) {
     const [data,setData] = useState(null), [error,setError] = useState('');
     useEffect(() => {
@@ -1168,7 +1179,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     return h('section',{className:'section queue-section'},h('h2',null,t('queueTitle')),
       error && h('p',{role:'alert'},error),data && h('div',null,
         h('p',null,t(data.running.total >= data.limit.max?'queueFull':'queueHeadline',{agents:t('queueAgents' + plural(data.running.total),{running:data.running.total}),max:data.limit.max,queued:t('queueQueued' + (data.counts.ready === 0 ? 'Zero' : plural(data.counts.ready)),{ready:data.counts.ready})})),
-h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{key:'free'+n,className:'queue-slot'}) : p.slug && onPick ? h('button',{key:'busy'+n,type:'button',className:'queue-slot busy',onClick:()=>onPick(p.slug)},text(p.project)) : h('span',{key:'busy'+n,className:'queue-slot busy'},text(p.project)))),
+        h('div',{className:'queue-slots'},...slotsOf(data).map((p,n)=>queueSlot(p,n,onPick))),
         data.ready.length>0 && h('div',null,h('h3',null,t('queueReady')), ...rows(data.ready,'ready')),
         data.stale.length>0 && h('div',null,h('h3',null,t('queueStale',{hours:data.stale_hours})), ...rows(data.stale,'stale')),
         data.quota.length>0 && h('div',null,h('h3',null,t('queueQuota')), ...rows(data.quota,'quota')),
@@ -1767,6 +1778,13 @@ h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{k
 .pilotage .comms-moves{display:flex;gap:2px}.pilotage .comms-sync{color:var(--amber);font-size:12px;flex:none}
 /* The request button floats in the corner on every page (3.10.1): the pane keeps room under its last block,
    and on a phone it sits above the pinned Communications footer. */
+.pilotage .ask-tools .picker-single{position:relative;flex:1 1 0;min-width:0;max-width:none}
+.pilotage .ask-tools .picker-single .picker-field{height:44px}
+.pilotage .ask-tools .picker-single .picker-popover{top:auto;bottom:calc(100% + 4px);width:100%;box-sizing:border-box}
+.pilotage .ask-tools .picker-choice{display:flex;width:100%;justify-content:flex-start;text-align:left;border:0}
+.pilotage .ask-tools .picker-choice[aria-pressed=true]{background:var(--accent-soft);color:var(--ink)}
+.pilotage .ask-fab{bottom:calc(80px + env(safe-area-inset-bottom));text-align:right}
+.pilotage .ask-panel{text-align:left}
 .pilotage:has(.ask-fab) .pane{padding-bottom:76px}
 @media(max-width:899px){.pilotage:not(.has-selection):has(.rack-foot) .ask-fab{bottom:calc(84px + env(safe-area-inset-bottom))}.pilotage:not(.has-selection):has(.rack-foot) .shell{padding-bottom:148px}}
 @media(max-width:899px){.pilotage .comms-row{flex-wrap:wrap}.pilotage .comms-hook{order:1;flex:0 0 100%;white-space:normal;overflow-wrap:anywhere}.pilotage .comms-status,.pilotage .comms-pair,.pilotage .comms-row>.btn,.pilotage .comms-moves,.pilotage .comms-sync{order:2}}
@@ -1774,6 +1792,11 @@ h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{k
 
   // 3.3: Communications pinned at the foot of the column; « Nouveau thread » in a project header.
   const CSS_FOOT = `
+.pilotage .ask-project{display:grid;gap:6px;flex:1;min-width:0}
+.pilotage .ask-project input,.pilotage .ask-project select{width:100%;min-width:0}
+.pilotage .ask-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px}
+.pilotage .ask-card .card-id:not(.sheet-number-copy){justify-content:flex-start;gap:6px}
+.pilotage .ask-card .card-id:not(.sheet-number-copy)>span{position:static;width:auto;height:auto;min-width:0;overflow:visible;clip-path:none}
 .pilotage .op-index{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--line);margin:14px 0 0}
 .pilotage .op-index .op-chip{display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:48px;padding:6px 14px;border:0;border-bottom:2px solid transparent;border-radius:var(--r-control);background:transparent;color:var(--muted);text-align:left;white-space:normal}
 .pilotage .op-index .op-chip[aria-selected=true]{border-bottom-color:var(--primary);color:var(--ink);background:var(--accent-soft)}
@@ -1913,6 +1936,7 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 .pilotage .sheet-zoom{position:fixed;inset:0;z-index:1100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:56px 16px 16px;cursor:zoom-out}.pilotage .sheet-zoom img{max-width:100%;max-height:100%;object-fit:contain}.pilotage .sheet-zoom .sheet-close{position:absolute;top:12px;right:12px}
 @media(max-width:720px){.pilotage .card-sheet{width:100vw;max-width:none;height:100dvh;max-height:none;border:0;border-radius:0}.pilotage .sheet-columns{display:block;overflow-y:auto}.pilotage .sheet-main,.pilotage .sheet-aside{width:auto;overflow:visible;padding:16px}.pilotage .sheet-aside{border-left:0;border-top:1px solid var(--line)}}
 .pilotage .queue-section{min-width:0}.pilotage .queue-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));grid-auto-rows:minmax(56px,auto);gap:6px;margin:12px 0}.pilotage .queue-slots .queue-slot{display:flex;align-items:center;justify-content:center;min-width:0;min-height:56px;padding:6px;border:1px dashed var(--line);border-radius:var(--r-chip);font-family:inherit;font-size:13px;font-weight:600;line-height:1.2;text-align:center;overflow-wrap:anywhere;color:inherit}.pilotage button.queue-slot{background:none;cursor:pointer}.pilotage .queue-slot.busy{border-style:solid;border-color:var(--ink);background:var(--ink);color:var(--bg)}.pilotage .queue-section h3{margin:18px 0 8px}.pilotage .queue-row{min-width:0;border-top:1px solid var(--line);padding:10px 0}.pilotage .queue-row-button{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;color:inherit;cursor:pointer}.pilotage .queue-row-button span{min-width:0}.pilotage .queue-row-button b,.pilotage .queue-row-button small{display:block;overflow-wrap:anywhere}.pilotage .queue-command{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0 0 28px}.pilotage .queue-command code{min-width:0;flex:1 1 100%;overflow-wrap:anywhere}.pilotage .queue-chip{display:inline-flex;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-chip)}.pilotage .queue-sheet{border-radius:var(--r-card);overflow-wrap:anywhere}.pilotage .queue-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pilotage .queue-status>*{margin:0}.pilotage .queue-pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.pilotage .queue-slots{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}.pilotage .queue-slots .queue-slot{gap:4px;box-sizing:border-box;overflow:hidden}.pilotage .queue-slot-icon{flex:none}.pilotage .queue-slot-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:720px){.pilotage .queue-slots{grid-auto-columns:minmax(44px,1fr);overflow-x:auto}}
 @media(max-width:720px){.pilotage .comms-overlay:has(.card-sheet){padding:0}.pilotage .comms-dialog.card-sheet{width:100%;height:100dvh;max-height:none;border:0;border-radius:0}}
 .pilotage .card-sheet .sheet-id{align-self:stretch;min-height:36px;height:auto;padding:0 10px;color:var(--ink)}.pilotage .sheet-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;min-height:36px;padding:0;border:0;border-radius:var(--r-control);background:none;color:var(--muted);cursor:pointer}.pilotage .sheet-icon:hover{background:var(--hover);color:var(--ink)}.pilotage .sheet-icon:disabled{opacity:.45;cursor:default}.pilotage .sheet-icon .ico{display:block;width:18px;height:18px;margin:0}.pilotage .sheet-part-title{display:flex;align-items:center;gap:4px}.pilotage .sheet-part-title .sheet-icon{margin:-8px 0}
 .pilotage .sheet-main{gap:0;padding-top:4px}.pilotage .sheet-main>*+*{margin-top:28px}.pilotage .sheet-main>.sheet-part+.sheet-part,.pilotage .sheet-main>.sheet-feed{padding-top:24px;border-top:1px solid var(--line)}.pilotage .sheet-main .sheet-part h3,.pilotage .sheet-feed-title{font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink)}.pilotage .sheet-part-head{margin-bottom:14px}
