@@ -44,6 +44,12 @@ products:
 #   agora_repo: null
 #   agents: {}                  # repository name -> agent
 #   author: pr-sync
+# agora_bridge:
+#   enabled: false
+#   repo: null                   # owner/repo; required when running
+#   agent: ari                  # completion recipient
+#   doorbell: null              # login to remove and re-add after a comment
+#   max_quote: 400              # characters per quote or summary
 communications:
   enabled: false
   organization_id: null

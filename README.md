@@ -65,6 +65,10 @@ Unknown keys and wrong types are ignored, and a warning appears at the top of th
 
 Optional `pr_sync.py` turns each open, ready pull request into a review card for Hermes, which merges the clean ones and asks you only when you must decide. It is off by default; review the dry run and configuration in [PR sync](docs/pr-sync.md).
 
+### Agents bus bridge
+
+Optional `agora_bridge.py` posts owner replies and completed-card updates to linked agents bus issues, without writing to the Kanban. It is off by default; review the dry run and settings in [Agents bus bridge](docs/agora-bridge.md).
+
 ### Request form
 
 Adds a « What do you need? » button on every page; it opens a box that files a card for one assignee. At widths below 600 px it sits beside Communications in the bottom bar instead of floating over the page. Its draft is kept when the form closes. Up to 4 images (button, paste or drop; PNG, JPEG, GIF or WebP, 10 MB each) go with the request: they are stored as the card's attachments and listed with their path at the end of its body, so the worker can open them.
