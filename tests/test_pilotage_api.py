@@ -219,6 +219,21 @@ def test_card_sheet_shows_what_the_kanban_dialog_shows(env, tmp_path):
     assert client.get('/card/attachment', params={'board': 'unknown', 'task_id': tid, 'attachment_id': att}).status_code == 404
 
 
+def test_queue_projects_include_native_icon_with_name_fallback(env):
+    client, pid = env
+    with projects_db.connect_closing() as conn:
+        projects_db.update_project(conn, pid, icon='rocket')
+        other = projects_db.create_project(conn, name='Garden', slug='garden')
+    ids = [create(project_id=pid), create(project_id=other), create(title='Unassigned')]
+    with kbc.connect_closing(board='default') as conn:
+        for tid in ids:
+            conn.execute("UPDATE tasks SET status='running' WHERE id=?", (tid,))
+    projects = client.get('/queue').json()['running']['by_project']
+    assert next(p for p in projects if p['slug'] == 'recipe-box')['icon'] == 'rocket'
+    assert next(p for p in projects if p['slug'] == 'garden')['icon'] is None
+    assert next(p for p in projects if p['slug'] is None)['icon'] is None
+
+
 def test_queue_capacity_dependencies_stale_and_quota(env, monkeypatch):
     import pilotage_queue as queue
     client, pid = env
