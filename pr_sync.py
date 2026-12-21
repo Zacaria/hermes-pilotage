@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synchronize open GitHub pull requests with Pilotage's owner queue."""
+"""Route open GitHub pull requests to a Hermes review card (no model call here)."""
 import argparse
 import fcntl
 import fnmatch
@@ -23,6 +23,7 @@ root = os.environ.get('HERMES_AGENT_DIR', str(Path.home() / '.hermes' / 'hermes-
 if root not in sys.path: sys.path.insert(0, root)
 from hermes_cli import kanban_db as kb, kanban_db_connect as kbc, projects_db
 
+REVIEWER = 'default'
 ACTION = 'OK = squash-merge si CI verte ; Abandonner = fermer la PR ; texte = demander une retouche'
 FIELDS = 'state,isDraft,mergeable,mergeStateStatus,headRefOid,headRefName,statusCheckRollup,title,url'
 
@@ -104,9 +105,22 @@ def assessment(pr):
     return ci, merge, not failed and not running and merge == 'yes'
 
 
-def body(pr):
-    ci, merge, _ = assessment(pr)
-    return f'**Next action:** {ACTION}\n\n**Outcome:** {pr.get("title", "")}\n\n{pr.get("url", "")}\n\nCI: {ci}\nMergeable: {merge}'
+def review_body(pr, repo, number):
+    ci, merge, _ = assessment(pr); ref = f'{number} --repo {repo}'
+    return (f'**Next action:** read the PR: `gh pr view {ref}` then `gh pr diff {ref}`.\n\n'
+            f'**Outcome:** {pr.get("title", "")}\n{pr.get("url", "")}\n\n'
+            f'**Steps:**\n'
+            f'1. Judge the diff against the PR description. Re-read CI and mergeability live; at creation: CI {ci}, mergeable: {merge}.\n'
+            f'2. Clean (CI green or none, mergeable, no decision for the owner): `gh pr merge {ref} --squash --match-head-commit <headRefOid read now>`, then complete this card.\n'
+            f'3. Not clean (red CI, conflict, defect): comment on the PR what to fix, do not merge, complete this card. A new commit on the PR brings a new review.\n'
+            f'4. The owner must decide (functional choice, visual rendering, production restart): create ONE card, assignee `default`, `needs_input`, key `gh-pr-ask:{repo}#{number}`, a single question answerable in a sentence, and say in its body what to do on each answer. Then complete this card.\n\n'
+            f'**Done when:** the PR is merged, or commented, or one question card exists. Start the summary with one plain-French sentence.\n\n'
+            f'Head: {pr.get("headRefOid", "")}')
+
+
+def reviewed_head(card):
+    match = re.search(r'^Head: (\S+)$', card['body'] or '', flags=re.M)
+    return match.group(1) if match else None
 
 
 def question(pr):
@@ -183,7 +197,7 @@ def sync(cfg, owner_cfg, owner, cutoff, directory, dry):
         def apply(conn):
             kb.add_comment(conn, card['id'], cfg['author'], note)
             if not kb.archive_task(conn, card['id']): raise RuntimeError('cannot archive card')
-        mutate(card, 'archive', card['id'] + ' ' + note, apply)
+        mutate(card, 'archive', card['id'] + ' ' + note, apply); card['status'] = 'archived'
         awaiting.pop(card['idempotency_key'], None)
         consumed[card['idempotency_key']] = max((c['id'] for c in card['comments']), default=0); save()
     for card in tracked:
@@ -191,6 +205,7 @@ def sync(cfg, owner_cfg, owner, cutoff, directory, dry):
             key = card['idempotency_key']; repo, number = parse_key(key)
             if not repo or not allowed(repo.split('/')[1], cfg): continue
             status = card['status']; events = card['events']
+            review = card['assignee'] == REVIEWER
             last_block = next((e for e in reversed(events) if e['kind'] == 'blocked'), None)
             last_transition = next((e for e in reversed(events) if e['kind'] in ('blocked', 'scheduled')), None)
             comments = [c for c in card['comments'] if c['author'].strip().lower() in authors and c['id'] > consumed.get(key, 0) and (not last_block or c['created_at'] >= last_block['created_at'])]
@@ -205,6 +220,9 @@ def sync(cfg, owner_cfg, owner, cutoff, directory, dry):
                 if pr.get('state') == 'OPEN':
                     change('close', key, lambda: gh(['pr', 'close', number, '--repo', repo, '--comment', reason], dry))
                 abandoned[key] = True; save(); handled.add(key); continue
+            if review: continue  # a Hermes review card: its worker decides, the owner's answers below are for cards without assignee
+            if status == 'blocked' and not any(c['author'].strip().lower() in authors for c in card['comments']):
+                archive(card, 'Replaced by a Hermes review card.'); continue
             if status == 'ready' and last_transition:
                 pr = detail(repo, number, dry)
                 if last_transition['kind'] == 'scheduled' and not comments:
@@ -254,31 +272,27 @@ def sync(cfg, owner_cfg, owner, cutoff, directory, dry):
             key = f'gh-pr:{repo}#{pr["number"]}'; seen.add(key)
             if key in abandoned or key in handled: continue
             card = next((c for c in tracked if c['idempotency_key'] == key and c['status'] != 'archived'), None)
-            if card and card['status'] != 'blocked': continue
+            if card and not (card['assignee'] == REVIEWER and card['status'] == 'done'): continue
             data = detail(repo, pr['number'], dry); data.setdefault('title', pr['title']); data.setdefault('url', pr['url'])
             if data.get('state') != 'OPEN' or data.get('isDraft'): continue
             if card:
-                ci, merge, _ = assessment(data)
-                new_body = re.sub(r'^CI: .*$', lambda _: f'CI: {ci}', card['body'] or '', flags=re.M)
-                new_body = re.sub(r'^Mergeable: .*$', lambda _: f'Mergeable: {merge}', new_body, flags=re.M)
-                if card['body'] != new_body: mutate(card, 'refresh', key, lambda conn: kb.edit_task(conn, card['id'], body=new_body))
-                continue
+                if reviewed_head(card) == data.get('headRefOid'): continue
+                archive(card, 'New commit on the PR: reviewed again.')
             project = mapped.get(repo.lower())
             board = (project.board_slug if project and project.board_slug else cfg['board'])
             if board not in boards: board = 'default'
             title = f'[PR {name}#{pr["number"]}] {pr["title"]}'; ci, merge, _ = assessment(data)
             def create():
                 with kbc.connect_closing(board=board) as conn:
-                    # No assignee: no worker ever claims the card, so the project's worktree is never created.
-                    tid = kb.create_task(conn, title=title, body=body(data), assignee=None, created_by=cfg['author'], idempotency_key=key, initial_status='blocked', board=board, project_id=project.id if project else '')
-                    if not kb.block_task(conn, tid, reason=question(data), kind='needs_input'): raise RuntimeError('cannot classify card')
-            change('create', f'{board}  {title}  (CI: {ci}, mergeable: {merge}) key={key}', create)
+                    # Scratch and no project: a review reads the PR through gh, it needs no worktree of the repository.
+                    kb.create_task(conn, title=title, body=review_body(data, repo, pr['number']), assignee=REVIEWER, created_by=cfg['author'], idempotency_key=key, workspace_kind='scratch', board=board, project_id='')
+            change('review', f'{board}  {title}  (CI: {ci}, mergeable: {merge}) key={key}', create)
         except (subprocess.CalledProcessError, RuntimeError, ValueError, KeyError, json.JSONDecodeError) as exc:
             effect('error', ('gh-pr:%s#%s' % (pr['repository']['nameWithOwner'], pr['number']) if allowed(pr['repository']['name'], cfg) else 'denied repository') + ' ' + failure(exc))
     for card in tracked:
         try:
             key = card['idempotency_key']; repo, number = parse_key(key)
-            if not repo or not allowed(repo.split('/')[1], cfg) or key in seen or key in handled or card['status'] in ('archived','done'): continue
+            if not repo or not allowed(repo.split('/')[1], cfg) or key in seen or key in handled or card['status'] in ('archived','done','running'): continue
             pr = detail(repo, number, dry)
             if pr.get('state') != 'OPEN' or pr.get('isDraft'): archive(card, 'PR closed, merged or draft on GitHub.')
         except (subprocess.CalledProcessError, RuntimeError, ValueError, KeyError, json.JSONDecodeError) as exc:

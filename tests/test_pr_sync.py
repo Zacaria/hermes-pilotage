@@ -52,13 +52,26 @@ def cards():
         return [dict(row) for row in conn.execute("SELECT * FROM tasks WHERE idempotency_key LIKE 'gh-pr:%'")]
 
 
-def test_create_idempotently(env):
+def legacy(owner_comment=None):
+    """A card made by the previous sync: no assignee, waiting on the owner."""
+    with kbc.connect_closing(board='default') as conn:
+        tid = kb.create_task(conn, title='[PR drive#5] Towako', body='CI: none\nMergeable: yes', assignee=None, created_by='pr-sync', idempotency_key='gh-pr:Example/drive#5', initial_status='blocked')
+        assert kb.block_task(conn, tid, reason='CI: none ; Mergeable: yes', kind='needs_input')
+        if owner_comment: kb.add_comment(conn, tid, 'Alex', owner_comment)
+    return tid
+
+
+def test_review_card_created_idempotently(env):
     assert run(env) == 0
     assert run(env) == 0
     rows = cards(); assert len(rows) == 1
-    assert rows[0]['title'] == '[PR drive#5] Towako'
-    assert rows[0]['idempotency_key'] == 'gh-pr:Example/drive#5'
-    assert rows[0]['status'] == 'blocked' and rows[0]['block_kind'] == 'needs_input'
+    row = rows[0]
+    assert row['title'] == '[PR drive#5] Towako'
+    assert row['idempotency_key'] == 'gh-pr:Example/drive#5'
+    assert row['status'] == 'ready' and row['assignee'] == 'default' and not row['block_kind']
+    assert row['workspace_kind'] == 'scratch' and not row['project_id']
+    assert 'gh pr diff 5 --repo Example/drive' in row['body'] and '--match-head-commit' in row['body']
+    assert 'gh-pr-ask:Example/drive#5' in row['body'] and row['body'].rstrip().endswith('Head: abc')
 
 
 def answer(text='OK', action='unblock'):
@@ -76,7 +89,7 @@ def reason():
 
 
 def test_merge_ok(env):
-    run(env); answer(); run(env)
+    legacy(); answer(); run(env)
     merge = next(c for c in env[1].calls if c[:2] == ['pr','merge'])
     assert '--squash' in merge and merge[-2:] == ['--match-head-commit','abc']
     assert cards()[0]['status'] == 'done'
@@ -84,7 +97,7 @@ def test_merge_ok(env):
 
 @pytest.mark.parametrize('bad,needle', [({'statusCheckRollup':[{'name':'tests','status':'COMPLETED','conclusion':'FAILURE'}]}, 'tests'), ({'mergeable':'CONFLICTING'}, 'conflict')])
 def test_failed_checks_reblock_repeatedly(env, bad, needle):
-    run(env); env[1].detail.update(bad)
+    legacy(); env[1].detail.update(bad)
     for _ in range(2):
         answer(); run(env)
         assert cards()[0]['status'] == 'blocked' and cards()[0]['block_kind'] == 'needs_input'
@@ -93,7 +106,7 @@ def test_failed_checks_reblock_repeatedly(env, bad, needle):
 
 
 def test_refused_merge(env):
-    run(env); env[1].fail_merge = True; answer(); run(env)
+    legacy(); env[1].fail_merge = True; answer(); run(env)
     assert cards()[0]['status'] == 'blocked' and 'protected branch' in reason()
 
 
@@ -101,7 +114,7 @@ def test_request_then_new_head(env):
     import yaml
     path = Path(__import__('os').environ['PILOTAGE_CONFIG'])
     config = yaml.safe_load(path.read_text()); config['pr_sync']['agora_repo'] = 'Example/agora'; path.write_text(yaml.safe_dump(config))
-    run(env); answer('Please change the title'); run(env)
+    legacy(); answer('Please change the title'); run(env)
     assert cards()[0]['status'] == 'scheduled'
     assert any(c[:2] == ['pr','comment'] and c[-1] == 'Please change the title' for c in env[1].calls)
     issue = next(c for c in env[1].calls if c[:2] == ['issue','create'])
@@ -126,7 +139,7 @@ def test_downward(env, change):
 def test_dry_run(env, capsys):
     assert run(env, ['--dry-run']) == 0
     assert not cards() and not (env[2]/'pilotage'/'pr-sync.json').exists()
-    assert 'create  default  [PR drive#5] Towako' in capsys.readouterr().out
+    assert 'review  default  [PR drive#5] Towako' in capsys.readouterr().out
     assert not any(c[:2] in (['pr','merge'], ['pr','comment'], ['pr','close'], ['issue','create']) for c in env[1].calls)
 
 
@@ -150,7 +163,7 @@ def test_filters(env, capsys, monkeypatch):
 
 
 def test_resume_park_does_not_repeat_old_comment(env):
-    run(env); answer('Please change it'); run(env)
+    legacy(); answer('Please change it'); run(env)
     before = len([c for c in env[1].calls if c[:2] == ['pr','comment']])
     with kbc.connect_closing(board='default') as conn: assert kb.unblock_task(conn, cards()[0]['id'])
     run(env)
@@ -159,31 +172,36 @@ def test_resume_park_does_not_repeat_old_comment(env):
 
 
 @pytest.mark.parametrize('remote', ['git@github.com:Example/drive.git', 'https://github.com/Example/drive'])
-def test_native_project_mapping(env, tmp_path, monkeypatch, remote):
+def test_native_project_mapping_routes_the_board(env, tmp_path, monkeypatch, remote):
     from hermes_cli import projects_db
     from types import SimpleNamespace
+    kb.create_board('games', name='Games')
     folder = tmp_path / 'repos' / 'drive'; folder.mkdir(parents=True)
     with projects_db.connect_closing() as conn:
-        pid = projects_db.create_project(conn, name='Drive', slug='drive', folders=[str(folder)], board_slug='missing')
+        projects_db.create_project(conn, name='Drive', slug='drive', folders=[str(folder)], board_slug='games')
     def fake_run(args, **kw):
         assert args == ['git', '-C', str(folder), 'remote', 'get-url', 'origin']
         return SimpleNamespace(stdout=remote)
     monkeypatch.setattr(env[0].subprocess, 'run', fake_run)
     monkeypatch.setattr(env[0], 'projects', env[0].real_projects)
     run(env)
-    card = cards()[0]
-    assert card['project_id'] == pid and card['assignee'] is None
+    with kbc.connect_closing(board='games') as conn:
+        card = dict(conn.execute("SELECT * FROM tasks WHERE idempotency_key LIKE 'gh-pr:%'").fetchone())
+    # The project sets the board only: a worktree of the repository would be useless to a reviewer reading through gh.
+    assert card['assignee'] == 'default' and card['status'] == 'ready' and card['workspace_kind'] == 'scratch' and not card['project_id']
+    assert not cards()
 
 
 def test_unknown_mergeability_retries(env, monkeypatch):
     sleeps = []; monkeypatch.setattr(env[0].time, 'sleep', sleeps.append)
     env[1].detail['mergeable'] = 'UNKNOWN'; run(env)
     assert sleeps == [3]
-    assert 'GitHub is still computing mergeability' in reason()
+    assert 'GitHub is still computing mergeability' in cards()[0]['body']
 
 
 def test_dry_run_after_ok_is_read_only(env, capsys):
-    run(env); answer(); before = cards()[0].copy()
+    legacy(); answer(); before = cards()[0].copy()
+    (env[2]/'pilotage').mkdir(); (env[2]/'pilotage'/'pr-sync.json').write_text('{}')
     state = (env[2]/'pilotage'/'pr-sync.json').read_bytes()
     env[1].calls.clear(); run(env, ['--dry-run'])
     assert cards()[0] == before
@@ -204,10 +222,51 @@ def test_floor_cannot_be_removed(env, capsys):
     assert 'vm-backup-private' not in capsys.readouterr().out
 
 
-def test_refresh_preserves_body(env):
+def test_migration_archives_unanswered_cards_and_reviews_the_pr(env):
+    legacy(); run(env)
+    rows = {r['status']: r for r in cards()}
+    assert set(rows) == {'archived', 'ready'} and rows['ready']['assignee'] == 'default'
+    run(env); assert len(cards()) == 2
+    assert not any(c[:2] in (['pr','close'], ['pr','merge'], ['pr','comment']) for c in env[1].calls)
+
+
+def test_migration_keeps_cards_the_owner_answered(env):
+    tid = legacy('Please change the title')
+    run(env)
+    assert [r['status'] for r in cards()] == ['blocked']   # no archive, no second review card
+    with kbc.connect_closing(board='default') as conn: assert kb.unblock_task(conn, tid)
+    run(env)
+    assert [r['status'] for r in cards()] == ['scheduled']   # the owner's answer is still carried out
+    assert any(c[:2] == ['pr','comment'] for c in env[1].calls)
+
+
+def test_review_card_is_never_decided_by_the_owner_flow(env):
     run(env); tid = cards()[0]['id']
     with kbc.connect_closing(board='default') as conn:
-        kb.edit_task(conn, tid, body=cards()[0]['body']+'\nCustom owner text')
-    env[1].detail['statusCheckRollup'] = [{'name':'build', 'status':'IN_PROGRESS', 'conclusion':None}]
+        assert kb.block_task(conn, tid, reason='needs a look', kind='transient'); assert kb.unblock_task(conn, tid)
     run(env)
-    assert 'Custom owner text' in cards()[0]['body'] and 'running: build' in cards()[0]['body']
+    assert cards()[0]['status'] == 'ready' and len(cards()) == 1
+    assert not any(c[:2] in (['pr','merge'], ['pr','comment']) for c in env[1].calls)
+
+
+def finish_review():
+    with kbc.connect_closing(board='default') as conn:
+        tid = cards()[0]['id']
+        conn.execute("UPDATE tasks SET status='running' WHERE id=?", (tid,))
+        assert kb.complete_task(conn, tid, result='ok', summary='ok')
+
+
+def test_new_commit_gets_a_new_review(env):
+    run(env); finish_review(); run(env)
+    assert [r['status'] for r in cards()] == ['done']
+    env[1].detail['headRefOid'] = 'def'; run(env)
+    rows = cards(); assert sorted(r['status'] for r in rows) == ['archived', 'ready']
+    assert next(r for r in rows if r['status'] == 'ready')['body'].rstrip().endswith('Head: def')
+    run(env); assert len(cards()) == 2
+
+
+def test_running_review_survives_a_closed_pr(env):
+    run(env); tid = cards()[0]['id']
+    with kbc.connect_closing(board='default') as conn: conn.execute("UPDATE tasks SET status='running' WHERE id=?", (tid,))
+    env[1].search = []; env[1].detail['state'] = 'MERGED'; run(env)
+    assert cards()[0]['status'] == 'running'
