@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.20.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.21.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point'];
   function readAddress() {
     const [path, query = ''] = location.hash.slice(1).split('?');
