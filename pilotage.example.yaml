@@ -34,22 +34,6 @@ products:
     board: null
     card: null
     url: null
-# pr_sync:
-#   enabled: false
-#   owner: null                 # GitHub owner; required when running
-#   max_age_days: 14            # PR_SYNC_MAX_AGE_DAYS overrides
-#   board: personal-projects
-#   deny_repos: ['vm-backup-*']
-#   deny_authors: ['dependabot[bot]', 'renovate[bot]']
-#   agora_repo: null
-#   agents: {}                  # repository name -> agent
-#   author: pr-sync
-# agora_bridge:
-#   enabled: false
-#   repo: null                   # owner/repo; required when running
-#   agent: ari                  # completion recipient
-#   doorbell: null              # login to remove and re-add after a comment
-#   max_quote: 400              # characters per quote or summary
 communications:
   enabled: false
   organization_id: null

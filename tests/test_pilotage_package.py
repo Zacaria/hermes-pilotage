@@ -59,7 +59,7 @@ def test_pilotage_address_navigation_and_cold_start():
     assert "addEventListener('hashchange'" in js
     assert "addEventListener('popstate'" in js
     bookmark = js.split("if (query.has('pilotage'))", 1)[1]
-    assert 'ADDRESS_KEYS' in bookmark and "host.navigate('/pilotage'" in bookmark
+    assert 'ADDRESS_KEYS' in bookmark and 'ADDRESS_ALIASES' in bookmark and "host.navigate('/pilotage'" in bookmark
 
 
 def test_package_has_both_halves_and_one_version():
@@ -67,7 +67,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.21.0'
+    assert version == '3.22.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -391,7 +391,9 @@ def test_no_shipped_python_reads_credential_files():
     # gets secrets through Hermes. The KPI script that read ~/.hermes/.env and every profile's
     # state.db left the package in 3.17.1 (it is operator tooling, not plugin runtime).
     shipped = sorted(p for p in PKG.rglob("*.py") if not ({"tests", ".git", "__pycache__"} & set(p.relative_to(PKG).parts)))
-    assert PKG / "dashboard" / "plugin_api.py" in shipped and PKG / "buffer_sync.py" in shipped and PKG / "pr_sync.py" in shipped and PKG / "agora_bridge.py" in shipped
+    assert PKG / "dashboard" / "plugin_api.py" in shipped and PKG / "buffer_sync.py" in shipped
+    for name in ("pr_" + "sync.py", "ago" + "ra_bridge.py"):
+        assert PKG / name not in shipped
     for path in shipped:
         text = path.read_text()
         for needle in ("get_env_value", "load_dotenv", "dotenv_values", "'.env'", '".env"', "auth.json", "state.db"):
@@ -439,11 +441,11 @@ const ctx = {
 vm.runInNewContext(src.slice(src.indexOf('  let pressedBackdrop = null;'), src.indexOf('  // A card title opens its sheet')) + fragment + '\nthis.Confirm=ConfirmDiscard;', ctx);
 const calls = [];
 const find = (node, pred) => !node || typeof node !== 'object' ? null : pred(node) ? node : (node.kids || []).reduce((hit, k) => hit || find(k, pred), null);
-const tree = ctx.Confirm({post:{channel:'linkedin', project_name:'Bagaj', hook:'Trois sacs, un voyage', due_at:'2026-12-20T08:00:00Z'},
+const tree = ctx.Confirm({post:{channel:'linkedin', project_name:'Orbit', hook:'Trois sacs, un voyage', due_at:'2026-12-20T08:00:00Z'},
   onCancel:() => calls.push('cancel'), onConfirm:() => calls.push('confirm')});
 const box = tree.kids[0];
 assert.equal(box.props.role, 'alertdialog');
-assert(JSON.stringify(tree).includes('Trois sacs, un voyage') && JSON.stringify(tree).includes('LinkedIn · Bagaj'));
+assert(JSON.stringify(tree).includes('Trois sacs, un voyage') && JSON.stringify(tree).includes('LinkedIn · Orbit'));
 const buttons = []; (function walk(n){ if (n && typeof n === 'object') { if (n.type === 'button') buttons.push(n); (n.kids || []).forEach(walk); } })(tree);
 assert.deepEqual(buttons.map(b => b.kids.filter(k => typeof k === 'string').join('')), ['cancel', 'comDiscard']);
 // The cancel button takes the focus, so Enter right after opening does not discard.
@@ -598,8 +600,8 @@ const ctx = {h:(type, props, ...kids) => ({type, props:props || {}, kids:kids.fi
 vm.runInNewContext(fragment + rich + '\nthis.linked=linked;this.cardLink=cardLink;this.rich=rich;this.richBody=richBody;this.setOpener=f=>{cardOpener=f};', ctx);
 ctx.setOpener(item => opened.push(item.title));
 const flat = parts => parts.reduce((out, p) => typeof p === 'string' && typeof out[out.length - 1] === 'string' && !out.link ? (out[out.length - 1] += p, out) : (out.push(typeof p === 'string' ? p : p.type + '[' + p.props.href + ']'), out.link = typeof p !== 'string', out), []).slice();
-assert.deepEqual(flat(ctx.linked('Ouvrir https://towako.havesomecode.io/ (ordi ou téléphone).')), ['Ouvrir ', 'a[https://towako.havesomecode.io/]', ' (ordi ou téléphone).']);
-assert.deepEqual(flat(ctx.linked('en ligne sur https://www.havesomecode.io/sites-vitrines : « T’as »')), ['en ligne sur ', 'a[https://www.havesomecode.io/sites-vitrines]', ' : « T’as »']);
+assert.deepEqual(flat(ctx.linked('Ouvrir https://lumen.example.com/ (ordi ou téléphone).')), ['Ouvrir ', 'a[https://lumen.example.com/]', ' (ordi ou téléphone).']);
+assert.deepEqual(flat(ctx.linked('en ligne sur https://www.example.com/sites-vitrines : « T’as »')), ['en ligne sur ', 'a[https://www.example.com/sites-vitrines]', ' : « T’as »']);
 assert.deepEqual(flat(ctx.linked('(voir https://a.io/b).')), ['(voir ', 'a[https://a.io/b]', ').']);
 assert.deepEqual(flat(ctx.linked('https://fr.wikipedia.org/wiki/Foo_(bar), fin')), ['a[https://fr.wikipedia.org/wiki/Foo_(bar)]', ', fin']);
 assert.deepEqual(flat(ctx.linked('pas de lien, javascript:alert(1) ni ftp://x')), ['pas de lien, javascript:alert(1) ni ftp://x']);
