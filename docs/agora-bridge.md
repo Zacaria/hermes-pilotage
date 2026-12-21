@@ -31,7 +31,7 @@ agora_bridge:
 
 An idempotency key containing `agora:N` takes precedence. Otherwise, title and body are searched for `owner/repo#N` or `repo#N`, case-insensitively; multiple different numbers are ambiguous and skipped. Owner comments and completed cards at or after the start time become transitions. Replies and the first sentence of the latest run summary (or card result) are sanitized and truncated. GitHub issue, pull and commit links are collected separately from the original summary, result and latest run metadata.
 
-Each comment ends with a marker listing its transition keys: existing markers prevent reposting after local state loss. A non-bridge `**Hermes → Ari**` handback at or after the latest run start covers that card's completion without a comment or label change. After a posted completion, labels move to `to:<agent>,status:done` only when no live card on any board references the same issue. Reply-only batches never change labels. A configured doorbell is removed and re-added after a posted comment.
+Each comment ends with a marker listing its transition keys: existing markers prevent reposting after local state loss. A non-bridge `**Hermes → <Agent>**` handback (agent name capitalized, e.g. `**Hermes → Ari**`) at or after the latest run start covers that card's completion without a comment or label change. After a posted completion, labels move to `to:<agent>,status:done` only when no live card on any board references the same issue. Reply-only batches never change labels. A configured doorbell is removed and re-added after a posted comment.
 
 ## State and recovery
 

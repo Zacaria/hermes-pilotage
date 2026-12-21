@@ -180,7 +180,7 @@ def sync(settings, repo, directory, dry, since, now):
             remaining = []
             for item in pending:
                 card = item['card']; start = card['run'].get('started_at') or card.get('started_at')
-                covered = item['kind'] == 'done' and start is not None and any(not MARKER.search(c.get('body') or '') and (c.get('body') or '').startswith('**Hermes → Ari**') and datetime.fromisoformat(c['createdAt'].replace('Z','+00:00')).timestamp() >= start for c in comments)
+                covered = item['kind'] == 'done' and start is not None and any(not MARKER.search(c.get('body') or '') and (c.get('body') or '').startswith(f'**Hermes → {cfg["agent"].capitalize()}**') and datetime.fromisoformat(c['createdAt'].replace('Z','+00:00')).timestamp() >= start for c in comments)
                 if item['key'] in markers: state['posted'][item['key']] = now
                 elif covered: state['posted'][item['key']] = 'covered'
                 else: remaining.append(item)
