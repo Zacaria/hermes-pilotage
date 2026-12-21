@@ -15,7 +15,7 @@ def test_usage_definitions_are_visible_in_both_frontends():
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
 const h = (type, props, ...kids) => ({type, props:props || {}, kids});
 const flatten = x => x == null || x === false ? '' : typeof x === 'object' ? (x.kids || []).map(flatten).join(' ') : String(x);
-const ctx = {h, text:x=>x, t:(key,args)=>key === 'usageSource' ? 'Source: '+args.source : key, metrics:[['actions','actions']],
+const ctx = {h, text:x=>x, t:(key,args)=>key === 'usageSource' ? 'Source: '+args.source : key, metrics:[['visites','visites'],['actions','actions'],['inscrits','inscrits']],
   measured:k=>!!k && !k.missing && k.week != null, Flap:()=>{}, button:()=>null, sk:()=>null, formatTime:()=>'', Date,
   useState:init=>[init,()=>{}], icon:()=>null, stateIcon:()=>null, linked:x=>[x], webUrl:()=>false};
 const src = fs.readFileSync(process.argv[1], 'utf8');
@@ -23,11 +23,16 @@ const board = src.slice(src.indexOf('  function Board('),src.indexOf('  const mi
 const aspect = src.slice(src.indexOf('  function Aspect('),src.indexOf('  // A next-up card:'));
 vm.runInNewContext(board+'\n'+aspect+'\nthis.Board=Board; this.Aspect=Aspect;',ctx);
 const products = [
- {slug:'one',project:'one',name:'One',kpis:{actions:{week:2,before:1,about:{counts:'Lessons completed',source:'lessons-db'}}}},
- {slug:'two',project:'two',name:'Two',kpis:{actions:{week:5,before:4,about:{counts:'Events received',source:'events-db'}}}},
+ {slug:'one',project:'one',name:'One',kpis:{visites:{week:3,about:{source:'visits-db'}},inscrits:{week:1,about:{source:'users-db'}},actions:{week:2,before:1,about:{counts:'Lessons completed',source:'lessons-db'}}}},
+ {slug:'two',project:'two',name:'Two',kpis:{visites:{week:4,about:{counts:'Page views',source:'visits-db'}},actions:{week:5,before:4,about:{counts:'Events received',source:'events-db'}}}},
  {slug:'three',project:'three',name:'Three',kpis:{actions:{missing:'unavailable',about:{counts:null,source:'custom-db'}}}}
 ];
 let tree=ctx.Board({products,loading:false,error:'',parked:[]});
+const header=tree.kids.flat(Infinity).find(x=>x && x.props && x.props.className === 'board-head');
+const headings=header.kids.flat(Infinity).filter(x=>x && x.props && x.props.key);
+assert.equal(headings.find(x=>x.props.key === 'visites').props.title, 'Page views');
+assert.equal(headings.find(x=>x.props.key === 'inscrits').props.title, 'inscrits · users-db');
+assert.equal(headings.find(x=>x.props.key === 'actions').props.title, undefined);
 const rows=tree.kids.flat(Infinity).filter(x=>x && x.props && /board-row/.test(x.props.className||''));
 assert.equal(rows.length,3);
 assert(flatten(rows[0]).includes('Lessons completed') && !flatten(rows[0]).includes('Events received'));
