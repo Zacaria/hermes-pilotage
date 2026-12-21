@@ -693,6 +693,19 @@ def test_every_figure_says_what_it_counts(env, monkeypatch):
     actions = env[0].get('/products').json()['products'][0]['kpis']['actions']
     assert actions['label'] == 'cours terminés'
     assert actions['about'] == {'counts': 'Cours dont completedAt tombe dans la période.', 'source': 'lumen'}
+    detail = env[0].get('/products/recipe-box').json()
+    usage = next(a for a in detail['aspects'] if a['key'] == 'usage')
+    assert usage['about'] == actions['about']
+    assert usage['numbers'][0]['value'] == 7
+    # A missing custom definition must not claim the default event semantics.
+    del manifest['kpis']['actions']['description']
+    detail = env[0].get('/products/recipe-box').json()
+    usage = next(a for a in detail['aspects'] if a['key'] == 'usage')
+    assert usage['about'] == {'counts': None, 'source': 'lumen'}
+    # Projects with the default counter keep the actual feedback-event definition.
+    default_detail = env[0].get('/products/seul').json()
+    default_usage = next(a for a in default_detail['aspects'] if a['key'] == 'usage')
+    assert default_usage['about'] == alone['kpis']['actions']['about']
 
 
 def test_product_checks_cards_and_real_site_results(env, monkeypatch):
