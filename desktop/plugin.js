@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.23.2'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.23.3'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint'};
   function readAddress() {
@@ -442,13 +442,11 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   function Ask({projects, reload}) {
     // A request being written survives a reload: its panel reopens with the text and the project.
     const [value,setValue,clearValue] = useDraft('request'), [project,setProject,clearProject] = useDraft('request-project');
-    const [open,setOpen] = useState(() => !!value.trim()), [pending,setPending] = useState(false), [message,setMessage] = useState(''), [sent,setSent] = useState(null), [projectSearch,setProjectSearch] = useState('');
-    const query = projectSearch.trim().toLocaleLowerCase();
-    const visibleProjects = projects.filter(p => p.slug === project || !query || (p.name + ' ' + p.slug).toLocaleLowerCase().includes(query));
+    const [open,setOpen] = useState(() => !!value.trim()), [pending,setPending] = useState(false), [message,setMessage] = useState(''), [sent,setSent] = useState(null), [pickerOpen,setPickerOpen] = useState(false);
     // Images go with the request and land on its card as attachments (owner, 20/12). Not kept as a draft.
     const pick = useImages(pending);
     useEffect(()=>{ const show=()=>setOpen(true); window.addEventListener('pilotage-open-request',show); return ()=>window.removeEventListener('pilotage-open-request',show); },[]);
-    useEffect(()=>{ if (!open) return; const esc=e=>{if (e.key === 'Escape') setOpen(false);}; window.addEventListener('keydown',esc); return ()=>window.removeEventListener('keydown',esc); },[open]);
+    useEffect(()=>{ if (!open) return; const esc=e=>{if (e.key === 'Escape') { setOpen(false); setPickerOpen(false); }}; window.addEventListener('keydown',esc); return ()=>window.removeEventListener('keydown',esc); },[open]);
     async function send() {
       setPending(true); setMessage('');
       try {
@@ -458,7 +456,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       } catch (e) { setMessage(readError(e)); }
       finally { setPending(false); }
     }
-    const close = () => { setOpen(false); setSent(null); setMessage(''); };
+    const close = () => { setOpen(false); setPickerOpen(false); setSent(null); setMessage(''); };
     return h('div',{className:'ask-fab'},
       open && h('div',{className:'ask-panel',role:'dialog','aria-label':t('request')},
         h('div',{className:'ask-head'},h('h3',null,t('requestQuestion')),h('button',{type:'button',className:'ask-x','aria-label':t('close'),onClick:close},'×')),
@@ -468,9 +466,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
           h('textarea',{value,autoFocus:true,disabled:pending,placeholder:t('requestPlaceholder'),onChange:e=>setValue(e.target.value),onKeyDown:e=>{if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && value.trim() && !pick.reading) send();}}),
           pick.thumbs,
           h('div',{className:'ask-tools'},pick.input,pick.button,
-            h('div',{className:'ask-project'},
-              h('input',{type:'search',value:projectSearch,disabled:pending,placeholder:t('searchProjects'),'aria-label':t('searchProjects'),onChange:e=>setProjectSearch(e.target.value)}),
-              h('select',{value:project,disabled:pending,onChange:e=>setProject(e.target.value),'aria-label':t('project')},h('option',{value:''},t('noProject')),...visibleProjects.map(p=>h('option',{key:p.slug,value:p.slug},text(p.name)))))),
+            h(ProjectPicker,{projects:[{slug:'',name:t('noProject')},...projects],selected:[project],onChange:values=>setProject(values[0]),open:pickerOpen,setOpen:setPickerOpen,single:true,disabled:pending})),
           pick.error && h('p',{className:'ask-err',role:'alert'},pick.error),
           message && h('p',{className:'ask-err',role:'alert'},text(message)),
           button(pending ? t('sending') : t('send'),send,'btn primary',pending || pick.reading || !value.trim()))),
@@ -872,17 +868,17 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
           cardId(i.board, i.task_id))));
     }));
   }
-  function ProjectPicker({projects, selected, onChange, open, setOpen}) {
+  function ProjectPicker({projects, selected, onChange, open, setOpen, single, disabled}) {
     const [query,setQuery] = useState(''), root=useRef(null);
     useEffect(() => { if (!open) return; const outside=e => { if (root.current && !root.current.contains(e.target)) setOpen(false); }; document.addEventListener('pointerdown',outside); return () => document.removeEventListener('pointerdown',outside); },[open]);
     const fold = value => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
     const label = !selected.length ? t('historyProjects') : selected.length === 1 ? ((projects.find(p => p.slug === selected[0]) || {}).name || selected[0]) : t('historyMany',{count:selected.length});
-    return h('div',{className:'project-picker',ref:root},h('div',{className:'picker-field'},
-      h('button',{type:'button',className:'picker-toggle','aria-expanded':open,'aria-haspopup':'dialog',onClick:()=>setOpen(!open)},text(label)),
-      selected.length > 0 && h('button',{type:'button',className:'picker-clear','aria-label':t('historyClear'),onClick:()=>onChange([])},'×')),
+    return h('div',{className:'project-picker'+(single ? ' picker-single' : ''),ref:root,onKeyDown:e=>{if(single && open && e.key==='Escape'){e.preventDefault();e.stopPropagation();setOpen(false);root.current.querySelector('.picker-toggle').focus();}}},h('div',{className:'picker-field'},
+      h('button',{type:'button',className:'picker-toggle','aria-label':single ? t('project') : undefined,'aria-expanded':open,'aria-haspopup':'dialog',disabled:!!disabled,onClick:()=>setOpen(!open)},text(label)),
+      !single && selected.length > 0 && h('button',{type:'button',className:'picker-clear','aria-label':t('historyClear'),onClick:()=>onChange([])},'×')),
       open && h('div',{className:'picker-popover',role:'dialog','aria-label':t('project')},
         h('input',{type:'search',value:query,'aria-label':t('historySearch'),placeholder:t('historySearch'),autoFocus:true,onChange:e=>setQuery(e.target.value)}),
-        h('div',{className:'picker-options'},...projects.filter(p=>fold(p.name).includes(fold(query))).map(p=>h('label',{key:p.slug},h('input',{type:'checkbox',checked:selected.includes(p.slug),onChange:e=>onChange(e.target.checked ? [...selected,p.slug] : selected.filter(s=>s!==p.slug))}),text(p.name))))));
+        h('div',{className:'picker-options'},...projects.filter(p=>fold(p.name + ' ' + p.slug).includes(fold(query.trim()))).map(p=>single ? h('button',{type:'button',key:p.slug,className:'btn picker-choice','aria-pressed':selected.includes(p.slug),onClick:()=>{onChange([p.slug]);setOpen(false);root.current.querySelector('.picker-toggle').focus();}},text(p.name)) : h('label',{key:p.slug},h('input',{type:'checkbox',checked:selected.includes(p.slug),onChange:e=>onChange(e.target.checked ? [...selected,p.slug] : selected.filter(s=>s!==p.slug))}),text(p.name))))));
   }
   function HistoryPanel({initialProject, projects, close, onPick}) {
     const [selected,setSelected] = useState(initialProject ? [initialProject] : []), [day,setDay] = useState(''), [pickerOpen,setPickerOpen] = useState(false);
@@ -1780,6 +1776,13 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 .pilotage .comms-moves{display:flex;gap:2px}.pilotage .comms-sync{color:var(--amber);font-size:12px;flex:none}
 /* The request button floats in the corner on every page (3.10.1): the pane keeps room under its last block,
    and on a phone it sits above the pinned Communications footer. */
+.pilotage .ask-tools .picker-single{position:relative;flex:1 1 0;min-width:0;max-width:none}
+.pilotage .ask-tools .picker-single .picker-field{height:44px}
+.pilotage .ask-tools .picker-single .picker-popover{top:auto;bottom:calc(100% + 4px);width:100%;box-sizing:border-box}
+.pilotage .ask-tools .picker-choice{display:flex;width:100%;justify-content:flex-start;text-align:left;border:0}
+.pilotage .ask-tools .picker-choice[aria-pressed=true]{background:var(--accent-soft);color:var(--ink)}
+.pilotage .ask-fab{bottom:calc(80px + env(safe-area-inset-bottom));text-align:right}
+.pilotage .ask-panel{text-align:left}
 .pilotage:has(.ask-fab) .pane{padding-bottom:76px}
 @media(max-width:899px){.pilotage:not(.has-selection):has(.rack-foot) .ask-fab{bottom:calc(84px + env(safe-area-inset-bottom))}.pilotage:not(.has-selection):has(.rack-foot) .shell{padding-bottom:148px}}
 @media(max-width:899px){.pilotage .comms-row{flex-wrap:wrap}.pilotage .comms-hook{order:1;flex:0 0 100%;white-space:normal;overflow-wrap:anywhere}.pilotage .comms-status,.pilotage .comms-pair,.pilotage .comms-row>.btn,.pilotage .comms-moves,.pilotage .comms-sync{order:2}}
