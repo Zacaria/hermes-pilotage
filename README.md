@@ -63,7 +63,7 @@ Unknown keys and wrong types are ignored, and a warning appears at the top of th
 
 ### PR sync
 
-Optional `pr_sync.py` brings open pull requests into « Waiting on you » and applies your answers. It is off by default; review the dry run and configuration in [PR sync](docs/pr-sync.md).
+Optional `pr_sync.py` turns each open, ready pull request into a review card for Hermes, which merges the clean ones and asks you only when you must decide. It is off by default; review the dry run and configuration in [PR sync](docs/pr-sync.md).
 
 ### Request form
 
