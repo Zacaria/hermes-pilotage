@@ -74,7 +74,7 @@ IDS = re.compile(r'\bt_[0-9a-f]{6,}\b|\b(?:dpl|prj)_\w+\b|\b(?=[0-9a-f]{7,40}\b)
 
 
 def readable(text):
-    # A name in « » is what he sees on screen (« Towako 88d192440 » on the Mac desktop): keep it whole.
+    # Keep names within « » intact, including identifiers shown on screen.
     text = ''.join(part if part.startswith('«') else IDS.sub('', part) for part in re.split(r'(«[^«»]*»)', text or ''))
     text = re.sub(r'\b(origin/)?wt/(?=[\s,.)]|$)', '', text.replace('`', ''))
     text = re.sub(r'\(\s*[,;\s]*\)|\s@(?=\s)', '', text)
@@ -513,14 +513,16 @@ def summarize(facts, start, end):
     pick = lambda key: [f for f in facts[key] if start <= f['at'] < end]
     deliveries, waits, tries = pick('deliveries'), pick('waits'), pick('tries')
     hours = lambda v: None if v is None else round(v / 3600, 1)
+    without_owner = sum(f['alone'] for f in deliveries)
+    without_owner_pct = round(100 * without_owner / len(deliveries), 1) if deliveries else None
     return {'livraisons': len(deliveries),
             'idee_livraison_h': hours(median([f['lead'] for f in deliveries])),
             'attente_h': hours(median([f['wait'] for f in waits])),
             'reprise': round(sum(f['rework'] for f in tries) / len(tries), 2) if tries else None,
             'essais': len(tries), 'reprises': sum(f['rework'] for f in tries), 'attentes': len(waits),
             # « Tickets livrés sans toi »: deliveries never blocked on the owner nor commented by him.
-            'sans_toi': sum(f['alone'] for f in deliveries),
-            'sans_toi_pct': round(100 * sum(f['alone'] for f in deliveries) / len(deliveries), 1) if deliveries else None}
+            'without_owner': without_owner, 'without_owner_pct': without_owner_pct,
+            'sans_toi': without_owner, 'sans_toi_pct': without_owner_pct}
 
 
 @router.get('/metrics')
@@ -1236,7 +1238,7 @@ def _products_data():
                     if custom and k == 'retours' and 'missing' not in kpis[k]:
                         custom = dict(custom, week=custom['week']+kpis[k]['week'], before=custom['before']+kpis[k]['before'], source=custom['source']+' + '+config()['products']['feedback']['name'])
                     kpis[k] = custom or dict(missing(_tr('missing_data')), **({'label':labels[(key,k)]} if (key,k) in labels else {}))
-            # What each figure counts (Zacaria, 16/12: « sinon ça veut rien dire »). A product's own
+            # Explain what each figure counts. A product's own
             # KPI carries its `description` from pilotage.json; without one the page shows its
             # label and source, never a bare number.
             feedback_name = config()['products']['feedback']['name']

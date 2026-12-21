@@ -202,16 +202,16 @@ def test_card_sheet_shows_what_the_kanban_dialog_shows(env, tmp_path):
     other = create(project_id=pid, title='Autre carte')
     with kbc.connect_closing(board='default') as conn:
         for n in range(8):
-            kb.add_comment(conn, tid, 'zacaria', f'Commentaire {n}')
+            kb.add_comment(conn, tid, 'robin', f'Commentaire {n}')
         att = kb.store_attachment_bytes(conn, tid, 'capture.png', b'\x89PNG fake', content_type='image/png', board='default')
         foreign = kb.store_attachment_bytes(conn, other, 'autre.png', b'\x89PNG other', content_type='image/png', board='default')
-        kb.block_task(conn, tid, reason='Une question pour Zacaria', kind='needs_input')
+        kb.block_task(conn, tid, reason='Une question pour Robin', kind='needs_input')
     card = client.get('/card', params={'board': 'default', 'task_id': tid}).json()
     assert [c['body'] for c in card['comments']] == [f'Commentaire {n}' for n in range(8)]
     assert card['attachments'] == [{'id': att, 'filename': 'capture.png', 'content_type': 'image/png', 'size': 9, 'created_at': card['attachments'][0]['created_at']}]
     kinds = [e['kind'] for e in card['history']]
     assert kinds[0] == 'created' and 'blocked' in kinds and 'commented' not in kinds
-    assert any(e['detail'] == 'Une question pour Zacaria' for e in card['history'])
+    assert any(e['detail'] == 'Une question pour Robin' for e in card['history'])
     got = client.get('/card/attachment', params={'board': 'default', 'task_id': tid, 'attachment_id': att})
     assert got.status_code == 200 and base64.b64decode(got.json()['data']) == b'\x89PNG fake' and got.json()['content_type'] == 'image/png'
     # An attachment is only served through its own card.
@@ -526,20 +526,20 @@ def test_asks_lead_with_what_tells_cards_apart(env):
     # Four try cards share the same first action: each one carries its own title, kept
     # without the shared « dire oui ou quoi changer » tail; names in « » keep their build hash.
     client, pid = env
-    ids = [create(project_id=pid, initial_status='blocked', title=f'Lancer « Towako {h} » : jouer les chapitres {c}, dire oui ou quoi changer',
-                  body=f'**Next action:** Sur le Mac, double-clic sur « Towako {h} » (Bureau). Build admin.')
+    ids = [create(project_id=pid, initial_status='blocked', title=f'Lancer « Lumen {h} » : jouer les chapitres {c}, dire oui ou quoi changer',
+                  body=f'**Next action:** Sur le Mac, double-clic sur « Lumen {h} » (Bureau). Build admin.')
            for h, c in (('88d192440', '3 et 4'), ('cb10136a1', '5 et 6'))]
     items = {a['task_id']: a for a in client.get('/overview').json()['a_toi']}
-    assert [items[i]['title'] for i in ids] == ['Lancer « Towako 88d192440 » : jouer les chapitres 3 et 4',
-                                                'Lancer « Towako cb10136a1 » : jouer les chapitres 5 et 6']
-    assert items[ids[0]]['question'] == 'Sur le Mac, double-clic sur « Towako 88d192440 » (Bureau).'
+    assert [items[i]['title'] for i in ids] == ['Lancer « Lumen 88d192440 » : jouer les chapitres 3 et 4',
+                                                'Lancer « Lumen cb10136a1 » : jouer les chapitres 5 et 6']
+    assert items[ids[0]]['question'] == 'Sur le Mac, double-clic sur « Lumen 88d192440 » (Bureau).'
 
 
 def test_readable_drops_ids_and_hash_residue(env):
     api = sys.modules['pilotage_test_api']
     text = api.readable("GO — payments review PASS for `origin/wt/t_d4384d69` (d0bb3b8, 66676cb, c8d6285). Next sentence.")
     assert text == 'GO — payments review PASS for.'
-    assert api.readable('Aremon main @ 1a2b3c4 is pushed') == 'Aremon main is pushed'
+    assert api.readable('Orbit main @ 1a2b3c4 is pushed') == 'Orbit main is pushed'
 
 
 def test_feedback_creates_builder_card_with_rule(env, tmp_path):
@@ -600,7 +600,7 @@ def public_fixture(env, monkeypatch):
     p = SimpleNamespace(id=env[1], slug='recipe-box', name='Recipe Box', primary_path='/synthetic', board_slug='default')
     monkeypatch.setattr(api, 'native_projects', lambda:[p])
     manifest = {'project':p.slug, 'feedback':'bebe', 'site':'https://example.test', 'legal':['/legal'], 'links':{},
-                'kpis':{'inscrits':{'d1':'calmly', 'sql':'SELECT 1', 'label':'inscriptions'}}}
+                'kpis':{'inscrits':{'d1':'lumen', 'sql':'SELECT 1', 'label':'inscriptions'}}}
     monkeypatch.setattr(api, 'git_show', lambda path, name: json.dumps(manifest) if name == 'pilotage.json' else '## Objectif\nNotre objectif. Une suite.')
     rows = [{'slug':'bebe','name':'Bébé','hermes_project':p.slug,'site_url':p.slug,'analytics_url':'siteTag~in='+'a'*32,'enabled':1},
             {'slug':'seul','name':'Seul','hermes_project':None,'site_url':'https://seul.test','analytics_url':None,'enabled':1}]
@@ -611,7 +611,7 @@ def public_fixture(env, monkeypatch):
         if 'FROM interest' in sql: return [{'project':'seul','week':2,'before':0,'total':3}]
         return [{'week':7,'before':5,'total':20}]
     monkeypatch.setattr(api, 'd1_query', d1)
-    monkeypatch.setattr(api, 'database_names', lambda token:{'calmly':'db'})
+    monkeypatch.setattr(api, 'database_names', lambda token:{'lumen':'db'})
     monkeypatch.setattr(api, 'wa_query', lambda *args:{'week':9,'before':6,'source':'Web Analytics'})
     monkeypatch.setattr(api, 'http_fetch', lambda url: (404,'',{}) if url.endswith('/legal') else (200,'<script src="cloudflareinsights.com/beacon" data-project="bebe"></script>',{}))
     monkeypatch.setattr(api, 'gatus_fetch', lambda:[])
@@ -672,7 +672,7 @@ def test_products_merge_and_compare_weeks(env, monkeypatch):
 
 
 def test_every_figure_says_what_it_counts(env, monkeypatch):
-    # Zacaria, 16/12: « le compteur action diffère par projet … sinon ça veut rien dire ».
+    # The action counter differs by project and needs a clear definition.
     api = public_fixture(env, monkeypatch)
     products = env[0].get('/products').json()['products']
     own, alone = products
@@ -681,18 +681,18 @@ def test_every_figure_says_what_it_counts(env, monkeypatch):
     assert own['kpis']['visites']['about']['source'] == 'Cloudflare Web Analytics'
     assert own['kpis']['retours']['about']['counts'].startswith('Retours reçus par le widget')
     # A product's own KPI without `description`: label and source, never a silent figure.
-    assert own['kpis']['inscrits']['about'] == {'counts': None, 'source': 'calmly'}
+    assert own['kpis']['inscrits']['about'] == {'counts': None, 'source': 'lumen'}
     # Missing figures still say what they would count.
     assert alone['kpis']['actions']['about']['counts'].startswith("Événements d'usage")
     assert alone['kpis']['prospects']['about']['counts']
     # With `description`, that sentence is the definition.
     manifest = {'project':'recipe-box', 'feedback':'bebe', 'site':'https://example.test', 'links':{},
-                'kpis':{'actions':{'d1':'calmly', 'sql':'SELECT 1', 'label':'cours terminés',
+                'kpis':{'actions':{'d1':'lumen', 'sql':'SELECT 1', 'label':'cours terminés',
                                    'description':'Cours dont completedAt tombe dans la période.'}}}
     monkeypatch.setattr(api, 'git_show', lambda path, name: json.dumps(manifest) if name == 'pilotage.json' else '')
     actions = env[0].get('/products').json()['products'][0]['kpis']['actions']
     assert actions['label'] == 'cours terminés'
-    assert actions['about'] == {'counts': 'Cours dont completedAt tombe dans la période.', 'source': 'calmly'}
+    assert actions['about'] == {'counts': 'Cours dont completedAt tombe dans la période.', 'source': 'lumen'}
 
 
 def test_product_checks_cards_and_real_site_results(env, monkeypatch):
@@ -816,7 +816,7 @@ def test_product_extra_queries_select_only_counts(env, monkeypatch):
 
 def test_summaries_state_real_facts_in_french(env, monkeypatch):
     api = public_fixture(env, monkeypatch)
-    assert api.de('Impôts Trading') == 'd’Impôts Trading' and api.de('Calmly') == 'de Calmly'
+    assert api.de('Équipe Exemple') == 'd’Équipe Exemple' and api.de('Lumen') == 'de Lumen'
     aspects = {x['key']:x for x in env[0].get('/products/recipe-box').json()['aspects']}
     assert 'visite' in aspects['acquisition']['summary'] and 'pas encore de campagne' in aspects['acquisition']['summary']
     assert aspects['securite']['summary'].startswith('Pas encore d’audit, pages en erreur : /legal')
@@ -975,6 +975,7 @@ def test_metrics_delivered_without_owner(env):
     w = client.get('/metrics?days=7').json()['window']
     assert w['livraisons'] == 5
     assert (w['sans_toi'], w['sans_toi_pct']) == (3, 60.0)
+    assert (w['without_owner'], w['without_owner_pct']) == (3, 60.0)
     assert client.get('/metrics?days=7').json()['curve'][-1]['sans_toi'] == 3
 
 
@@ -1095,9 +1096,9 @@ def test_projects_carry_the_folder_a_new_thread_opens_in(env, tmp_path):
 
 
 GOALS = {
-    'vision_then_stage': ("# X\n\n## Objectif\n\nCalmly fait comprendre l'IA aux grands débutants.\n\n"
+    'vision_then_stage': ("# X\n\n## Objectif\n\nLumen fait comprendre l'IA aux grands débutants.\n\n"
                           "**Palier en cours — avant le 31/03/2027 :** 50 personnes terminent un cours. Mesure : `npm run stats`.\n\n## Stack\nTanStack 1",
-                          {'target': 'Palier en cours — avant le 31/03/2027 : 50 personnes terminent un cours.', 'vision': "Calmly fait comprendre l'IA aux grands débutants."}),
+                          {'target': 'Palier en cours — avant le 31/03/2027 : 50 personnes terminent un cours.', 'vision': "Lumen fait comprendre l'IA aux grands débutants."}),
     'wrapped_first_line': ("## Objective\nGrow it: by the end of\nDecember 2026, three friends answer.\n",
                            {'target': 'Grow it: by the end of December 2026, three friends answer.', 'vision': None}),
     'numbered_stages': ("## Objective\n\nGet it used first.\n\n1. **Free phase:** 50 announcements by 31 March 2027.\n2. **Paid:** 10 €.\n",

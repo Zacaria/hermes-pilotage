@@ -13,7 +13,7 @@ It reads the Kanban boards and native projects of your Hermes install. It keeps 
 - **Copy text**: every text in Pilotage (questions, delivery lines, history, card sheets) can be highlighted and copied, although the Hermes app makes its own interface unselectable.
 - **Links**: a web address in a card text (questions, delivery lines, history, the card sheet's body and comments) is a link; it opens outside Hermes without opening the card.
 - **Queue**: host capacity as one slot per worker, each named by its project (free slots stay empty), queued cards and their reasons, silent agents and quota requeues.
-- **Pace**: deliveries per day, idea-to-delivery time, time cards wait on you, retry rate, with 14-day trends. `GET /metrics` also gives `sans_toi` / `sans_toi_pct`: deliveries that never waited on you and carry no comment of yours.
+- **Pace**: deliveries per day, idea-to-delivery time, time cards wait on you, retry rate, with 14-day trends. `GET /metrics` also gives `without_owner` / `without_owner_pct` (aliases `sans_toi` / `sans_toi_pct`): deliveries that never waited on you and carry no comment of yours.
 - **Projects**: one row per project with its in-progress, ready, blocked and delivered counts (1, 7, 14 or 30 days).
 - **Since your last visit**: a line under the column title says what changed since you last looked (« Since your visit yesterday 18:40: 4 delivered, 2 waiting on you ») with **Mark all as seen**; each project shows a « +N » pill next to its name (cards delivered, blocked or created since then) and **Only what changed** filters the column. The visit time is kept in the page's local storage, never on the server; it moves forward after 60 s on the page or when you leave it, not when you open it.
 - **New thread**: in the Hermes app, a project's page opens a new Hermes session in the project's main folder, so it is filed under that project in the sidebar.
@@ -33,7 +33,7 @@ A failed read is distinguished from an empty result: the project objective offer
 
 ### Addresses
 
-Pilotage's route keeps the open view in its hash query: `projet`, `vue`, `carte`, `historique` and `point` identify a project, list, card, history panel and checkpoint. Back and Forward restore those views. For a cold start use `https://<host>/?pilotage&projet=<slug>`; a card can be linked as `https://<host>/?pilotage&projet=<slug>&carte=<board>~<task_id>`. Search and the request form remain temporary.
+Pilotage's route keeps the open view in its hash query: `project`, `view`, `card`, `history` and `checkpoint` identify a project, list, card, history panel and checkpoint. The French names `projet`, `vue`, `carte`, `historique` and `point` still work; English takes precedence when both are present. Back and Forward restore those views. For a cold start use `https://<host>/?pilotage&project=<slug>`; a card can be linked as `https://<host>/?pilotage&project=<slug>&card=<board>~<task_id>`. Search and the request form remain temporary.
 
 ## Install
 
@@ -59,15 +59,19 @@ owner:
   authors: [alex, desktop]   # comment authors that count as you
 ```
 
-Unknown keys and wrong types are ignored, and a warning appears at the top of the page.
+Unknown keys are silently ignored; invalid values are ignored and produce a warning at the top of the page.
 
-### PR sync
+### Project objective
 
-Optional `pr_sync.py` turns each open, ready pull request into a review card for Hermes, which merges the clean ones and asks you only when you must decide. It is off by default; review the dry run and configuration in [PR sync](docs/pr-sync.md).
+In the project's main folder, add an `## Objective` (or `## Objectif`) section to `README.md`. The project page shows the first paragraph or list item containing a digit as the measurable target; when the section starts with a separate vision paragraph, that is shown too. If the section is absent or contains no digit, the page shows « Objective to be defined » for the target.
 
-### Agents bus bridge
+```md
+## Objective
 
-Optional `agora_bridge.py` posts owner replies and completed-card updates to linked agents bus issues, without writing to the Kanban. It is off by default; review the dry run and settings in [Agents bus bridge](docs/agora-bridge.md).
+Help teams organize their work.
+
+Reach 50 active teams by March 2027.
+```
 
 ### Request form
 

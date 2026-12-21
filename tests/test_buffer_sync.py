@@ -12,7 +12,7 @@ spec.loader.exec_module(s)
 NOW = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
 
 def post(i, channel='linkedin', status='draft', day=3, text=None):
-    return {'id': i, 'channelId': s.CHANNELS[channel], 'channelService': 'twitter' if channel == 'x' else channel, 'status': status, 'dueAt': f'2026-01-{day:02}T08:00:00Z', 'text': text or i, 'tags': [{'id':'tag','name':'Bagaj'}]}
+    return {'id': i, 'channelId': s.CHANNELS[channel], 'channelService': 'twitter' if channel == 'x' else channel, 'status': status, 'dueAt': f'2026-01-{day:02}T08:00:00Z', 'text': text or i, 'tags': [{'id':'tag','name':'Orbit'}]}
 
 class Buffer:
     def __init__(self, *posts):
@@ -38,7 +38,7 @@ class Buffer:
 def owner_settings(monkeypatch):
     from zoneinfo import ZoneInfo
     monkeypatch.setattr(s, 'CHANNELS', {'linkedin': 'linkedin-id', 'x': 'x-id'})
-    monkeypatch.setattr(s, 'PROJECTS', {'Bagaj': 'backpack-agent-as-a-service'})
+    monkeypatch.setattr(s, 'PROJECTS', {'Orbit': 'my-app'})
     monkeypatch.setattr(s, 'PARIS', ZoneInfo('Europe/Paris'))
     monkeypatch.setattr(s, 'SLOTS', {'linkedin': '08:15', 'x': '18:30'})
 
@@ -107,7 +107,7 @@ def test_remove(env):
 def test_snapshot(env):
     b=Buffer(post('a'),post('x','x')); validated(['a']); (env/'communications-links.json').write_text(json.dumps({'pairs':[['a','x']]})); s.main(['--snapshot-only'],buffer=b,now=NOW)
     snap=json.loads((env/'communications.json').read_text()); a=next(p for p in snap['posts'] if p['id']=='a')
-    assert snap['error'] is None and a['project']=='backpack-agent-as-a-service' and a['pair']=='x' and a['validated']; assert a['tag']=='Bagaj'
+    assert snap['error'] is None and a['project']=='my-app' and a['pair']=='x' and a['validated']; assert a['tag']=='Orbit'
 
 def test_partial_swap_retry_does_not_reverse(env):
     class Partial(Buffer):

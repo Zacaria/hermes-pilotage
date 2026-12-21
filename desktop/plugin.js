@@ -10,18 +10,19 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.21.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.22.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point'];
+  const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint'};
   function readAddress() {
     const [path, query = ''] = location.hash.slice(1).split('?');
     if (path !== '/pilotage') return null;
     const params = new URLSearchParams(query), state = {};
-    ADDRESS_KEYS.forEach(key => { state[key] = params.get(key) || ''; });
+    ADDRESS_KEYS.forEach(key => { state[key] = (params.has(ADDRESS_ALIASES[key]) ? params.get(ADDRESS_ALIASES[key]) : params.get(key)) || ''; });
     return state;
   }
   function writeAddress(state, {replace = false} = {}) {
     if (location.hash.slice(1).split('?')[0] !== '/pilotage') return;
-    const query = ADDRESS_KEYS.filter(key => state[key]).map(key => key + '=' + encodeURIComponent(state[key])).join('&');
+    const query = ADDRESS_KEYS.filter(key => state[key]).map(key => ADDRESS_ALIASES[key] + '=' + encodeURIComponent(state[key])).join('&');
     const hash = '#/pilotage' + (query ? '?' + query : '');
     if (location.hash === hash) return;
     if (replace) location.replace(location.pathname + location.search + hash);
@@ -1938,8 +1939,11 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
     const query = new URLSearchParams(location.search);
     if (query.has('pilotage')) {
       query.delete('pilotage');
-      const carry = ADDRESS_KEYS.filter(key => query.get(key)).map(key => key + '=' + encodeURIComponent(query.get(key))).join('&');
-      ADDRESS_KEYS.forEach(key => query.delete(key));
+      const carry = ADDRESS_KEYS.map(key => {
+        const alias = ADDRESS_ALIASES[key], value = query.has(alias) ? query.get(alias) : query.get(key);
+        return value ? alias + '=' + encodeURIComponent(value) : '';
+      }).filter(Boolean).join('&');
+      ADDRESS_KEYS.forEach(key => { query.delete(key); query.delete(ADDRESS_ALIASES[key]); });
       history.replaceState(history.state, '', location.pathname + (query.size ? '?' + query : '') + location.hash);
       setTimeout(() => host.navigate('/pilotage' + (carry ? '?' + carry : '')), 0);
     }
