@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.23.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.23.2'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint'};
   function readAddress() {
@@ -179,6 +179,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       doneMessage:'Done.', parkMenu:'Set aside ▾', month1:'1 month', month3:'3 months', never:'Never', undated:'No date', resume:'Resume', abandon:'Abandon', restart:'Restart', reassign:'Reassign', park:'Set aside', since:'since {time}',
       replyPlaceholder:'Your reply goes back with the card', abandonPlaceholder:'Why abandon?', sendUnblock:'Send and unblock', replyOk:'Reply OK and unblock', confirmAbandon:'Confirm abandonment', chooseProfile:'Choose a profile',
       request:'A request', requestQuestion:'A request?', requestOpen:'A request?', close:'Close', cancel:'Cancel', requestSent:'Request sent.', requestFollowup:'If more detail is needed, the question will appear in Waiting on you.', cardPrefix:'Card ', another:'Another', requestPlaceholder:'What would you like to change, in your own words', project:'Project', noProject:'No project', sending:'Sending…', send:'Send',
+      searchProjects:'Search projects',
       visits:'Visits', actions:'Usage', signups:'Sign-ups', prospects:'Prospects', feedback:'Feedback', aspectDone:'Done', aspectProgress:'In progress', missing:'Missing', notApplicable:'Not applicable', previousWeek:'last week: {value}', check:'To check', yes:'Yes', no:'No', next:'Next up', createCard:'Create card: {title}', cardCreated:'Card created · ',
       replySent:'Reply sent, the card is moving again.', waitingReply:'Waiting on you', cancel:'Cancel', restartRequired:'This section will appear after Hermes restarts.', readFailed:'Could not load.', oneAtATime:'ONE AT A TIME', waitingOnYou:'Waiting on you ', seeOne:'One at a time', seeAll:'See all', noneWaiting:'Nothing is waiting on you.', previous:'← Previous', nextCard:'Next →',
       versionAvailable:'Version {deployed} available (this page: {current}).', macTerminal:'In a Mac terminal:', commandCopied:'Command copied', copyCommand:'Copy command', thenReload:'then Cmd+R.', reloadPage:'Reload the page.', unmeasured:'not measured', figures:'Its figures', departures:'Departure board', lastSeven:'Last 7 days · compared with the previous 7', legend:' · – – : not measured', refresh:'Refresh', product:'Product', setAside:'set aside', nothingMeasured:'nothing measured', beforeUnmeasured:'before: not measured', before:' before'
@@ -208,6 +209,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       doneMessage:'C’est fait.', parkMenu:'Mettre de côté ▾', month1:'1 mois', month3:'3 mois', never:'Jamais', undated:'Sans date', resume:'Reprendre', abandon:'Abandonner', restart:'Relancer', reassign:'Réaffecter', park:'Mettre de côté', since:'depuis {time}',
       replyPlaceholder:'Ta réponse, elle repart avec la carte', abandonPlaceholder:'Pourquoi abandonner ?', sendUnblock:'Envoyer et débloquer', replyOk:'Répondre OK et débloquer', confirmAbandon:'Confirmer l’abandon', chooseProfile:'Choisir un profil',
       request:'Une demande', requestQuestion:'Une demande\u00a0?', requestOpen:'Une demande ?', close:'Fermer', cancel:'Annuler', requestSent:'Demande envoyée.', requestFollowup:'Si une précision est nécessaire, la question arrivera dans « À toi ».', cardPrefix:'Carte ', another:'Une autre', requestPlaceholder:'Ce que tu veux voir changer, avec tes mots', project:'Projet', noProject:'Sans projet', sending:'Envoi…', send:'Envoyer',
+      searchProjects:'Rechercher un projet',
       visits:'Visites', actions:'Usages', signups:'Inscrits', prospects:'Prospects', feedback:'Retours', aspectDone:'Fait', aspectProgress:'En cours', missing:'Manque', notApplicable:'Sans objet', previousWeek:'sem. passée : {value}', check:'À vérifier', yes:'Oui', no:'Non', next:'Ensuite', createCard:'Créer la carte : {title}', cardCreated:'Carte créée · ',
       replySent:'Réponse envoyée, la carte repart.', waitingReply:'À toi', cancel:'Annuler', restartRequired:'Cette partie s’affichera au prochain redémarrage de Hermes.', readFailed:'Lecture impossible.', oneAtATime:'UNE CHOSE À LA FOIS', waitingOnYou:'À toi ', seeOne:'Une à la fois', seeAll:'Tout voir', noneWaiting:'Rien n’attend de toi.', previous:'← Précédente', nextCard:'Suivante →',
       versionAvailable:'Version {deployed} disponible (cette page : {current}).', macTerminal:'Dans un terminal du Mac :', commandCopied:'Commande copiée', copyCommand:'Copier la commande', thenReload:'puis Cmd+R.', reloadPage:'Recharge la page.', unmeasured:'non mesuré', figures:'Ses chiffres', departures:'Tableau des départs', lastSeven:'7 derniers jours · comparés aux 7 précédents', legend:' · – – : non mesuré', refresh:'Actualiser', product:'Produit', setAside:'de côté', nothingMeasured:'rien de mesuré', beforeUnmeasured:'avant : non mesuré', before:' avant'
@@ -440,7 +442,9 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   function Ask({projects, reload}) {
     // A request being written survives a reload: its panel reopens with the text and the project.
     const [value,setValue,clearValue] = useDraft('request'), [project,setProject,clearProject] = useDraft('request-project');
-    const [open,setOpen] = useState(() => !!value.trim()), [pending,setPending] = useState(false), [message,setMessage] = useState(''), [sent,setSent] = useState(null);
+    const [open,setOpen] = useState(() => !!value.trim()), [pending,setPending] = useState(false), [message,setMessage] = useState(''), [sent,setSent] = useState(null), [projectSearch,setProjectSearch] = useState('');
+    const query = projectSearch.trim().toLocaleLowerCase();
+    const visibleProjects = projects.filter(p => p.slug === project || !query || (p.name + ' ' + p.slug).toLocaleLowerCase().includes(query));
     // Images go with the request and land on its card as attachments (owner, 20/12). Not kept as a draft.
     const pick = useImages(pending);
     useEffect(()=>{ const show=()=>setOpen(true); window.addEventListener('pilotage-open-request',show); return ()=>window.removeEventListener('pilotage-open-request',show); },[]);
@@ -449,7 +453,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       setPending(true); setMessage('');
       try {
         const r = await SDK.fetchJSON(API + 'feedback', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:value,project:project || null,images:pick.payload()})});
-        setSent(r); clearValue(); clearProject(); pick.clear();
+        setSent(r); clearValue(); clearProject(); setProjectSearch(''); pick.clear();
         await reload();
       } catch (e) { setMessage(readError(e)); }
       finally { setPending(false); }
@@ -464,7 +468,9 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
           h('textarea',{value,autoFocus:true,disabled:pending,placeholder:t('requestPlaceholder'),onChange:e=>setValue(e.target.value),onKeyDown:e=>{if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && value.trim() && !pick.reading) send();}}),
           pick.thumbs,
           h('div',{className:'ask-tools'},pick.input,pick.button,
-            h('select',{value:project,disabled:pending,onChange:e=>setProject(e.target.value),'aria-label':t('project')},h('option',{value:''},t('noProject')),...projects.map(p=>h('option',{key:p.slug,value:p.slug},text(p.name))))),
+            h('div',{className:'ask-project'},
+              h('input',{type:'search',value:projectSearch,disabled:pending,placeholder:t('searchProjects'),'aria-label':t('searchProjects'),onChange:e=>setProjectSearch(e.target.value)}),
+              h('select',{value:project,disabled:pending,onChange:e=>setProject(e.target.value),'aria-label':t('project')},h('option',{value:''},t('noProject')),...visibleProjects.map(p=>h('option',{key:p.slug,value:p.slug},text(p.name)))))),
           pick.error && h('p',{className:'ask-err',role:'alert'},pick.error),
           message && h('p',{className:'ask-err',role:'alert'},text(message)),
           button(pending ? t('sending') : t('send'),send,'btn primary',pending || pick.reading || !value.trim()))),
@@ -1781,6 +1787,11 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   // 3.3: Communications pinned at the foot of the column; « Nouveau thread » in a project header.
   const CSS_FOOT = `
+.pilotage .ask-project{display:grid;gap:6px;flex:1;min-width:0}
+.pilotage .ask-project input,.pilotage .ask-project select{width:100%;min-width:0}
+.pilotage .ask-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px}
+.pilotage .ask-card .card-id:not(.sheet-number-copy){justify-content:flex-start;gap:6px}
+.pilotage .ask-card .card-id:not(.sheet-number-copy)>span{position:static;width:auto;height:auto;min-width:0;overflow:visible;clip-path:none}
 .pilotage .op-index{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--line);margin:14px 0 0}
 .pilotage .op-index .op-chip{display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:48px;padding:6px 14px;border:0;border-bottom:2px solid transparent;border-radius:var(--r-control);background:transparent;color:var(--muted);text-align:left;white-space:normal}
 .pilotage .op-index .op-chip[aria-selected=true]{border-bottom-color:var(--primary);color:var(--ink);background:var(--accent-soft)}
