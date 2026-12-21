@@ -1,6 +1,6 @@
 name: pilotage
 label: Pilotage
-version: 3.23.0
+version: 3.23.1
 requires_hermes: ">=1.0.4"
 # The API and the Buffer sync lock files with fcntl, which Windows lacks.
 platforms: [linux, macos]
