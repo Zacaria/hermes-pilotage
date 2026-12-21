@@ -1,0 +1,100 @@
+# Configuration
+
+Settings live in `~/.hermes/pilotage.yaml` (or the path in `PILOTAGE_CONFIG`). Every key is optional. Copy [`pilotage.example.yaml`](pilotage.example.yaml), which lists each key with its default, and keep only what you change:
+
+```yaml
+language: fr                 # en (default) or fr
+timezone: Europe/Paris
+queue:
+  stale_hours: 2             # running cards without a heartbeat for this long
+owner:
+  name: alex                 # your name in card comments
+  authors: [alex, desktop]   # comment authors that count as you
+```
+
+Unknown keys are silently ignored; invalid values are ignored and produce a warning at the top of the page.
+
+## Project objective
+
+In the project's main folder, add an `## Objective` (or `## Objectif`) section to `README.md`. The project page shows the first paragraph or list item containing a digit as the measurable target; when the section starts with a separate vision paragraph, that is shown too. If the section is absent or contains no digit, the page shows « Objective to be defined » for the target.
+
+```md
+## Objective
+
+Help teams organize their work.
+
+Reach 50 active teams by March 2027.
+```
+
+## Request form
+
+Adds a « What do you need? » button on every page; it opens a box that files a card for one assignee. At widths below 600 px it sits beside Communications in the bottom bar instead of floating over the page. Its draft is kept when the form closes. Up to 4 images (button, paste or drop; PNG, JPEG, GIF or WebP, 10 MB each) go with the request: they are stored as the card's attachments and listed with their path at the end of its body, so the worker can open them.
+
+```yaml
+requests:
+  enabled: true
+  board: default
+  assignee: builder
+```
+
+## Products
+
+Adds a board with one row per public product: Cloudflare Web Analytics, a feedback database on Cloudflare D1, Gatus uptime and security headers. Turn on only what you use: an empty section is skipped.
+
+```yaml
+products:
+  enabled: true
+  assignee: builder
+  cloudflare:
+    account_id: "<account id>"
+    token_env: CLOUDFLARE_API_TOKEN
+  gatus:
+    url: http://gatus.local:8080
+```
+
+Tokens are never read from this file. Pilotage asks Hermes for the secret named in `token_env` (the active profile's `.env`, or the environment).
+
+Each figure covers the last 7 days against the 7 before. Hover a figure to see what it counts; a project's page lists each figure with its definition, source and last read time. By default:
+
+| Figure | Counts | Source |
+| --- | --- | --- |
+| Visits | visits on the product site | Cloudflare Web Analytics |
+| Usage | anonymous usage events the product sends (`POST /v1/usage`) | feedback database |
+| Sign-ups | addresses confirmed on the interest list | feedback database |
+| Feedback | feedback received through the widget, spam excluded | feedback database |
+
+A product can replace a figure with its own query in a `pilotage.json` at the root of its repository. Give each one a `description`: one sentence saying what is counted. Without it, the project page shows the label and source and says the definition is missing.
+
+```json
+{
+  "project": "my-app",
+  "kpis": {
+    "actions": {
+      "label": "lessons completed",
+      "description": "Lessons whose completedAt falls in the period.",
+      "d1": "my-app-db",
+      "sql": "SELECT … AS week, … AS before, count(*) AS total FROM …"
+    }
+  }
+}
+```
+
+The keys are `actions`, `inscrits`, `prospects`, `retours` and `revenus`. The query gets the start of the last 7 days (`?1`) and of the 7 days before (`?2`) as Unix seconds, and returns `week`, `before` and optionally `total`.
+
+## Communications
+
+Pinned at the foot of the project column, with the number of posts waiting for your approval. Shows your scheduled Buffer posts by date. You can reorder them, add or remove a channel, and validate drafts. « Set aside » asks for confirmation, then takes a draft out of the review list and its count without touching Buffer (ids kept in `discarded.json` in the data folder); « Set aside (n) » lists them with « Put back » (one click, no confirmation). A set-aside draft cannot be validated, so a job that only schedules validated posts never picks it up. Pilotage updates Buffer and reads each post back. It never publishes or deletes a post.
+
+```yaml
+communications:
+  enabled: true
+  organization_id: "<buffer organization id>"
+  channels: {linkedin: "<channel id>", x: "<channel id>"}
+  projects: {"my-app": my-app}   # Buffer tag -> Hermes project slug
+```
+
+The queue is applied by `buffer_sync.py`, which needs the Buffer MCP server set up in Hermes. Run it every 15 minutes as a no-agent cron job:
+
+```sh
+hermes cron create "every 15m" --no-agent --script "$HERMES_HOME/plugins/pilotage/buffer_sync.py"
+```
