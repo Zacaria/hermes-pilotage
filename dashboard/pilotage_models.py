@@ -1,0 +1,174 @@
+"""Observed worker model responses, read without changing Kanban or session stores."""
+import collections
+from contextlib import closing
+import hashlib
+import json
+from pathlib import Path
+import re
+import sqlite3
+import uuid
+
+from hermes_cli import kanban_db as kb
+import pilotage_indicators as indicators
+import pilotage_queue as queue
+
+_receipts_cache = {}
+
+
+def _json(value):
+    try:
+        result = json.loads(value or '{}')
+        return result if isinstance(result, dict) else {}
+    except (ValueError, TypeError):
+        return {}
+
+
+def _receipts(filename):
+    if not filename:
+        return {}
+    try:
+        path = Path(filename).expanduser()
+        stat = path.stat()
+        key = (str(path), stat.st_mtime_ns, stat.st_size)
+        if _receipts_cache.get('key') == key:
+            return _receipts_cache['value']
+        rows = collections.defaultdict(list)
+        with path.open(encoding='utf-8') as stream:
+            for line in stream:
+                row = _json(line)
+                if row.get('status') == 'completed' and isinstance(row.get('model_observed'), str) and row['model_observed'].strip() and isinstance(row.get('session'), str):
+                    rows[row['session']].append(row)
+        _receipts_cache.update(key=key, value=rows)
+        return rows
+    except (OSError, UnicodeError, ValueError):
+        return {}
+
+
+def _name(value):
+    return re.sub(r'\[1m\]$', '', value.strip(), flags=re.I).strip() if isinstance(value, str) else ''
+
+
+def _model_rows(counts, efforts=None):
+    result = []
+    for name, count in sorted(counts.items(), key=lambda item: (-item[1], item[0])):
+        if count > 0 and name:
+            row = {'model': name, 'turns': count}
+            if efforts is not None:
+                row['efforts'] = sorted(efforts[name])
+            result.append(row)
+    return result
+
+
+def read(cards, ro, root, settings):
+    """Fetch up to 100 board/task pairs, grouping all database reads by board/profile."""
+    boards = {b['slug'] for b in kb.list_boards(include_archived=False)}
+    grouped = collections.defaultdict(list)
+    for board, task_id in cards[:100]:
+        if board in boards and re.fullmatch(r't_[0-9a-f]{4,}', task_id):
+            grouped[board].append(task_id)
+    results = {}
+    for board, task_ids in grouped.items():
+        path = queue.board_path(board)
+        if not path.exists():
+            continue
+        try:
+            with closing(ro(path)) as db:
+                marks = ','.join('?' for _ in task_ids)
+                valid = [r['id'] for r in db.execute(f'SELECT id FROM tasks WHERE id IN ({marks})', task_ids)]
+                if not valid:
+                    continue
+                for tid in valid:
+                    results[(board, tid)] = {'models': [], 'unmeasured': 0, 'runs': []}
+                marks = ','.join('?' for _ in valid)
+                rows = list(db.execute(f'SELECT id,task_id,profile,status,outcome,started_at,metadata FROM task_runs WHERE task_id IN ({marks}) ORDER BY started_at DESC, id DESC', valid))
+                admitted = {}
+                try:
+                    events = db.execute(f"SELECT run_id,payload FROM task_events WHERE task_id IN ({marks}) AND kind='owner_admitted' ORDER BY id", valid)
+                    for event in events:
+                        admitted[event['run_id']] = _json(event['payload']).get('session_id')
+                except sqlite3.Error:
+                    pass
+                for r in rows:
+                    session = _json(r['metadata']).get('worker_session_id') or admitted.get(r['id'])
+                    run = {'id': r['id'], 'started_at': r['started_at'], 'profile': r['profile'] or 'default', 'status': r['status'], 'outcome': r['outcome'], 'models': [], 'unmeasured': 0, '_session': session}
+                    results[(board, r['task_id'])]['runs'].append(run)
+        except (sqlite3.Error, OSError):
+            continue
+    by_profile = collections.defaultdict(list)
+    for result in results.values():
+        for run in result['runs']:
+            if run['_session']:
+                by_profile[run['profile']].append(run)
+    try:
+        stores = dict(indicators.session_stores(root))
+    except (OSError, ValueError, ImportError):
+        stores = {}
+    router = settings.get('router') or {}
+    receipts = _receipts(router.get('receipts')) if router.get('provider') else {}
+    for profile, runs in by_profile.items():
+        if profile not in stores:
+            continue
+        try:
+            with closing(ro(stores[profile])) as db:
+                have = indicators.table_columns(db, 'session_model_usage')
+                if not {'session_id', 'model', 'billing_provider', 'api_call_count'} <= have:
+                    continue
+                session_cols = indicators.table_columns(db, 'sessions')
+                ids = list({run['_session'] for run in runs})
+                marks = ','.join('?' for _ in ids)
+                usage = collections.defaultdict(list)
+                condition = " AND task=''" if 'task' in have else ''
+                query = f'SELECT session_id, model, billing_provider, SUM(api_call_count) AS calls FROM session_model_usage WHERE session_id IN ({marks}){condition} GROUP BY session_id, model, billing_provider'
+                for row in indicators.retry(lambda: list(db.execute(query, ids))):
+                    usage[row['session_id']].append(row)
+                sessions = {}
+                if 'id' in session_cols:
+                    fields = ','.join(c if c in session_cols else f'NULL AS {c}' for c in ('id', 'source', 'session_key', 'model_config'))
+                    sessions = {r['id']: r for r in indicators.retry(lambda: list(db.execute(f'SELECT {fields} FROM sessions WHERE id IN ({marks})', ids)))}
+                for run in runs:
+                    sid = run['_session']
+                    session = sessions.get(sid)
+                    counts, efforts = collections.Counter(), collections.defaultdict(set)
+                    cfg = _json(session['model_config']) if session else {}
+                    reasoning = cfg.get('reasoning_config') or {}
+                    effort = reasoning.get('effort') if isinstance(reasoning, dict) else None
+                    routed_calls = 0
+                    for row in usage[sid]:
+                        calls = max(0, row['calls'] or 0)
+                        if not calls:
+                            continue
+                        if router.get('provider') and row['billing_provider'] == router['provider']:
+                            routed_calls += calls
+                        else:
+                            model = _name(row['model'])
+                            if model:
+                                counts[model] += calls
+                                if isinstance(effort, str) and effort:
+                                    efforts[model].add(effort)
+                    if routed_calls:
+                        found = []
+                        if session:
+                            digest = lambda s: hashlib.sha256(s.encode()).hexdigest()
+                            affinity = 'gwk_' + digest(f"{session['source']}|{session['session_key']}|")[:24]
+                            fingerprint = digest(str(uuid.uuid5(uuid.NAMESPACE_URL, (router.get('session_prefix') or '') + affinity)))[:16]
+                            found = receipts.get(fingerprint, [])
+                        for row in found:
+                            model = _name(row['model_observed'])
+                            if model:
+                                counts[model] += 1
+                                effort = row.get('effort_transmitted') or row.get('effort_requested')
+                                if isinstance(effort, str) and effort:
+                                    efforts[model].add(effort)
+                        run['unmeasured'] = max(0, routed_calls - len(found))
+                    run['models'] = _model_rows(counts, efforts)
+        except (sqlite3.Error, OSError, ValueError, TypeError):
+            continue
+    for result in results.values():
+        counts = collections.Counter()
+        for run in result['runs']:
+            run.pop('_session', None)
+            result['unmeasured'] += run['unmeasured']
+            for model in run['models']:
+                counts[model['model']] += model['turns']
+        result['models'] = _model_rows(counts)
+    return results

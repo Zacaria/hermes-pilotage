@@ -21,7 +21,7 @@ const data = {ready:items, stale:[{...items[0], task_id:'stale', hours:3}], quot
   running:{total:0,by_project:[]}, limit:{max:1}, counts:{ready:4}, stale_hours:2};
 const ctx = {data, snapshot:{get:()=>data,set:()=>{}}, useState: v => [typeof v === 'function' ? v() : v, ()=>{}], useEffect:()=>{}, useRef:v=>({current:v}),
   h:(type, props, ...kids)=>({type,props:props||{},kids}), icon:(name,cls)=>({type:'icon',name,cls}),
-  text:x=>x, t:key=>key, plural:()=> 'Other', slotsOf:()=>[], cardOpener:null, CopyButton:()=>{}};
+  text:x=>x, t:key=>key, plural:()=> 'Other', slotsOf:()=>[], cardOpener:null, CopyButton:()=>{}, CardModels:()=>{}};
 vm.createContext(ctx); vm.runInContext(queue + '\nthis.render=Queue;', ctx);
 const root = ctx.render({});
 function all(n, pred) { if (!n || typeof n !== 'object') return []; return (pred(n)?[n]:[]).concat(...(n.kids||[]).flat().map(x=>all(x,pred))); }

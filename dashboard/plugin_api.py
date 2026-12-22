@@ -42,6 +42,7 @@ sys.path.insert(0, str(_here))
 from pilotage_config import load_config, timezone_name, home as config_home
 import pilotage_indicators
 import pilotage_queue
+import pilotage_models
 from pilotage_urls import fetch, legal_url, web_url
 from agent.secret_scope import get_secret
 
@@ -253,6 +254,18 @@ def owner_authors():
     return {a.strip().lower() for a in owner['authors'] + [owner['name']]}
 
 
+@router.get('/card-models')
+def card_models_endpoint(cards: str = ''):
+    pairs = []
+    for token in cards.split(',')[:100]:
+        parts = token.split(':')
+        if len(parts) == 2:
+            pairs.append(tuple(parts))
+    result = pilotage_models.read(pairs, ro, config_home(), config())
+    return {'cards': {f'{board}:{task}': {'models': value['models'], 'unmeasured': value['unmeasured']}
+                      for (board, task), value in result.items()}}
+
+
 @router.get('/card')
 def card_endpoint(board: str, task_id: str):
     result = pilotage_queue.card(board, task_id, ro, mapping, readable, _tr, owner_authors())
@@ -261,6 +274,8 @@ def card_endpoint(board: str, task_id: str):
     detail = native_kanban().get_task(task_id, board=board, run_state_type=None, run_state_name=None)
     for key in ('task', 'links', 'link_tasks', 'child_results'):
         result[key] = detail[key]
+    result.update(pilotage_models.read([(board, task_id)], ro, config_home(), config()).get(
+        (board, task_id), {'models': [], 'unmeasured': 0, 'runs': []}))
     return result
 
 

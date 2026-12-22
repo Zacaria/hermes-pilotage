@@ -107,7 +107,7 @@ def test_card_native_detail(env):
     assert data['task']['id'] == tid and data['task']['body'] == 'Description'
     assert isinstance(data['task'].get('diagnostics', []), list)
     assert data['links'] == {'parents': [], 'children': []}
-    assert 'events' not in data and 'runs' not in data
+    assert 'events' not in data and data['runs'] == []
     assert isinstance(data['link_tasks'], list)
     assert client.get('/card/log', params={'board': 'default', 'task_id': tid}).status_code == 404
 

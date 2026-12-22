@@ -10,6 +10,10 @@ goals:                       # targets of the indicators; null removes one
   tokens_per_card: null      # tokens per delivered card, at most
 queue:
   stale_hours: 2             # hours without heartbeat before a running worker is silent
+router:
+  provider: null             # billing provider identifying routed calls
+  receipts: null             # path to JSONL receipts; ~ is expanded
+  session_prefix: ''        # prefix used to derive receipt session fingerprints
 owner:
   name: user                 # author of comments and cards
   authors: [user, desktop]   # authors counted as the owner; name is always included

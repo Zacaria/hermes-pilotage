@@ -14,6 +14,17 @@ owner:
 
 Unknown keys are silently ignored; invalid values are ignored and produce a warning at the top of the page.
 
+## Model router
+
+Optional: identify routed calls and the JSONL receipts containing their actual models. The defaults disable router matching; `~` in the receipts path is expanded. Missing or unreadable receipts leave routed turns unmeasured.
+
+```yaml
+router:
+  provider: null
+  receipts: null
+  session_prefix: ''
+```
+
 ## Indicator goals
 
 ```yaml

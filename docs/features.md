@@ -24,6 +24,10 @@ The page opens at once on the last figures kept in this browser's local storage 
 - **Latest news and History**: what shipped today and yesterday, and a side panel going back one day at a time, filtered by one or several projects.
 - **Optional modules**, off by default: a request form that files cards, a product board (analytics, feedback, uptime, security headers) and a Buffer communications planner.
 
+## Models used on cards
+
+Each card lists the models observed across all its runs, sorted by response count. One turn is one model response. The card sheet also shows each run and the reasoning efforts observed. The plugin reads each run's worker session from its profile's session store, excluding auxiliary usage and subagent sessions. For routed calls it reads configured JSONL receipts; calls without matching completed receipts are unmeasured, and route names are never presented as models. Missing data is shown as not measured. See [router settings](configuration.md#model-router).
+
 ## Indicators
 
 The `daily` series covers local calendar days, oldest first: at least 14 days, or the selected period if longer. Today is partial. Charts leave gaps for unmeasured days, distinguish measured zeroes, and show configured goals as dashed lines. Token usage is counted on the day it was first seen.
