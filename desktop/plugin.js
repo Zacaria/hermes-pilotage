@@ -972,7 +972,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         h('strong',null,t('metricsReadFailed')),h('span',null,text(error)),stale && h('span',null,t('metricsStale')),
         h('button',{type:'button',className:'btn',disabled:busy,onClick:run},t('readRetry'))));
   }
-  function Pulse({metrics, metricPending, days, onDays, onPick, indicators, onIndicators, indicatorError, onIndicatorRetry, metricError, onMetricRetry}) {
+  function Pulse({metrics, metricPending, days, onDays, onPick, indicators, indicatorError, onIndicatorRetry, metricError, onMetricRetry}) {
     const [open, setOpen] = useState(null), box = useRef(null);
     useEffect(() => { const runs = enter(box.current ? box.current.querySelectorAll('.pulse-tile') : [], 0.06); return () => runs && runs.forEach(r => r.cancel()); }, [metrics != null]);
     const w = metrics && metrics.window, shown = metrics && METRICS.find(m => m.key === open);
@@ -987,7 +987,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         h('b',{className:'pulse-value'},w ? text(m.value(w, metrics.days)) : '—'),
         w && h('small',{className:'pulse-sub'},text(m.sub(w, metrics.days))),
         w && h(Curve,{values:metrics.curve.map(m.curve),days:Math.min(metrics.days, 14)}))),
-        ...indicatorTiles(indicators,onIndicators)),
+        ...indicatorTiles(indicators)),
       !metrics && metricPending && h('p',{role:'status','aria-busy':true},t('sheetLoading')),
       indicators && indicators.failed && h(ReadFailed,{what:t('indFailed'),retry:onIndicatorRetry}),
       indicators && !indicators.window && indicators.warming && h('p',{className:'ind-first',role:'status'},t('indFirst')),
@@ -1023,13 +1023,13 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     if (goal == null || !f) return null;
     return t('indGoal',{op:f.min ? '≥' : '≤',value:indValue(key === 'relaunch_minutes' ? goal * 60 : goal,f.kind)});
   };
-  function indicatorTiles(d, onOpen) {
+  function indicatorTiles(d) {
     const w = d && d.window, first = d && !w && d.warming;
     return ['without_owner','autonomy','parallelism','tokens_per_card'].map(key => {
       const f = IND_FIELDS[key], goal = indGoal(d,key), missed = indMissed(d).includes(key);
       const sub = key === 'without_owner' && w && w.without_owner != null && w.deliveries != null ? t('indOf',{n:num(w.without_owner,0),total:num(w.deliveries,0)}) : key === 'autonomy' && w && w.requests ? t('indRequest' + plural(w.requests),{count:num(w.requests,0)}) : '';
       const daily = d && Array.isArray(d.daily) ? d.daily.map(row=>indRead(row,key)) : [];
-      return h('button',{key,type:'button',className:'pulse-tile',onClick:() => onOpen(f.tab)},h('span',{className:'pulse-label'},text(t(f.short || f.label))),
+      return h('div',{key,className:'pulse-tile pulse-indicator'},h('span',{className:'pulse-label'},text(t(f.short || f.label))),
         h('b',{className:'pulse-value' + (missed ? ' ind-missed' : '')},first ? sk('60%','sk-title') : text(indValue(indRead(w,key),f.kind))),
         sub && h('small',{className:'pulse-sub'},text(sub)), goal && h('small',{className:'pulse-sub' + (missed ? ' ind-missed' : '')},text(goal + (missed ? ' · ' + t('indMissed') : ''))),
         daily.length > 0 && h(Curve,{values:daily,days:Math.min(daily.length,14)}));
@@ -1390,10 +1390,10 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   }
   // `part`: a computer shows everything; a phone shows the question on the home screen ('deck')
   // and the board with the news on their own screen ('rest').
-  function Overview({data, products, loading, productError, onPick, onHistory, onRefresh, reload, part, onBack, metrics, metricPending, metricError, onMetricRetry, metricDays, onMetricDays, holdReply, replyErrors, focusReply, indicators, indicatorError, onIndicatorRetry, onIndicators}) {
+  function Overview({data, products, loading, productError, onPick, onHistory, onRefresh, reload, part, onBack, metrics, metricPending, metricError, onMetricRetry, metricDays, onMetricDays, holdReply, replyErrors, focusReply, indicators, indicatorError, onIndicatorRetry}) {
     const [jump, setJump] = useState(null);
     const next = data.a_toi.slice(1, 5), parked = data.de_cote || [];
-    const pulse = h(Pulse,{metrics,metricPending,days:metricDays,onDays:onMetricDays,onPick,indicators,onIndicators,indicatorError,onIndicatorRetry,metricError,onMetricRetry});
+    const pulse = h(Pulse,{metrics,metricPending,days:metricDays,onDays:onMetricDays,onPick,indicators,indicatorError,onIndicatorRetry,metricError,onMetricRetry});
     const deck = h('div',{className:'deck-layout'},
       h(Deck,{items:data.a_toi,profiles:data.profiles,reload,jump,holdReply,replyErrors,focusReply}),
       next.length > 0 && h('aside',{className:'next-up'},h('h3',null,t('overviewNext')),
@@ -1946,8 +1946,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const asked = sel.startsWith('#projet/') ? sel.slice(8) : '';
     const slug = asked && (data.projets.some(p => p.slug === asked) || (data.de_cote || []).some(p => p.slug === asked) || (data.projects || []).some(p => p.slug === asked)) ? asked : '';
     const list = sel.startsWith('#liste/') && (sel !== '#liste/communications' || settings.modules.communications) ? sel.slice(7) : '', indOpen = sel === '#indicateurs', open = slug || list || (indOpen ? 'indicateurs' : '') || (narrow && sel === '#ensemble' ? 'ensemble' : '');
-    const onIndicators = key => { select('#indicateurs'); setPoint(key); const address = readAddress(); if (address) writeAddress({...address,projet:'',vue:'indicators',carte:'',point:key},{replace:true}); };
-    const common = {data,products,generatedAt,loading,productError,onPick:s => select('#projet/' + s),onHistory:openHistory,onRefresh:loadProducts,reload,metrics,metricPending,metricError,onMetricRetry:loadMetrics,metricDays,onMetricDays:pickMetricDays,point,onPoint:choosePoint,holdReply,replyErrors,focusReply,indicators,indicatorError,onIndicatorRetry:retryIndicators,onIndicators};
+    const common = {data,products,generatedAt,loading,productError,onPick:s => select('#projet/' + s),onHistory:openHistory,onRefresh:loadProducts,reload,metrics,metricPending,metricError,onMetricRetry:loadMetrics,metricDays,onMetricDays:pickMetricDays,point,onPoint:choosePoint,holdReply,replyErrors,focusReply,indicators,indicatorError,onIndicatorRetry:retryIndicators};
     return h('div',{className:'pilotage' + (open ? ' has-selection' : '')},
       h(VersionBanner,{deployed:data.version}),
       configError && h(ReadFailed,{what:t('configReadFailed'),retry:() => setConfigAttempt(n => n+1)}),
@@ -2083,6 +2082,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
  .pilotage .pulse-tiles .pulse-sub,.pilotage .pulse-tiles svg,.pilotage .pulse-head small{display:none}
  .pilotage .pulse-tile{min-height:60px;padding:8px 12px;justify-content:center}
 }
+.pilotage .pulse-indicator,.pilotage .pulse-indicator:hover{cursor:default;background:none}
 @media(min-width:900px){.pilotage .rack:has(.rack-foot){display:flex;flex-direction:column;padding-bottom:0}.pilotage .rack:has(.rack-foot)>*{flex-shrink:0}}
 .pilotage .rack-foot{position:sticky;bottom:0;z-index:2;margin:auto -16px 0;padding:8px 16px 12px;background:var(--bg);border-top:1px solid var(--line-strong)}
 .pilotage .rack-groups+.rack-foot{margin-top:auto}
