@@ -7,6 +7,7 @@ result and starts this file as a low-priority child when that result is missing 
 import argparse
 import collections
 import fcntl
+import heapq
 import importlib.util
 import json
 import os
@@ -62,13 +63,23 @@ def classify_message(content):
 def extract_turns(db, session_id):
     """One turn per message of the owner: when it started, when the agent stopped, how it follows the previous one."""
     turns = []
-    for role, content, ts, tool in db.execute(
-            "SELECT role, CASE WHEN role='user' THEN content END, timestamp, tool_name FROM messages WHERE session_id=? ORDER BY timestamp, id", (session_id,)):
-        if role == 'user':
-            turns.append({'started_at': ts, 'ended_at': None, 'follow_up': classify_message(content), 'asked': False})
-        elif turns and role in ('assistant', 'tool'):
-            turns[-1]['ended_at'] = ts
-            turns[-1]['asked'] |= role == 'tool' and tool == 'clarify'
+    # Fetch user content separately so the non-user query never reads large
+    # payloads. A read savepoint gives both streams the same snapshot.
+    db.execute('SAVEPOINT indicator_turns')
+    try:
+        users = db.execute("SELECT timestamp, id, content FROM messages WHERE session_id=? AND role='user' ORDER BY timestamp, id", (session_id,))
+        others = db.execute("SELECT timestamp, id, role, tool_name FROM messages WHERE session_id=? AND role IN ('assistant','tool') ORDER BY timestamp, id", (session_id,))
+        user_rows = ((ts, mid, 'user', content, None) for ts, mid, content in users)
+        other_rows = ((ts, mid, role, None, tool) for ts, mid, role, tool in others)
+        key = lambda row: (row[0] is not None, row[0] if row[0] is not None else 0, row[1])
+        for ts, _, role, content, tool in heapq.merge(user_rows, other_rows, key=key):
+            if role == 'user':
+                turns.append({'started_at': ts, 'ended_at': None, 'follow_up': classify_message(content), 'asked': False})
+            elif turns:
+                turns[-1]['ended_at'] = ts
+                turns[-1]['asked'] |= role == 'tool' and tool == 'clarify'
+    finally:
+        db.execute('RELEASE indicator_turns')
     return turns
 
 
