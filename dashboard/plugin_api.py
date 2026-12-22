@@ -33,7 +33,12 @@ from hermes_cli import kanban_db as kb, kanban_db_connect as kbc, projects_db
 from hermes_cli.profiles import list_profile_names
 from hermes_cli.sqlite_util import write_txn
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+# After an update Hermes remounts this file but keeps its helpers in memory: drop ours, so both are the same version.
+_here = Path(__file__).resolve().parent
+for _name, _module in list(sys.modules.items()):
+    if _name.startswith('pilotage_') and _name != __name__ and Path(getattr(_module, '__file__', None) or '/').parent == _here:
+        del sys.modules[_name]
+sys.path.insert(0, str(_here))
 from pilotage_config import load_config, timezone_name, home as config_home
 import pilotage_indicators
 import pilotage_queue
