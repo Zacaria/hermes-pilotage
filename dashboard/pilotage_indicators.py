@@ -18,6 +18,7 @@ import threading
 import time
 from contextlib import closing
 from decimal import Decimal
+from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -28,6 +29,9 @@ RETRY_S = 60             # after a failed calculation
 RELAUNCH_MAX_S = 4 * 3600  # a longer pause is a new sitting, not a relaunch
 OPEN_WAIT_MAX_S = 86400  # a question never closed (its process died) stops counting after a day
 CARDS_MAX = 100
+CHART_DAYS = 14
+DAILY_FIELDS = ('deliveries', 'without_owner_pct', 'tokens_per_card', 'cost_per_card_usd', 'autonomy_pct',
+                'approvals', 'correction_pct', 'parallelism', 'blocked_s', 'relaunch_s')
 TURNS_VERSION = 1
 KANBAN_ENV = ('HERMES_KANBAN_DB', 'HERMES_KANBAN_BOARD', 'HERMES_KANBAN_HOME')
 BUCKETS = ('input', 'output', 'cache_read', 'cache_write')
@@ -381,9 +385,12 @@ def calculate(api, days=7, now=None, root=None):
     now = now or time.time()
     root = Path(root or root_path())
     start, previous, errors = now - days * 86400, now - 2 * days * 86400, set()
+    today = datetime.fromtimestamp(now, api.local_zone()).replace(hour=0, minute=0, second=0, microsecond=0)
+    chart_start = today - timedelta(days=max(days, CHART_DAYS) - 1)
+    since = min(previous, (chart_start - timedelta(days=2)).timestamp())
     events = (None, [], [])
     try:
-        events = retry(lambda: read_events(api, root, previous, now))
+        events = retry(lambda: read_events(api, root, since, now))
     except sqlite3.Error:
         errors.add('events')
     projects, path = [], api.projects_db.projects_db_path()
@@ -391,7 +398,7 @@ def calculate(api, days=7, now=None, root=None):
         with closing(api.ro(path)) as conn:
             projects = api.projects_db.list_projects(conn, include_archived=False)
     resolve = folder_resolver(api)
-    units, cards, all_usage = [], [], []
+    units, cards, all_usage, period_usage = [], [], [], []
     usage_of, card_sessions = {}, collections.defaultdict(list)
     with closing(turns_cache(root)) as cache:
         cache.execute('DELETE FROM turns WHERE activity<?', (now - 90 * 86400,))
@@ -402,7 +409,7 @@ def calculate(api, days=7, now=None, root=None):
             errors.add('sessions')
         for profile, store in stores:
             try:
-                rows, known, usage = retry(lambda: read_sessions(api, profile, store, previous, now))
+                rows, known, usage = retry(lambda: read_sessions(api, profile, store, since, now))
                 known.update((s['id'], s) for s in rows)
                 for s in rows:
                     s['project'] = session_project(s, known, resolve)
@@ -417,6 +424,8 @@ def calculate(api, days=7, now=None, root=None):
                         if cost is not None:
                             entry['cost'] = (entry['cost'] or 0) + cost
                 all_usage += usage
+                recent_ids = {s['id'] for s in rows if s['started_at'] >= previous}
+                period_usage += [u for u in usage if (u['first_seen'] is not None and u['first_seen'] >= previous) or u['session_id'] in recent_ids]
                 units += retry(lambda: session_units(api, cache, store, rows, events[1], now))
                 cache.commit()
             except sqlite3.Error:
@@ -427,7 +436,7 @@ def calculate(api, days=7, now=None, root=None):
         if not path.exists():
             continue
         try:
-            found, closed = retry(lambda: read_board(api, slug, path, projects, card_sessions, usage_of, previous, now))
+            found, closed = retry(lambda: read_board(api, slug, path, projects, card_sessions, usage_of, since, now))
             units += found
             cards += closed
         except sqlite3.Error:
@@ -435,11 +444,25 @@ def calculate(api, days=7, now=None, root=None):
     for u in units:
         u['start'], u['end'] = round(u['start']), round(u['end'])
     add_work(cards, units)
-    facts = api.metric_facts(int(now), since=int(previous))
+    facts = api.metric_facts(int(now), since=int(since))
+    daily = []
+    daily_events = (events[0], events[1], [a for a in events[2] if events[0] is not None and a['ts'] >= events[0]])
+    for i in range(max(days, CHART_DAYS)):
+        day = chart_start + timedelta(days=i)
+        a, b = day.timestamp(), min(now, (day + timedelta(days=1)).timestamp())
+        usage = [u for u in all_usage if a <= (u['first_seen'] or 0) < b]
+        spent_day = sum(map(tokens, usage)) if usage else None
+        result = values(api, units, facts, cards, spent_day, daily_events, a, b, False)
+        daily.append(dict(day=day.date().isoformat(), **{k: result[k] for k in DAILY_FIELDS}))
+    # Preserve the old reading boundary for the rolling figures and their card costs.
+    units = [u for u in units if u['start'] >= previous]
+    cards = [dict(c) for c in cards if c['at'] >= previous]
+    add_work(cards, units)
+    events = (events[0], [w for w in events[1] if w[2] >= previous], [a for a in events[2] if a['ts'] >= previous])
     alone = {(f['board'], f['task_id']): f['alone'] for f in facts['deliveries']}
     # Usage belongs to the period it was first seen in; a period that ended earlier drops what ran past its end.
-    spent = sum(tokens(u) for u in all_usage if start <= (u['first_seen'] or 0) and (u['last_seen'] or 0) < now) if all_usage else None
-    spent_before = sum(tokens(u) for u in all_usage if previous <= (u['first_seen'] or 0) < start) if all_usage else None
+    spent = sum(tokens(u) for u in period_usage if start <= (u['first_seen'] or 0) and (u['last_seen'] or 0) < now) if period_usage else None
+    spent_before = sum(tokens(u) for u in period_usage if previous <= (u['first_seen'] or 0) < start) if period_usage else None
     current = [u for u in units if u['start'] >= start]
     shown = sorted((c for c in cards if c['at'] >= start), key=lambda c: -c['at'])
     in_period = [a for a in events[2] if a['ts'] >= start]
@@ -456,7 +479,7 @@ def calculate(api, days=7, now=None, root=None):
     per_project.sort(key=lambda p: (-p['deliveries'], -p['requests'], not p['slug'], p['name'].lower()))
     return {'generated_at': round(time.time()), 'days': days, 'start': start, 'end': now, 'recorded_since': events[0],
             'window': window, 'previous': values(api, units, facts, cards, spent_before, events, previous, start, True),
-            'projects': per_project,
+            'projects': per_project, 'daily': daily,
             'cards': [dict(c, project={'slug': c['project'], 'name': names.get(c['project'], c['project'])} if c['project'] else None,
                            without_owner=alone.get((c['board'], c['task_id']))) for c in shown[:CARDS_MAX]],
             'cards_total': len(shown), 'approvals': approval_detail(in_period, events[0] is not None), 'errors': sorted(errors)}

@@ -12,7 +12,7 @@ Everything Pilotage shows and does, in detail. The [README](../README.md) gives 
 - **Links**: a web address in a card text (questions, delivery lines, history, the card sheet's body and comments) is a link; it opens outside Hermes without opening the card.
 - **Queue**: host capacity as one horizontal row of slots, one per worker; active slots show the project's configured Hermes icon when available and its name (free slots stay empty). On narrow screens the row scrolls horizontally to retain 44 px targets. Queued cards and their reasons, silent agents and quota requeues follow.
 - **Pace**: deliveries per day, idea-to-delivery time, time cards wait on you, retry rate, with 14-day trends. `GET /metrics` also gives `without_owner` / `without_owner_pct` (aliases `sans_toi` / `sans_toi_pct`): deliveries that never waited on you and carry no comment of yours.
-- **Indicators**: a band under Pace (delivered without you, requests handled without intervention, average parallelism, tokens per delivered card) and a page with four tabs, Delivery, Autonomy, Flow and Goals. Each tab gives its figures with the previous period of the same length, a table by project and, folded, how each figure is calculated. A figure that cannot be measured says « not measured », never 0. See [Indicators](#indicators).
+- **Indicators**: a band under Pace (delivered without you, requests handled without intervention, average parallelism, tokens per delivered card) and a page with four tabs, Delivery, Autonomy, Flow and Goals. Each tab gives its figures with the previous period of the same length, daily trend charts, a table by project and, folded, how each figure is calculated. A figure that cannot be measured says « not measured », never 0. See [Indicators](#indicators).
 - **Projects**: one row per project with its in-progress, ready, blocked and delivered counts (1, 7, 14 or 30 days).
 - **Since your last visit**: a line under the column title says what changed since you last looked (« Since your visit yesterday 18:40: 4 delivered, 2 waiting on you ») with **Mark all as seen**; each project shows a « +N » pill next to its name (cards delivered, blocked or created since then) and **Only what changed** filters the column. The visit time is kept in the page's local storage, never on the server; it moves forward after 60 s on the page or when you leave it, not when you open it.
 - **New thread**: in the Hermes app, a project's page opens a new Hermes session in the project's main folder, so it is filed under that project in the sidebar.
@@ -23,6 +23,8 @@ Everything Pilotage shows and does, in detail. The [README](../README.md) gives 
 - **Optional modules**, off by default: a request form that files cards, a product board (analytics, feedback, uptime, security headers) and a Buffer communications planner.
 
 ## Indicators
+
+The `daily` series covers local calendar days, oldest first: at least 14 days, or the selected period if longer. Today is partial. Charts leave gaps for unmeasured days, distinguish measured zeroes, and show configured goals as dashed lines. Token usage is counted on the day it was first seen.
 
 `GET /indicators?days=1..30` answers from the last calculation, with `warming: true` while a new one runs. The calculation runs in a separate low-priority process, at most every ten minutes and only while someone looks at the page. The first one over 30 days can take a few minutes; the next ones take seconds.
 

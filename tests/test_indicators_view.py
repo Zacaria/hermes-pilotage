@@ -11,7 +11,7 @@ def test_indicator_rendering_and_tabs():
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
 let s = fs.readFileSync(process.argv[1], 'utf8');
 s = s.slice(s.indexOf('// Pilotage, ')).replace(/import .*\n/g, '').replace('export default {', 'globalThis.plugin = {');
-s += `\nglobalThis.probe = {IndicatorsBand,IndicatorsView,readAddress,writeAddress,IND_TABS,setLang: v => config.language=v};`;
+s += `\nglobalThis.probe = {IndicatorsBand,IndicatorsView,TrendChart,readAddress,writeAddress,IND_TABS,setLang: v => config.language=v};`;
 const h = (type, props, ...children) => typeof type === 'function' ? type({...props,children}) : ({type,props:props||{},children:children.flat(Infinity)});
 const location = {hash:'#/pilotage?view=indicators&checkpoint=flow',pathname:'/',search:'',replace(v){this.hash=v.slice(v.indexOf('#'));}};
 const ctx = {h, sdk:{}, useState:x=>[typeof x==='function'?x():x,()=>{}], useEffect:()=>{}, useRef:x=>({current:x}), useCallback:x=>x,
@@ -42,6 +42,30 @@ const many=Array.from({length:9},(_,i)=>({slug:'p'+i,name:'Projet '+i,deliveries
 const long=page({indicators:{...d,warming:false,projects:many,errors:['events'],window:{...d.window,completed:3,abandoned:1,deliveries:2,without_owner:1,cost_per_card_usd:3.43}}});
 assert(flat(long).includes('Projet 5') && !flat(long).includes('Projet 6') && flat(long).includes('Tout voir (9)'));
 assert(/3,43\s\$/.test(flat(long)) && !flat(long).includes('$US')); assert(flat(long).includes('questions et validations'));
+// Daily charts on all tabs; old responses remain compatible.
+setLang('en');
+const daily=Array.from({length:14},(_,i)=>({day:`2026-03-${String(i+1).padStart(2,'0')}`,deliveries:i===1?null:i===2?0:1,without_owner_pct:i===1?null:90,tokens_per_card:10,cost_per_card_usd:1,autonomy_pct:90,approvals:0,correction_pct:5,parallelism:2,blocked_s:0,relaunch_s:60}));
+const charts={...d,daily,goals:{autonomy:97,parallelism:3}};
+for(const tab of IND_TABS) { const v=page({indicators:charts,point:tab}); assert(nodes(v).some(x=>x.props.className==='ind-trend')); assert(nodes(v).some(x=>x.props.role==='slider')); }
+assert(!nodes(page({indicators:d})).some(x=>x.props.className==='ind-trend'));
+let line=nodes(page({indicators:charts})).find(x=>x.type==='path' && x.props.className==='ind-trend-line');
+assert(line && (line.props.d.match(/M/g)||[]).length===2);
+let bars=nodes(page({indicators:charts})).filter(x=>x.props.className==='ind-trend-bar');
+assert.equal(bars.length,13); assert(bars.some(x=>x.props['data-zero']));
+assert(nodes(page({indicators:charts,point:'flow'})).some(x=>x.props.className==='ind-trend-goal'));
+assert(!nodes(page({indicators:{...charts,goals:{}},point:'flow'})).some(x=>x.props.className==='ind-trend-goal'));
+assert(flat(page({indicators:{...charts,daily:daily.map(x=>({...x,without_owner_pct:null}))}})).includes('Not enough measured days yet'));
+// Exercise the actual event handlers with a stateful hook double.
+let selection=null; ctx.useState=()=>[selection,v=>{selection=v;}];
+const renderChart=()=>ctx.probe.TrendChart({label:'Cards',values:[1,null,0],dates:['2026-03-01','2026-03-02','2026-03-03'],bars:true});
+let slider=nodes(renderChart()).find(x=>x.props.role==='slider');
+assert.equal(slider.props['aria-valuenow'],2); assert(slider.props['aria-valuetext'].includes('today, so far'));
+slider.props.onKeyDown({key:'ArrowLeft',preventDefault(){}}); slider=nodes(renderChart()).find(x=>x.props.role==='slider');
+assert.equal(slider.props['aria-valuenow'],1); assert(slider.props['aria-valuetext'].includes('not measured'));
+slider.props.onKeyDown({key:'Home',preventDefault(){}}); assert.equal(selection,0);
+slider.props.onPointerDown({clientX:50,currentTarget:{getBoundingClientRect:()=>({left:0,width:100})},pointerType:'touch'}); assert.equal(selection,1);
+slider.props.onPointerLeave({pointerType:'touch'}); assert.equal(selection,1);
+slider.props.onPointerLeave({pointerType:'mouse'}); assert.equal(selection,null);
 setLang('en');
 assert.equal(readAddress().point,'flow'); writeAddress({vue:'indicators',point:'goals'}); assert(location.hash.includes('view=indicators')); assert(location.hash.includes('checkpoint=goals'));
 """
