@@ -88,6 +88,16 @@ def test_queue_and_card_are_read_only(env):
     assert (path.read_bytes(), path.stat().st_mtime_ns) == before
 
 
+def test_card_comments_mark_configured_owner(env):
+    client, _ = env
+    tid = create()
+    with kbc.connect_closing(board='default') as conn:
+        kb.add_comment(conn, tid, ' Desktop ', 'Owner reply')
+        kb.add_comment(conn, tid, 'robin', 'Agent update')
+    comments = client.get('/card', params={'board': 'default', 'task_id': tid}).json()['comments']
+    assert [(c['body'], c['mine']) for c in comments] == [('Owner reply', True), ('Agent update', False)]
+
+
 def test_card_native_detail(env):
     client, _ = env
     tid = create(title='Native detail', body='Description')

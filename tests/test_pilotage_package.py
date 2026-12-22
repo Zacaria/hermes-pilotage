@@ -64,6 +64,7 @@ def test_sheet_head_attachments_zoom_and_reply_spacing():
         assert needle in viewer
     assert 'h(ZoomViewer,{zoom' in sheet
     assert sheet.count("sheet-reply") == 2 and '.pilotage .sheet-reply{margin-top:28px}' in js
+    assert sheet.index("className:'sheet-update'") < sheet.index("className:'sheet-reply'") < sheet.index("id:'comments'") < sheet.index("id:'description'")
 
 
 def test_pilotage_address_navigation_and_cold_start():
@@ -83,7 +84,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.24.1'
+    assert version == '3.25.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()

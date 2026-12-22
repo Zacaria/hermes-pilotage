@@ -7,7 +7,7 @@
 **Your agents work. You answer.**
 A control page for the [Hermes Agent](https://hermes-agent.nousresearch.com/docs) Kanban: what waits on you, what is moving, what shipped. It reads your boards and native projects and keeps no tracker of its own.
 
-![version](https://img.shields.io/badge/version-3.24.1-a6a6ff?labelColor=121212)
+![version](https://img.shields.io/badge/version-3.25.0-a6a6ff?labelColor=121212)
 ![Hermes](https://img.shields.io/badge/Hermes-%E2%89%A51.0.4-a6a6ff?labelColor=121212)
 ![platforms](https://img.shields.io/badge/Linux%20%C2%B7%20macOS-a6a6ff?labelColor=121212)
 ![licence](https://img.shields.io/badge/licence-MIT-a6a6ff?labelColor=121212)
@@ -46,9 +46,9 @@ Deliveries made without you, requests handled without a question, agents at work
 
 ### Open any card without leaving the page
 
-The Kanban card dialog in Pilotage's theme: status menu, editable description read as fields, comments, model and profile, attachments downloadable as one ZIP.
+The latest update and reply field come first, followed by comments newest first and a folded editable description; status, model and attachments stay alongside.
 
-<img src="docs/img/feature-sheet.png" alt="Card sheet with description, comments and side fields" width="100%">
+<img src="docs/img/feature-sheet.png" alt="Card sheet with latest update and reply, newest comments, then folded description" width="100%">
 
 ### Find anything in two keystrokes
 

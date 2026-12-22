@@ -241,9 +241,14 @@ def native_kanban():
         return module
 
 
+def owner_authors():
+    owner = config()['owner']
+    return {a.strip().lower() for a in owner['authors'] + [owner['name']]}
+
+
 @router.get('/card')
 def card_endpoint(board: str, task_id: str):
-    result = pilotage_queue.card(board, task_id, ro, mapping, readable, _tr)
+    result = pilotage_queue.card(board, task_id, ro, mapping, readable, _tr, owner_authors())
     if result is None:
         raise HTTPException(404, _tr('card_missing'))
     detail = native_kanban().get_task(task_id, board=board, run_state_type=None, run_state_name=None)
@@ -467,8 +472,7 @@ def metric_facts(now, since=None):
         with closing(ro(path)) as conn:
             projects = projects_db.list_projects(conn, include_archived=False)
     facts = {'deliveries': [], 'waits': [], 'tries': []}
-    owner = config()['owner']
-    owner_authors = {a.strip().lower() for a in owner['authors'] + [owner['name']]}
+    authors = owner_authors()
     if since is None:
         since = now - (CURVE_DAYS + max(METRIC_DAYS)) * 86400
     for board in kb.list_boards(include_archived=False):
@@ -485,7 +489,7 @@ def metric_facts(now, since=None):
             children = {r['parent_id'] for r in conn.execute('SELECT parent_id FROM task_links')}
             answers, commented = {}, set()
             for r in conn.execute('SELECT task_id, author, body, created_at FROM task_comments'):
-                if r['author'].lower() in owner_authors:
+                if r['author'].strip().lower() in authors:
                     commented.add(r['task_id'])
                     if r['created_at'] >= since - 30 * 86400:
                         answers.setdefault(r['task_id'], []).append(r['body'])
@@ -737,7 +741,7 @@ class CardAttachment(TaskBody):
 
 
 def require_card(body):
-    if pilotage_queue.card(body.board, body.task_id, ro, mapping, readable, _tr) is None:
+    if pilotage_queue.card(body.board, body.task_id, ro, mapping, readable, _tr, owner_authors()) is None:
         raise HTTPException(404, _tr('card_missing'))
 
 

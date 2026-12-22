@@ -209,7 +209,7 @@ def history_detail(event):
     return ''
 
 
-def card(board, task_id, ro, mapping, readable, tr):
+def card(board, task_id, ro, mapping, readable, tr, owner_authors):
     conn = card_conn(board, task_id, ro)
     if conn is None:
         return None
@@ -226,7 +226,7 @@ def card(board, task_id, ro, mapping, readable, tr):
         return {'board':board, 'task_id':task.id, 'title':task.title, 'status':task.status, 'assignee':task.assignee, 'project':project.name if project else tr('no_project'),
                 'body':(task.body or '')[:20000], 'created_at':epoch(task.created_at), 'started_at':epoch(task.started_at), 'completed_at':epoch(getattr(task, 'completed_at', None)),
                 'last_heartbeat_at':epoch(task.last_heartbeat_at), 'last_failure_error':(task.last_failure_error or '')[:500], 'model':model, 'provider':provider, 'parents':parents(conn, task),
-                'comments':[{'author':c.author, 'body':(c.body or '')[:8000], 'created_at':epoch(c.created_at)} for c in comments],
+                'comments':[{'author':c.author, 'body':(c.body or '')[:8000], 'created_at':epoch(c.created_at), 'mine':(c.author or '').strip().lower() in owner_authors} for c in comments],
                 'attachments':[{'id':a.id, 'filename':a.filename, 'content_type':a.content_type or mimetypes.guess_type(a.filename)[0] or '', 'size':a.size, 'created_at':epoch(a.created_at)} for a in attachments],
                 'history':[{'kind':e.kind, 'detail':history_detail(e), 'created_at':epoch(e.created_at)} for e in history]}
 
