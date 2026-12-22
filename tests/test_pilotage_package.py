@@ -63,7 +63,7 @@ def test_sheet_head_attachments_zoom_and_reply_spacing():
     for needle in ("addEventListener('wheel'", "{passive:false}", 'onPointerMove', 'onDoubleClick', "t('sheetZoomIn')", "t('sheetZoomOut')", "t('sheetZoomFit')"):
         assert needle in viewer
     assert 'h(ZoomViewer,{zoom' in sheet
-    assert sheet.count("sheet-reply") == 2 and '.pilotage .sheet-reply{margin-top:28px}' in js
+    assert sheet.count("sheet-reply") == 3 and '.pilotage .sheet-reply{margin-top:28px}' in js
     assert sheet.index("id:'description'") < sheet.index("className:'sheet-update'") < sheet.index("className:'sheet-reply'") < sheet.index("id:'comments'")
 
 
@@ -91,7 +91,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.29.0'
+    assert version == '3.30.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -673,9 +673,11 @@ def test_card_sheet_has_the_reply_field_when_the_card_waits():
     # reply goes to /reply, then the sheet reloads the card and the page refreshes.
     js = (PKG / "desktop" / "plugin.js").read_text()
     sheet = js.split("function CardSheet(", 1)[1].split("\n  function ", 1)[0]
-    assert "card.status === 'blocked' ? h('div',{className:'sheet-reply'},h(Composer,{" in sheet
-    assert "write('reply',{text:value,images})" in sheet
-    assert "placeholder:t('replyPlaceholder')" in sheet and "t('replySent')" in sheet
+    assert "card.status === 'blocked' ? h('div',{className:'sheet-reply'}" in sheet
+    assert "h(Composer,{onSend:reply,busy,draft:replyKey" in sheet
+    assert "outbox.hold({...item,title:card.title},value,images,quick?'ok':'text')" in sheet
+    assert "placeholder:t('replyPlaceholder')" in sheet and "replyEntry.phase === 'sent'" in sheet
+    assert "h(ReplyStatus,{entry:replyEntry,outbox})" in sheet
     assert "item:sheet,close:closeSheet,onChanged:reload" in js
     assert "The 3.8 reply field stays on the card row, not here." not in js
 
@@ -688,10 +690,10 @@ def test_fields_keep_their_draft_across_a_reload():
     import shutil, subprocess
     import pytest
     js = (PKG / 'desktop' / 'plugin.js').read_text()
-    for wired in ("useDraft(cardDraft('abandon',item))", "draft:cardDraft('reply',item)", "useDraft('request')",
+    for wired in ("useDraft(cardDraft('abandon',item))", "key = cardDraft('reply',item)", "useDraft('request')",
                   "useDraft('post:' + post.id, expected)", "useDraft('card-title:' + slug)", "useDraft('card-text:' + slug)"):
         assert wired in js, wired
-    assert js.count("draft:cardDraft('reply',card)") == 2  # next-up card and card sheet
+    assert 'draft:replyKey' in js and 'draft:key' in js  # sheet, next-up card and row
     assert "draftSweep();" in js.split("register(ctx) {", 1)[1]
     if not shutil.which('node'):
         pytest.skip('node unavailable')
@@ -831,10 +833,11 @@ def test_a_failed_read_is_said_not_shown_as_empty():
     assert 'Failed to fetch' in js.split('function readError(')[1].split('\n  function ', 1)[0]
 
 
-def test_one_click_reply_can_be_undone_for_five_seconds():
+def test_every_reply_can_be_undone_for_five_seconds():
     js = (PKG / 'desktop' / 'plugin.js').read_text()
-    for token in ('UNDO_MS = 5000', "role:'status'", "addEventListener('pagehide'", "addEventListener('visibilitychange'", 'Réponse « {label} » envoyée', 'Reply “{label}” sent', 'Annuler', 'Undo'):
+    for token in ('UNDO_MS = 5000', "role:'status'", "addEventListener('pagehide'", "addEventListener('visibilitychange'", 'Envoi de ta réponse dans {count} s', 'Sending your reply in {count} s', 'Annuler', 'Undo'):
         assert token in js
+    assert 'function useOutbox(' in js and 'function ReplyStatus(' in js
 
 
 def test_figures_disclosure_and_empty_board_translations():

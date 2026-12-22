@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.29.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.30.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -167,7 +167,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       queueUnassignedWarning:'No profile assigned to this ready card',
       indTitle:'Indicators', indEyebrow:'AUTONOMY', indMissedOne:'{count} goal missed', indMissedOther:'{count} goals missed', indMissed:'missed', indFirst:'First calculation, a minute or two', indDelivery:'Delivery', indAutonomy:'Autonomy', indFlow:'Flow', indGoals:'Goals', indWithout:'Delivered without you', indRequests:'Requests without intervention', indParallel:'Average parallelism', indTokens:'Tokens per delivered card', indDelivered:'Cards delivered', indApprovals:'Approvals by hand', indCorrection:'Correction rate', indBlocked:'Blocked with nothing else running', indRelaunch:'Median relaunch delay', indCost:'Cost per completed card', indOf:'{n} of {total} cards', indCompleted:'{completed} completed, questions included · {abandoned} abandoned', indTasks:'chats and scheduled tasks included', indPrice:'API price equivalent', indRequestCount:'Requests', indRequestOne:'{count} request', indRequestOther:'{count} requests', indFollowOne:'{count} follow-up message', indFollowOther:'{count} follow-up messages', indWaitOne:'{count} wait on you', indWaitOther:'{count} waits on you', indRelaunchOne:'{count} relaunch', indRelaunchOther:'{count} relaunches', indUnanswered:'{count} unanswered', indDenied:'{count} denied', indSince:'measured since {date}', indComputed:'computed at {time}', indUpdating:'updating', indBefore:'before: {value}', indGoal:'goal {op} {value}', indProject:'Project', indCards:'Cards', indCard:'Card', indResult:'Result', indWhen:'When', indRuns:'Runs', indAgentTime:'Agent time', indTokenLabel:'Tokens', indCostLabel:'Cost', indDeliveredResult:'Delivered', indQuestion:'Question', indAbandoned:'Abandoned', indShowAll:'Show all ({count})', indShowLatest:'Show the {count} latest', indRepeated:'Approvals you repeat', indNoRepeated:'No repeated approvals.', indRule:'Rule', indChoice:'Choice', indTimes:'Times', indLast:'Last', indIndicator:'Indicator', indPeriod:'Period', indPrevious:'Previous', indGoalLabel:'Goal', indStatus:'Status', indReached:'Reached', indImprove:'To improve', indNotMeasured:'Not measured', indGoalConfig:'Goals are set in pilotage.yaml, section goals.', indErrors:'Part of the data could not be read: {errors}.', indHowDelivery:'A delivered card is a finished card that is not a question to you.|Without you: the card never waited on you and carries no comment of yours.|Tokens per card: every token of the period, chats and scheduled tasks included, divided by the delivered cards.|Cost: what the card’s runs would cost at the API price, subscriptions included, averaged over every completed card, questions included.', indHowAutonomy:'A request counts as handled without intervention when the agent asked you no question and no approval.|An approval left unanswered until it expires is not counted as an approval.|Correction rate: the share of your follow-up messages that correct the agent (« no », « wrong », « revert »…).|Only the date, the rule and your choice are recorded, never the command.', indHowFlow:'Parallelism: the mean number of agents at work, over the time when at least one works.|Blocked: a question or an approval is open while no agent works.|Relaunch delay: the time between the end of an agent’s answer and your next message on the same subject, up to four hours.', indHowGoals:'A goal is reached or missed over the chosen period; the previous one has the same length.', indRequestsShort:'Without intervention', indFailed:'The indicators could not be calculated.', indErrorSessions:'sessions', indErrorBoards:'boards', indErrorEvents:'questions and approvals', indErrorPricing:'prices',
       metricsErrorLabel:'Pace figures error', indicatorErrorLabel:'Indicators error', metricsStale:'Last successful figures are shown and may be out of date.',
-      undoReply:'Reply “{label}” sent', undoAction:'Undo',
+      replyHeld:'Sending your reply in {count} s', replyHeldSpoken:'Your reply leaves in a few seconds. You can cancel.', replySending:'Sending your reply…', replyFailed:'Reply not sent', replyKept:'Your text is kept.', openCard:'Open the card', undoAction:'Undo',
       readTitle:'Could not read', readRetry:'Retry', goalReading:'Reading the objective…', goalReadFailed:'This project’s objective could not be read.', networkReadFailed:'Could not read. Check the connection.', metricsReadFailed:'The figures could not be read.', configReadFailed:'The settings could not be read.', communicationsReadFailed:'The communications count could not be read.',
       sheetLatest:'Latest update', sheetNoNews:'No news from the agent yet.', sheetWaiting:'Waiting for your answer', sheetAnswered:'You replied', sheetWorking:'An agent is on it', sheetDone:'Done', sheetReplied:'Your reply, {date}: {body}',
       sheetSave:'Save', sheetLoading:'Loading…', sheetEdit:'Edit description', sheetResult:'Result', sheetComment:'Comment', sheetCommentPlaceholder:'Add a comment…', sheetRequeue:'Note & requeue', sheetLocked:'This status is managed by the dispatcher.', sheetCopyId:'Copy id', sheetCopyTitle:'Copy title', sheetArchive:'Archive', sheetProfileDefault:'Profile default', sheetUnassigned:'Unassigned', sheetPriority:'Priority', sheetBlockReason:'Block reason', sheetRecurrences:'Block recurrences', sheetFailures:'Consecutive failures', sheetWorkspace:'Workspace', sheetBlockedBy:'Blocked by', sheetBlocks:'Blocks', sheetCreatedBy:'Created by', sheetWorker:'Worker pid', sheetAttach:'Attach a file',
@@ -204,7 +204,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       queueUnassignedWarning:'Aucun profil assigné à cette carte prête',
       indTitle:'Indicateurs', indEyebrow:'L’AUTONOMIE', indMissedOne:'{count} objectif manqué', indMissedOther:'{count} objectifs manqués', indMissed:'manqué', indFirst:'Premier calcul, une à deux minutes', indDelivery:'Livraison', indAutonomy:'Autonomie', indFlow:'Flux', indGoals:'Objectifs', indWithout:'Livrées sans toi', indRequests:'Demandes sans intervention', indParallel:'Parallélisme moyen', indTokens:'Tokens par carte livrée', indDelivered:'Cartes livrées', indApprovals:'Validations manuelles', indCorrection:'Taux de correction', indBlocked:'Bloqué sans autre travail', indRelaunch:'Délai de relance médian', indCost:'Coût par carte terminée', indOf:'{n} sur {total} cartes', indCompleted:'{completed} terminées, questions comprises · {abandoned} abandonnées', indTasks:'chats et tâches planifiées compris', indPrice:'équivalent au tarif API', indRequestCount:'Demandes', indRequestOne:'{count} demande', indRequestOther:'{count} demandes', indFollowOne:'{count} message de suivi', indFollowOther:'{count} messages de suivi', indWaitOne:'{count} attente de toi', indWaitOther:'{count} attentes de toi', indRelaunchOne:'{count} relance', indRelaunchOther:'{count} relances', indUnanswered:'{count} sans réponse', indDenied:'{count} de refus', indSince:'mesuré depuis le {date}', indComputed:'calculé à {time}', indUpdating:'mise à jour en cours', indBefore:'avant : {value}', indGoal:'objectif {op} {value}', indProject:'Projet', indCards:'Cartes', indCard:'Carte', indResult:'Résultat', indWhen:'Quand', indRuns:'Essais', indAgentTime:'Temps agent', indTokenLabel:'Tokens', indCostLabel:'Coût', indDeliveredResult:'Livrée', indQuestion:'Question', indAbandoned:'Abandonnée', indShowAll:'Tout voir ({count})', indShowLatest:'Voir les {count} dernières', indRepeated:'Validations que tu répètes', indNoRepeated:'Aucune validation répétée.', indRule:'Règle', indChoice:'Choix', indTimes:'Fois', indLast:'Dernière', indIndicator:'Indicateur', indPeriod:'Période', indPrevious:'Avant', indGoalLabel:'Objectif', indStatus:'État', indReached:'Atteint', indImprove:'À améliorer', indNotMeasured:'Non mesuré', indGoalConfig:'Les objectifs sont définis dans pilotage.yaml, section goals.', indErrors:'Une partie des données n’a pas pu être lue : {errors}.', indHowDelivery:'Une carte livrée est une carte terminée qui n’est pas une question pour toi.|Sans toi : la carte ne t’a jamais attendu et ne porte aucun commentaire de toi.|Tokens par carte : tous les tokens de la période, chats et tâches planifiées compris, divisés par les cartes livrées.|Coût : ce que les essais de la carte coûteraient au tarif API, abonnements compris, en moyenne sur toutes les cartes terminées, questions comprises.', indHowAutonomy:'Une demande est sans intervention quand l’agent ne t’a posé aucune question ni demandé de validation.|Une validation restée sans réponse jusqu’à son expiration ne compte pas comme une validation.|Taux de correction : la part de tes messages de suivi qui corrigent l’agent (« non », « il manque », « erreur »…).|Seuls la date, la règle et ton choix sont enregistrés, jamais la commande.', indHowFlow:'Parallélisme : le nombre moyen d’agents au travail, sur le temps où au moins un travaille.|Bloqué : une question ou une validation est ouverte alors qu’aucun agent ne travaille.|Délai de relance : le temps entre la fin d’une réponse et ton message suivant sur le même sujet, jusqu’à quatre heures.', indHowGoals:'Un objectif est atteint ou manqué sur la période choisie ; la période d’avant a la même durée.', indRequestsShort:'Sans intervention', indFailed:'Les indicateurs n’ont pas pu être calculés.', indErrorSessions:'sessions', indErrorBoards:'tableaux', indErrorEvents:'questions et validations', indErrorPricing:'tarifs',
       metricsErrorLabel:'Erreur des chiffres de rythme', indicatorErrorLabel:'Erreur des indicateurs', metricsStale:'Les derniers chiffres obtenus sont affichés et peuvent être périmés.',
-      undoReply:'Réponse « {label} » envoyée', undoAction:'Annuler',
+      replyHeld:'Envoi de ta réponse dans {count} s', replyHeldSpoken:'Ta réponse part dans quelques secondes. Tu peux annuler.', replySending:'Envoi de ta réponse en cours…', replyFailed:'Réponse non envoyée', replyKept:'Ton texte est gardé.', openCard:'Ouvrir la carte', undoAction:'Annuler',
       readTitle:'Lecture impossible', readRetry:'Réessayer', goalReading:'Lecture de l’objectif…', goalReadFailed:'L’objectif de ce projet n’a pas pu être lu.', networkReadFailed:'Lecture impossible. Vérifie la connexion.', metricsReadFailed:'Les chiffres n’ont pas pu être lus.', configReadFailed:'Les réglages n’ont pas pu être lus.', communicationsReadFailed:'Le nombre de communications n’a pas pu être lu.',
       sheetLatest:'Dernier point', sheetNoNews:"Pas encore de nouvelles de l'agent.", sheetWaiting:'En attente de ta réponse', sheetAnswered:'Tu as répondu', sheetWorking:'Un agent y travaille', sheetDone:'Terminé', sheetReplied:'Ta réponse, {date} : {body}',
       sheetSave:'Enregistrer', sheetLoading:'Chargement…', sheetEdit:'Modifier la description', sheetResult:'Résultat', sheetComment:'Commenter', sheetCommentPlaceholder:'Ajouter un commentaire…', sheetRequeue:'Note et relance', sheetLocked:'Ce statut est géré par le répartiteur.', sheetCopyId:'Copier l’identifiant', sheetCopyTitle:'Copier le titre', sheetArchive:'Archiver', sheetProfileDefault:'Par défaut du profil', sheetUnassigned:'Non affectée', sheetPriority:'Priorité', sheetBlockReason:'Motif du blocage', sheetRecurrences:'Blocages répétés', sheetFailures:'Échecs consécutifs', sheetWorkspace:'Espace de travail', sheetBlockedBy:'Bloquée par', sheetBlocks:'Bloque', sheetCreatedBy:'Créée par', sheetWorker:'PID de l’agent', sheetAttach:'Joindre un fichier',
@@ -374,8 +374,81 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     return [current.v, set, clear];
   }
   const cardDraft = (kind, card) => kind + ':' + card.board + ':' + card.task_id;
+  const keptImages = new Map();
+  function useOutbox(reload) {
+    const [entries,setEntries] = useState([]);
+    const store = useRef([]), timers = useRef(new Map()), alive = useRef(true), reloadRef = useRef(reload), serial = useRef(0);
+    reloadRef.current = reload;
+    const update = fn => { store.current = fn(store.current); if (alive.current) setEntries(store.current); };
+    const send = (id, leaving = false) => {
+      const entry = store.current.find(e => e.id === id);
+      if (!entry || entry.phase !== 'held') return;
+      clearTimeout(timers.current.get(id)); timers.current.delete(id);
+      const body = JSON.stringify({board:entry.item.board,task_id:entry.item.task_id,text:entry.text,images:entry.images});
+      const keepalive = leaving && body.length < 20000;
+      if (keepalive && entry.kind === 'text') draftWrite(entry.key,'');
+      update(old => old.map(e => e.id === id ? {...e,phase:'sending'} : e));
+      Promise.resolve(SDK.fetchJSON(API+'reply',{method:'POST',headers:{'Content-Type':'application/json'},body,...(keepalive ? {keepalive:true} : {})}))
+        .then(() => {
+          if (entry.kind === 'text') draftWrite(entry.key,'');
+          keptImages.delete(entry.key);
+          const sentAt = Date.now();
+          update(old => old.map(e => e.id === id ? {...e,phase:'sent'} : e));
+          if (!alive.current) return;
+          Promise.resolve().then(() => reloadRef.current()).catch(()=>{}).then(() => {
+            if (!alive.current) return;
+            const timer = setTimeout(() => { timers.current.delete(id); update(old => old.filter(e => e.id !== id)); },Math.max(0,2500-(Date.now()-sentAt)));
+            timers.current.set(id,timer);
+          });
+        }).catch(e => {
+          if (keepalive && entry.kind === 'text') draftWrite(entry.key,entry.text);
+          update(old => old.map(x => x.id === id ? {...x,phase:'failed',error:readError(e)} : x));
+        });
+    };
+    const sendRef = useRef(send); sendRef.current = send;
+    useEffect(() => {
+      alive.current = true;
+      const flush = () => store.current.filter(e => e.phase === 'held').forEach(e => sendRef.current(e.id,true));
+      const hidden = () => { if (document.visibilityState === 'hidden') flush(); };
+      window.addEventListener('pagehide',flush); document.addEventListener('visibilitychange',hidden);
+      return () => { alive.current = false; window.removeEventListener('pagehide',flush); document.removeEventListener('visibilitychange',hidden); flush(); timers.current.forEach(clearTimeout); timers.current.clear(); };
+    }, []);
+    const hold = (item,text,images,kind) => {
+      const key = cardDraft('reply',item);
+      if (store.current.some(e => e.key === key && (e.phase === 'held' || e.phase === 'sending'))) return false;
+      const entry = {id:++serial.current,key,item,text,images,kind,phase:'held',until:Date.now()+UNDO_MS,error:''};
+      if (kind === 'text') draftWrite(key,text);
+      if (images.length) keptImages.set(key,images);
+      update(old => [...old.filter(e => e.key !== key),entry]);
+      timers.current.set(entry.id,setTimeout(() => sendRef.current(entry.id),UNDO_MS));
+      return 'held';
+    };
+    const cancel = id => { const entry = store.current.find(e => e.id === id); if (!entry || entry.phase !== 'held') return; clearTimeout(timers.current.get(id)); timers.current.delete(id); update(old => old.filter(e => e.id !== id)); };
+    const dismiss = id => { const entry = store.current.find(e => e.id === id); if (entry && entry.phase === 'failed') update(old => old.filter(e => e.id !== id)); };
+    return {entries,find:key => [...entries].reverse().find(e => e.key === key) || null,hold,cancel,dismiss};
+  }
+  function ReplyStatus({entry,outbox,onOpen}) {
+    const [count,setCount] = useState(() => Math.max(0,Math.ceil((entry.until-Date.now())/1000)));
+    const focus = useRef(null);
+    useEffect(() => { if (focus.current) focus.current.focus(); }, []);
+    useEffect(() => { if (entry.phase !== 'held') return; const tick = () => setCount(Math.max(0,Math.ceil((entry.until-Date.now())/1000))); tick(); const timer = setInterval(tick,1000); return () => clearInterval(timer); }, [entry.id,entry.phase,entry.until]);
+    const label = entry.kind === 'ok' ? 'OK' : entry.kind === 'restart' ? t('restart') : entry.text.slice(0,60);
+    const cancel = () => outbox.cancel(entry.id);
+    return h('div',{className:'undo-toast',ref:onOpen ? undefined : focus,tabIndex:onOpen ? undefined : -1,onKeyDown:onOpen ? e=>{if(e.key==='Escape' && entry.phase==='held'){e.preventDefault();e.stopPropagation();cancel();}} : undefined},
+      h('div',{className:'undo-copy'},
+        entry.phase === 'held' ? h('div',null,h('span',{'aria-hidden':true},t('replyHeld',{count})),h('span',{className:'sr-only'},t('replyHeldSpoken')))
+          : entry.phase === 'sending' ? h('div',null,t('replySending'))
+          : entry.phase === 'sent' ? h('div',{className:'reply-sent'},stateIcon('done'),t('replySent'))
+          : h('div',null,h('strong',null,t('replyFailed')),' · ',text(entry.error),entry.kind === 'text' && ' · ' + t('replyKept')),
+        h('div',{className:'undo-title'},text(label),onOpen && ' · ',onOpen && text(entry.item.title || entry.item.question || ''))),
+      entry.phase === 'held' && h('button',{type:'button',className:'btn',onClick:cancel},t('undoAction')),
+      entry.phase === 'failed' && onOpen && h('button',{type:'button',className:'btn',onClick:()=>onOpen(entry.item)},t('openCard')),
+      entry.phase === 'failed' && onOpen && h('button',{type:'button',className:'btn','aria-label':t('close'),onClick:()=>outbox.dismiss(entry.id)},'×'),
+      entry.phase === 'held' && h('div',{className:'undo-progress','aria-hidden':true,style:{animationDuration:UNDO_MS+'ms',animationDelay:(-Math.max(0,UNDO_MS-(entry.until-Date.now())))+'ms'}}),
+      entry.phase === 'sending' && h('div',{className:'undo-progress reply-progress-sending','aria-hidden':true}));
+  }
   function Composer({onSend, busy, menu, placeholder, autoFocus, draft}) {
-    const [value,setValue,clearValue] = useDraft(draft), pick = useImages(busy), {images, reading} = pick;
+    const [value,setValue,clearValue] = useDraft(draft), pick = useImages(busy,draft), {images, reading} = pick;
     const area = useRef(null), sending = useRef(false);
     const grow = el => { if (!el) return; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight,192) + 'px'; };
     useEffect(() => { if (value) grow(area.current); }, []); // a restored draft opens at its height
@@ -386,7 +459,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       sending.current = true;
       try {
         const ok = await onSend(quick ? 'OK' : value, quick ? [] : pick.payload(), quick);
-        if (ok) {clearValue(); pick.clear(); if(area.current) area.current.style.height='auto';}
+        if (ok === true) {clearValue(); pick.clear(); if(area.current) area.current.style.height='auto';}
       } finally { sending.current = false; }
     }
     return h('div',{className:'composer',...pick.zone},
@@ -398,9 +471,11 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       pick.error && h('div',{className:'composer-error',role:'alert'},pick.error));
   }
   // Images picked for a reply or a request (button, paste, drop): at most 4, PNG/JPEG/GIF/WebP, 10 MB each.
-  function useImages(busy) {
-    const [images,setImages] = useState([]), [error,setError] = useState(''), [reading,setReading] = useState(false);
-    const fileInput = useRef(null), imageRef = useRef([]), lock = useRef(false);
+  function useImages(busy, key) {
+    const restored = () => (keptImages.get(key) || []).map(image => ({...image,preview:'data:'+image.type+';base64,'+image.data}));
+    const [images,setImages] = useState(restored), [error,setError] = useState(''), [reading,setReading] = useState(false);
+    const fileInput = useRef(null), imageRef = useRef(images), lock = useRef(false);
+    useEffect(() => { if (key) keptImages.delete(key); }, [key]);
     async function addFiles(files) {
       if (lock.current || busy) return;
       lock.current = true; setReading(true); setError('');
@@ -425,8 +500,8 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const thumbs = images.length>0 && h('div',{className:'composer-images'},...images.map((image,i)=>h('div',{className:'composer-thumb',key:i},h('img',{src:image.preview,alt:''}),h('button',{type:'button',className:'composer-remove','aria-label':t('removeImage'),title:t('removeImage'),disabled:busy,onClick:()=>remove(i)},'×'))));
     return {images, error, reading, clear, payload, zone, input, button, thumbs};
   }
-  function Row({item, triage, profiles, reload, deck, holdReply, replyErrors, focusReply}) {
-    const rowRef = useRef(null), key = cardDraft('reply',item);
+  function Row({item, triage, profiles, reload, deck, outbox, focusReply}) {
+    const rowRef = useRef(null), key = cardDraft('reply',item), entry = outbox && outbox.find(key);
     useEffect(() => { if (focusReply === key && rowRef.current) { const send = rowRef.current.querySelector('.composer-send'); if (send) send.focus(); } }, [focusReply, key]);
     // An abandon reason being written reopens its field after a reload.
     const [reason,setReason,clearReason] = useDraft(cardDraft('abandon',item));
@@ -435,7 +510,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       setPending(true); setMessage('');
       try {
         await SDK.fetchJSON(API + name, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({board:item.board,task_id:item.task_id},extra || {}))});
-        setValue(''); clearReason(); setMode(''); setMessage(name === 'reply' && extra && (extra.text || (extra.images && extra.images.length)) ? t('replySent') : t('doneMessage'));
+        setValue(''); clearReason(); setMode(''); setMessage(t('doneMessage'));
         await reload().catch(()=>{}); return true;
       } catch (e) { setMessage(readError(e)); return false; }
       finally { setPending(false); }
@@ -443,7 +518,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const park = h(Menu,{label:t('parkMenu'),disabled:pending},
       button(t('month1'),()=>action('park',{months:1})), button(t('month3'),()=>action('park',{months:3})), button(triage ? t('never') : t('undated'),()=>action('park',{months:null})));
     const extra = triage ? [button(t('resume'),()=>action('resume'),'btn primary',pending),park,button(t('abandon'),()=>setMode('abandon'),'btn ghost',pending)] : [
-      h(Composer,{key:'composer',draft:cardDraft('reply',item),busy:pending,placeholder:t('replyPlaceholder'),onSend:(text,images,quick)=>quick && holdReply ? holdReply(item,text) : action('reply',{text,images}),menu:h(Menu,{iconName:'more',ariaLabel:t('moreActions'),disabled:pending},button(t('restart'),()=>action('reply',{text:''})),button(t('reassign'),()=>setMode('reassign')),button(t('park'),()=>setMode('park')))})];
+      h(Composer,{key:'composer',draft:key,busy:pending,placeholder:t('replyPlaceholder'),onSend:(text,images,quick)=>outbox.hold(item,text,images,quick?'ok':'text'),menu:h(Menu,{iconName:'more',ariaLabel:t('moreActions'),disabled:pending},button(t('restart'),()=>outbox.hold(item,'',[],'restart')),button(t('reassign'),()=>setMode('reassign')),button(t('park'),()=>setMode('park')))})];
     const head = [h('div',{className:'card-top',key:'p'},h('span',{className:'ptag'},text(item.project)),cardId(item.board,item.task_id)),
       // What tells this card apart (its title) leads; its first action comes second (docs/pilotage.md).
       h('div',{key:'q'},h('div',{className:'q'},cardLink(item, triage ? item.idea : item.title || item.question)),!triage && item.title && item.question !== item.title && h('div',{className:'act'},...linked(item.question)),h('div',{className:'sub'},...linked([triage ? item.source : item.sub, triage ? '' : item.since ? t('since',{time:when(item.since)}) : ''].filter(Boolean).join(' · '))))];
@@ -451,8 +526,8 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       mode === 'abandon' && h('div',{className:'reply',key:'r'},h('textarea',{value:reason,autoFocus:true,disabled:pending,placeholder:t('abandonPlaceholder'),onChange:e=>setReason(e.target.value)}),button(t('confirmAbandon'),()=>action('abandon',{reason}),'btn primary',pending || !reason.trim())),
       mode === 'reassign' && h('div',{className:'reply',key:'a',style:{display:'flex'}},h('select',{value,onChange:e=>setValue(e.target.value),disabled:pending},h('option',{value:''},t('chooseProfile')),...profiles.map(p=>h('option',{key:p,value:p},text(p)))),button(t('reassign'),()=>action('reassign',{assignee:value}),'btn primary',pending || !value)),
       mode === 'park' && h('div',{className:'reply',key:'k',style:{display:'flex'}},park),
-      replyErrors && replyErrors[key] && h('div',{className:'composer-error',key:'e',role:'alert'},text(replyErrors[key])),
-      message && h('div',{className:'feedback',key:'m',role:'status'},text(message))];
+      entry && entry.phase === 'failed' && h('div',{className:'composer-error',key:'e',role:'alert'},t('replyFailed') + ' · ' + text(entry.error)),
+      (pending || message) && h('div',{className:'feedback',key:'m',role:'status'},text(pending ? t('sending') : message))];
     const acts = h('div',{className:'acts',key:'x'},...extra);
     // In the deck the card body scrolls inside a fixed frame; actions and navigation never move.
     if (deck) return h('div',{ref:rowRef,className:'ask deck-ask'+(mode ? ' deck-open' : '')},h('div',{className:'deck-body'},...head),h('div',{className:'deck-panels'},...panels),acts);
@@ -493,7 +568,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       h('button',{type:'button',className:'ask-open','aria-expanded':open,onClick:()=>open ? close() : setOpen(true)},open ? t('close') : text(t('requestOpen'))));
   }
   const metrics = [['visites','visits'],['actions','actions'],['inscrits','signups'],['prospects','prospects'],['retours','feedback']];
-  function Aspect({item,slug,reload}) {
+  function Aspect({item,slug,reload,outbox}) {
     const [busy,setBusy]=useState(false), [error,setError]=useState(''), [created,setCreated]=useState(null);
     async function create() {
       setBusy(true);setError('');
@@ -505,24 +580,23 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       item.key === 'usage' && h('p',{className:'usage-definition'},text((item.about && item.about.counts) || t('definitionMissing')), ' ', text(t('usageSource',{source:(item.about && item.about.source) || '—'}))),
       item.numbers.length>0 && h('div',{className:'op-numbers'},...item.numbers.map((n,i)=>h('div',{key:i,className:'op-number'},h('span',null,text(n.label)),h('strong',null,text(n.value)),n.before != null && h('small',null,text(t('previousWeek',{value:n.before})))))),
       item.checks.length>0 && h('ul',{className:'op-checks'},...item.checks.map((c,i)=>h('li',{key:i},h('span',{'aria-label':c.ok === null ? t('check') : c.ok ? t('yes') : t('no')},c.ok === null ? '…' : c.ok ? '✓' : '✗'),' ',text(c.label),c.detail && h('small',null,' — ',...linked(c.detail))))),
-      item.cards.length>0 && h('div',{className:'op-next'},h('strong',null,t('next')),h('ul',null,...item.cards.map(c=>h(NextCard,{key:c.board+c.task_id,card:c,label:CARD_STATUS[c.status] || CARD_STATUS.running,reload})))),
+      item.cards.length>0 && h('div',{className:'op-next'},h('strong',null,t('next')),h('ul',null,...item.cards.map(c=>h(NextCard,{key:c.board+c.task_id,card:c,label:CARD_STATUS[c.status] || CARD_STATUS.running,outbox,reload})))),
       h('div',{className:'op-actions'},...item.links.filter(l=>webUrl(l.url)).map((l,i)=>h('a',{key:i,className:'btn',href:l.url,target:'_blank',rel:'noopener'},icon(linkIcon(l.label)),text(l.label))),item.create && !created && button(t('createCard',{title:item.create.title}),create,'btn primary',busy)),
       created && h('p',{role:'status',className:'op-created'},t('cardCreated'),cardId(created.board,created.task_id)),error && h('p',{role:'alert'},text(error)));
   }
   // A next-up card: its number copies to paste in the Kanban; when it waits on the owner,
   // the owner answers here (same /reply as Waiting on you: comment + unblock).
-  function NextCard({card, label, reload}) {
-    const [busy,setBusy]=useState(false),[message,setMessage]=useState('');
-    const waiting=card.status==='blocked';
-    async function send(value, images) {
-      setBusy(true);setMessage('');
-      try {await SDK.fetchJSON(API+'reply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board:card.board,task_id:card.task_id,text:value,images})});setMessage(t('replySent'));await reload().catch(()=>{});return true;}
-      catch(e){setMessage(readError(e));return false;} finally {setBusy(false);}
-    }
+  function NextCard({card, label, outbox, reload}) {
+    const [answered,setAnswered]=useState(false), key=cardDraft('reply',card), entry=outbox && outbox.find(key);
+    const waiting=card.status==='blocked', active=entry && ['held','sending','sent'].includes(entry.phase);
+    // The project's data still says « blocked » right after the reply: the field stays away until it changes.
+    useEffect(()=>{if(entry && entry.phase==='sent') {setAnswered(true);reload();}},[entry && entry.phase]);
+    useEffect(()=>{if(!waiting) setAnswered(false);},[waiting]);
+    const send=(value,images,quick)=>outbox.hold(card,value,images,quick?'ok':'text');
     return h('li',{className:'next-card'+(waiting ? ' waiting' : '')},
-      h('div',{className:'next-line'},h('span',{className:'next-title'},cardLink(card, card.title)),h('span',{className:'next-meta'},h('small',{className:'next-status'},stateIcon(waiting ? 'toi' : CARD_STATUS[card.status] ? card.status : 'running'),text(waiting ? t('waitingReply') : label)),cardId(card.board,card.task_id))),
-      waiting && h(Composer,{onSend:send,busy,draft:cardDraft('reply',card),placeholder:t('replyPlaceholder')}),
-      message && h('p',{className:'feedback',role:'status'},text(message)));
+      h('div',{className:'next-line'},h('span',{className:'next-title'},cardLink(card, card.title)),h('span',{className:'next-meta'},h('small',{className:'next-status'},stateIcon(waiting ? 'toi' : CARD_STATUS[card.status] ? card.status : 'running'),text(active || answered ? entry?.phase==='sent' || answered ? t('replySent') : t('sending') : waiting ? t('waitingReply') : label)),cardId(card.board,card.task_id))),
+      waiting && !active && !answered && h(Composer,{onSend:send,draft:key,placeholder:t('replyPlaceholder')}),
+      entry && entry.phase==='failed' && h('p',{className:'composer-error',role:'alert'},t('replyFailed') + ' · ' + text(entry.error)));
   }
   function readError(e) {
     const message=String((e && e.message) || '');
@@ -537,7 +611,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     async function run(months) {setBusy(true);setError('');try {await SDK.fetchJSON(API+'projects/'+encodeURIComponent(slug)+'/'+(parked?'reprendre':'de-cote'),{method:'POST',body:JSON.stringify(parked?{}:{months})});await reload();}catch(e){setError(readError(e));}finally{setBusy(false);}}
     return h('div',{className:'park'},parked?button(t('resume'),()=>run(null),'btn',busy):h(Menu,{label:compact?'⋯':t('parkMenu'),ariaLabel:compact?t('park'):undefined,disabled:busy},button(t('month1'),()=>run(1)),button(t('month3'),()=>run(3)),button(t('undated'),()=>run(null))),error&&h('p',{role:'alert'},text(error)));
   }
-  function Deck({items,profiles,reload,jump,holdReply,replyErrors,focusReply}) {
+  function Deck({items,profiles,reload,jump,outbox,focusReply}) {
     const [index,setIndex]=useState(0),[all,setAll]=useState(false),frame=useRef(null);
     useEffect(()=>{if(jump){setIndex(jump.index);setAll(false);}},[jump]);
     const at=Math.min(index,Math.max(0,items.length-1)),current=items[at];
@@ -551,7 +625,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     return h('section',{className:'section deck-section'},h('div',{className:'section-head'},h('div',null,h('div',{className:'eyebrow'},t('oneAtATime')),h('h2',null,t('waitingOnYou'),h('span',{className:'count'},items.length))),items.length>1&&button(all?t('seeOne'):t('seeAll'),()=>setAll(!all),'btn')),
       !current?h('p',{className:'none'},t('noneWaiting')):all?h('div',{className:'compact-list'},...items.map((item,i)=>h('button',{key:item.board+item.task_id,type:'button',onClick:()=>{setIndex(i);setAll(false);}},h('span',{className:'ptag'},text(item.project)),' ',text(item.title || item.question)))):
       h('div',{className:'deck',ref:frame,onTouchStart:e=>{x=e.touches[0].clientX;},onTouchEnd:e=>{if(x!==null && Math.abs(e.changedTouches[0].clientX-x)>50)move(e.changedTouches[0].clientX<x?1:-1);}},
-        h(Row,{key:shown,item:current,profiles,reload,deck:true,holdReply,replyErrors,focusReply}),
+        h(Row,{key:shown,item:current,profiles,reload,deck:true,outbox,focusReply}),
         h('div',{className:'deck-nav'},button(t('previous'),()=>move(-1),'btn',items.length<2),h('span',{className:'deck-count','aria-live':'polite'},h('b',null,pad(at+1)),' / '+pad(items.length)),button(t('nextCard'),()=>move(1),'btn',items.length<2))));
   }
   // The page compares itself with the version deployed on the VM (overview.version). A client that
@@ -1253,9 +1327,9 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const target = 'sheet-fold-' + id;
     return h('section',{className:'sheet-fold'},h('h3',null,h('button',{type:'button',className:'sheet-fold-button','aria-expanded':open,'aria-controls':target,onClick:onToggle},h('span',{className:'sheet-fold-chevron' + (open ? '' : ' closed'),'aria-hidden':'true'},icon('down')),h('span',{className:'sheet-fold-text'},h('strong',null,title),!open && preview && h('span',{className:'sheet-fold-preview'},preview)))),h('div',{id:target,hidden:!open,className:'sheet-fold-content'},open && children));
   }
-  function CardSheet({item, close, onChanged, onMissing, onOpen, profiles = []}) {
+  function CardSheet({item, close, onChanged, onMissing, onOpen, outbox, focusReply, profiles = []}) {
     const [card,setCard] = useState(null), [error,setError] = useState(''), [zoom,setZoom] = useState(null);
-    const [busy,setBusy] = useState(false), [message,setMessage] = useState(''), [zipBusy,setZipBusy] = useState(false);
+    const [busy,setBusy] = useState(false), [message,setMessage] = useState(''), [zipBusy,setZipBusy] = useState(false), [commenting,setCommenting] = useState('');
     const [editing,setEditing] = useState(false), [models,setModels] = useState(null);
     const panel = useRef(null), file = useRef(null), active = useRef(true);
     const [folds,setFolds] = useState({comments:true,description:true,result:false});
@@ -1282,12 +1356,14 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       const old = card; setCard({...card,status:next,task:{...card.task,status:next}});
       if (!await write('card/move',{status:next})) setCard(old);
     }
-    async function reply(value, images) {
-      const ok = await write('reply',{text:value,images}); if (ok) setMessage(t('replySent')); return ok;
-    }
+    const replyKey = cardDraft('reply',item), replyEntry = outbox && outbox.find(replyKey), replying = !!replyEntry && replyEntry.phase !== 'failed';
+    useEffect(() => { if (!replying && panel.current && document.activeElement === document.body) panel.current.focus(); }, [replying]); // Escape keeps closing the sheet
+    useEffect(() => { if (replyEntry && replyEntry.phase === 'sent') reload(); }, [replyEntry && replyEntry.phase]);
+    const reply = (value,images,quick) => outbox ? outbox.hold({...item,title:card.title},value,images,quick?'ok':'text') : false;
     async function sendComment(requeue) {
       if (!comment.trim() || busy) return;
-      if (await write('card/comment',{text:comment,requeue})) clearComment();
+      setCommenting(requeue ? 'requeue' : 'comment');
+      try { if (await write('card/comment',{text:comment,requeue})) clearComment(); } finally { setCommenting(''); }
     }
     async function upload(e) {
       const chosen = e.target.files && e.target.files[0]; e.target.value = ''; if (!chosen) return;
@@ -1340,7 +1416,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
               h('div',{className:'sheet-update-head'},h('div',null,h('strong',null,t('sheetLatest')),update && h('span',{className:'sheet-update-byline'},text(update.author || '—'),update.at ? ' · ' + when(update.at) : '')),updateState && h('span',{className:'sheet-update-state'},t(updateState))),
               h('div',{className:'rich-body sheet-update-body'},update ? richBody(update.body) : t('sheetNoNews')),
               ownerReply && h('div',{className:'sheet-update-reply'},t('sheetReplied',{date:when(ownerReply.created_at),body:String(ownerReply.body || '').split('\n')[0]})),
-              card.status === 'blocked' ? h('div',{className:'sheet-reply'},h(Composer,{onSend:reply,busy,draft:cardDraft('reply',card),placeholder:t('replyPlaceholder')})) : h('div',{className:'sheet-edit sheet-reply'},h('textarea',{value:comment,onChange:e=>setComment(e.target.value),onKeyDown:e=>{if(e.key==='Enter' && (e.ctrlKey || e.metaKey)){e.preventDefault();sendComment(false);}},placeholder:t('sheetCommentPlaceholder'),rows:3}),h('div',null,button(t('sheetComment'),()=>sendComment(false),'btn primary',busy || !comment.trim()),card.status === 'running' && button(t('sheetRequeue'),()=>sendComment(true),'btn',busy || !comment.trim())))),
+              replying ? h('div',{className:'sheet-reply',role:'status'},h(ReplyStatus,{entry:replyEntry,outbox})) : card.status === 'blocked' ? h('div',{className:'sheet-reply'},replyEntry && replyEntry.phase === 'failed' && h('div',{className:'composer-error',role:'alert'},t('replyFailed') + ' · ' + text(replyEntry.error)),h(Composer,{onSend:reply,busy,draft:replyKey,autoFocus:focusReply === 'sheet:'+replyKey,placeholder:t('replyPlaceholder')})) : h('div',{className:'sheet-edit sheet-reply'},h('textarea',{value:comment,onChange:e=>setComment(e.target.value),onKeyDown:e=>{if(e.key==='Enter' && (e.ctrlKey || e.metaKey)){e.preventDefault();sendComment(false);}},placeholder:t('sheetCommentPlaceholder'),rows:3}),h('div',null,button(commenting === 'comment' ? t('sending') : t('sheetComment'),()=>sendComment(false),'btn primary',busy || !comment.trim()),card.status === 'running' && button(commenting === 'requeue' ? t('sending') : t('sheetRequeue'),()=>sendComment(true),'btn',busy || !comment.trim())))),
             h(SheetFold,{...foldProps('comments'),id:'comments',title:t('sheetComments') + ' (' + comments.length + ')'},comments.length ? h('ol',{className:'sheet-comments'},...ordered.map((c,i)=>h('li',{key:c.id || i},h('div',{className:'sheet-who'},h('b',null,text(c.author || '—')),h('small',null,when(c.created_at))),h('div',{className:'rich-body'},richBody(c.body))))) : h('p',null,t('sheetNoComments'))),
             task.result && h(SheetFold,{...foldProps('result'),id:'result',title:t('sheetResult')},h('div',{className:'rich-body'},richBody(task.result)))),
           h('aside',{className:'sheet-aside'},
@@ -1396,13 +1472,13 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   }
   // `part`: a computer shows everything; a phone shows the question on the home screen ('deck')
   // and the board with the news on their own screen ('rest').
-  function Overview({data, fresh, error, products, loading, productError, onPick, onHistory, onRefresh, reload, part, onBack, metrics, metricPending, metricError, onMetricRetry, metricDays, onMetricDays, holdReply, replyErrors, focusReply, indicators, indicatorError, onIndicatorRetry}) {
+  function Overview({data, fresh, error, products, loading, productError, onPick, onHistory, onRefresh, reload, part, onBack, metrics, metricPending, metricError, onMetricRetry, metricDays, onMetricDays, outbox, focusReply, indicators, indicatorError, onIndicatorRetry}) {
     const [jump, setJump] = useState(null), deckRef = useRef(null);
     useEffect(() => { if (deckRef.current) deckRef.current.inert = !fresh; }, [fresh,!!data,part]);
     const next = data ? data.a_toi.slice(1, 5) : [], parked = data?.de_cote || [];
     const pulse = h(Pulse,{metrics,metricPending,days:metricDays,onDays:onMetricDays,onPick,indicators,indicatorError,onIndicatorRetry,metricError,onMetricRetry});
     const deck = data ? h('div',{className:'deck-layout',ref:deckRef,'aria-busy':!fresh},
-      h(Deck,{items:data.a_toi,profiles:data.profiles,reload,jump,holdReply,replyErrors,focusReply}),
+      h(Deck,{items:data.a_toi,profiles:data.profiles,reload,jump,outbox,focusReply}),
       next.length > 0 && h('aside',{className:'next-up'},h('h3',null,t('overviewNext')),
         ...next.map((i, n) => h('button',{key:i.board + i.task_id,type:'button',onClick:() => setJump({index:n + 1})},
           h('small',null,text(i.project)),h('span',null,text(i.title || i.question)),i.title && i.question !== i.title && h('em',null,...linked(i.question)))))) : error ? h(LoadError,{error,reload}) : h(PaneSkeleton);
@@ -1581,7 +1657,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         error && h('p',{className:'ask-err',role:'alert'},text(error)),
         h('p',{className:'qs-keys','aria-hidden':true},t('searchKeys'))));
   }
-  function CheckpointTabs({aspects,slug,reload,point,onPoint}) {
+  function CheckpointTabs({aspects,slug,reload,point,onPoint,outbox}) {
     const [selected,setSelected] = useState(() => (aspects.find(a => a.key === point) || aspects.find(a => a.state === 'manque') || aspects[0] || {}).key);
     useEffect(() => { if (point && aspects.some(a => a.key === point)) setSelected(point); }, [point, aspects]);
     const choose = key => { setSelected(key); onPoint(key); };
@@ -1599,9 +1675,9 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     };
     return h('div',null,
       h('div',{className:'op-index',role:'tablist','aria-label':t('projectCheckpointsAria')},...aspects.map((a,i) => h('button',{type:'button',key:a.key,id:'tab-'+a.key,role:'tab','aria-selected':!!current && current.key === a.key,'aria-controls':'aspect-'+a.key,tabIndex:current && current.key === a.key ? 0 : -1,className:'op-chip op-'+a.state,onClick:()=>choose(a.key),onKeyDown:e=>onKeyDown(e,i)},text(a.label),h('span',{className:'tab-state'},stateIcon(a.state),states[a.state])))),
-      current && h('div',{className:'op-grid'},h(Aspect,{key:current.key,item:current,slug,reload})));
+      current && h('div',{className:'op-grid'},h(Aspect,{key:current.key,item:current,slug,reload,outbox})));
   }
-  function ProjectPane({slug, data, products, loading, productError, onRefresh, reload, onBack, onHistory, generatedAt, point, onPoint, holdReply, replyErrors, focusReply}) {
+  function ProjectPane({slug, data, products, loading, productError, onRefresh, reload, onBack, onHistory, generatedAt, point, onPoint, outbox, focusReply}) {
     const OFF = {site:t('offSite'),admin:t('offAdmin'),analytics:t('offAnalytics'),logs:t('offLogs'),
       database:t('offDatabase'),users:t('offUsers'),repo:t('offRepo')};
     const LINKS = [['site','Site'],['admin','Admin'],['analytics','Analytics'],['logs','Logs'],['database',t('linkDatabase')],['users',t('linkUsers')],['repo',t('linkRepo')]];
@@ -1643,7 +1719,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       detail && why && h('p',{className:'op-why',role:'status'},h('b',null,text(why.label + ' : ')),text(/[.!?…]$/.test(why.reason) ? why.reason : why.reason + '.')),
       h('section',{className:'section pane-waiting'},
         h('h2',null,t('projectWaitingHere'),h('span',{className:'count'},waiting.length)),
-        waiting.length ? waiting.map(i => h(Row,{key:i.board + i.task_id,item:i,profiles:data.profiles,reload,holdReply,replyErrors,focusReply}))
+        waiting.length ? waiting.map(i => h(Row,{key:i.board + i.task_id,item:i,profiles:data.profiles,reload,outbox,focusReply}))
           : h('p',{className:'none'},t('projectNoWaiting'))),
       config.modules.products && h(Board,{products,loading,error:productError,onRefresh,only:slug,parked:data.de_cote,generatedAt}),
       h('section',{className:'section'},h('h2',null,t('projectWork')),
@@ -1654,7 +1730,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       isProduct && h('section',{className:'section'},h('h2',null,t('projectCheckpoints')),
         error ? h('p',{role:'alert'},text(error),' ',button(t('projectRetry'),load,'btn'))
           : !detail ? h('div',{className:'op-skeleton','aria-busy':true},sk('80%','sk-title'),sk('60%','sk-title'),sk('70%','sk-title'))
-            : h(CheckpointTabs,{key:slug,aspects:detail.aspects,slug,reload:load,point,onPoint})),
+            : h(CheckpointTabs,{key:slug,aspects:detail.aspects,slug,reload:load,point,onPoint,outbox})),
       config.modules.communications && h(Communications,{scope:slug}),
       h('section',{className:'section'},h('h2',null,t('projectTimeline')),
         h(Timeline,{projects:p ? [p] : []}),button(t('overviewHistory'),() => onHistory(slug),'btn')),
@@ -1739,12 +1815,15 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       return parts.length === 2 && parts.every(Boolean) ? {board:parts[0],task_id:parts[1],title:''} : null;
     };
     const [sel, setSel] = useState(() => initialHasKeys ? addressSelection(initialAddress.current) : storage.get('page','') || ''), [rawData, setData] = useState(overviewSnapshot), [fresh,setFresh] = useState(false), [error, setError] = useState('');
-    const [hiddenReplies,setHiddenReplies] = useState({}), [toast,setToast] = useState(null), [replyErrors,setReplyErrors] = useState({}), [focusReply,setFocusReply] = useState('');
-    const heldReply = useRef(null), mountedReply = useRef(true);
-    const data = rawData && {...rawData,a_toi:rawData.a_toi.filter(item => !hiddenReplies[cardDraft('reply',item)])};
+    const [focusReply,setFocusReply] = useState('');
     const [history, setHistory] = useState(() => initialHasKeys && initialAddress.current.historique ? {project:initialAddress.current.historique === '1' ? '' : initialAddress.current.historique} : null);
     const [point,setPoint] = useState(() => initialHasKeys ? initialAddress.current.point : '');
     const [searchOpen, setSearchOpen] = useState(false), [sheet, setSheet] = useState(() => initialHasKeys ? addressCard(initialAddress.current) : null);
+    const box = useOutbox(() => reload()), sheetKey = sheet ? cardDraft('reply',sheet) : '';
+    // A cancelled reply takes the focus back to where it was written, never behind an open sheet.
+    const outbox = {...box,hold:(...args) => { setFocusReply(''); return box.hold(...args); },
+      cancel:id => { const entry = box.entries.find(e => e.id === id); if (entry) setFocusReply(!sheetKey ? entry.key : sheetKey === entry.key ? 'sheet:' + entry.key : ''); box.cancel(id); }};
+    const data = rawData && {...rawData,a_toi:rawData.a_toi.filter(item => { const entry=outbox.find(cardDraft('reply',item)); return !entry || entry.phase === 'failed'; })};
     useEffect(() => {
       searchOpener = () => setSearchOpen(true);
       cardOpener = item => { setSheet(item); const address = readAddress(); if (address) writeAddress({...address,carte:item.board + '~' + item.task_id}); };
@@ -1824,7 +1903,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         writeAddress({projet:next.startsWith('#projet/') ? next.slice(8) : '',vue:next === '#indicateurs' ? 'indicators' : next === '#ensemble' ? 'ensemble' : next.startsWith('#liste/') ? next.slice(7) : ''}, {replace:true});
       }
     }, []);
-    const closeSheet = () => { setSheet(null); const address = readAddress(); if (address) writeAddress({...address,carte:''}); };
+    const closeSheet = () => { const entry = sheet && outbox.find(cardDraft('reply',sheet)); if (entry && entry.phase === 'failed') outbox.dismiss(entry.id); setSheet(null); const address = readAddress(); if (address) writeAddress({...address,carte:''}); };
     const openHistory = project => { setHistory({project:project || ''}); const address = readAddress(); if (address) writeAddress({...address,historique:project || '1'}); };
     const closeHistory = () => { setHistory(null); const address = readAddress(); if (address) writeAddress({...address,historique:''}); };
     const choosePoint = key => { setPoint(key); const address = readAddress(); if (address) writeAddress({...address,point:key},{replace:true}); };
@@ -1853,38 +1932,6 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const reload = useCallback(async () => {
       try { const value = await SDK.fetchJSON(API + 'overview?done_days=' + doneDays + (since.current ? '&since=' + since.current : '')); setData(value); snapshot.set('overview',{...value,projets:value.projets.map(({changes,...p})=>p)}); setFresh(true); setError(''); } catch (e) { setError(readError(e)); }
     }, [doneDays]);
-    // A held reply is owned by the page, not the row that disappears.
-    const flushReply = useCallback(() => {
-      const held = heldReply.current;
-      if (!held) return;
-      heldReply.current = null; clearTimeout(held.timer);
-      if (mountedReply.current) setToast(null);
-      SDK.fetchJSON(API + 'reply',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({board:held.item.board,task_id:held.item.task_id,text:held.label,images:[]})})
-        .then(() => reload()).catch(e => { if (mountedReply.current) setReplyErrors(old => ({...old,[held.key]:readError(e)})); })
-        .finally(() => { if (mountedReply.current) setHiddenReplies(old => { const next={...old}; delete next[held.key]; return next; }); });
-    }, [reload]);
-    const holdReply = (item,label) => {
-      flushReply();
-      const key = cardDraft('reply',item), held = {item,label,key};
-      setFocusReply(''); setReplyErrors(old => { const next={...old}; delete next[key]; return next; });
-      setHiddenReplies(old => ({...old,[key]:true}));
-      heldReply.current = held; setToast(held); held.timer = setTimeout(flushReply,UNDO_MS);
-      return true;
-    };
-    const undoReply = () => {
-      const held = heldReply.current;
-      if (!held) return;
-      heldReply.current = null; clearTimeout(held.timer); setToast(null);
-      setHiddenReplies(old => { const next={...old}; delete next[held.key]; return next; });
-      setFocusReply(held.key);
-    };
-    const flushRef = useRef(flushReply); flushRef.current = flushReply;
-    useEffect(() => {
-      mountedReply.current = true;
-      const flush = () => flushRef.current(), hidden = () => { if (document.visibilityState === 'hidden') flush(); };
-      window.addEventListener('pagehide',flush); document.addEventListener('visibilitychange',hidden);
-      return () => { mountedReply.current = false; window.removeEventListener('pagehide',flush); document.removeEventListener('visibilitychange',hidden); flush(); };
-    }, []);
     // The four figures load on their own: an older API without /metrics simply shows no band.
     const metricsLatest = useRef(null), metricsSequence = useRef(0);
     const loadMetrics = useCallback(async () => {
@@ -1956,7 +2003,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const asked = sel.startsWith('#projet/') ? sel.slice(8) : '';
     const slug = data && asked && (data.projets.some(p => p.slug === asked) || (data.de_cote || []).some(p => p.slug === asked) || (data.projects || []).some(p => p.slug === asked)) ? asked : '';
     const list = sel.startsWith('#liste/') && (sel !== '#liste/communications' || settings.modules.communications) ? sel.slice(7) : '', indOpen = sel === '#indicateurs', open = slug || list || (indOpen ? 'indicateurs' : '') || (narrow && sel === '#ensemble' ? 'ensemble' : '');
-    const common = {data,fresh,error,products,generatedAt,loading,productError,onPick:s => select('#projet/' + s),onHistory:openHistory,onRefresh:loadProducts,reload,metrics,metricPending,metricError,onMetricRetry:loadMetrics,metricDays,onMetricDays:pickMetricDays,point,onPoint:choosePoint,holdReply,replyErrors,focusReply,indicators,indicatorError,onIndicatorRetry:retryIndicators};
+    const common = {data,fresh,error,products,generatedAt,loading,productError,onPick:s => select('#projet/' + s),onHistory:openHistory,onRefresh:loadProducts,reload,metrics,metricPending,metricError,onMetricRetry:loadMetrics,metricDays,onMetricDays:pickMetricDays,point,onPoint:choosePoint,outbox,focusReply,indicators,indicatorError,onIndicatorRetry:retryIndicators};
     return h('div',{className:'pilotage' + (open || asked && !fresh ? ' has-selection' : '')},
       h(VersionBanner,{deployed:data?.version}),
       configError && h(ReadFailed,{what:t('configReadFailed'),retry:() => setConfigAttempt(n => n+1)}),
@@ -1969,16 +2016,13 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
             : slug ? h(ProjectPane,Object.assign({key:slug,slug,onBack:() => select('')}, common))
             : list ? h(ListPane,{key:list,kind:list,data,reload,onPick:common.onPick,onBack:() => select('')})
               : h(Overview,Object.assign({part:!narrow ? 'all' : open ? 'rest' : 'deck',onBack:() => select('')}, common)))),
-      toast && h('div',{key:toast.key,className:'undo-toast',role:'status','aria-live':'polite',onKeyDown:e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();undoReply();}}},
-        h('div',{className:'undo-copy'},h('div',null,t('undoReply',{label:toast.label})),h('div',{className:'undo-title'},text(toast.item.title || toast.item.question))),
-        h('button',{type:'button',className:'btn',onClick:undoReply},t('undoAction')),
-        h('div',{className:'undo-progress','aria-hidden':true,style:{animationDuration:UNDO_MS+'ms'}})),
+      h('div',{className:'reply-toasts','aria-live':'polite'},...outbox.entries.filter(entry => entry.key !== sheetKey).map(entry => h(ReplyStatus,{key:entry.id,entry,outbox,onOpen:item => cardOpener(item)}))),
       settings.modules.requests && h(Ask,{projects:data?.projects || [],reload}),
       history && h(HistoryPanel,{key:history.project,initialProject:history.project,projects:data?.projects || [],close:closeHistory,onPick:common.onPick}),
       searchOpen && h(QuickSearch,{project:slug ? {slug, name:((data?.projects || []).find(x => x.slug === slug) || data?.projets.find(x => x.slug === slug) || {name:slug}).name} : null,
         folder:slug ? ((data?.projects || []).find(x => x.slug === slug) || {}).path : null,
         onProject:common.onPick,onCard:item => cardOpener && cardOpener(item),close:() => setSearchOpen(false)}),
-      sheet && h(CardSheet,{key:sheet.board + sheet.task_id,item:sheet,close:closeSheet,onChanged:reload,onOpen:cardOpener,profiles:data?.profiles || [],onMissing:() => { setSheet(null); setHistory(null); setPoint(''); select('',true); writeAddress({}, {replace:true}); }}));
+      sheet && h(CardSheet,{key:sheet.board + sheet.task_id,item:sheet,close:closeSheet,onChanged:reload,onOpen:cardOpener,focusReply,outbox,profiles:data?.profiles || [],onMissing:() => { setSheet(null); setHistory(null); setPoint(''); select('',true); writeAddress({}, {replace:true}); }}));
   }
   // The Webapp page is a pane, not the document: Pilotage scrolls inside it.
   function Page() { return h('div',{className:'pilotage-scroll'},h(Body)); }
@@ -2154,11 +2198,12 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   // Last in the cascade: keep every interactive target usable on phones and touch devices.
   const CSS_UNDO = `
-.pilotage .undo-toast{position:fixed;z-index:100;bottom:24px;left:50%;transform:translateX(-50%);width:max-content;max-width:min(520px,calc(100vw - 24px));box-sizing:border-box;background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--r-card);box-shadow:var(--shadow);color:var(--ink);font-size:14px;padding:10px 12px;display:flex;align-items:center;gap:12px;overflow:hidden}
-.pilotage .undo-copy{min-width:0;flex:1}.pilotage .undo-title{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pilotage .undo-toast button{min-height:44px;flex:none}
-.pilotage .undo-progress{position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--primary);transform-origin:left;animation:undo-countdown linear forwards}
+.pilotage .reply-toasts{position:fixed;z-index:1050;bottom:24px;left:50%;transform:translateX(-50%);width:min(520px,calc(100vw - 24px));display:flex;flex-direction:column;gap:8px;pointer-events:none}.pilotage .undo-toast{position:relative;width:100%;box-sizing:border-box;background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--r-card);box-shadow:var(--shadow);color:var(--ink);font-size:14px;padding:10px 12px;display:flex;align-items:center;gap:12px;overflow:hidden;pointer-events:auto}.pilotage .sheet-reply .undo-toast{box-shadow:none;outline:none}.pilotage .reply-sent{display:flex;align-items:center;gap:6px}.pilotage .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.pilotage .undo-copy{min-width:0;flex:1}.pilotage .undo-title{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pilotage .undo-toast button{min-height:44px;min-width:44px;flex:none}
+.pilotage .undo-progress{position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--primary);transform-origin:left;animation:undo-countdown linear forwards}.pilotage .reply-progress-sending{right:auto;width:35%;animation:reply-slide 2.8s ease-in-out infinite!important}
 @keyframes undo-countdown{from{transform:scaleX(1)}to{transform:scaleX(0)}}
-@media(max-width:760px){.pilotage .undo-toast{left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));width:auto;max-width:none;transform:none}}
+@keyframes reply-slide{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
+@media(max-width:760px){.pilotage .reply-toasts{left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));width:auto;transform:none}}
 `;
   const CSS_INDICATORS = `
 .pilotage .ind-trend{margin-top:28px}.pilotage .ind-trend-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(320px,calc((100% - 12px)/2))),1fr));gap:12px}.pilotage .ind-trend-card{min-width:0;padding:14px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--panel)}.pilotage .ind-trend-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;font-size:12px}.pilotage .ind-trend-head span,.pilotage .ind-trend-card footer{color:var(--muted);font-size:12px}.pilotage .ind-trend-body{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:120px auto;column-gap:8px;margin-top:18px}.pilotage .ind-trend-y{position:relative;min-width:36px;font-size:12px;color:var(--muted);text-align:right}.pilotage .ind-trend-y span{position:absolute;right:0;transform:translateY(-50%);white-space:nowrap}.pilotage .ind-trend-plot{position:relative;min-width:0;touch-action:pan-y}.pilotage .ind-trend-plot:focus-visible{outline:2px solid var(--amber);outline-offset:4px}.pilotage .ind-trend-plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.pilotage .ind-trend-hole{position:absolute;inset-block:0;background:repeating-linear-gradient(135deg,transparent 0 5px,var(--line-soft) 5px 6px)}.pilotage .ind-trend-gridline{stroke:var(--line-soft);stroke-width:1}.pilotage .ind-trend-line{fill:none;stroke:var(--amber);stroke-width:2}.pilotage .ind-trend-dot{stroke:var(--amber);stroke-width:6;stroke-linecap:round}.pilotage .ind-trend-bar{stroke:var(--amber)}.pilotage .ind-trend-goal,.pilotage .ind-trend-guide{stroke:var(--muted);stroke-width:1;stroke-dasharray:4 4}.pilotage .ind-trend-x{grid-column:2;position:relative;height:16px;margin-top:8px;color:var(--muted);font-size:12px}.pilotage .ind-trend-x span{position:absolute;white-space:nowrap}.pilotage .ind-trend-card footer{display:flex;align-items:center;gap:6px;margin-top:10px}.pilotage .ind-trend-swatch{display:inline-block;width:20px;border-top:1px dashed var(--muted)}
