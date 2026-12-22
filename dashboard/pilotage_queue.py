@@ -134,6 +134,7 @@ def build(ro, mapping, readable, tr, config):
                 entries.append((task, base, p, guard, is_quota, since))
     running = [entry for entry in entries if entry[0].status == 'running']
     by_profile = Counter(t.assignee for t, *_ in running if t.assignee)
+    project_icons = {p.slug: getattr(p, 'icon', None) for p in projects}
     by_project = Counter((base['project'], base['project_slug']) for _, base, *_ in running)
     ready, stale, quota = [], [], []
     hours = config['queue']['stale_hours']
@@ -175,7 +176,7 @@ def build(ro, mapping, readable, tr, config):
                     break
             command = 'hermes kanban --board {} set-model {} {} --provider {}'.format(*(shlex.quote(str(x)) for x in (base['board'], task.id, replacement, replacement_provider)))
             quota.append(dict(base, model=model, provider=provider, since=since, command=command, alias=alias))
-    return {'generated_at':now, 'limit':limit, 'running':{'total':len(running), 'by_project':[{'project':name, 'slug':slug, 'count':n} for (name, slug), n in by_project.items()], 'by_profile':dict(by_profile)}, 'ready':ready, 'stale':stale, 'quota':quota, 'stale_hours':hours, 'counts':{'running':len(running), 'ready':sum(t.status == 'ready' for t, *_ in entries)}, 'boards':boards}
+    return {'generated_at':now, 'limit':limit, 'running':{'total':len(running), 'by_project':[{'project':name, 'slug':slug, 'count':n, 'icon':project_icons.get(slug)} for (name, slug), n in by_project.items()], 'by_profile':dict(by_profile)}, 'ready':ready, 'stale':stale, 'quota':quota, 'stale_hours':hours, 'counts':{'running':len(running), 'ready':sum(t.status == 'ready' for t, *_ in entries)}, 'boards':boards}
 
 
 # The card sheet (desktop/plugin.js CardSheet) shows what the Kanban's task dialog shows, read-only:

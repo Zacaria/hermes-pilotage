@@ -7,6 +7,22 @@ from pathlib import Path
 PKG = Path(__file__).resolve().parent.parent
 
 
+def test_queue_slot_rendering():
+    import shutil, subprocess
+    import pytest
+    if not shutil.which('node'):
+        pytest.skip('node unavailable')
+    subprocess.run(['node', str(PKG / 'tests/test_queue_slots.js'), str(PKG / 'desktop/plugin.js')], check=True)
+
+
+def test_queue_slot_browser_layout():
+    import os, shutil, subprocess
+    import pytest
+    if not os.environ.get('PW_MODULE') or not shutil.which('node'):
+        pytest.skip('set PW_MODULE to a Playwright module to run the browser layout test')
+    subprocess.run(['node', str(PKG / 'tests/test_queue_layout.cjs'), str(PKG / 'desktop/plugin.js')], check=True)
+
+
 def test_card_sheet_native_drawer_wiring():
     js = (PKG / 'desktop' / 'plugin.js').read_text()
     sheet = js.split('function CardSheet(', 1)[1].split('\n  function Queue(', 1)[0]
@@ -67,7 +83,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.22.1'
+    assert version == '3.23.5'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()

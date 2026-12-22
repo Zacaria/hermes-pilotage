@@ -1,4 +1,4 @@
-"""Behavioral regression for the request project's keyboard picker."""
+"""Keyboard regression for the shared request project picker."""
 import shutil
 import subprocess
 from pathlib import Path
@@ -6,53 +6,27 @@ from pathlib import Path
 import pytest
 
 
-def test_feedback_project_search_enter_selects_first_without_submitting():
+def test_feedback_project_search_keyboard():
     if not shutil.which('node'):
         pytest.skip('node unavailable')
     script = r"""
-const fs = require('fs'), vm = require('vm'), assert = require('assert');
-const src = fs.readFileSync(process.argv[1], 'utf8');
-const start = src.indexOf('  function Ask('), end = src.indexOf('  const metrics =', start);
-assert(start >= 0 && end > start);
-let slots = [], cursor = 0, calls = [];
-const useState = initial => { const i = cursor++; if (!(i in slots)) slots[i] = typeof initial === 'function' ? initial() : initial; return [slots[i], v => slots[i] = typeof v === 'function' ? v(slots[i]) : v]; };
-const useDraft = key => { const [v,s] = useState(key === 'request' ? 'Feedback' : ''); return [v,s,()=>s('')]; };
-const ctx = {useState,useDraft,useRef:v=>({current:v}),useEffect:()=>{},useImages:()=>({zone:{},input:null,button:null,thumbs:null,reading:false}),
-  t:k=>k,text:s=>s,button:()=>null,h:(type,props,...kids)=>({type,props:props||{},kids}), SDK:{fetchJSON:()=>{calls.push('submit');}}, window:{}};
-vm.runInNewContext(src.slice(start,end)+'\nthis.Ask=Ask;',ctx);
-const props = {projects:[{slug:'alpha',name:'Alpha'},{slug:'alpine',name:'Alpine'}], reload:()=>{}};
-const render = () => {cursor=0; return ctx.Ask(props)};
-const find = (n,p) => !n || typeof n !== 'object' ? null : p(n) ? n : (n.kids||[]).reduce((a,c)=>a||find(c,p),null);
-let tree=render();
-let input=find(tree,n=>n.type==='input' && n.props.role==='combobox');
-assert(input, 'feedback project picker must provide a searchable combobox');
-input.props.onChange({target:{value:'alp'}});
-tree=render(); input=find(tree,n=>n.type==='input' && n.props.role==='combobox');
-let prevented=false;
-input.props.onKeyDown({key:'Enter',preventDefault:()=>prevented=true,stopPropagation:()=>{}});
-tree=render();
-assert(prevented, 'Enter must not submit the form');
-assert.equal(slots[1], 'alpha');
-assert.deepEqual(calls, []);
-// Reopen, move to the second result, then select it.
-input=find(tree,n=>n.type==='input' && n.props.role==='combobox');
-input.props.onFocus();
-tree=render(); input=find(tree,n=>n.type==='input' && n.props.role==='combobox');
-input.props.onChange({target:{value:'alp'}});
-tree=render(); input=find(tree,n=>n.type==='input' && n.props.role==='combobox');
-const event = key => ({key,preventDefault:()=>{},stopPropagation:()=>{},currentTarget:{parentElement:{querySelectorAll:()=>[{scrollIntoView:()=>{}},{scrollIntoView:()=>{}}]}}});
-input.props.onKeyDown(event('ArrowDown'));
-tree=render(); input=find(tree,n=>n.type==='input' && n.props.role==='combobox');
-assert.equal(input.props['aria-activedescendant'], 'request-project-option-1');
-input.props.onKeyDown(event('Enter')); tree=render(); assert.equal(slots[1], 'alpine');
-// Escape dismisses only the list; mouse selection and clear remain available.
-input=find(tree,n=>n.type==='input' && n.props.role==='combobox'); input.props.onFocus();
-tree=render(); input=find(tree,n=>n.type==='input' && n.props.role==='combobox');
-let stopped=false; input.props.onKeyDown({key:'Escape',preventDefault:()=>{},stopPropagation:()=>stopped=true});
-tree=render(); assert(stopped); assert.equal(find(tree,n=>n.props.role==='combobox').props['aria-expanded'],false);
-input=find(tree,n=>n.props.role==='combobox'); input.props.onFocus(); tree=render();
-find(tree,n=>n.props.role==='option' && n.kids[0]==='Alpha').props.onClick(); tree=render(); assert.equal(slots[1],'alpha');
-find(tree,n=>n.props.className==='request-project-clear').props.onClick(); tree=render(); assert.equal(slots[1],'');
-assert.deepEqual(calls, []);
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const src=fs.readFileSync(process.argv[1],'utf8');
+const code=src.slice(src.indexOf('  function ProjectPicker('),src.indexOf('  function HistoryPanel('));
+let slots=[], cursor=0, selected, opened=true, focused=false;
+const root={current:{querySelector:()=>({focus:()=>focused=true}),querySelectorAll:()=>[{scrollIntoView(){}},{scrollIntoView(){}}]}};
+const ctx={h:(type,props,...kids)=>({type,props:props||{},kids:kids.flat().filter(x=>x!=null&&x!==false)}),
+ useState:x=>{const i=cursor++; if(!(i in slots)) slots[i]=x;return [slots[i],v=>slots[i]=v]},useRef:()=>root,useEffect:()=>{},text:x=>x,t:k=>k};
+vm.runInNewContext(code+'\nthis.picker=ProjectPicker;',ctx);
+const props={projects:[{slug:'',name:'No project'},{slug:'alpha',name:'Alpha'},{slug:'alpine',name:'Alpine'}],selected:[''],onChange:v=>selected=v[0],open:true,setOpen:v=>opened=v,single:true};
+const render=()=>{cursor=0;return ctx.picker(props)};
+function nodes(x){return [x,...(x.kids||[]).flatMap(y=>typeof y==='object'?nodes(y):[])];}
+const input=()=>nodes(render()).find(x=>x.props.role==='combobox');
+const ev=key=>({key,preventDefault(){this.prevented=true},stopPropagation(){this.stopped=true}});
+input().props.onChange({target:{value:'alp'}});
+let e=ev('Enter'); input().props.onKeyDown(e); assert(e.prevented&&e.stopped);assert.equal(selected,'alpha');assert.equal(opened,false);assert(focused);
+opened=true;input().props.onChange({target:{value:'alp'}});input().props.onKeyDown(ev('ArrowDown'));assert.equal(input().props['aria-activedescendant'],'request-project-option-1');
+e=ev('Enter');input().props.onKeyDown(e);assert.equal(selected,'alpine');
+input().props.onChange({target:{value:'missing'}});selected='unchanged';e=ev('Enter');input().props.onKeyDown(e);assert(e.prevented);assert.equal(selected,'unchanged');
 """
     subprocess.run(['node', '-e', script, str(Path(__file__).resolve().parents[1] / 'desktop/plugin.js')], check=True)

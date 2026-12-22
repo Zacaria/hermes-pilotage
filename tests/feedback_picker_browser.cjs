@@ -6,6 +6,7 @@ const esbuild = require('esbuild');
 const { chromium } = require('playwright');
 const src = fs.readFileSync(path.join(__dirname, '../desktop/plugin.js'), 'utf8');
 const ask = src.slice(src.indexOf('  function Ask('), src.indexOf('  const metrics ='));
+const picker = src.slice(src.indexOf('  function ProjectPicker('), src.indexOf('  function HistoryPanel('));
 const entry = `
 const React = require('react'); const {createRoot} = require('react-dom/client');
 const {createElement:h,useState,useEffect,useRef} = React;
@@ -15,7 +16,7 @@ const useImages=()=>({zone:{},input:null,button:null,thumbs:null,reading:false,p
 const API='/api/plugins/pilotage/';
 const SDK={fetchJSON:async (url,opts)=>{window.requests.push(JSON.parse(opts.body));return {board:'example',task_id:'t_example'}}};
 window.requests=[]; window.formSubmits=0;
-${ask}
+${ask}\n${picker}
 createRoot(document.getElementById('root')).render(h('form',{onSubmit:e=>{e.preventDefault();window.formSubmits++}},h(Ask,{projects:[{slug:'alpha',name:'Alpha'},{slug:'alpine',name:'Alpine'}],reload:async()=>{}})));
 `;
 (async()=>{
@@ -24,13 +25,14 @@ createRoot(document.getElementById('root')).render(h('form',{onSubmit:e=>{e.prev
   try {
     const page=await browser.newPage(); await page.setContent('<div class="pilotage"><div id="root"></div></div>');
     await page.addScriptTag({content:built.outputFiles[0].text});
-    const input=page.getByRole('combobox'); await input.focus(); await input.fill('alp'); await input.press('Enter');
-    assert.equal(await input.inputValue(),'Alpha'); assert.equal(await page.evaluate(()=>window.formSubmits),0);
-    await input.click(); await input.fill('alp'); await input.press('ArrowDown'); await input.press('Enter');
-    assert.equal(await input.inputValue(),'Alpine');
-    await input.click(); await input.press('Escape'); assert.equal(await input.getAttribute('aria-expanded'),'false');
+    const toggle=page.locator('.picker-toggle'); await toggle.click();
+    const input=page.getByRole('combobox'); await input.fill('alp'); await input.press('Enter');
+    assert.equal(await toggle.innerText(),'Alpha'); assert.equal(await page.evaluate(()=>window.formSubmits),0);
+    await toggle.click(); await input.fill('alp'); await input.press('ArrowDown'); await input.press('Enter');
+    assert.equal(await toggle.innerText(),'Alpine');
+    await toggle.click(); await input.press('Escape'); assert.equal(await toggle.getAttribute('aria-expanded'),'false');
     assert.equal(await page.getByRole('dialog').count(),1);
-    await input.click(); await page.getByRole('option',{name:'Alpha'}).click(); assert.equal(await input.inputValue(),'Alpha');
+    await toggle.click(); await page.getByRole('option',{name:'Alpha'}).click(); assert.equal(await toggle.innerText(),'Alpha');
     await page.getByRole('button',{name:'send',exact:true}).click();
     assert.equal(await page.evaluate(()=>window.requests.length),1);
     assert.equal(await page.evaluate(()=>window.requests[0].project),'alpha');
