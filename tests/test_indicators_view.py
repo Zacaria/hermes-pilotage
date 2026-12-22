@@ -11,7 +11,7 @@ def test_indicator_rendering_and_tabs():
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
 let s = fs.readFileSync(process.argv[1], 'utf8');
 s = s.slice(s.indexOf('// Pilotage, ')).replace(/import .*\n/g, '').replace('export default {', 'globalThis.plugin = {');
-s += `\nglobalThis.probe = {Overview,Pulse,IndicatorsView,TrendChart,readAddress,writeAddress,IND_TABS,setLang: v => config.language=v};`;
+s += `\nglobalThis.probe = {Overview,Pulse,Rack,IndicatorsView,TrendChart,readAddress,writeAddress,IND_TABS,setLang: v => config.language=v};`;
 const h = (type, props, ...children) => typeof type === 'function' ? (['Deck','Queue'].includes(type.name) ? null : type({...props,children})) : ({type,props:props||{},children:children.flat(Infinity)});
 const location = {hash:'#/pilotage?view=indicators&checkpoint=flow',pathname:'/',search:'',replace(v){this.hash=v.slice(v.indexOf('#'));}};
 const ctx = {h, sdk:{}, useState:x=>[typeof x==='function'?x():x,()=>{}], useEffect:()=>{}, useRef:x=>({current:x}), useCallback:x=>x,
@@ -28,21 +28,26 @@ const nodes = n => !n || typeof n !== 'object' ? [] : [n,...n.children.flatMap(n
 let d={window:null,warming:true,missed:[],goals:{},projects:[],cards:[],approvals:{rules:[]}};
 assert(flat(IndicatorsBand({indicators:d,onOpen(){}})).includes('First calculation'));
 d={...d,window:{without_owner_pct:null,autonomy_pct:90,parallelism:2.1,tokens_per_card:12300000},warming:false,missed:['autonomy'],goals:{autonomy:97}};
-let band=IndicatorsBand({indicators:d,onOpen(){}}); assert(flat(band).includes('not measured')); assert(flat(band).includes('1 goal missed')); assert(flat(band).includes('missed'));
+let band=IndicatorsBand({indicators:d,onOpen(){}}); assert(flat(band).includes('not measured')); assert(flat(band).includes('missed'));
 let tiles=nodes(band).filter(x=>x.type==='button' && x.props.className==='pulse-tile'); assert.equal(tiles.length,8); tiles[5].props.onClick(); assert.equal(destination,'autonomy');
-setLang('fr'); assert(flat(IndicatorsBand({indicators:d,onOpen(){}})).includes('1 objectif manqué'));
-d.missed=['autonomy','parallelism']; assert(flat(IndicatorsBand({indicators:d,onOpen(){}})).includes('2 objectifs manqués'));
-setLang('en'); assert(flat(IndicatorsBand({indicators:d,onOpen(){}})).includes('2 goals missed'));
+const rack = indicators => ctx.probe.Rack({data:{projets:[],de_cote:[],a_trier:[],hors_projet:[],generated_at:0},selected:'',onSelect:x=>destination=x,counts:[],indicators});
+const indicatorButton = indicators => nodes(rack(indicators)).find(x=>x.props.className==='strip strip-list ind-rack');
+let nav=indicatorButton(d), badge=nodes(nav).find(x=>x.props.className==='ind-badge');
+assert(nodes(nav).some(x=>x.type==='svg' && x.props['aria-hidden']), 'sidebar indicator has decorative icon');
+assert.equal(badge.props['aria-label'],'1 goal missed'); assert.equal(badge.props.title,'1 goal missed'); assert(!flat(badge).includes('goal missed'));
+nav.props.onClick(); assert.equal(destination,'#indicateurs');
+setLang('fr'); d.missed=['autonomy','parallelism']; badge=nodes(indicatorButton(d)).find(x=>x.props.className==='ind-badge');
+assert.equal(badge.props['aria-label'],'2 objectifs manqués'); assert.equal(badge.props.title,'2 objectifs manqués'); assert(!flat(badge).includes('objectifs manqués'));
+assert(!nodes(indicatorButton({...d,missed:[]})).some(x=>x.props.className==='ind-badge'));
+assert(indicatorButton(null), 'navigation remains available when indicator data fails');
+setLang('en');
 // Exercise the real Overview composition and its independent retry/navigation handlers.
 let metricRetries=0, indicatorRetries=0;
 const overview = overrides => ctx.probe.Overview({data:{a_toi:[],de_cote:[],profiles:[]},part:'deck',metricDays:7,onMetricDays(){},onPick(){},metrics,indicators:d,onIndicators:x=>destination=x,onMetricRetry:()=>metricRetries++,onIndicatorRetry:()=>indicatorRetries++,...overrides});
 const retryButton = tree => nodes(tree).find(x=>x.type==='button' && x.props.className==='btn' && flat(x)==='Retry');
 let brokenMetrics=overview({metrics:null,metricError:true});
 assert(flat(brokenMetrics).includes('90 %'), 'indicator value remains visible when metrics fail');
-assert(nodes(brokenMetrics).some(x=>x.type==='button' && x.props.className==='btn ind-all'), 'indicator navigation remains available');
-const allButton=nodes(brokenMetrics).find(x=>x.type==='button' && x.props.className==='btn ind-all');
-assert(nodes(allButton).some(x=>x.type==='svg' && x.props['aria-hidden']), 'indicator button uses a decorative picto');
-nodes(brokenMetrics).find(x=>x.type==='button' && x.props.className==='btn ind-all').props.onClick(); assert.equal(destination,'delivery');
+assert(!nodes(brokenMetrics).some(x=>x.type==='button' && x.props.className==='btn ind-all'), 'duplicate indicator button removed');
 assert(retryButton(brokenMetrics), 'metrics retry is available'); retryButton(brokenMetrics).props.onClick(); assert.equal(metricRetries,1);
 let brokenIndicators=overview({indicators:null,indicatorError:true});
 assert(nodes(brokenIndicators).filter(x=>x.type==='button' && x.props.className==='pulse-tile' && !x.props.disabled).length>=4, 'pace tiles remain enabled');
