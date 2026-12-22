@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.25.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.25.2'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint'};
   function readAddress() {
@@ -1169,14 +1169,14 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const [busy,setBusy] = useState(false), [message,setMessage] = useState(''), [zipBusy,setZipBusy] = useState(false);
     const [editing,setEditing] = useState(false), [models,setModels] = useState(null);
     const panel = useRef(null), file = useRef(null), active = useRef(true);
-    const [folds,setFolds] = useState({comments:true,description:false,result:false});
+    const [folds,setFolds] = useState({comments:true,description:true,result:false});
     const [body,setBody,clearBody] = useDraft(cardDraft('body',item), card && card.body || '');
     const [comment,setComment,clearComment] = useDraft(cardDraft('comment',item));
     const query = 'board=' + encodeURIComponent(item.board) + '&task_id=' + encodeURIComponent(item.task_id);
     const read = () => SDK.fetchJSON(API + 'card?' + query);
     const reload = async () => { try { const value = await read(); if (active.current) { setCard(value); setError(''); } } catch (e) { if (active.current) { if (onMissing && /\b404\b/.test(String(e && e.message))) onMissing(); else setError(readError(e)); } } };
     useEffect(() => {
-      active.current = true; setCard(null); setError(''); setMessage(''); setEditing(false); setFolds({comments:true,description:false,result:false});
+      active.current = true; setCard(null); setError(''); setMessage(''); setEditing(false); setFolds({comments:true,description:true,result:false});
       reload(); const timer = setInterval(reload, 30000); const previous = document.activeElement;
       if (panel.current) panel.current.focus();
       return () => { active.current = false; clearInterval(timer); if (previous && previous.focus) previous.focus(); };
@@ -1244,15 +1244,15 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         card && h('div',{className:'sheet-columns'},
           h('div',{className:'sheet-main'},
             ...(task.diagnostics || []).map((d,i)=>h('div',{key:i,className:'sheet-diagnostic'},h('b',null,text(d.title || d.message || d.kind)),d.detail && h('div',{className:'queue-pre'},rich(d.detail)),...(d.actions || []).filter(a=>a.kind === 'unblock').map(a=>button(a.label,()=>move('ready'),'btn',busy)))),
+            h(SheetFold,{...foldProps('description'),id:'description',title:t('queueBody'),preview:sheetPreview(card.body)},
+              h('div',{className:'sheet-fold-edit'},button(t('sheetEdit'),()=>{setBody(body || card.body || '');setEditing(true);},'btn',busy || editing)),
+              editing ? h('div',{className:'sheet-edit'},h('textarea',{value:body,onChange:e=>setBody(e.target.value),rows:6}),h('div',null,button(t('sheetSave'),async()=>{if(await write('card/edit',{body})) {clearBody();setEditing(false);}},'btn primary',busy),button(t('cancel'),()=>{clearBody();setEditing(false);},'btn',busy))) : h('div',{className:'sheet-body rich-body'},richBody(card.body || ''))),
             h('section',{className:'sheet-update'},
               h('div',{className:'sheet-update-head'},h('div',null,h('strong',null,t('sheetLatest')),update && h('span',{className:'sheet-update-byline'},text(update.author || '—'),update.at ? ' · ' + when(update.at) : '')),updateState && h('span',{className:'sheet-update-state'},t(updateState))),
               h('div',{className:'rich-body sheet-update-body'},update ? richBody(update.body) : t('sheetNoNews')),
               ownerReply && h('div',{className:'sheet-update-reply'},t('sheetReplied',{date:when(ownerReply.created_at),body:String(ownerReply.body || '').split('\n')[0]})),
               card.status === 'blocked' ? h('div',{className:'sheet-reply'},h(Composer,{onSend:reply,busy,draft:cardDraft('reply',card),placeholder:t('replyPlaceholder')})) : h('div',{className:'sheet-edit sheet-reply'},h('textarea',{value:comment,onChange:e=>setComment(e.target.value),onKeyDown:e=>{if(e.key==='Enter' && (e.ctrlKey || e.metaKey)){e.preventDefault();sendComment(false);}},placeholder:t('sheetCommentPlaceholder'),rows:3}),h('div',null,button(t('sheetComment'),()=>sendComment(false),'btn primary',busy || !comment.trim()),card.status === 'running' && button(t('sheetRequeue'),()=>sendComment(true),'btn',busy || !comment.trim())))),
             h(SheetFold,{...foldProps('comments'),id:'comments',title:t('sheetComments') + ' (' + comments.length + ')'},comments.length ? h('ol',{className:'sheet-comments'},...ordered.map((c,i)=>h('li',{key:c.id || i},h('div',{className:'sheet-who'},h('b',null,text(c.author || '—')),h('small',null,when(c.created_at))),h('div',{className:'rich-body'},richBody(c.body))))) : h('p',null,t('sheetNoComments'))),
-            h(SheetFold,{...foldProps('description'),id:'description',title:t('queueBody'),preview:sheetPreview(card.body)},
-              h('div',{className:'sheet-fold-edit'},button(t('sheetEdit'),()=>{setBody(body || card.body || '');setEditing(true);},'btn',busy || editing)),
-              editing ? h('div',{className:'sheet-edit'},h('textarea',{value:body,onChange:e=>setBody(e.target.value),rows:6}),h('div',null,button(t('sheetSave'),async()=>{if(await write('card/edit',{body})) {clearBody();setEditing(false);}},'btn primary',busy),button(t('cancel'),()=>{clearBody();setEditing(false);},'btn',busy))) : h('div',{className:'sheet-body rich-body'},richBody(card.body || ''))),
             task.result && h(SheetFold,{...foldProps('result'),id:'result',title:t('sheetResult')},h('div',{className:'rich-body'},richBody(task.result)))),
           h('aside',{className:'sheet-aside'},
             meta('queueAssignee',h(Menu,{label:(task.assignee || t('sheetUnassigned')) + ' ▾',disabled:busy},...profiles.map(p=>button(p,()=>write('reassign',{assignee:p}),'btn',busy)))),
