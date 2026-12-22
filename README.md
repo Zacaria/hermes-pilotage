@@ -7,7 +7,7 @@
 **Your agents work. You answer.**
 A control page for the [Hermes Agent](https://hermes-agent.nousresearch.com/docs) Kanban: what waits on you, what is moving, what shipped. It reads your boards and native projects and keeps no tracker of its own.
 
-![version](https://img.shields.io/badge/version-3.22.0-a6a6ff?labelColor=121212)
+![version](https://img.shields.io/badge/version-3.22.1-a6a6ff?labelColor=121212)
 ![Hermes](https://img.shields.io/badge/Hermes-%E2%89%A51.0.4-a6a6ff?labelColor=121212)
 ![platforms](https://img.shields.io/badge/Linux%20%C2%B7%20macOS-a6a6ff?labelColor=121212)
 ![licence](https://img.shields.io/badge/licence-MIT-a6a6ff?labelColor=121212)
@@ -59,6 +59,8 @@ Pilotage takes the Hermes app's theme, corners and icons, and meets AA contrast 
 <sub>All visuals use a fictional install (Recipe Box, Trail Log, Newsletter), not real boards.</sub>
 
 Also on the page: the queue of agents at work, pace figures with 14-day trends, what changed since your last visit, history by day, and optional modules (request form, product board, Buffer planner). See [all features](docs/features.md).
+
+Queue reasons are a read-only snapshot, not a launch forecast. The dispatcher checks `max_spawn` against running workers on each board, `max_in_progress` across boards, then memory pressure (critical stops launches; elevated allows at most one per board per pass). The profile cap is per board. A recent PR link in a card comment holds a ready card for up to 24 hours unless a later handoff releases it; the link is not checked for current PR state. If capacity or pressure cannot be determined, Pilotage does not invent a limit or a start time.
 
 ## Settings
 

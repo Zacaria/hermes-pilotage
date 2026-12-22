@@ -62,12 +62,19 @@ def test_pilotage_address_navigation_and_cold_start():
     assert 'ADDRESS_KEYS' in bookmark and 'ADDRESS_ALIASES' in bookmark and "host.navigate('/pilotage'" in bookmark
 
 
+def test_queue_unknown_limit_is_not_rendered_as_full():
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    queue = js.split('function Queue(', 1)[1].split('\n  // `part`', 1)[0]
+    assert "data.limit.max == null ? 'queueUnknownLimit'" in queue
+    assert "queueUnknownLimit:" in js
+
+
 def test_package_has_both_halves_and_one_version():
     yaml = (PKG / "plugin.yaml").read_text()
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.22.0'
+    assert version == '3.22.1'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -217,12 +224,14 @@ def test_counted_words_agree_with_their_number():
 const fs=require('fs'), vm=require('vm'), assert=require('assert');
 const src=fs.readFileSync(process.argv[1],'utf8');
 const dict=src.slice(src.indexOf('  const I18N ='),src.indexOf('  const typo ='));
-const line=src.split('\n').find(l=>l.includes("h('p',null,t(data.running.total >="));
+const line=src.split('\n').find(l=>l.includes("h('p',null,t(data.limit.max == null"));
 const expr=line.trim().replace(/,$/,'');
 const ctx={config:{language:'fr'}, data:null, h:(_tag,_props,child)=>child};
 vm.createContext(ctx);
 vm.runInContext(dict+'\nthis.headline = () => '+expr+';',ctx);
 function render(lang,running,max,ready) {ctx.config.language=lang; ctx.data={running:{total:running},limit:{max},counts:{ready}}; return ctx.headline();}
+assert.equal(render('fr',0,null,0),'0 agent au travail · limite globale inconnue · aucune carte en file');
+assert.equal(render('en',1,null,1),'1 agent at work · global limit unknown · 1 card queued');
 assert.equal(render('fr',0,3,0),'0 agent au travail sur 3 · aucune carte en file');
 assert.equal(render('fr',1,3,1),'1 agent au travail sur 3 · 1 carte en file');
 assert.equal(render('fr',2,3,2),'2 agents au travail sur 3 · 2 cartes en file');
