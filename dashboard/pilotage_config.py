@@ -1,5 +1,6 @@
 """Read Pilotage settings without exposing credentials; re-read whenever the file changes."""
 from copy import deepcopy
+import math
 import os
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -8,6 +9,8 @@ import yaml
 
 DEFAULTS = {
     'language': 'en', 'timezone': None,
+    'goals': {'without_owner': None, 'autonomy': 97, 'correction': 10,
+              'parallelism': 1.5, 'relaunch_minutes': 2, 'tokens_per_card': None},
     'queue': {'stale_hours': 2},
     'owner': {'name': 'user', 'authors': ['user', 'desktop']},
     'requests': {'enabled': False, 'board': 'default', 'assignee': None,
@@ -36,7 +39,12 @@ def _merge(default, supplied, warnings, prefix=''):
             continue
         name = f'{prefix}.{key}' if prefix else key
         original = default[key]
-        if isinstance(original, dict):
+        if prefix == 'goals':
+            if value is None or (type(value) in (int, float) and math.isfinite(value) and value >= 0):
+                result[key] = value
+            else:
+                warnings.append(f'{name}: expected a number')
+        elif isinstance(original, dict):
             if not original and isinstance(value, dict):
                 if all(isinstance(k, str) and isinstance(v, str) for k, v in value.items()):
                     result[key] = value.copy()

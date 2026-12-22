@@ -1,0 +1,171 @@
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+import time
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from hermes_cli import kanban_db as kb, projects_db
+
+from test_indicators import home, load_api, store, events, finished_card, HOUR
+
+
+def test_historical_overlap_tokens_and_dst(home, tmp_path, monkeypatch):
+    api = load_api()
+    zone = ZoneInfo('Europe/Paris')
+    monkeypatch.setattr(api, 'local_zone', lambda: zone)
+    t = lambda d, h=0: datetime(2026, 3, d, h, tzinfo=zone).timestamp()
+    now = t(30, 12)
+    kb.init_db(board='default')
+    repo = tmp_path / 'example'
+    repo.mkdir()
+    with projects_db.connect_closing() as conn:
+        pid = projects_db.create_project(conn, name='Example', slug='example', primary_path=str(repo))
+    finished_card('Delivery', t(29, 10), t(29, 11), project_id=pid)
+    store(home, [
+        {'id': 'cross', 'source': 'subagent', 'start': t(28, 23), 'end': t(29, 2), 'cwd': str(repo)},
+        {'id': 'chat', 'source': 'desktop', 'start': t(29, 3), 'end': t(29, 5), 'cwd': str(repo)},
+        {'id': 'later', 'source': 'desktop', 'start': t(30, 1), 'end': t(30, 3)},
+    ], [
+        ('chat', 'user', 'Build a thing', t(29, 3), None),
+        ('chat', 'assistant', 'done', t(29, 4), None),
+        ('chat', 'user', 'No, wrong', t(29, 4) + 600, None),
+        ('chat', 'assistant', 'done', t(29, 5), None),
+    ], [
+        ('chat', 'model', '', 100, 20, 30, 50, t(29, 3), t(29, 5)),
+        ('later', 'model', '', 500, 0, 0, 0, t(30, 1), t(30, 3)),
+    ])
+    events(home, t(28), waits=[('a', 'other', t(29, 6), t(29, 7))],
+           approvals=[(t(29, 6), 'once'), (t(30, 6), 'once')])
+    import pilotage_indicators as pi
+    data = pi.calculate(api, now=now, start_date='2026-03-29', end_date='2026-03-29')
+    assert data['end'] - data['start'] == 23 * HOUR
+    assert data['window']['deliveries'] == 1
+    assert data['window']['tokens_per_card'] == 200
+    assert data['daily'][0]['tokens_per_card'] == 200
+    assert data['window']['requests'] == 1
+    assert data['window']['correction_pct'] == 100
+    assert data['window']['relaunch_s'] == 600
+    assert data['window']['blocked_s'] == HOUR
+    assert data['window']['approvals'] == 1
+    assert data['window']['parallelism'] == 1
+    assert data['projects'][0]['slug'] == 'example'
+    assert [c['title'] for c in data['cards']] == ['Delivery']
+
+
+def test_usage_crossing_end_is_not_reported_as_exact(home, monkeypatch):
+    api = load_api()
+    zone = ZoneInfo('Europe/Paris')
+    monkeypatch.setattr(api, 'local_zone', lambda: zone)
+    t = lambda d, h=0: datetime(2026, 3, d, h, tzinfo=zone).timestamp()
+    kb.init_db(board='default')
+    finished_card('Delivery', t(29, 8), t(29, 9))
+    store(home, [{'id': 'chat', 'source': 'desktop', 'start': t(29, 10), 'end': t(30, 2)}], usage=[
+        ('chat', 'model', '', 100, 0, 0, 0, t(29, 10), t(30, 2)),
+    ])
+    import pilotage_indicators as pi
+    data = pi.calculate(api, now=t(30, 12), start_date='2026-03-29', end_date='2026-03-29')
+    assert data['window']['tokens_per_card'] is None
+    assert data['daily'][0]['tokens_per_card'] is None
+
+
+def test_previous_period_usage_crossing_boundary_is_unavailable(home, monkeypatch):
+    api = load_api()
+    zone = ZoneInfo('Europe/Paris')
+    monkeypatch.setattr(api, 'local_zone', lambda: zone)
+    t = lambda d, h=0: datetime(2026, 3, d, h, tzinfo=zone).timestamp()
+    kb.init_db(board='default')
+    finished_card('Previous delivery', t(28, 8), t(28, 9))
+    store(home, [{'id': 'chat', 'source': 'desktop', 'start': t(28, 10), 'end': t(29, 2)}], usage=[
+        ('chat', 'model', '', 100, 0, 0, 0, t(28, 10), t(29, 2)),
+    ])
+    import pilotage_indicators as pi
+    data = pi.calculate(api, now=t(30, 12), start_date='2026-03-29', end_date='2026-03-29')
+    assert data['previous']['deliveries'] == 1
+    assert data['previous']['tokens_per_card'] is None
+
+
+def test_fall_dst_day_has_25_hours(home, monkeypatch):
+    api = load_api()
+    zone = ZoneInfo('Europe/Paris')
+    monkeypatch.setattr(api, 'local_zone', lambda: zone)
+    kb.init_db(board='default')
+    import pilotage_indicators as pi
+    now = datetime(2026, 10, 26, 12, tzinfo=zone).timestamp()
+    data = pi.calculate(api, now=now, start_date='2026-10-25', end_date='2026-10-25')
+    assert data['end'] - data['start'] == 25 * HOUR
+    assert data['daily'][0]['day'] == '2026-10-25'
+
+
+def test_project_with_only_boundary_overlapping_work_is_present(home, tmp_path, monkeypatch):
+    api = load_api()
+    zone = ZoneInfo('Europe/Paris')
+    monkeypatch.setattr(api, 'local_zone', lambda: zone)
+    t = lambda d, h=0: datetime(2026, 3, d, h, tzinfo=zone).timestamp()
+    kb.init_db(board='default')
+    repo = tmp_path / 'example'
+    repo.mkdir()
+    with projects_db.connect_closing() as conn:
+        projects_db.create_project(conn, name='Example', slug='example', primary_path=str(repo))
+    store(home, [{'id': 'cross', 'source': 'subagent', 'start': t(28, 23), 'end': t(29, 2), 'cwd': str(repo)}])
+    import pilotage_indicators as pi
+    data = pi.calculate(api, now=t(30, 12), start_date='2026-03-29', end_date='2026-03-29')
+    assert [(p['slug'], p['parallelism']) for p in data['projects']] == [('example', 1)]
+
+
+def test_extreme_date_ranges_are_rejected_without_starting_child(home, monkeypatch):
+    api = load_api()
+    import pilotage_indicators as pi
+    monkeypatch.setattr(pi, 'start_child', lambda *args: pytest.fail('must not start'))
+    app = FastAPI()
+    app.include_router(api.router)
+    client = TestClient(app)
+    for query in ('start_date=0001-01-01&end_date=0001-01-01',
+                  'start_date=0001-01-01&end_date=2020-01-01'):
+        assert client.get('/indicators?' + query).status_code == 422
+
+
+def test_card_work_includes_runs_before_the_previous_period(home, monkeypatch):
+    api = load_api()
+    zone = ZoneInfo('Europe/Paris')
+    monkeypatch.setattr(api, 'local_zone', lambda: zone)
+    t = lambda d, h=0: datetime(2026, 3, d, h, tzinfo=zone).timestamp()
+    kb.init_db(board='default')
+    tid = finished_card('Delivery', t(29, 8), t(29, 9))
+    from hermes_cli import kanban_db_connect as kbc
+    with kbc.connect_closing(board='default') as conn:
+        conn.execute("INSERT INTO task_runs(task_id, profile, status, outcome, started_at, ended_at) VALUES (?,'default','done','completed',?,?)", (tid, t(20, 8), t(20, 9)))
+    import pilotage_indicators as pi
+    data = pi.calculate(api, now=t(30, 12), start_date='2026-03-29', end_date='2026-03-29')
+    assert data['cards'][0]['runs'] == 2
+
+
+def test_real_child_caches_independent_historical_ranges(home):
+    api = load_api()
+    kb.init_db(board='default')
+    zone = api.local_zone()
+    stamp = lambda day: datetime(2025, 5, day, 12, tzinfo=zone).timestamp()
+    finished_card('First day', stamp(1), stamp(1) + 60)
+    finished_card('Second day', stamp(2), stamp(2) + 60)
+    app = FastAPI()
+    app.include_router(api.router)
+    client = TestClient(app)
+
+    def get(day):
+        query = f'/indicators?start_date=2025-05-{day:02}&end_date=2025-05-{day:02}'
+        for _ in range(120):
+            response = client.get(query)
+            assert response.status_code == 200
+            data = response.json()
+            if not data['warming']:
+                assert not data['failed']
+                return data
+            time.sleep(.25)
+        pytest.fail('calculation did not finish')
+
+    first, second, again = get(1), get(2), get(1)
+    assert [c['title'] for c in first['cards']] == ['First day']
+    assert [c['title'] for c in second['cards']] == ['Second day']
+    assert again['generated_at'] == first['generated_at']
+    assert again['cards'] == first['cards']

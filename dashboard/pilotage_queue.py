@@ -14,10 +14,9 @@ import yaml
 from hermes_cli import kanban_db as kb, projects_db
 
 try:
-    from hermes_cli.kanban_db_dispatch import configured_max_in_progress, resolve_max_in_progress
+    from hermes_cli import kanban_db_dispatch as dispatch
 except ImportError:
-    configured_max_in_progress = lambda: None
-    resolve_max_in_progress = lambda value: None
+    dispatch = None
 try:
     from hermes_cli.kanban_db_respawn_guard import check_respawn_guard
 except ImportError:
@@ -36,19 +35,25 @@ except ImportError:
 def settings():
     try:
         cfg = load_config_readonly() or {}
+        kanban = cfg.get('kanban') or {}
+        if not isinstance(kanban, dict):
+            kanban = {}
     except Exception:
-        cfg = {}
+        cfg, kanban = {}, {}
+    explicit = kanban.get('max_in_progress')
+    explicit = explicit if type(explicit) is int and explicit > 0 else None
     try:
-        explicit = configured_max_in_progress()
-        maximum = resolve_max_in_progress(explicit)
-        source = 'config' if explicit else 'derived'
-        if not isinstance(maximum, int) or maximum < 1:
-            maximum, source = 12, 'default'
+        maximum = dispatch.resolve_max_in_progress(explicit) if dispatch else None
     except Exception:
-        maximum, source = 12, 'default'
-    cap = (cfg.get('kanban') or {}).get('max_in_progress_per_profile')
+        maximum = None
+    if type(maximum) is not int or maximum < 1:
+        maximum = None
+    source = 'config' if explicit else ('derived' if maximum is not None else 'unknown')
+    cap = kanban.get('max_in_progress_per_profile')
     cap = cap if type(cap) is int and cap > 0 else None
-    return {'max': maximum, 'source': source, 'per_profile': cap}, cfg
+    spawn = kanban.get('max_spawn')
+    spawn = spawn if type(spawn) is int else None
+    return {'max': maximum, 'source': source, 'per_profile': cap, 'max_spawn': spawn}, cfg
 
 
 def epoch(value):
@@ -134,6 +139,13 @@ def build(ro, mapping, readable, tr, config):
                 entries.append((task, base, p, guard, is_quota, since))
     running = [entry for entry in entries if entry[0].status == 'running']
     by_profile = Counter(t.assignee for t, *_ in running if t.assignee)
+    board_running = Counter(base['board'] for _, base, *_ in running)
+    board_profile = Counter((base['board'], t.assignee) for t, base, *_ in running if t.assignee)
+    try:
+        pressure = dispatch._memory_pressure_level() if dispatch else 'unknown'
+    except Exception:
+        pressure = 'unknown'
+    project_icons = {p.slug: getattr(p, 'icon', None) for p in projects}
     by_project = Counter((base['project'], base['project_slug']) for _, base, *_ in running)
     ready, stale, quota = [], [], []
     hours = config['queue']['stale_hours']
@@ -158,13 +170,21 @@ def build(ro, mapping, readable, tr, config):
                 key = {'rate_limit_cooldown':'quota', 'blocker_auth':'quota', 'infrastructure_cooldown':'host_refused', 'recent_success':'recent_success', 'active_pr':'active_pr'}.get(guard, 'next_tick')
             elif is_quota:
                 key = 'quota'  # cooldown over: the next try will likely hit the same quota
-            elif limit['per_profile'] and by_profile[task.assignee] >= limit['per_profile']:
-                key = 'profile_full'
-            elif len(running) >= limit['max']:
+            elif limit.get('max_spawn') is not None and board_running[base['board']] >= limit['max_spawn']:
+                key = 'board_full'
+            elif limit['max'] is not None and len(running) >= limit['max']:
                 key = 'host_full'
+            elif pressure == 'critical':
+                key = 'memory_critical'
+            elif limit['per_profile'] and board_profile[(base['board'], task.assignee)] >= limit['per_profile']:
+                key = 'profile_full'
+            elif pressure == 'elevated':
+                key = 'memory_elevated'
+            elif pressure != 'ok' or limit.get('source') == 'unknown':
+                key = 'unknown'
             else:
                 key = 'next_tick'
-            reason = tr('queue_' + key, detail=parent_titles if key == 'parent_open' else detail, assignee=task.assignee, count=by_profile[task.assignee or ''], cap=limit['per_profile'], maximum=limit['max'], running=len(running))
+            reason = tr('queue_' + key, detail=parent_titles if key == 'parent_open' else detail, assignee=task.assignee, count=board_profile[(base['board'], task.assignee)], cap=limit['per_profile'], maximum=limit['max'], running=len(running), board_running=board_running[base['board']], board_cap=limit.get('max_spawn'))
             ready.append(dict(base, reason=reason, reason_key=key, detail=detail))
         if is_quota:
             model, provider = model_for(task)
@@ -175,7 +195,7 @@ def build(ro, mapping, readable, tr, config):
                     break
             command = 'hermes kanban --board {} set-model {} {} --provider {}'.format(*(shlex.quote(str(x)) for x in (base['board'], task.id, replacement, replacement_provider)))
             quota.append(dict(base, model=model, provider=provider, since=since, command=command, alias=alias))
-    return {'generated_at':now, 'limit':limit, 'running':{'total':len(running), 'by_project':[{'project':name, 'slug':slug, 'count':n} for (name, slug), n in by_project.items()], 'by_profile':dict(by_profile)}, 'ready':ready, 'stale':stale, 'quota':quota, 'stale_hours':hours, 'counts':{'running':len(running), 'ready':sum(t.status == 'ready' for t, *_ in entries)}, 'boards':boards}
+    return {'generated_at':now, 'limit':limit, 'running':{'total':len(running), 'by_project':[{'project':name, 'slug':slug, 'count':n, 'icon':project_icons.get(slug)} for (name, slug), n in by_project.items()], 'by_profile':dict(by_profile)}, 'ready':ready, 'stale':stale, 'quota':quota, 'stale_hours':hours, 'counts':{'running':len(running), 'ready':sum(t.status == 'ready' for t, *_ in entries)}, 'boards':boards}
 
 
 # The card sheet (desktop/plugin.js CardSheet) shows what the Kanban's task dialog shows, read-only:
@@ -208,7 +228,7 @@ def history_detail(event):
     return ''
 
 
-def card(board, task_id, ro, mapping, readable, tr):
+def card(board, task_id, ro, mapping, readable, tr, owner_authors):
     conn = card_conn(board, task_id, ro)
     if conn is None:
         return None
@@ -225,7 +245,7 @@ def card(board, task_id, ro, mapping, readable, tr):
         return {'board':board, 'task_id':task.id, 'title':task.title, 'status':task.status, 'assignee':task.assignee, 'project':project.name if project else tr('no_project'),
                 'body':(task.body or '')[:20000], 'created_at':epoch(task.created_at), 'started_at':epoch(task.started_at), 'completed_at':epoch(getattr(task, 'completed_at', None)),
                 'last_heartbeat_at':epoch(task.last_heartbeat_at), 'last_failure_error':(task.last_failure_error or '')[:500], 'model':model, 'provider':provider, 'parents':parents(conn, task),
-                'comments':[{'author':c.author, 'body':(c.body or '')[:8000], 'created_at':epoch(c.created_at)} for c in comments],
+                'comments':[{'author':c.author, 'body':(c.body or '')[:8000], 'created_at':epoch(c.created_at), 'mine':(c.author or '').strip().lower() in owner_authors} for c in comments],
                 'attachments':[{'id':a.id, 'filename':a.filename, 'content_type':a.content_type or mimetypes.guess_type(a.filename)[0] or '', 'size':a.size, 'created_at':epoch(a.created_at)} for a in attachments],
                 'history':[{'kind':e.kind, 'detail':history_detail(e), 'created_at':epoch(e.created_at)} for e in history]}
 

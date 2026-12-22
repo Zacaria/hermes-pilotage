@@ -88,6 +88,16 @@ def test_queue_and_card_are_read_only(env):
     assert (path.read_bytes(), path.stat().st_mtime_ns) == before
 
 
+def test_card_comments_mark_configured_owner(env):
+    client, _ = env
+    tid = create()
+    with kbc.connect_closing(board='default') as conn:
+        kb.add_comment(conn, tid, ' Desktop ', 'Owner reply')
+        kb.add_comment(conn, tid, 'robin', 'Agent update')
+    comments = client.get('/card', params={'board': 'default', 'task_id': tid}).json()['comments']
+    assert [(c['body'], c['mine']) for c in comments] == [('Owner reply', True), ('Agent update', False)]
+
+
 def test_card_native_detail(env):
     client, _ = env
     tid = create(title='Native detail', body='Description')
@@ -219,6 +229,21 @@ def test_card_sheet_shows_what_the_kanban_dialog_shows(env, tmp_path):
     assert client.get('/card/attachment', params={'board': 'unknown', 'task_id': tid, 'attachment_id': att}).status_code == 404
 
 
+def test_queue_projects_include_native_icon_with_name_fallback(env):
+    client, pid = env
+    with projects_db.connect_closing() as conn:
+        projects_db.update_project(conn, pid, icon='rocket')
+        other = projects_db.create_project(conn, name='Garden', slug='garden')
+    ids = [create(project_id=pid), create(project_id=other), create(title='Unassigned')]
+    with kbc.connect_closing(board='default') as conn:
+        for tid in ids:
+            conn.execute("UPDATE tasks SET status='running' WHERE id=?", (tid,))
+    projects = client.get('/queue').json()['running']['by_project']
+    assert next(p for p in projects if p['slug'] == 'recipe-box')['icon'] == 'rocket'
+    assert next(p for p in projects if p['slug'] == 'garden')['icon'] is None
+    assert next(p for p in projects if p['slug'] is None)['icon'] is None
+
+
 def test_queue_capacity_dependencies_stale_and_quota(env, monkeypatch):
     import pilotage_queue as queue
     client, pid = env
@@ -250,6 +275,8 @@ def test_queue_capacity_dependencies_stale_and_quota(env, monkeypatch):
     assert reasons[child] == 'parent_open'
     assert parent in next(x for x in data['ready'] if x['task_id'] == child)['detail']
     assert reasons[no_assignee] == 'no_assignee'
+    assert next(x for x in data['ready'] if x['task_id'] == no_assignee)['assignee'] is None
+    assert next(x for x in data['ready'] if x['task_id'] == child)['assignee'] == 'builder'
     assert reasons[full] == 'host_full'
     assert reasons[quota] == 'quota'
     item = next(x for x in data['quota'] if x['task_id'] == quota)
@@ -271,6 +298,87 @@ def test_quota_card_keeps_quota_reason_after_cooldown(env, monkeypatch):
     data = client.get('/queue').json()
     assert {x['task_id']:x['reason_key'] for x in data['ready']}[quota] == 'quota'
     assert [x['task_id'] for x in data['quota']] == [quota]
+
+
+@pytest.mark.parametrize('spawn,global_cap,pressure,expected', [
+    (1, 10, 'ok', 'board_full'),
+    (5, 1, 'ok', 'host_full'),
+    (5, 10, 'critical', 'memory_critical'),
+    (5, 10, 'elevated', 'memory_elevated'),
+    (5, 10, 'unknown', 'unknown'),
+])
+def test_queue_dispatch_capacity_reasons(env, monkeypatch, spawn, global_cap, pressure, expected):
+    import pilotage_queue as queue
+    from hermes_cli import kanban_db_dispatch as dispatch
+    client, _ = env
+    monkeypatch.setattr(queue, 'load_config_readonly', lambda: {'kanban': {'max_spawn': spawn, 'max_in_progress': global_cap}})
+    monkeypatch.setattr(dispatch, '_memory_pressure_level', lambda: pressure)
+    monkeypatch.setattr(queue, 'list_profile_names', lambda: ['builder'])
+    running = create(assignee='builder')
+    waiting = create(assignee='builder')
+    with kbc.connect_closing(board='default') as conn:
+        conn.execute("UPDATE tasks SET status='running' WHERE id=?", (running,))
+    item = next(x for x in client.get('/queue').json()['ready'] if x['task_id'] == waiting)
+    assert item['reason_key'] == expected
+    assert '1 min' not in item['reason']
+
+
+def test_queue_pr_guard_uses_recent_link_not_open_status(env, monkeypatch):
+    import pilotage_queue as queue
+    client, _ = env
+    monkeypatch.setattr(queue, 'list_profile_names', lambda: ['builder'])
+    waiting = create(assignee='builder')
+    with kbc.connect_closing(board='default') as conn:
+        kb.add_comment(conn, waiting, 'robin', 'https://github.com/Example/drive/pull/42')
+    item = next(x for x in client.get('/queue').json()['ready'] if x['task_id'] == waiting)
+    assert item['reason_key'] == 'active_pr'
+    assert '24 h' in item['reason']
+    assert 'ouverte' not in item['reason']
+
+
+def test_queue_board_and_global_caps_count_the_right_boards(env, monkeypatch):
+    import pilotage_queue as queue
+    from hermes_cli import kanban_db_dispatch as dispatch
+    client, _ = env
+    monkeypatch.setattr(queue, 'load_config_readonly', lambda: {'kanban': {'max_spawn': 1, 'max_in_progress': 2, 'max_in_progress_per_profile': 1}})
+    monkeypatch.setattr(queue, 'list_profile_names', lambda: ['builder'])
+    monkeypatch.setattr(dispatch, '_memory_pressure_level', lambda: 'ok')
+    kb.create_board('other')
+    running = create(assignee='builder')
+    waiting = create(assignee='builder')
+    with kbc.connect_closing(board='default') as conn:
+        conn.execute("UPDATE tasks SET status='running' WHERE id=?", (running,))
+    with kbc.connect_closing(board='other') as conn:
+        other = kb.create_task(conn, title='Other', assignee='builder')
+    items = {x['task_id']: x for x in client.get('/queue').json()['ready']}
+    assert items[waiting]['reason_key'] == 'board_full'
+    assert items[other]['reason_key'] == 'next_tick'
+    with kbc.connect_closing(board='other') as conn:
+        second = kb.create_task(conn, title='Running', assignee='builder')
+        conn.execute("UPDATE tasks SET status='running' WHERE id=?", (second,))
+    items = {x['task_id']: x for x in client.get('/queue').json()['ready']}
+    assert items[other]['reason_key'] == 'board_full'
+    monkeypatch.setattr(queue, 'load_config_readonly', lambda: {'kanban': {'max_spawn': 2, 'max_in_progress': 2}})
+    items = {x['task_id']: x for x in client.get('/queue').json()['ready']}
+    assert items[other]['reason_key'] == 'host_full'
+
+
+def test_queue_paused_and_unknown_global_cap(env, monkeypatch):
+    import pilotage_queue as queue
+    from hermes_cli import kanban_db_dispatch as dispatch
+    client, _ = env
+    monkeypatch.setattr(queue, 'list_profile_names', lambda: ['builder'])
+    monkeypatch.setattr(dispatch, '_memory_pressure_level', lambda: 'ok')
+    monkeypatch.setattr(dispatch, 'resolve_max_in_progress', lambda value: None)
+    waiting = create(assignee='builder')
+    monkeypatch.setattr(queue, 'load_config_readonly', lambda: {'kanban': {'max_spawn': 0}})
+    data = client.get('/queue').json()
+    assert data['limit']['max'] is None
+    assert next(x for x in data['ready'] if x['task_id'] == waiting)['reason_key'] == 'board_full'
+    monkeypatch.setattr(queue, 'load_config_readonly', lambda: {})
+    item = next(x for x in client.get('/queue').json()['ready'] if x['task_id'] == waiting)
+    assert item['reason_key'] == 'unknown'
+    assert '1 min' not in item['reason']
 
 
 def test_queue_counts_running_across_boards(env):
@@ -693,6 +801,19 @@ def test_every_figure_says_what_it_counts(env, monkeypatch):
     actions = env[0].get('/products').json()['products'][0]['kpis']['actions']
     assert actions['label'] == 'cours terminés'
     assert actions['about'] == {'counts': 'Cours dont completedAt tombe dans la période.', 'source': 'lumen'}
+    detail = env[0].get('/products/recipe-box').json()
+    usage = next(a for a in detail['aspects'] if a['key'] == 'usage')
+    assert usage['about'] == actions['about']
+    assert usage['numbers'][0]['value'] == 7
+    # A missing custom definition must not claim the default event semantics.
+    del manifest['kpis']['actions']['description']
+    detail = env[0].get('/products/recipe-box').json()
+    usage = next(a for a in detail['aspects'] if a['key'] == 'usage')
+    assert usage['about'] == {'counts': None, 'source': 'lumen'}
+    # Projects with the default counter keep the actual feedback-event definition.
+    default_detail = env[0].get('/products/seul').json()
+    default_usage = next(a for a in default_detail['aspects'] if a['key'] == 'usage')
+    assert default_usage['about'] == alone['kpis']['actions']['about']
 
 
 def test_product_checks_cards_and_real_site_results(env, monkeypatch):
@@ -952,6 +1073,13 @@ def test_metrics_four_figures(env):
     assert len(data['curve']) == 14 and sum(day['livraisons'] for day in data['curve'][-2:]) >= 2
     assert data['projects'][0]['slug'] == 'recipe-box'
     assert client.get('/metrics?days=31').status_code == 422
+    # Archiving a finished card later does not undo its delivery; an unfinished archived card never counts.
+    dropped = create(title='Abandonner', project_id=pid, assignee='builder', initial_status='ready')
+    with kbc.connect_closing(board='default') as conn:
+        kb.archive_task(conn, conn.execute("SELECT id FROM tasks WHERE title='Livrer A'").fetchone()[0])
+        kb.archive_task(conn, dropped)
+    assert client.get('/metrics?days=7').json()['window']['livraisons'] == 3
+
 
 def test_metrics_delivered_without_owner(env):
     # « Tickets livrés sans toi »: deliveries never blocked on the owner and never commented by him.

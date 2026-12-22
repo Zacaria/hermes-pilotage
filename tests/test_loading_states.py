@@ -29,7 +29,7 @@ const find=(n,p)=>!n||typeof n!=='object'?null:p(n)?n:(n.kids||[]).reduce((a,c)=
  assert.equal(status.props['aria-busy'],true); assert(JSON.stringify(status).includes('sheetLoading'));
  resolve({running:{total:0,by_project:[]},limit:{max:1},counts:{ready:0},ready:[],stale:[],quota:[]});
  await new Promise(setImmediate); tree=render();
- assert(!find(tree,n=>n.props.role==='status')); assert(JSON.stringify(tree).includes('queueEmpty'));
+ assert(!find(tree,n=>n.props.role==='status')); assert(JSON.stringify(tree).includes('queueHeadline')); assert(find(tree,n=>n.props.className==='queue-legend'));
  slots=[]; tree=render(); effect(); reject(Error('offline')); await new Promise(setImmediate); tree=render();
  assert(find(tree,n=>n.props.role==='alert')); assert(!find(tree,n=>n.props.role==='status'));
 })().catch(e=>{console.error(e);process.exit(1)});
@@ -43,13 +43,20 @@ def test_metrics_placeholder_until_data_arrives():
     script = r'''
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const src=fs.readFileSync(process.argv[1],'utf8');
-const ctx={h:(type,props,...kids)=>({type,props:props||{},kids}), t:k=>k,
- useState:x=>[x,()=>{}],useRef:()=>({current:null}),useEffect:()=>{},enter:()=>null};
-vm.runInNewContext(src.slice(src.indexOf('  function Pulse('),src.indexOf('  // The card\'s sheet,'))+'\nthis.Pulse=Pulse;',ctx);
-const loading=ctx.Pulse({metrics:null,pending:true});
-assert(loading,'pending metrics must not disappear'); assert.equal(loading.props.role,'status');
-assert.equal(loading.props['aria-busy'],true); assert(JSON.stringify(loading).includes('sheetLoading'));
-assert.equal(ctx.Pulse({metrics:null,pending:false}),null);
+const ctx={h:(type,props,...kids)=>({type,props:props||{},kids}), t:k=>k, text:x=>x,
+ useState:x=>[x,()=>{}],useRef:()=>({current:null}),useEffect:()=>{},enter:()=>null,
+ METRIC_DAYS:[7],METRICS:[],icon:()=>null,indBadge:()=>null,
+ indicatorTiles:()=>[{type:'indicator',props:{},kids:[]}],ReadFailed:'ReadFailed'};
+vm.runInNewContext(src.slice(src.indexOf('  function Pulse('),src.indexOf('  const IND_TABS'))+'\nthis.Pulse=Pulse;',ctx);
+const find=(n,p)=>!n||typeof n!=='object'?null:p(n)?n:(n.kids||[]).reduce((a,c)=>a||find(c,p),null);
+const loading=ctx.Pulse({metrics:null,metricPending:true});
+const status=find(loading,n=>n.props.role==='status'); assert(status);
+assert.equal(status.props['aria-busy'],true); assert(JSON.stringify(status).includes('sheetLoading'));
+assert(find(loading,n=>n.type==='indicator'),'indicators remain visible while metrics load');
+const unsupported=ctx.Pulse({metrics:null,metricPending:false});
+assert(!find(unsupported,n=>n.props.role==='status')); assert(find(unsupported,n=>n.type==='indicator'));
+const failed=ctx.Pulse({metrics:null,metricPending:false,metricError:true});
+assert(find(failed,n=>n.type==='ReadFailed')); assert(find(failed,n=>n.type==='indicator'));
 '''
     subprocess.run(['node', '-e', script, str(ROOT / 'desktop/plugin.js')], check=True)
 
