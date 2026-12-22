@@ -141,6 +141,40 @@ def test_card_work_includes_runs_before_the_previous_period(home, monkeypatch):
     assert data['cards'][0]['runs'] == 2
 
 
+def test_old_card_runs_do_not_expand_message_extraction(home, monkeypatch):
+    api = load_api()
+    zone = ZoneInfo('Europe/Paris')
+    monkeypatch.setattr(api, 'local_zone', lambda: zone)
+    t = lambda d, h=0: datetime(2026, 3, d, h, tzinfo=zone).timestamp()
+    kb.init_db(board='default')
+    tid = finished_card('Delivery', t(29, 8), t(29, 9))
+    from hermes_cli import kanban_db_connect as kbc
+    with kbc.connect_closing(board='default') as conn:
+        conn.execute("INSERT INTO task_runs(task_id, profile, status, outcome, started_at, ended_at) VALUES (?,'default','done','completed',?,?)", (tid, t(20, 8), t(20, 9)))
+    store(home, [
+        {'id': 'old', 'source': 'desktop', 'start': t(20, 10), 'end': t(20, 11)},
+        {'id': 'overlap', 'source': 'desktop', 'start': t(25, 1), 'end': t(29, 4)},
+        {'id': 'card', 'source': 'kanban', 'start': t(20, 8), 'end': t(20, 9), 'title': 'Delivery'},
+    ], [
+        ('old', 'user', 'Old request', t(20, 1), None),
+        ('overlap', 'user', 'Current request', t(29, 1), None),
+        ('overlap', 'assistant', 'done', t(29, 2), None),
+    ], [('card', 'model', '', 100, 0, 0, 0, t(20, 8), t(20, 9))])
+    events(home, t(27))
+    import pilotage_indicators as pi
+    extracted = []
+    original = pi.extract_turns
+    def record(db, sid):
+        extracted.append(sid)
+        return original(db, sid)
+    monkeypatch.setattr(pi, 'extract_turns', record)
+    data = pi.calculate(api, now=t(30, 12), start_date='2026-03-29', end_date='2026-03-29')
+    assert extracted == ['overlap']
+    assert data['window']['requests'] == 1
+    assert data['cards'][0]['runs'] == 2
+    assert data['cards'][0]['tokens'] == 100
+
+
 def test_real_child_caches_independent_historical_ranges(home):
     api = load_api()
     kb.init_db(board='default')
