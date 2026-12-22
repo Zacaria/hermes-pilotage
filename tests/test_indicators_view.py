@@ -12,24 +12,28 @@ const fs = require('fs'), vm = require('vm'), assert = require('assert');
 let s = fs.readFileSync(process.argv[1], 'utf8');
 s = s.slice(s.indexOf('// Pilotage, ')).replace(/import .*\n/g, '').replace('export default {', 'globalThis.plugin = {');
 s += `\nglobalThis.probe = {Overview,Pulse,Rack,IndicatorsView,TrendChart,readAddress,writeAddress,IND_TABS,setLang: v => config.language=v};`;
-const h = (type, props, ...children) => typeof type === 'function' ? (['Deck','Queue'].includes(type.name) ? null : type({...props,children})) : ({type,props:props||{},children:children.flat(Infinity)});
+const h = (type, props, ...children) => { if (typeof type !== 'function') return {type,props:props||{},children:children.flat(Infinity)}; if (['Deck','Queue'].includes(type.name)) return null; if (type.name === 'MetricError') { const saved=ctx.useState; let n=0; ctx.useState=x=>[++n===1 ? true : x,()=>{}]; const out=type({...props,children}); ctx.useState=saved; return out; } return type({...props,children}); };
 const location = {hash:'#/pilotage?view=indicators&checkpoint=flow',pathname:'/',search:'',replace(v){this.hash=v.slice(v.indexOf('#'));}};
 const ctx = {h, sdk:{}, useState:x=>[typeof x==='function'?x():x,()=>{}], useEffect:()=>{}, useRef:x=>({current:x}), useCallback:x=>x,
   location, URLSearchParams, Intl, Date, console, localStorage:{getItem:()=>null}, navigator:{}, setTimeout, clearTimeout};
 vm.createContext(ctx); vm.runInContext(s,ctx);
 const {Pulse,IndicatorsView,readAddress,writeAddress,IND_TABS,setLang}=ctx.probe;
 const metrics={window:{livraisons:0,attentes:0,essais:0},days:7,curve:[],projects:[]};
-const loading = Pulse({metrics:null,days:7,onDays(){},onPick(){},indicators:null,onIndicators(){}});
+const loading = Pulse({metrics:null,days:7,onDays(){},onPick(){},indicators:null});
 assert(loading, 'initial null metrics must render');
 let destination=null;
-const IndicatorsBand=({indicators,retry})=>Pulse({metrics,days:7,onDays(){},onPick(){},indicators,onIndicators:x=>destination=x,onIndicatorRetry:retry});
+const IndicatorsBand=({indicators,retry})=>Pulse({metrics,days:7,onDays(){},onPick(){},indicators,onIndicatorRetry:retry});
 const flat = n => !n ? '' : typeof n !== 'object' ? String(n) : n.children.map(flat).join(' ');
 const nodes = n => !n || typeof n !== 'object' ? [] : [n,...n.children.flatMap(nodes)];
 let d={window:null,warming:true,missed:[],goals:{},projects:[],cards:[],approvals:{rules:[]}};
 assert(flat(IndicatorsBand({indicators:d,onOpen(){}})).includes('First calculation'));
 d={...d,window:{without_owner_pct:null,autonomy_pct:90,parallelism:2.1,tokens_per_card:12300000},warming:false,missed:['autonomy'],goals:{autonomy:97}};
 let band=IndicatorsBand({indicators:d,onOpen(){}}); assert(flat(band).includes('not measured')); assert(flat(band).includes('missed'));
-let tiles=nodes(band).filter(x=>x.type==='button' && x.props.className==='pulse-tile'); assert.equal(tiles.length,8); tiles[5].props.onClick(); assert.equal(destination,'autonomy');
+let tiles=nodes(band).filter(x=>x.props.className && x.props.className.split(' ').includes('pulse-tile')); assert.equal(tiles.length,8);
+assert.equal(tiles.filter(x=>x.type==='button').length,4, 'only pace metrics are interactive');
+for (const tile of tiles.slice(4)) { assert.equal(tile.type,'div'); assert(!tile.props.onClick && !tile.props.tabIndex && !tile.props.role, 'overview indicators cannot navigate'); }
+assert(flat(tiles[5]).includes('90 %') && flat(tiles[5]).includes('missed'));
+assert(flat(tiles[6]).includes('2.1') && flat(tiles[7]).includes('12.3M'));
 const rack = indicators => ctx.probe.Rack({data:{projets:[],de_cote:[],a_trier:[],hors_projet:[],generated_at:0},selected:'',onSelect:x=>destination=x,counts:[],indicators});
 const indicatorButton = indicators => nodes(rack(indicators)).find(x=>x.props.className==='strip strip-list ind-rack');
 let nav=indicatorButton(d), badge=nodes(nav).find(x=>x.props.className==='ind-badge');
@@ -43,7 +47,7 @@ assert(indicatorButton(null), 'navigation remains available when indicator data 
 setLang('en');
 // Exercise the real Overview composition and its independent retry/navigation handlers.
 let metricRetries=0, indicatorRetries=0;
-const overview = overrides => ctx.probe.Overview({data:{a_toi:[],de_cote:[],profiles:[]},part:'deck',metricDays:7,onMetricDays(){},onPick(){},metrics,indicators:d,onIndicators:x=>destination=x,onMetricRetry:()=>metricRetries++,onIndicatorRetry:()=>indicatorRetries++,...overrides});
+const overview = overrides => ctx.probe.Overview({data:{a_toi:[],de_cote:[],profiles:[]},part:'deck',metricDays:7,onMetricDays(){},onPick(){},metrics,indicators:d,onMetricRetry:()=>metricRetries++,onIndicatorRetry:()=>indicatorRetries++,...overrides});
 const retryButton = tree => nodes(tree).find(x=>x.type==='button' && x.props.className==='btn' && flat(x)==='Retry');
 let brokenMetrics=overview({metrics:null,metricError:true});
 assert(flat(brokenMetrics).includes('90 %'), 'indicator value remains visible when metrics fail');

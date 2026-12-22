@@ -47,7 +47,7 @@ const src=fs.readFileSync(process.argv[1],'utf8');
 const ctx={h:(type,props,...kids)=>({type,props:props||{},kids}), t:k=>k, text:x=>x,
  useState:x=>[x,()=>{}],useRef:()=>({current:null}),useEffect:()=>{},enter:()=>null,
  METRIC_DAYS:[7],METRICS:[],icon:()=>null,indBadge:()=>null,
- indicatorTiles:()=>[{type:'indicator',props:{},kids:[]}],ReadFailed:'ReadFailed'};
+ indicatorTiles:()=>[{type:'indicator',props:{},kids:[]}],ReadFailed:'ReadFailed',MetricError:'MetricError'};
 vm.runInNewContext(src.slice(src.indexOf('  function Pulse('),src.indexOf('  const IND_TABS'))+'\nthis.Pulse=Pulse;',ctx);
 const find=(n,p)=>!n||typeof n!=='object'?null:p(n)?n:(n.kids||[]).reduce((a,c)=>a||find(c,p),null);
 const loading=ctx.Pulse({metrics:null,metricPending:true});
@@ -57,7 +57,7 @@ assert(find(loading,n=>n.type==='indicator'),'indicators remain visible while me
 const unsupported=ctx.Pulse({metrics:null,metricPending:false});
 assert(!find(unsupported,n=>n.props.role==='status')); assert(find(unsupported,n=>n.type==='indicator'));
 const failed=ctx.Pulse({metrics:null,metricPending:false,metricError:true});
-assert(find(failed,n=>n.type==='ReadFailed')); assert(find(failed,n=>n.type==='indicator'));
+assert(find(failed,n=>n.type==='MetricError')); assert(find(failed,n=>n.type==='indicator'));
 '''
     subprocess.run(['node', '-e', script, str(ROOT / 'desktop/plugin.js')], check=True)
 
