@@ -74,7 +74,7 @@ def test_fresh_home_copied_plugin(tmp_path, monkeypatch):
         task = kb.create_task(conn, title='Waiting for input', initial_status='blocked')
         kb.add_comment(conn, task, 'robin', 'A test comment')
     # Ensure sibling imports come from the installed copy, not a prior test module.
-    for name in ('pilotage_config', 'pilotage_queue', 'pilotage_urls', 'pilotage_messages'):
+    for name in ('pilotage_config', 'pilotage_queue', 'pilotage_urls', 'pilotage_messages', 'pilotage_events', 'pilotage_indicators'):
         monkeypatch.delitem(sys.modules, name, raising=False)
     spec = importlib.util.spec_from_file_location('portable_plugin_api', plugin / 'dashboard/plugin_api.py')
     module = importlib.util.module_from_spec(spec)
@@ -85,11 +85,11 @@ def test_fresh_home_copied_plugin(tmp_path, monkeypatch):
     app.include_router(module.router)
     client = TestClient(app)
     outputs = []
-    for route in ('/overview', '/metrics?days=7', '/config', '/queue'):
+    for route in ('/overview', '/metrics?days=7', '/indicators?days=7', '/config', '/queue'):
         response = client.get(route)
         assert response.status_code == 200, (route, response.text)
         outputs.append(response.json())
-    assert outputs[2]['owner'] == 'robin' and outputs[2]['warnings'] == []
+    assert outputs[3]['owner'] == 'robin' and outputs[3]['warnings'] == []
     check_text(json.dumps(outputs))
     for path in plugin.rglob('*'):
         if not path.is_file() or '__pycache__' in path.parts:

@@ -14,6 +14,10 @@ owner:
 
 Unknown keys are silently ignored; invalid values are ignored and produce a warning at the top of the page.
 
+## Indicator goals
+
+`goals` accepts non-negative numbers or `null` to disable each target. The defaults are `without_owner: null`, `autonomy: 97`, `correction: 10`, `parallelism: 1.5`, `relaunch_minutes: 2` and `tokens_per_card: null`. The percentage goals use a 0–100 scale; relaunch is in minutes.
+
 ## Project objective
 
 In the project's main folder, add an `## Objective` (or `## Objectif`) section to `README.md`. The project page shows the first paragraph or list item containing a digit as the measurable target; when the section starts with a separate vision paragraph, that is shown too. If the section is absent or contains no digit, the page shows « Objective to be defined » for the target.

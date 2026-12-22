@@ -1,6 +1,13 @@
 # All settings are optional; the values below are the defaults.
 language: en                 # en | fr
 timezone: null               # IANA zone; null uses the server's local zone
+goals:
+  without_owner: null
+  autonomy: 97
+  correction: 10
+  parallelism: 1.5
+  relaunch_minutes: 2
+  tokens_per_card: null
 queue:
   stale_hours: 2             # hours without heartbeat before a running worker is silent
 owner:
