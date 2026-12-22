@@ -537,7 +537,7 @@ let slots = [], i = 0;
 const useState = init => { const k = i++; if (!(k in slots)) slots[k] = init; return [slots[k], v => { slots[k] = v; }]; };
 const useRef = init => { const k = i++; if (!(k in slots)) slots[k] = {current:init}; return [slots[k]][0]; };
 const useDraft = () => { const [v, s] = useState(''); return [v, s, () => s('')]; };
-const ctx = {useState, useRef, useDraft, useEffect:() => {}, t:k => k, icon:n => ({icon:n}), Array, Promise, String, Math,
+const ctx = {useState, useRef, useDraft, useEffect:() => {}, keptImages:new Map(), t:k => k, icon:n => ({icon:n}), Array, Promise, String, Math,
   h:(type, props, ...kids) => ({type, props:props || {}, kids})};
 vm.runInNewContext(src.slice(start, end) + '\nthis.Composer = Composer;', ctx);
 const sent = [];
@@ -670,12 +670,13 @@ assert.equal(ctx.cardLink({}, 'Hors carte https://a.io').kids[1].type, 'a');
 def test_card_sheet_has_the_reply_field_when_the_card_waits():
     # Owner, 19/12: « Et remets aussi dans la pop up, l'input pour répondre ». A blocked card's sheet carries
     # the same composer as the card row (text + images, « Envoyer et débloquer ») under its comments; the
-    # reply goes to /reply, then the sheet reloads the card and the page refreshes.
+    # The reply is held briefly; the sheet closes while the global toast offers undo.
     js = (PKG / "desktop" / "plugin.js").read_text()
     sheet = js.split("function CardSheet(", 1)[1].split("\n  function ", 1)[0]
     assert "card.status === 'blocked' ? h('div',{className:'sheet-reply'}" in sheet
     assert "h(Composer,{onSend:reply,busy,draft:replyKey" in sheet
-    assert "outbox.hold({...item,title:card.title},value,images,quick?'ok':'text')" in sheet
+    assert "outbox.hold({...item,title:card.title,fromSheet:true},value,images,quick?'ok':'text')" in sheet
+    assert "if (result === 'held') close();" in sheet
     assert "placeholder:t('replyPlaceholder')" in sheet and "replyEntry.phase === 'sent'" in sheet
     assert "h(ReplyStatus,{entry:replyEntry,outbox})" in sheet
     assert "item:sheet,close:closeSheet,onChanged:reload" in js
