@@ -454,7 +454,7 @@ def calculate(api, days=7, now=None, root=None):
         spent_day = sum(map(tokens, usage)) if usage else None
         result = values(api, units, facts, cards, spent_day, daily_events, a, b, False)
         daily.append(dict(day=day.date().isoformat(), **{k: result[k] for k in DAILY_FIELDS}))
-    # Preserve the old reading boundary for the rolling figures and their card costs.
+    # The charts read further back than the two periods; their figures keep to their own dates.
     units = [u for u in units if u['start'] >= previous]
     cards = [dict(c) for c in cards if c['at'] >= previous]
     add_work(cards, units)

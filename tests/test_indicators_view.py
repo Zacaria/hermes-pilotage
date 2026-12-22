@@ -63,6 +63,7 @@ assert.equal(slider.props['aria-valuenow'],2); assert(slider.props['aria-valuete
 slider.props.onKeyDown({key:'ArrowLeft',preventDefault(){}}); slider=nodes(renderChart()).find(x=>x.props.role==='slider');
 assert.equal(slider.props['aria-valuenow'],1); assert(slider.props['aria-valuetext'].includes('not measured'));
 slider.props.onKeyDown({key:'Home',preventDefault(){}}); assert.equal(selection,0);
+assert.deepEqual(nodes(ctx.probe.TrendChart({label:'Cards',values:[74,3,20],dates:['2026-03-01','2026-03-02','2026-03-03'],bars:true})).filter(x=>x.type==='span' && x.props.style && x.props.style.top).map(flat),['80','40','0']);
 slider.props.onPointerDown({clientX:50,currentTarget:{getBoundingClientRect:()=>({left:0,width:100})},pointerType:'touch'}); assert.equal(selection,1);
 slider.props.onPointerLeave({pointerType:'touch'}); assert.equal(selection,1);
 slider.props.onPointerLeave({pointerType:'mouse'}); assert.equal(selection,null);
