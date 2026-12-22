@@ -362,8 +362,9 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7, since: Annotate
         with closing(ro(path)) as conn:
             projects = projects_db.list_projects(conn, include_archived=False)
             aside = set_aside(conn, today)
+            logos = project_logos(conn)
     else:
-        projects, aside = [], {}
+        projects, aside, logos = [], {}, {}
     groups = {p.id: [] for p in projects}
     aside_waiting = {}
     asks, triage, unassigned, boards = [], [], [], {}
@@ -434,7 +435,7 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7, since: Annotate
     big.sort(key=lambda pair: ({'toi':0,'avance':1,'rien':2}[pair[1]['status']], -pair[0]))
     others.sort(key=lambda pair: -pair[0])
     return {'generated_at':now, 'version':deployed_version(), 'done_days':done_days, 'a_toi':asks, 'a_trier':triage, 'projets':[p for _,p in big], 'autres':[p for _,p in others], 'hors_projet':unassigned, 'boards':boards, 'profiles':list_profile_names(),
-            'projects':sorted(({'id':p.id, 'slug':p.slug, 'name':p.name, 'path':primary_folder(p)} for p in projects), key=lambda p: norm(p['name'])),
+            'projects':sorted(({'id':p.id, 'slug':p.slug, 'name':p.name, 'path':primary_folder(p), 'logo':logos.get(p.id, {}).get('v')} for p in projects), key=lambda p: norm(p['name'])),
             'de_cote':sorted(({'slug':p.slug, 'name':p.name, 'until':aside[p.id]['until'], 'since':aside[p.id]['since'], 'attend':aside_waiting.get(p.id, 0)}
                               for p in projects if p.id in aside), key=lambda p: norm(p['name']))}
 
@@ -644,6 +645,31 @@ def history(day: Annotated[str, Query(pattern=r'^(\d{4}-\d{2}-\d{2})?$')] = '', 
 # A project set aside leaves the overview (grid, « À toi », « À trier ») until its date or « Reprendre ».
 # Stored in the native projects.db key/value table; its cards are not touched.
 ASIDE = 'pilotage:de-cote:'
+LOGO = 'pilotage:logo:'
+
+
+def project_logos(conn):
+    out = {}
+    for row in conn.execute('SELECT key, value FROM project_meta WHERE key LIKE ?', (LOGO + '%',)):
+        try:
+            value = json.loads(row['value'])
+            if not isinstance(value, dict) or not re.fullmatch(r'[0-9a-f]{12}', value.get('v', '')) or not isinstance(value.get('src'), str) or not value['src'].startswith('data:image/'):
+                continue
+            out[row['key'][len(LOGO):]] = {'v': value['v'], 'src': value['src']}
+        except (ValueError, TypeError):
+            continue
+    return out
+
+
+@router.get('/logos')
+def logos():
+    path = projects_db.projects_db_path()
+    if not path.exists():
+        return {'logos': {}}
+    with closing(ro(path)) as conn:
+        images = project_logos(conn)
+        projects = projects_db.list_projects(conn, include_archived=False)
+        return {'logos': {p.slug: images[p.id] for p in projects if p.id in images}}
 
 
 def set_aside(conn, today):
@@ -913,6 +939,29 @@ def decode_images(images):
             raise HTTPException(400, _tr('image_data'))
         decoded.append((image, data))
     return decoded
+
+
+class LogoBody(BaseModel):
+    image: ReplyImage | None
+
+
+@router.post('/projects/{slug}/logo')
+def put_logo(slug: str, b: LogoBody):
+    import hashlib
+    with projects_db.connect_closing() as conn:
+        p = project_or_404(conn, slug)
+        value = None
+        if b.image is not None:
+            image, data = decode_images([b.image])[0]
+            if len(data) > 256 * 1024:
+                raise HTTPException(400, _tr('logo_large'))
+            value = {'v': hashlib.sha256(data).hexdigest()[:12], 'src': 'data:' + image.type + ';base64,' + base64.b64encode(data).decode('ascii')}
+        with write_txn(conn):
+            if value is None:
+                conn.execute('DELETE FROM project_meta WHERE key = ?', (LOGO + p.id,))
+            else:
+                conn.execute('INSERT INTO project_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', (LOGO + p.id, json.dumps(value)))
+    return {'ok': True, 'slug': p.slug, 'logo': value['v'] if value else None}
 
 
 def attach_images(conn, task_id, decoded, board):

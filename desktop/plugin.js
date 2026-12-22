@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.33.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.34.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -175,6 +175,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       readTitle:'Could not read', readRetry:'Retry', goalReading:'Reading the objective…', goalReadFailed:'This project’s objective could not be read.', networkReadFailed:'Could not read. Check the connection.', metricsReadFailed:'The figures could not be read.', configReadFailed:'The settings could not be read.', communicationsReadFailed:'The communications count could not be read.',
       sheetLatest:'Latest update', sheetNoNews:'No news from the agent yet.', sheetWaiting:'Waiting for your answer', sheetAnswered:'You replied', sheetWorking:'An agent is on it', sheetDone:'Done', sheetReplied:'Your reply, {date}: {body}',
       sheetSave:'Save', sheetLoading:'Loading…', sheetEdit:'Edit description', sheetResult:'Result', sheetComment:'Comment', sheetCommentPlaceholder:'Add a comment…', sheetRequeue:'Note & requeue', sheetLocked:'This status is managed by the dispatcher.', sheetCopyId:'Copy id', sheetCopyTitle:'Copy title', sheetArchive:'Archive', sheetProfileDefault:'Profile default', sheetUnassigned:'Unassigned', sheetPriority:'Priority', sheetBlockReason:'Block reason', sheetRecurrences:'Block recurrences', sheetFailures:'Consecutive failures', sheetWorkspace:'Workspace', sheetBlockedBy:'Blocked by', sheetBlocks:'Blocks', sheetCreatedBy:'Created by', sheetWorker:'Worker pid', sheetAttach:'Attach a file',
+      logoChoose:'Project image: choose or change', logoChange:'Change image', logoRemove:'Remove image', logoChanged:'Image changed', logoRemoved:'Image removed', logoUndo:'Undo', logoType:'Choose a PNG, JPEG, GIF, WebP or SVG image.',
       attachImage:'Attach an image', removeImage:'Remove image', moreActions:'More actions', imageType:'Choose a PNG, JPEG, GIF or WebP image.', imageSize:'Images must be at most 10 MB.', imageCount:'You can attach up to 4 images.', imageRead:'Could not read the image.',
       searchButton:'Search', searchLabel:'Quick search', searchPlaceholder:'Project or card title', searchEmpty:'Nothing found.',
       searchHint:'A few letters of a project or a card', searchProject:'Project', searchAction:'Action', searchNewThread:'New thread · {project}',
@@ -213,6 +214,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       readTitle:'Lecture impossible', readRetry:'Réessayer', goalReading:'Lecture de l’objectif…', goalReadFailed:'L’objectif de ce projet n’a pas pu être lu.', networkReadFailed:'Lecture impossible. Vérifie la connexion.', metricsReadFailed:'Les chiffres n’ont pas pu être lus.', configReadFailed:'Les réglages n’ont pas pu être lus.', communicationsReadFailed:'Le nombre de communications n’a pas pu être lu.',
       sheetLatest:'Dernier point', sheetNoNews:"Pas encore de nouvelles de l'agent.", sheetWaiting:'En attente de ta réponse', sheetAnswered:'Tu as répondu', sheetWorking:'Un agent y travaille', sheetDone:'Terminé', sheetReplied:'Ta réponse, {date} : {body}',
       sheetSave:'Enregistrer', sheetLoading:'Chargement…', sheetEdit:'Modifier la description', sheetResult:'Résultat', sheetComment:'Commenter', sheetCommentPlaceholder:'Ajouter un commentaire…', sheetRequeue:'Note et relance', sheetLocked:'Ce statut est géré par le répartiteur.', sheetCopyId:'Copier l’identifiant', sheetCopyTitle:'Copier le titre', sheetArchive:'Archiver', sheetProfileDefault:'Par défaut du profil', sheetUnassigned:'Non affectée', sheetPriority:'Priorité', sheetBlockReason:'Motif du blocage', sheetRecurrences:'Blocages répétés', sheetFailures:'Échecs consécutifs', sheetWorkspace:'Espace de travail', sheetBlockedBy:'Bloquée par', sheetBlocks:'Bloque', sheetCreatedBy:'Créée par', sheetWorker:'PID de l’agent', sheetAttach:'Joindre un fichier',
+      logoChoose:'Image du projet : choisir ou modifier', logoChange:'Changer l’image', logoRemove:'Retirer l’image', logoChanged:'Image modifiée', logoRemoved:'Image retirée', logoUndo:'Annuler', logoType:'Choisis une image PNG, JPEG, GIF, WebP ou SVG.',
       attachImage:'Joindre une image', removeImage:'Retirer l’image', moreActions:'Plus d’actions', imageType:'Choisis une image PNG, JPEG, GIF ou WebP.', imageSize:'Une image ne peut pas dépasser 10 Mo.', imageCount:'4 images maximum.', imageRead:'Impossible de lire l’image.',
       searchButton:'Rechercher', searchLabel:'Recherche rapide', searchPlaceholder:'Projet ou titre de carte', searchEmpty:'Rien trouvé.',
       searchHint:'Quelques lettres d’un projet ou d’une carte', searchProject:'Projet', searchAction:'Action', searchNewThread:'Nouveau thread · {project}',
@@ -329,6 +331,56 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     return h('span',{className:'card-open',role:'button',tabIndex:0,title,onClick:open,
       onKeyDown:e => { if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); open(); }},...linked(label));
   };
+  // Project logo store
+  const logoStore = new Map(Object.entries(snapshot.get('logos') || {})), logoListeners = new Set();
+  let logoPending = null, logoRevision = 0;
+  function projectInitials(name) {
+    const words = String(name || '').split(/[\s\-_.]+/u).filter(Boolean);
+    return (words.length > 1 ? Array.from(words[0])[0] + Array.from(words[1])[0] : Array.from(words[0] || '').slice(0,2).join('')).toUpperCase() || '?';
+  }
+  function logoNotify() { logoListeners.forEach(fn=>fn()); }
+  function saveLogos() { logoRevision++; snapshot.set('logos',Object.fromEntries(logoStore)); logoNotify(); }
+  function syncLogos(projects) {
+    if (!Array.isArray(projects)) return Promise.resolve();
+    let changed = false;
+    for (const p of projects) if (!p.logo && logoStore.delete(p.slug)) changed = true;
+    if (changed) saveLogos();
+    if (!projects.some(p=>p.logo && logoStore.get(p.slug)?.v !== p.logo)) return Promise.resolve();
+    if (!logoPending) {
+      const revision = logoRevision;
+      logoPending = SDK.fetchJSON(API+'logos').then(r=>{
+        if (revision !== logoRevision) return;
+        logoStore.clear(); Object.entries(r.logos || {}).forEach(([slug,value])=>logoStore.set(slug,value)); saveLogos();
+      }).catch(()=>{}).finally(()=>{logoPending=null;});
+    }
+    return logoPending;
+  }
+  // End project logo store
+  const logoPaths = new Map();
+  function logoPattern(slug) {
+    if (logoPaths.has(slug)) return logoPaths.get(slug);
+    let hash = 2166136261;
+    for (const c of Array.from(slug || '')) hash = Math.imul(hash ^ c.codePointAt(0),16777619) >>> 0;
+    const bayer = [0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5], direction = hash % 4;
+    let d = '';
+    for (let y=0;y<16;y++) for (let x=0;x<16;x++) {
+      const level = [15-x,x,15-y,y][direction];
+      if (bayer[(y%4)*4+x%4] <= level) d += `M${x*2} ${y*2}h2v2h-2z`;
+    }
+    const value = {d, color:['var(--amber)','var(--ui-blue,var(--amber))','var(--ui-purple,var(--amber))','var(--ui-green,var(--amber))','var(--ui-yellow,var(--amber))'][hash % 5]};
+    logoPaths.set(slug,value); return value;
+  }
+  function useLogo(slug) {
+    const [,update] = useState(0);
+    useEffect(()=>{const fn=()=>update(n=>n+1); logoListeners.add(fn); return ()=>logoListeners.delete(fn);},[]);
+    return logoStore.get(slug);
+  }
+  function ProjectLogo({slug,name,size}) {
+    const logo = useLogo(slug), pattern = logoPattern(slug);
+    return h('span',{className:'project-logo','aria-hidden':true,style:{width:size,height:size}},logo
+      ? h('img',{src:logo.src,alt:''})
+      : h('svg',{viewBox:'0 0 32 32'},h('path',{d:pattern.d,fill:pattern.color}),h('text',{x:16,y:17,textAnchor:'middle',dominantBaseline:'central',className:'logo-initials'},projectInitials(name))));
+  }
   // Model summaries are shared by all mounted card rows and refreshed only while visible.
   const modelCache = new Map(), modelPending = new Map(), modelFlights = new Set();
   let modelBatchTimer = null;
@@ -814,7 +866,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const list = data.projets.filter(p => !parked.some(x => x.slug === p.slug) && (!filtering || changed(p)));
     const strip = p => h('button',{key:p.slug,type:'button',className:'strip','data-slug':p.slug,
         'aria-current':selected === '#projet/' + p.slug ? 'page' : undefined,onClick:() => onSelect('#projet/' + p.slug)},
-      h('span',{className:'strip-text'},h('span',{className:'strip-name'},h('strong',null,text(p.name)),pill(p)),
+      h(ProjectLogo,{slug:p.slug,name:p.name,size:28}),h('span',{className:'strip-text'},h('span',{className:'strip-name'},h('strong',null,text(p.name)),pill(p)),
         h('small',null,p.last_delivery ? t('rackDelivered',{time:when(p.last_delivery.at)}) : t('rackNoDelivery')),stateCounts(p, data.done_days || doneDays)),
       mine(p) > 0 && h('b',{className:'strip-badge',title:t('rackQuestion' + plural(mine(p)),{count:mine(p)})},mine(p)));
     const of = key => list.filter(p => situation(p) === key);
@@ -1551,9 +1603,15 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     useEffect(() => {
       const list = listRef.current, row = list && list.querySelector('[aria-current="true"]');
       if (!row) return;
-      const top = row.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop, bottom = top + row.offsetHeight;
-      if (top < list.scrollTop) list.scrollTop = top;
-      else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+      const show = () => {
+        const top = row.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop, bottom = top + row.offsetHeight;
+        if (top < list.scrollTop) list.scrollTop = top;
+        else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = Math.ceil(bottom - list.clientHeight);
+      };
+      show();
+      // The row grows when its models arrive.
+      const grow = new ResizeObserver(show); grow.observe(row);
+      return () => grow.disconnect();
     }, [at,all,next.length,part]);
     const pulse = h(Pulse,{metrics,metricPending,days:metricDays,onDays:onMetricDays,onPick,indicators,indicatorError,onIndicatorRetry,metricError,onMetricRetry});
     const deck = data ? h('div',{className:'deck-layout',ref:deckRef,'aria-busy':!fresh},
@@ -1717,7 +1775,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     }
     const row = (item, i) => h('div',{key:item.key,id:'qs-' + i,role:'option','aria-selected':i === index,className:'qs-row is-' + item.kind,
         onMouseMove:() => { if (i !== index) setActive(i); },onMouseDown:e => e.preventDefault(),onClick:() => run(item)},
-      item.kind === 'action' ? icon(item.icon) : item.kind === 'project' ? icon('readme') : icon(item.status,'st st-' + item.status),
+      item.kind === 'action' ? icon(item.icon) : item.kind === 'project' ? h(ProjectLogo,{slug:item.slug,name:item.name,size:20}) : icon(item.status,'st st-' + item.status),
       h('span',{className:'qs-text'},
         h('span',{className:'qs-title'},text(item.kind === 'action' ? item.label : item.kind === 'project' ? item.name : item.title)),
         item.kind === 'card' && h(CardModels,{board:item.board,task_id:item.task_id}),
@@ -1757,6 +1815,51 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       h('div',{className:'op-index',role:'tablist','aria-label':t('projectCheckpointsAria')},...aspects.map((a,i) => h('button',{type:'button',key:a.key,id:'tab-'+a.key,role:'tab','aria-selected':!!current && current.key === a.key,'aria-controls':'aspect-'+a.key,tabIndex:current && current.key === a.key ? 0 : -1,className:'op-chip op-'+a.state,onClick:()=>choose(a.key),onKeyDown:e=>onKeyDown(e,i)},text(a.label),h('span',{className:'tab-state'},stateIcon(a.state),states[a.state])))),
       current && h('div',{className:'op-grid'},h(Aspect,{key:current.key,item:current,slug,reload,outbox})));
   }
+  function LogoPicker({slug,name,notice,setNotice,error,setError}) {
+    const logo = useLogo(slug), [menu,setMenu] = useState(false), [busy,setBusy] = useState(false);
+    const wrap = useRef(null), button = useRef(null), input = useRef(null), timer = useRef(null);
+    useEffect(()=>()=>clearTimeout(timer.current),[]);
+    useEffect(()=>{
+      if (!menu) return;
+      const close = e => { if (e.key === 'Escape' || (e.type === 'pointerdown' && !wrap.current?.contains(e.target))) { setMenu(false); button.current?.focus(); } };
+      document.addEventListener('keydown',close); document.addEventListener('pointerdown',close);
+      return ()=>{document.removeEventListener('keydown',close); document.removeEventListener('pointerdown',close);};
+    },[menu]);
+    async function send(image, previous, show=true) {
+      setBusy(true); setError(''); if (!show) setNotice(null);
+      try {
+        const result = await SDK.fetchJSON(API+'projects/'+encodeURIComponent(slug)+'/logo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image})});
+        if (image) logoStore.set(slug,{v:result.logo,src:image.data}); else logoStore.delete(slug);
+        saveLogos(); clearTimeout(timer.current);
+        if (show) { setNotice({removed:!image,undo:()=>send(oldImage(previous),null,false)}); timer.current=setTimeout(()=>setNotice(null),8000); } else setNotice(null);
+      } catch (e) { setError(readError(e)); } finally { setBusy(false); }
+    }
+    async function choose(e) {
+      const file=e.target.files?.[0]; e.target.value=''; if (!file) return;
+      if (!['image/png','image/jpeg','image/gif','image/webp','image/svg+xml'].includes(file.type)) {setError(t('logoType'));return;}
+      if (file.size>10*1024*1024) {setError(t('imageSize'));return;}
+      setBusy(true); setError('');
+      try {
+        const src = await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
+        const img = await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=src;});
+        const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+        const ctx=canvas.getContext('2d');ctx.imageSmoothingQuality='high';
+        let w=img.naturalWidth || 1, ht=img.naturalHeight || w;
+        if (file.type === 'image/svg+xml') {
+          const svg = new DOMParser().parseFromString(await file.text(),'image/svg+xml').documentElement;
+          if (!svg.hasAttribute('width') && !svg.hasAttribute('height') && !svg.hasAttribute('viewBox')) w=ht=1;
+        }
+        const scale=Math.min(128/w,128/ht);
+        ctx.drawImage(img,(128-w*scale)/2,(128-ht*scale)/2,w*scale,ht*scale);
+        await send({name:'logo.png',type:'image/png',data:canvas.toDataURL('image/png')},logo || null);
+      } catch (err) {setError(t('imageRead'));setBusy(false);}
+    }
+    const oldImage = previous => previous ? {name:'logo.png',type:previous.src.slice(5,previous.src.indexOf(';')),data:previous.src} : null;
+    return h('span',{className:'logo-picker menu',ref:wrap},
+      h('button',{ref:button,type:'button',className:'logo-button',title:t('logoChoose'),'aria-label':t('logoChoose'),'aria-busy':busy,disabled:busy,onClick:()=>logo ? setMenu(!menu) : input.current?.click()},h(ProjectLogo,{slug,name,size:40}),h('span',{className:'logo-edit','aria-hidden':true},icon('edit'))),
+      h('input',{ref:input,type:'file',hidden:true,accept:'image/png,image/jpeg,image/gif,image/webp,image/svg+xml',onChange:choose}),
+      menu && h('span',{className:'menu-list'},h('button',{type:'button',className:'btn',onClick:()=>{setMenu(false);input.current?.click();}},t('logoChange')),h('button',{type:'button',className:'btn',onClick:()=>{setMenu(false);send(null,logo);}},t('logoRemove'))));
+  }
   function ProjectPane({slug, data, products, loading, productError, onRefresh, reload, onBack, onHistory, generatedAt, point, onPoint, outbox, focusReply}) {
     const OFF = {site:t('offSite'),admin:t('offAdmin'),analytics:t('offAnalytics'),logs:t('offLogs'),
       database:t('offDatabase'),users:t('offUsers'),repo:t('offRepo')};
@@ -1764,7 +1867,8 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const STATUS = {toi:t('statusWaiting'),avance:t('statusProgress'),rien:t('statusNone')};
     const parked = (data.de_cote || []).find(x => x.slug === slug);
     const p = data.projets.find(x => x.slug === slug), isProduct = !!products && products.some(x => x.project === slug);
-    const [detail, setDetail] = useState(null), [error, setError] = useState(''), [why, setWhy] = useState(null);
+    const [detail, setDetail] = useState(null), [error, setError] = useState(''), [why, setWhy] = useState(null), [logoNotice,setLogoNotice] = useState(null), [logoError,setLogoError] = useState('');
+    useEffect(()=>{setLogoNotice(null);setLogoError('');},[slug]);
     const load = useCallback(async () => {
       try { setDetail(await SDK.fetchJSON(API + 'products/' + encodeURIComponent(slug))); setError(''); }
       catch (e) { setError(readError(e)); }
@@ -1780,11 +1884,13 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     return h('div',{className:'project-pane'},
       h('header',{className:'pane-bar'},
         h('button',{type:'button',className:'pane-back','aria-label':t('historyProjects'),onClick:onBack},'←'),
-        h('h1',null,text(name)),
+        h(LogoPicker,{key:slug,slug,name,notice:logoNotice,setNotice:setLogoNotice,error:logoError,setError:setLogoError}),h('h1',null,text(name)),
         h('span',{className:'pane-status is-' + status},stateIcon(status),parked ? t('rackParked') : STATUS[status]),
         h('span',{className:'pane-actions'},
           h(NewThread,{folder:native.path}),
           h('button',{type:'button',className:'btn new-card-btn','aria-expanded':cardOpen,onClick:() => setCardOpen(!cardOpen)},icon('plus'),t('newCard')))),
+      logoNotice && h('p',{className:'logo-notice',role:'status'},t(logoNotice.removed?'logoRemoved':'logoChanged'),' · ',h('button',{type:'button',onClick:logoNotice.undo},t('logoUndo'))),
+      logoError && h('p',{className:'logo-notice',role:'alert'},text(logoError)),
       cardOpen && h(NewCardForm,{slug, reload, onClose:() => setCardOpen(false)}),
       h(ProjectGoal,{slug}),
       p && p.objective && h('p',{className:'op-objective'},...linked(p.objective)),
@@ -1855,7 +1961,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
           data.hors_projet.length ? data.hors_projet.map(i => h('p',{key:i.board + i.task_id,className:'card-line'},h('span',null,cardTitle(i, i.title)),cardId(i.board, i.task_id))) : empty)
         : kind === 'cote' ? h('section',{className:'section'},
           parked.length ? parked.map(p => h('div',{className:'parked-row',key:p.slug},
-            h('strong',null,text(p.name)),
+            h(ProjectLogo,{slug:p.slug,name:p.name,size:24}),h('strong',null,text(p.name)),
             h('span',null,(p.until ? t('listUntil',{date:dayLabel(p.until).pop()}) : t('comNoDate')) + ' · ' + t('listWaiting' + plural((p.attend || 0)),{count:p.attend || 0})),
             h(ProjectPark,{slug:p.slug,parked:true,reload}))) : empty)
           : h('section',{className:'section'},h('p',{className:'caption'},t('listIdeas')),
@@ -2008,7 +2114,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       return () => { watch && watch.disconnect(); window.removeEventListener('resize', fit); };
     }, []);
     const reload = useCallback(async () => {
-      try { const value = await SDK.fetchJSON(API + 'overview?done_days=' + doneDays + (since.current ? '&since=' + since.current : '')); setData(value); snapshot.set('overview',{...value,projets:value.projets.map(({changes,...p})=>p)}); setFresh(true); setError(''); } catch (e) { setError(readError(e)); }
+      try { const value = await SDK.fetchJSON(API + 'overview?done_days=' + doneDays + (since.current ? '&since=' + since.current : '')); setData(value); syncLogos(value.projects); snapshot.set('overview',{...value,projets:value.projets.map(({changes,...p})=>p)}); setFresh(true); setError(''); } catch (e) { setError(readError(e)); }
     }, [doneDays]);
     // The four figures load on their own: an older API without /metrics simply shows no band.
     const metricsLatest = useRef(null), metricsSequence = useRef(0);
@@ -2257,6 +2363,14 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 `;
 
   const CSS_SEARCH = `
+.pilotage .project-logo{display:inline-flex;flex:none;overflow:hidden;border-radius:var(--r-chip);background:var(--panel)}
+.pilotage .project-logo img,.pilotage .project-logo svg{width:100%;height:100%;object-fit:contain}
+.pilotage .logo-initials{font:bold 12px var(--font);fill:var(--ink);stroke:var(--bg);stroke-width:3px;paint-order:stroke}
+.pilotage .strip-text{flex:1}
+.pilotage .logo-picker{flex:none}.pilotage .logo-button{position:relative;display:grid;place-items:center;width:44px;height:44px;padding:2px;border:0;background:transparent;color:var(--ink)}
+.pilotage .logo-button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}.pilotage .logo-edit{position:absolute;right:0;bottom:0;display:grid;place-items:center;background:var(--bg);border:1px solid var(--line);border-radius:var(--r-chip)}.pilotage .logo-edit .ico{width:12px;height:12px}
+.pilotage .logo-picker .menu-list{left:0;right:auto}.pilotage .logo-notice{margin:8px 0;color:var(--ink);white-space:normal}.pilotage .logo-notice button{min-height:44px;text-decoration:underline;border:0;background:none;color:var(--amber);padding:0 6px}
+
 .pilotage .rack-search{display:flex;align-items:center;gap:8px;width:100%;margin-top:12px;padding:0 10px;height:34px;border:1px solid var(--line-strong);border-radius:var(--r-control);background:var(--bg);color:var(--muted);font:inherit;font-size:13px;cursor:pointer;text-align:left}
 .pilotage .rack-search span{flex:1;margin:0;color:var(--muted);font-size:13px}
 .pilotage .rack-search:hover,.pilotage .rack-search:focus-visible{border-color:var(--amber);color:var(--ink)}

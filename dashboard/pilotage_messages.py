@@ -3,7 +3,7 @@
 MESSAGES = {
     'en': {
         'image_type': 'Unsupported image type.', 'image_data': 'Invalid image data.', 'image_large': 'Image exceeds 10 MB.',
-        'image_attached': 'Attached image: {name} ({path})',
+        'image_attached': 'Attached image: {name} ({path})', 'logo_large': 'Logo exceeds 256 KB.',
         'queue_parent_open': 'Waiting for parent: {detail}', 'queue_no_assignee': 'No profile assigned',
         'queue_unknown_profile': 'Unknown profile: {detail}', 'queue_quota': 'Model quota reached; Hermes retries on its own',
         'queue_host_refused': 'Host refused the launch; retry soon', 'queue_recent_success': 'Completed recently; restart held',
@@ -37,7 +37,7 @@ MESSAGES = {
     },
     'fr': {
         'image_type': "Type d’image non pris en charge.", 'image_data': 'Données image invalides.', 'image_large': 'Image supérieure à 10 Mo.',
-        'image_attached': 'Image jointe : {name} ({path})',
+        'image_attached': 'Image jointe : {name} ({path})', 'logo_large': 'Logo supérieur à 256 Ko.',
         'queue_parent_open': 'Attend une carte parente : {detail}', 'queue_no_assignee': 'Aucun profil assigné',
         'queue_unknown_profile': 'Profil inconnu : {detail}', 'queue_quota': 'Quota du modèle atteint, Hermes réessaie tout seul',
         'queue_host_refused': 'La machine a refusé le lancement, nouvel essai bientôt', 'queue_recent_success': 'Terminée il y a peu, relance retenue',

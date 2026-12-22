@@ -91,7 +91,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.33.0'
+    assert version == '3.34.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -624,7 +624,7 @@ const start = src.indexOf('  // Web addresses in card texts');
 const fragment = src.slice(start, src.indexOf('  // A status word always'));
 const rich = src.slice(src.indexOf('  const RICH = '), src.indexOf('  const bytes = '));
 const opened = [];
-const ctx = {h:(type, props, ...kids) => ({type, props:props || {}, kids:kids.filter(k => k !== false && k != null)}), text:s => s, t:k => k};
+const ctx = {snapshot:{get:()=>null,set:()=>{}}, h:(type, props, ...kids) => ({type, props:props || {}, kids:kids.filter(k => k !== false && k != null)}), text:s => s, t:k => k};
 vm.runInNewContext(fragment + rich + '\nthis.linked=linked;this.cardLink=cardLink;this.rich=rich;this.richBody=richBody;this.setOpener=f=>{cardOpener=f};', ctx);
 ctx.setOpener(item => opened.push(item.title));
 const flat = parts => parts.reduce((out, p) => typeof p === 'string' && typeof out[out.length - 1] === 'string' && !out.link ? (out[out.length - 1] += p, out) : (out.push(typeof p === 'string' ? p : p.type + '[' + p.props.href + ']'), out.link = typeof p !== 'string', out), []).slice();

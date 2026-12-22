@@ -683,7 +683,7 @@ def test_feedback_creates_builder_card_with_rule(env, tmp_path):
     assert '> Ajoute un export CSV\n> sur la page Pilotage' in t.body
     assert client.post('/feedback', json={'text': '  '}).status_code == 400
     assert client.post('/feedback', json={'text': 'x', 'project': 'absent'}).status_code == 400
-    assert {'id': pid, 'slug': 'recipe-box', 'name': 'Recipe Box', 'path': ''} in client.get('/overview').json()['projects']
+    assert {'id': pid, 'slug': 'recipe-box', 'name': 'Recipe Box', 'path': '', 'logo': None} in client.get('/overview').json()['projects']
 
 
 def test_feedback_images_become_card_attachments(env):
@@ -957,6 +957,38 @@ def test_summaries_state_real_facts_in_french(env, monkeypatch):
     aspects = {x['key']:x for x in env[0].get('/products/recipe-box').json()['aspects']}
     assert 'visite' in aspects['acquisition']['summary'] and 'pas encore de campagne' in aspects['acquisition']['summary']
     assert aspects['securite']['summary'].startswith('Pas encore d’audit, pages en erreur : /legal')
+
+
+def test_project_logo_set_read_and_remove(env):
+    import hashlib
+    client, _ = env
+    data = b'\x89PNG' + b'example'
+    image = {'name': 'logo.png', 'type': 'image/png', 'data': base64.b64encode(data).decode()}
+    version = hashlib.sha256(data).hexdigest()[:12]
+    result = client.post('/projects/recipe-box/logo', json={'image': image})
+    assert result.status_code == 200 and result.json()['logo'] == version
+    project = next(p for p in client.get('/overview').json()['projects'] if p['slug'] == 'recipe-box')
+    assert project['logo'] == version and 'src' not in project
+    assert client.get('/logos').json()['logos']['recipe-box'] == {'v': version, 'src': 'data:image/png;base64,' + image['data']}
+    assert client.post('/projects/recipe-box/logo', json={'image': None}).json()['logo'] is None
+    assert client.get('/logos').json()['logos'] == {}
+    assert next(p for p in client.get('/overview').json()['projects'] if p['slug'] == 'recipe-box')['logo'] is None
+
+
+def test_project_logo_refusals_do_not_store(env):
+    client, _ = env
+    image = {'name': 'logo.png', 'type': 'image/png', 'data': 'bad!'}
+    assert client.post('/projects/recipe-box/logo', json={'image': image}).status_code == 400
+    image['data'] = base64.b64encode(b'\x89PNG' + b'x' * (256 * 1024)).decode()
+    assert client.post('/projects/recipe-box/logo', json={'image': image}).status_code == 400
+    assert client.post('/projects/missing/logo', json={'image': None}).status_code == 404
+    with projects_db.connect_closing() as conn:
+        archived = projects_db.create_project(conn, name='Garden', slug='garden')
+        projects_db.archive_project(conn, archived)
+    assert client.post('/projects/garden/logo', json={'image': None}).status_code == 404
+    assert client.get('/logos').json()['logos'] == {}
+    with projects_db.connect_closing() as conn:
+        assert conn.execute("SELECT count(*) FROM project_meta WHERE key LIKE 'pilotage:logo:%'").fetchone()[0] == 0
 
 
 def test_project_set_aside_hides_it_and_its_asks_until_resumed(env):
