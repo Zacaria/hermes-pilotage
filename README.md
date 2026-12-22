@@ -66,6 +66,8 @@ Pilotage takes the Hermes app's theme, corners and icons, and meets AA contrast 
 
 Also on the page: the queue of agents at work, pace figures with 14-day trends, what changed since your last visit, history by day, and optional modules (request form, product board, Buffer planner). In the desktop request form, open the project picker, type a project name, use the arrow keys to navigate, and press Enter to select; Escape closes the list. See [all features](docs/features.md).
 
+Queue reasons are a read-only snapshot, not a launch forecast. The dispatcher checks `max_spawn` against running workers on each board, `max_in_progress` across boards, then memory pressure (critical stops launches; elevated allows at most one per board per pass). The profile cap is per board. A recent PR link in a card comment holds a ready card for up to 24 hours unless a later handoff releases it; the link is not checked for current PR state. If capacity or pressure cannot be determined, Pilotage does not invent a limit or a start time.
+
 ## Settings
 
 Settings live in `~/.hermes/pilotage.yaml` (or the path in `PILOTAGE_CONFIG`). Every key is optional; copy [`pilotage.example.yaml`](pilotage.example.yaml) and keep what you change:
