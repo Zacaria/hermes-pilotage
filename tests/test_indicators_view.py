@@ -40,6 +40,8 @@ const retryButton = tree => nodes(tree).find(x=>x.type==='button' && x.props.cla
 let brokenMetrics=overview({metrics:null,metricError:true});
 assert(flat(brokenMetrics).includes('90 %'), 'indicator value remains visible when metrics fail');
 assert(nodes(brokenMetrics).some(x=>x.type==='button' && x.props.className==='btn ind-all'), 'indicator navigation remains available');
+const allButton=nodes(brokenMetrics).find(x=>x.type==='button' && x.props.className==='btn ind-all');
+assert(nodes(allButton).some(x=>x.type==='svg' && x.props['aria-hidden']), 'indicator button uses a decorative picto');
 nodes(brokenMetrics).find(x=>x.type==='button' && x.props.className==='btn ind-all').props.onClick(); assert.equal(destination,'delivery');
 assert(retryButton(brokenMetrics), 'metrics retry is available'); retryButton(brokenMetrics).props.onClick(); assert.equal(metricRetries,1);
 let brokenIndicators=overview({indicators:null,indicatorError:true});

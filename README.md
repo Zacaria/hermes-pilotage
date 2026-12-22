@@ -7,7 +7,7 @@
 **Your agents work. You answer.**
 A control page for the [Hermes Agent](https://hermes-agent.nousresearch.com/docs) Kanban: what waits on you, what is moving, what shipped. It reads your boards and native projects and keeps no tracker of its own.
 
-![version](https://img.shields.io/badge/version-3.27.0-a6a6ff?labelColor=121212)
+![version](https://img.shields.io/badge/version-3.27.2-a6a6ff?labelColor=121212)
 ![Hermes](https://img.shields.io/badge/Hermes-%E2%89%A51.0.4-a6a6ff?labelColor=121212)
 ![platforms](https://img.shields.io/badge/Linux%20%C2%B7%20macOS-a6a6ff?labelColor=121212)
 ![licence](https://img.shields.io/badge/licence-MIT-a6a6ff?labelColor=121212)
@@ -40,7 +40,7 @@ The objective from the project's README, its figures against the previous week, 
 
 ### See how much runs without you
 
-Deliveries made without you, requests handled without a question, agents at work at the same time, tokens and cost per card, each against the previous period and your own goals.
+Deliveries made without you, requests handled without a question, agents at work at the same time, tokens and cost per card, each against the previous period and your own goals. The trend charts use up to two columns when the available panel width permits, and one on narrower screens.
 
 <img src="docs/img/feature-indicators.png" alt="Indicators page: cards delivered, delivered without you, tokens and cost per card, by project" width="100%">
 
