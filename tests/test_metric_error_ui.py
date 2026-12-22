@@ -22,7 +22,7 @@ const ctx = {useState:v=>{let i=index++; if (!(i in slots)) slots[i]=v; return [
 vm.runInNewContext(src.slice(start,end)+'\nthis.Pulse=Pulse; this.MetricError=MetricError;',ctx);
 const find=(n,p)=>!n||typeof n!=='object'?null:p(n)?n:(n.kids||[]).map(k=>find(k,p)).find(Boolean);
 const metric={window:{},curve:[],projects:[],days:7};
-let tree=ctx.Pulse({metrics:metric,days:7,error:'offline',onMetricRetry:()=>{}});
+let tree=ctx.Pulse({metrics:metric,days:7,metricError:'offline',onMetricRetry:()=>{}});
 assert(find(tree,n=>n.props.className==='pulse-tiles'), 'existing figures removed');
 assert(find(tree,n=>n.type===ctx.MetricError), 'error absent from pace header');
 slots=[]; index=0; let calls=0; tree=ctx.MetricError({error:'offline',retry:()=>calls++});
@@ -41,7 +41,7 @@ def test_metric_refresh_keeps_last_value_and_ignores_out_of_order_results():
     script = r"""
 const fs=require('fs'), vm=require('vm'), assert=require('assert');
 const src=fs.readFileSync(process.argv[1],'utf8');
-const start=src.indexOf('    const metricsLatest = useRef(null)'), end=src.indexOf('    const loadProducts =',start);
+const start=src.indexOf('    const metricsLatest = useRef(null)'), end=src.indexOf('    const [indicators,setIndicators]',start);
 assert(start>0 && end>start);
 let pending=[], value=null, error=null;
 const ctx={useRef:v=>({current:v}),useCallback:f=>f,useEffect:()=>{},configReady:true,metricDays:7,API:'/',
