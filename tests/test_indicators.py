@@ -162,6 +162,39 @@ def test_every_figure_from_a_small_installation(home, tmp_path):
     assert data['previous']['autonomy_pct'] is None and data['previous']['approvals'] is None and data['previous']['blocked_s'] is None
 
 
+def test_daily_calendar_and_wider_read_preserves_periods(home, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from zoneinfo import ZoneInfo
+    api = load_api()
+    zone = ZoneInfo('Europe/Paris')
+    monkeypatch.setattr(api, 'local_zone', lambda: zone)
+    now = datetime(2026, 3, 30, 12, tzinfo=zone).timestamp()
+    today = datetime.fromtimestamp(now, zone).replace(hour=0, minute=0, second=0, microsecond=0)
+    kb.init_db(board='default')
+    old = (today - timedelta(days=5)).timestamp() + HOUR
+    yesterday = (today - timedelta(days=1)).timestamp() + HOUR
+    finished_card('Old delivery', old, old + 300)
+    finished_card('Yesterday delivery', yesterday, yesterday + 300)
+    store(home, [{'id': 'old', 'source': 'desktop', 'start': old, 'end': old + 60}],
+          [('old', 'user', 'Old request', old, None), ('old', 'assistant', 'done', old + 60, None)],
+          [('old', 'a-model', '', 100, 0, 0, 0, old, old + 60)])
+    events(home, yesterday, approvals=[(yesterday + 5, 'once')])
+    import pilotage_indicators as pi
+    data = pi.calculate(api, 1, now=now)
+    series = data['daily']
+    assert len(series) == 14
+    assert [x['day'] for x in series] == [(today - timedelta(days=n)).date().isoformat() for n in reversed(range(14))]
+    assert series[-2]['deliveries'] == 1 and series[-2]['approvals'] == 1
+    assert series[-1]['deliveries'] == 0 and series[-1]['approvals'] == 0
+    assert series[-3]['approvals'] is None and series[-3]['blocked_s'] is None
+    assert series[-6]['tokens_per_card'] == 100
+    assert data['window']['deliveries'] == 0 and data['window']['tokens_per_card'] is None
+    assert data['previous']['deliveries'] == 1 and data['previous']['requests'] == 0
+    assert all(c['title'] != 'Old delivery' for c in data['cards'])
+    assert len(pi.calculate(api, 7, now=now)['daily']) == 14
+    assert len(pi.calculate(api, 30, now=now)['daily']) == 30
+
+
 def test_cost_uses_the_api_price(home, monkeypatch):
     api = load_api()
     kb.init_db(board='default')
