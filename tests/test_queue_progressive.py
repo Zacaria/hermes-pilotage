@@ -15,7 +15,7 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const src=fs.readFileSync(process.argv[1],'utf8');
 const code=src.slice(src.indexOf('  function Queue('),src.indexOf('  // `part`:'));
 let requests=0, effects=[], refs=[], states=[], index=0, now=100000;
-const ctx={h:(type,props,...children)=>({type,props:props||{},children:children.flat()}),
+const ctx={loadingBox:(label,cls,...children)=>({type:'div',props:{role:'status','aria-busy':true,'aria-label':label},children}),sk:()=>({type:'i',props:{},children:[]}),h:(type,props,...children)=>({type,props:props||{},children:children.flat()}),
  useState:x=>{let i=index++; if(!(i in states))states[i]=typeof x==='function'?x():x;return [states[i],v=>states[i]=v]},
  useRef:x=>{let i=index++;return refs[i]||(refs[i]={current:x})},
  useEffect:(fn,deps)=>{let i=index++;if(!effects[i]||deps.some((v,n)=>v!==effects[i].deps[n])){if(effects[i]?.cleanup)effects[i].cleanup();effects[i]={deps,cleanup:fn()}}},

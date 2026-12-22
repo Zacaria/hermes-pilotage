@@ -1,34 +1,77 @@
-// Real Chromium + shipped React components; API fixtures only, no live boards.
-// HARNESS=... NODE_PATH=... SHOTS=... node tests/indicators_range_browser.cjs
-const fs=require('fs'), path=require('path'), assert=require('assert');
-const {chromium}=require('playwright');
-const harness=process.env.HARNESS, out=process.env.SHOTS;
-if(!harness) throw Error('Set HARNESS');
-const source=fs.readFileSync(path.join(__dirname,'../desktop/plugin.js'),'utf8')+'\nexport {Body, config};\n';
-const entry=`import React from 'react'; import {createRoot} from 'react-dom/client'; import plugin,{Body} from './plugin.js';
-const now=new Date(), iso=d=>d.toISOString().slice(0,10), daily=Array.from({length:14},(_,i)=>{let d=new Date(now);d.setUTCDate(d.getUTCDate()-13+i);return {day:iso(d),deliveries:i===3?null:i,without_owner_pct:90,tokens_per_card:10,cost_per_card_usd:1,autonomy_pct:90,approvals:1,correction_pct:5,parallelism:2,blocked_s:120,relaunch_s:60}});
-const indicators={window:{without_owner_pct:90,autonomy_pct:90,parallelism:2,tokens_per_card:10,completed:10,deliveries:10},daily,goals:{autonomy:97,parallelism:3},missed:['autonomy','parallelism'],projects:[],cards:[],approvals:{rules:[]},warming:false};
-window.days=daily.map(x=>x.day);window.calls=[];
-const overview={a_toi:[],projets:[],projects:[],de_cote:[],a_trier:[],hors_projet:[],profiles:[],generated_at:0};
-const store={get:(k,d)=>d,set:()=>{}};
-plugin.register({onDispose(){},registerMany(){},storage:store,rest:async p=>{window.calls.push(p); if(p.startsWith('/config'))return {language:'en',timezone:'UTC',modules:{}};if(p.startsWith('/overview'))return overview;if(p.startsWith('/indicators'))return indicators;if(p.startsWith('/metrics'))return {window:{livraisons:3,attentes:0,essais:0},days:7,curve:[],projects:[]};throw Error(p)}});
+// Exercise the shipped page against controllable API gates in real Chromium.
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert');
+const {chromium} = require('playwright');
+const harness = process.env.HARNESS;
+if (!harness) throw Error('Set HARNESS');
+const source = fs.readFileSync(path.join(__dirname, '../desktop/plugin.js'), 'utf8') + '\nexport {Body};';
+const html = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><script type="importmap">{"imports":{"react":"/react.js","react-dom/client":"/react-dom.js","@hermes/plugin-sdk":"/sdk.js"}}</script><div id="root"></div><script type="module" src="/entry.js"></script>`;
+const entry = `import React from 'react'; import {createRoot} from 'react-dom/client'; import plugin, {Body} from './plugin.js';
+window.calls=[];window.gates={};window.release=(k,value,fail=false)=>{const p=(gates[k]||[]).shift();if(!p)throw Error('missing gate '+k);fail?p.reject(Error('offline')):p.resolve(value)};
+plugin.register({onDispose(){},registerMany(){},storage:{get:(k,d)=>d,set(){}},rest:p=>{calls.push(p);const k=p.split('?')[0];return new Promise((resolve,reject)=>(gates[k]??=[]).push({resolve,reject}));}});
 createRoot(document.getElementById('root')).render(React.createElement(Body));`;
-const html=`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0}.pilotage{--radius-sm:4px;--radius-xl:8px;--background:#111;--foreground:#eee;--midground:#ddd;--ui-text-primary:#eee;--ui-text-secondary:#bbb;--ui-stroke-primary:#777;--ui-stroke-secondary:#444;--ui-stroke-tertiary:#333;--ui-bg-card:#202024;--ui-bg-elevated:#29292d;--ui-accent:#d9aa67;--ui-control-hover-background:#34343a;--color-border:#888;--color-card:#222;padding:16px}</style><script type="importmap">{"imports":{"react":"/react.js","react-dom/client":"/react-dom.js","@hermes/plugin-sdk":"/sdk.js","react/jsx-runtime":"/jsx-runtime.js"}}</script><div class="pilotage"><div id="root"></div></div><script type="module" src="/entry.js"></script>`;
-(async()=>{if(out)fs.mkdirSync(out,{recursive:true});const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium',args:['--no-sandbox']});try{for(const width of [1280,390]){
-const ctx=await browser.newContext({viewport:{width,height:900},hasTouch:true,timezoneId:'UTC',reducedMotion:'reduce',...(out&&width===390?{recordVideo:{dir:out,size:{width,height:900}}}:{})});const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
-await page.route('http://pilotage.test/**',async route=>{let name=new URL(route.request().url()).pathname.slice(1),map={'':html,'entry.js':entry,'plugin.js':source};let body=map[name];if(body===undefined&&['react.js','react-dom.js','sdk.js','jsx-runtime.js'].includes(name))body=fs.readFileSync(path.join(harness,name),'utf8');await route.fulfill({status:body===undefined?404:200,contentType:name.endsWith('.js')?'text/javascript':'text/html',body:body||''});});
-await page.goto('http://pilotage.test/#/pilotage');const nav=page.locator('.ind-rack');await nav.waitFor({state:'visible'});
-assert.equal(await nav.locator('.ind-rack-label svg[aria-hidden=true]').count(),1);
-const badge=nav.locator('.ind-badge');assert.equal(await badge.getAttribute('aria-label'),'2 goals missed');assert.equal(await badge.getAttribute('title'),'2 goals missed');assert.equal(await nav.getByRole('img',{name:'2 goals missed'}).count(),1);assert.equal((await badge.innerText()).trim(),'');assert.equal(await page.locator('.ind-all').count(),0);
-const bounds=await nav.boundingBox();assert(bounds.x>=0 && bounds.x+bounds.width<=width+1 && bounds.height>=32);
-await nav.focus();assert(await nav.evaluate(e=>document.activeElement===e));await page.keyboard.press('Enter');await page.waitForFunction(()=>location.hash.includes('view=indicators'));await page.locator('.ind-trend-plot').first().waitFor();const days=await page.evaluate(()=>window.days), inputs=page.locator('.ind-header input[type=date]');
-await inputs.nth(1).fill('2099-01-01');assert.equal(await inputs.nth(1).evaluate(e=>e.validity.rangeOverflow),true);await inputs.nth(1).fill('');
-await inputs.nth(0).fill(days[1]);await inputs.nth(1).fill(days[8]);await page.getByRole('button',{name:'Apply',exact:true}).click();await page.waitForFunction(()=>location.hash.includes('start_date='));assert(page.url().includes('start_date='+days[1]));
-assert((await page.evaluate(()=>window.calls)).some(x=>x.includes('start_date='+days[1])&&x.includes('end_date='+days[8])));
-const plot=page.locator('.ind-trend-plot').first();await plot.scrollIntoViewIfNeeded();let b=await plot.boundingBox();await page.mouse.move(b.x+b.width*.2,b.y+b.height/2);assert.equal(await page.locator('.ind-trend-hover').count(),1,'hover band');await page.mouse.down();assert.equal(await page.locator('.ind-trend-brush').count(),1,'instant brush');await page.mouse.move(b.x+b.width*.7,b.y+b.height/2,{steps:10});await page.mouse.up();await page.waitForFunction(d=>location.hash.includes('start_date='+d),days[2]);assert(page.url().includes('end_date='+days[9]));if(out)await page.screenshot({path:path.join(out,`range-${width}.png`)});
-await page.getByRole('button',{name:'Undo',exact:true}).click();await page.waitForFunction(d=>location.hash.includes('start_date='+d),days[1]);
-await page.goBack();await page.waitForFunction(d=>location.hash.includes('start_date='+d),days[2]);await page.reload();await page.locator('.ind-trend-plot').first().waitFor();assert.equal(await inputs.nth(0).inputValue(),days[2]);
-const p=page.locator('.ind-trend-plot').first();await p.scrollIntoViewIfNeeded();await p.focus();await page.keyboard.press('End');assert((await p.getAttribute('aria-valuetext')).includes('today'));await page.keyboard.press('Home');for(let i=0;i<3;i++)await page.keyboard.press('ArrowRight');assert((await p.getAttribute('aria-valuetext')).includes('not measured'));
-const client=await ctx.newCDPSession(page);await p.scrollIntoViewIfNeeded();b=await p.boundingBox();const start={x:Math.round(b.x+b.width*.8),y:Math.round(b.y+b.height*.5)}, end={x:Math.round(b.x+b.width*.3),y:start.y};await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[start]});for(let i=1;i<=10;i++)await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:Math.round(start.x+(end.x-start.x)*i/10),y:start.y}]});await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForFunction(d=>location.hash.includes('start_date='+d),days[4]);assert(page.url().includes('end_date='+days[11]));
-await p.scrollIntoViewIfNeeded();b=await p.boundingBox();const beforeURL=page.url(), before=await page.evaluate(()=>window.scrollY);const x=Math.round(b.x+b.width*.5),y=Math.round(b.y+b.height*.75);await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});for(let i=1;i<=8;i++)await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-i*15}]});await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(300);assert((await page.evaluate(()=>window.scrollY))>before,'vertical gesture must scroll');assert.equal(page.url(),beforeURL);
-console.log(width,'inputs mouse touch vertical undo URL current/missing passed');assert.deepEqual(errors,[]);await ctx.close();}}finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});
+const iso = d => d.toISOString().slice(0, 10);
+const daily = Array.from({length:14}, (_, i) => {const d = new Date();d.setUTCDate(d.getUTCDate()-13+i);return {day:iso(d),deliveries:i+1,without_owner_pct:90,tokens_per_card:100,cost_per_card_usd:2,autonomy_pct:90,approvals:2,correction_pct:5,parallelism:2,blocked_s:120,relaunch_s:60};});
+const result = rows => ({window:{deliveries:14,completed:14,abandoned:0,without_owner:10,without_owner_pct:90,tokens_per_card:100,cost_per_card_usd:2,autonomy_pct:90,approvals:2,correction_pct:5,parallelism:2,blocked_s:120,relaunch_s:60},daily:rows,goals:{deliveries:10,autonomy:97},missed:['autonomy'],projects:[],cards:[],approvals:{rules:[]},warming:false});
+const overview = {a_toi:[],projets:[],projects:[],de_cote:[],a_trier:[],hors_projet:[],profiles:[],generated_at:Math.floor(Date.now()/1000)};
+const queue = {limit:{max:4},running:{total:0,by_project:[]},counts:{ready:0},ready:[],stale:[],quota:[]};
+const metrics = {window:{livraisons:0,attentes:0,essais:0},days:7,curve:[],projects:[]};
+(async () => {
+  const browser = await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium', args:['--no-sandbox']});
+  try {
+    for (const width of [1280,390]) for (const language of ['en','fr']) {
+      const context = await browser.newContext({viewport:{width,height:900},hasTouch:true,timezoneId:'UTC',locale:language,reducedMotion:'reduce'});
+      const page = await context.newPage(), errors=[];
+      page.on('pageerror', e => errors.push(e.message));
+      await page.route('http://brush.test/**', async route => {
+        const name = new URL(route.request().url()).pathname.slice(1);
+        const files = {'':html,'entry.js':entry,'plugin.js':source,'sdk.js':'export const host={}, ROUTES_AREA="routes", SIDEBAR_NAV_AREA="sidebar";'};
+        const body = files[name] ?? (['react.js','react-dom.js'].includes(name) ? fs.readFileSync(path.join(harness,name),'utf8') : undefined);
+        await route.fulfill({status:body===undefined?404:200,contentType:name.endsWith('.js')?'text/javascript':'text/html',body:body||''});
+      });
+      const release = async (key,value,fail=false) => {await page.waitForFunction(k=>window.gates?.[k]?.length,key);await page.evaluate(([k,v,f])=>release(k,v,f),[key,value,fail]);};
+      const count = key => page.evaluate(k=>calls.filter(p=>p.split('?')[0]===k).length,key);
+      await page.goto('http://brush.test/#/pilotage');
+      await release('/config',{language,timezone:'UTC',modules:{}});
+      await release('/overview',overview); await release('/metrics',metrics); await release('/queue',queue); await release('/indicators',result(daily));
+      const nav=page.locator('.ind-rack'), badge=nav.locator('.ind-badge'); await badge.waitFor();
+      const nb=await nav.boundingBox(), bb=await badge.boundingBox(), lb=await nav.locator('.ind-rack-label').boundingBox(); assert(bb.x>=nb.x && bb.x+bb.width<=nb.x+nb.width+1 && bb.height>0); assert(Math.abs((bb.y+bb.height/2)-(lb.y+lb.height/2))<=2,'badge aligned with label');
+      await nav.click(); const plot=page.locator('.ind-trend-plot').first(); await plot.waitFor(); await plot.scrollIntoViewIfNeeded();
+      const box=()=>plot.boundingBox(); let b=await box();
+      for (const fraction of [.02,.98]) {await page.mouse.move(b.x+b.width*fraction,b.y+b.height/2);const tag=plot.locator('.ind-trend-tag');await tag.waitFor();const t=await tag.boundingBox();assert(t.x>=b.x-1 && t.x+t.width<=b.x+b.width+1 && t.y+t.height<=b.y-3);}
+      assert.equal(await plot.locator('.ind-trend-on').count(),1);
+      const initial=await count('/indicators'); await plot.focus(); await page.evaluate(()=>{window.escaped=0;document.addEventListener('keydown',e=>{if(e.key==='Escape')window.escaped++})});
+      await page.mouse.move(b.x+b.width*.2,b.y+b.height/2);await page.mouse.down();assert.equal(await plot.locator('.ind-trend-brush').count(),1);
+      await page.mouse.move(b.x+b.width*.8,b.y+b.height/2,{steps:5});assert.equal(await plot.locator('.ind-trend-dim').count(),2);
+      await page.mouse.move(b.x-40,b.y+b.height/2,{steps:5});assert.equal(await plot.locator('.ind-trend-brush').evaluate(e=>e.style.left),'0%');
+      await page.keyboard.press('Escape');await page.mouse.up();assert.equal(await page.evaluate(()=>escaped),0);assert.equal(await plot.locator('.ind-trend-brush').count(),0);assert.equal(await count('/indicators'),initial);
+      await page.mouse.click(b.x+b.width*.5,b.y+b.height/2);assert.equal(await count('/indicators'),initial);
+      await page.evaluate(()=>{window.headerNode=document.querySelector('.ind-header');window.tabNode=document.querySelector('.ind-tabs');window.chartNode=document.querySelector('.ind-trend-card');window.plotNode=document.querySelector('.ind-trend-plot');});
+      const height=(await page.locator('.ind-trend-card').first().boundingBox()).height, figureHeight=(await page.locator('.ind-figure').first().boundingBox()).height, metricCalls=await count('/metrics');
+      await page.mouse.move(b.x+b.width*.2,b.y+b.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width*.7,b.y+b.height/2,{steps:6});await page.mouse.up();
+      await page.waitForFunction(n=>calls.filter(p=>p.startsWith('/indicators')).length>n,initial);const mouseQuery=await page.evaluate(()=>calls.filter(p=>p.startsWith('/indicators')).at(-1));const mouseParams=new URLSearchParams(mouseQuery.split('?')[1]);assert.equal(mouseParams.get('start_date'),daily[2].day);assert.equal(mouseParams.get('end_date'),daily[9].day);await page.locator('.ind-refresh[aria-busy=true]').waitFor();
+      assert(await page.evaluate(()=>headerNode===document.querySelector('.ind-header') && tabNode===document.querySelector('.ind-tabs') && chartNode===document.querySelector('.ind-trend-card') && plotNode===document.querySelector('.ind-trend-plot')));
+      assert(Math.abs((await page.locator('.ind-trend-card').first().boundingBox()).height-height)<=2);assert(Math.abs((await page.locator('.ind-figure').first().boundingBox()).height-figureHeight)<=2,'figure height remains stable');assert.equal(await count('/metrics'),metricCalls);
+      assert((await plot.locator('.ind-trend-bar').count())>0);assert((await page.locator('.ind-figure .sk').count())>0);assert.equal(await page.locator('.ind-panel .ind-missed').count(),0);
+      assert(!/not measured|non mesuré|chargement|loading/i.test(await page.locator('.ind-panel').innerText()));
+      const anim=page.locator('.ind-figure .sk-glint').first();await page.waitForFunction(()=>{const a=document.querySelector('.ind-figure .sk-glint')?.getAnimations()[0];return a && a.currentTime > a.effect.getTiming().delay + 100;});const before=await anim.evaluate(e=>{const a=e.getAnimations()[0];return {state:a?.playState,time:a?.currentTime,duration:a?.effect.getTiming().duration,transform:getComputedStyle(e).transform}});await page.waitForTimeout(300);const after=await anim.evaluate(e=>({time:e.getAnimations()[0]?.currentTime,transform:getComputedStyle(e).transform}));assert.equal(before.state,'running');assert.equal(before.duration,2600);assert(after.time>before.time);assert.notEqual(after.transform,before.transform,'glint transform must move');
+      await release('/indicators',{window:null,warming:true}); await page.waitForFunction(()=>window.gates['/indicators']?.length, null, {timeout:8000});
+      assert.equal(await page.locator('.ind-tabs .ind-badge').count(),1); assert((await plot.locator('.ind-trend-bar').count())>0);
+      await release('/indicators',result(daily.slice(2,10)));await page.locator('.ind-refresh').waitFor({state:'detached'});assert.equal(await page.locator('.ind-panel .sk').count(),0);assert(await page.evaluate(()=>chartNode===document.querySelector('.ind-trend-card')));
+      await plot.scrollIntoViewIfNeeded(); b=await box(); const touch=await context.newCDPSession(page);const start={x:Math.round(b.x+b.width*.8),y:Math.round(b.y+b.height/2)}, end={x:Math.round(b.x+b.width*.3),y:start.y}; const n=await count('/indicators');
+      await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[start]});for(let i=1;i<=8;i++)await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:Math.round(start.x+(end.x-start.x)*i/8),y:start.y}]});await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForFunction(n=>calls.filter(p=>p.startsWith('/indicators')).length>n,n);const touchQuery=await page.evaluate(()=>calls.filter(p=>p.startsWith('/indicators')).at(-1));const touchParams=new URLSearchParams(touchQuery.split('?')[1]);assert.equal(touchParams.get('start_date'),daily[4].day);assert.equal(touchParams.get('end_date'),daily[8].day);await release('/indicators',result(daily.slice(2,10)));await page.locator('.ind-refresh').waitFor({state:'detached'});
+      await plot.scrollIntoViewIfNeeded();b=await box();const scroll=await page.evaluate(()=>scrollY), x=Math.round(b.x+b.width*.5),y=Math.round(b.y+b.height*.8), beforeVertical=await count('/indicators');
+      await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});for(let i=1;i<=8;i++)await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-i*15}]});await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(300);assert((await page.evaluate(()=>scrollY))>scroll);assert.equal(await count('/indicators'),beforeVertical);
+      const unknownDates=await page.evaluate(()=>[28,23].map(n=>{const d=new Date();d.setUTCDate(d.getUTCDate()-n);return d.toISOString().slice(0,10)}));
+      const inputs=page.locator('.ind-header input[type=date]'); await inputs.nth(0).fill(unknownDates[0]);await inputs.nth(1).fill(unknownDates[1]);
+      const previousHeight=(await page.locator('.ind-trend-card').first().boundingBox()).height;await page.locator('.ind-range button[type=submit]').click();await page.locator('.ind-trend-wait').first().waitFor();
+      assert(await page.evaluate(()=>chartNode===document.querySelector('.ind-trend-card'))); assert(Math.abs((await page.locator('.ind-trend-card').first().boundingBox()).height-previousHeight)<=2);
+      assert.equal(await page.locator('.ind-trend-card').first().locator('.ind-trend-y span').count(),3);assert.equal(await page.locator('.ind-trend-card').first().locator('.ind-trend-x span').count(),4);
+      const rows=Array.from({length:6},(_,i)=>{const d=new Date(unknownDates[0]+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+i);return {...daily[i],day:iso(d)}});await release('/indicators',result(rows));await page.locator('.ind-refresh').waitFor({state:'detached'});
+      await page.locator('.ind-header select').selectOption('30');await page.locator('.ind-refresh').waitFor();assert((await page.locator('.ind-panel .sk').count())>0);assert((await page.locator('.ind-trend-wait').count())>0);
+      await release('/indicators',null,true);await page.locator('.ind-view > .metric-error .metric-error-trigger').waitFor();assert.equal(await page.locator('.ind-panel .sk').count(),0);assert.equal(await page.locator('.ind-refresh').count(),0);
+      assert.deepEqual(errors,[]);await context.close();console.log(`${width} ${language}: hover, brush, loading, failure passed`);
+    }
+  } finally {await browser.close();}
+})().catch(e=>{console.error(e);process.exit(1)});

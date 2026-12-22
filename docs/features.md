@@ -62,3 +62,5 @@ A failed read is distinguished from an empty result: the project objective offer
 ## Addresses
 
 Pilotage's route keeps the open view in its hash query: `project`, `view`, `card`, `history` and `checkpoint` identify a project, list, card, history panel and checkpoint. `view=indicators&checkpoint=delivery|autonomy|flow|goals` opens a tab of the indicators. The French names `projet`, `vue`, `carte`, `historique` and `point` still work; English takes precedence when both are present. Back and Forward restore those views. For a cold start use `https://<host>/?pilotage&project=<slug>`; a card can be linked as `https://<host>/?pilotage&project=<slug>&card=<board>~<task_id>`. Search and the request form remain temporary.
+
+During indicator recalculation, known daily chart points and goal status remain visible; placeholders identify data still being loaded. Chart hover labels follow the inspected day, and Escape cancels an active drag. Loading placeholders carry accessible status labels and continue a slower animation when reduced motion is enabled.

@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.29.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.30.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -131,15 +131,18 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const list = Array.from(nodes), calm = reduced();
     return list.map((n, i) => MotionMini.animate(n, calm ? {opacity:[0.25,1]} : {opacity:[0,1], transform:['translateY(10px)','none']}, {duration:calm ? 0.6 : 0.45, delay:(stagger || 0) * i, ease:'easeOut'}));
   }
-  // Loading: dithered slots sweep like a departure board waiting for its letters.
-  function useSweep(ref) {
+  // Each skeleton owns its animation, including elements mounted after first paint.
+  let glints = 0;
+  function Glint() {
+    const ref = useRef(null), [order] = useState(() => glints++);
     useEffect(() => {
-      const nodes = ref.current ? ref.current.querySelectorAll('.sk-glint') : [];
-      const runs = Array.from(nodes).map((n, i) => MotionMini.animate(n, {transform:['translateX(-110%)','translateX(260%)']}, {duration:reduced() ? 5 : 1.8, delay:(i % 6) * 0.12, repeat:Infinity, ease:'linear'}));
-      return () => runs.forEach(r => r.cancel());
+      const run = MotionMini.animate(ref.current, {transform:['translateX(-110%)','translateX(260%)']}, {duration:reduced() ? 2.6 : 1.8, delay:(order % 6) * 0.12, repeat:Infinity, ease:'linear'});
+      return () => run.cancel();
     }, []);
+    return h('b',{ref,className:'sk-glint'});
   }
-  const sk = (w, cls) => h('i',{className:'sk' + (cls ? ' ' + cls : ''),style:w ? {width:w} : null,'aria-hidden':true},h('b',{className:'sk-glint'}));
+  const sk = (width, cls) => h('i',{className:'sk' + (cls ? ' ' + cls : ''),style:width ? {width} : null,'aria-hidden':true},h(Glint));
+  const loadingBox = (label, cls, ...kids) => h('div',{className:cls,role:'status','aria-busy':true,'aria-label':label},...kids);
   // ctx.rest takes the path under /api/plugins/pilotage and an object body; it throws `Error("409: …")`.
   const SDK = {fetchJSON: (url, opts) => rest(url.slice(API.length - 1), opts && opts.body ? {method: opts.method, body: JSON.parse(opts.body)} : {})};
   const defaultConfig = () => ({language:'en', timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', owner:'user', modules:{requests:false,products:false,communications:false}, steward:null, warnings:[]});
@@ -605,7 +608,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       error && h('p',{role:'alert'},text(error)),
       allEmpty && h('p',{className:'figures-empty'},only ? t('figuresEmpty') : t('figuresEmptyMany',{count:list.length}),!only && h('small',null,text(list.map(p => p.name).join(' · ')))),
       !allEmpty && h('div',{className:'board-head','aria-hidden':true},h('span',null,t('product')),...metrics.map(([key, label]) => h('span',{key,title:key === 'actions' ? undefined : (list.map(p => (p.kpis || {})[key]).find(k => k && k.about && k.about.counts) || {}).about?.counts || (t(label) + ' · ' + (((list[0] || {}).kpis || {})[key]?.about?.source || ''))},t(label)))),
-      !allEmpty && (!products ? (error ? null : h('div',{className:'board-loading','aria-busy':true},...[0,1,2].map(i => h('div',{key:i,className:'board-row'},sk('70%','sk-title')))))
+      !allEmpty && (!products ? (error ? null : h('div',{className:'board-loading',role:'status','aria-busy':true,'aria-label':t('sheetLoading')},...[0,1,2].map(i => h('div',{key:i,className:'board-row'},sk('70%','sk-title')))))
         : list.map(p => {
           const kpis = p.kpis || {}, none = !metrics.some(([key]) => measured(kpis[key]));
           return h('div',{className:'board-row' + (none ? ' board-empty' : ''),key:p.slug,'data-slug':p.slug},
@@ -699,7 +702,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     return h('nav',{className:'rack',ref:box,'aria-label':t('rackProjects')},
       h('header',{className:'rack-header'},h('h1',null,'Pilotage'),
         h('button',{type:'button',className:'rack-search',title:t('searchTitle',{keys:SEARCH_KEYS()}),onClick:openSearch},icon('search'),h('span',null,t('searchButton')),h('kbd',null,SEARCH_KEYS())),
-        h('span',null,'v' + VERSION + ' · ' + t('rackAsOf',{time:(dayDistance(new Date(data.generated_at * 1000)) ? fmt(new Date(data.generated_at * 1000),{day:'numeric',month:'short'}) + ' ' : '') + formatTime(new Date(data.generated_at * 1000))}),updating && h('span',{className:'rack-updating',role:'status'},' · ' + t('rackUpdating'))),
+        h('div',null,'v' + VERSION + ' · ' + t('rackAsOf',{time:(dayDistance(new Date(data.generated_at * 1000)) ? fmt(new Date(data.generated_at * 1000),{day:'numeric',month:'short'}) + ' ' : '') + formatTime(new Date(data.generated_at * 1000))}),updating && loadingBox(t('rackUpdating'),'rack-updating',sk('44px','sk-title'))),
         h(VisitLine,{data,visit,onSeen}),
         (config.warnings || []).length ? h('p',{className:'config-warnings',role:'note'},t('configWarnings') + ' ' + config.warnings.join(' · ')) : null),
       h('button',{type:'button',className:'strip strip-home','aria-current':!selected && !narrow ? 'page' : undefined,onClick:() => onSelect(narrow ? '#ensemble' : '')},
@@ -989,16 +992,14 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         h('label',{className:'pulse-days'},t('metricOver'),h('select',{value:String(days),onChange:e => onDays(Number(e.target.value)),title:t('metricPeriod')},
           ...METRIC_DAYS.map(d => h('option',{key:d,value:String(d)},t('rackDays',{days:d})))),h('small',null,t('metricCurves'))),
         h('span',{className:'pulse-title compact-autonomy'},h('span',{className:'eyebrow'},t('indEyebrow')),indicatorError && h(MetricError,{error:indicatorError,retry:onIndicatorRetry,stale:!!indicators,label:t('indicatorErrorLabel')}))),
-      h('div',{className:'pulse-tiles'},...METRICS.map(m => h('button',{key:m.key,type:'button',className:'pulse-tile' + (open === m.key ? ' on' : ''),'aria-expanded':open === m.key,disabled:!w,
+      h('div',{className:'pulse-tiles',role:(!metrics && metricPending) || indicators?.pending ? 'status' : undefined,'aria-busy':(!metrics && metricPending) || indicators?.pending || undefined,'aria-label':(!metrics && metricPending) || indicators?.pending ? t('sheetLoading') : undefined},...METRICS.map(m => h('button',{key:m.key,type:'button',className:'pulse-tile' + (open === m.key ? ' on' : ''),'aria-expanded':open === m.key,disabled:!w,
           onClick:() => setOpen(open === m.key ? null : m.key)},
         h('span',{className:'pulse-label'},text(t(m.label))),
-        h('b',{className:'pulse-value'},w ? text(m.value(w, metrics.days)) : '—'),
+        h('b',{className:'pulse-value'},w ? text(m.value(w, metrics.days)) : metricPending ? sk('60%','sk-title') : '—'),
         w && h('small',{className:'pulse-sub'},text(m.sub(w, metrics.days))),
         w && h(Curve,{values:metrics.curve.map(m.curve),days:Math.min(metrics.days, 14)}))),
         ...indicatorTiles(indicators)),
-      !metrics && metricPending && h('p',{role:'status','aria-busy':true},t('sheetLoading')),
       indicators && indicators.failed && h(ReadFailed,{what:t('indFailed'),retry:onIndicatorRetry}),
-      indicators && !indicators.window && indicators.warming && h('p',{className:'ind-first',role:'status'},t('indFirst')),
       shown && h('div',{className:'pulse-detail'},
         h('h3',null,text(t('metricByProject',{label:t(shown.label)})),h('small',null,' · ' + t('rackDays',{days:metrics.days}))),
         ...metrics.projects.filter(shown.has).map(p => h('div',{key:p.slug || p.name,className:'pulse-row'},
@@ -1025,7 +1026,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   };
   const indRead = (w, key) => w && w[IND_FIELDS[key].field || key];
   const indMissed = d => (d && Array.isArray(d.missed) ? d.missed : []);
-  const indBadge = d => { const n = indMissed(d).length, label = t('indMissed' + plural(n),{count:n}); return n ? h('span',{className:'ind-badge',role:'img','aria-label':label,title:label},icon('manque')) : null; };
+  const indBadge = d => { const n = indMissed(d).length, label = t('indMissed' + plural(n),{count:n}); return n ? h('span',{className:'ind-badge' + (d?.pending ? ' ind-badge-pending' : ''),role:'img','aria-label':label,title:label},icon('manque')) : null; };
   const indGoal = (d, key) => {
     const goal = d && d.goals && d.goals[key], f = IND_FIELDS[key];
     if (goal == null || !f) return null;
@@ -1034,11 +1035,11 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   function indicatorTiles(d) {
     const w = d && d.window, first = d && !w && d.warming;
     return ['without_owner','autonomy','parallelism','tokens_per_card'].map(key => {
-      const f = IND_FIELDS[key], goal = indGoal(d,key), missed = indMissed(d).includes(key);
+      const f = IND_FIELDS[key], goal = indGoal(d,key), missed = !d?.pending && indMissed(d).includes(key);
       const sub = key === 'without_owner' && w && w.without_owner != null && w.deliveries != null ? t('indOf',{n:num(w.without_owner,0),total:num(w.deliveries,0)}) : key === 'autonomy' && w && w.requests ? t('indRequest' + plural(w.requests),{count:num(w.requests,0)}) : '';
       const daily = d && Array.isArray(d.daily) ? d.daily.map(row=>indRead(row,key)) : [];
       return h('div',{key,className:'pulse-tile pulse-indicator'},h('span',{className:'pulse-label'},text(t(f.short || f.label))),
-        h('b',{className:'pulse-value' + (missed ? ' ind-missed' : '')},first ? sk('60%','sk-title') : text(indValue(indRead(w,key),f.kind))),
+        h('b',{className:'pulse-value' + (missed ? ' ind-missed' : '')},(first || d?.pending) ? sk('60%','sk-title') : text(indValue(indRead(w,key),f.kind))),
         sub && h('small',{className:'pulse-sub'},text(sub)), goal && h('small',{className:'pulse-sub' + (missed ? ' ind-missed' : '')},text(goal + (missed ? ' · ' + t('indMissed') : ''))),
         daily.length > 0 && h(Curve,{values:daily,days:Math.min(daily.length,14)}));
     });
@@ -1054,7 +1055,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const power = 10 ** Math.floor(Math.log10(half)), whole = v => kind || Number.isInteger(v);
     return [1,1.5,2,2.5,3,4,5,6,8,10].map(v => Number((v*power).toPrecision(3))).find(v => v >= half*.9999 && whole(v)) || 1;
   }
-  function TrendChart({label, kind, values, dates, goal, goalText, bars, minimum, onRange}) {
+  function TrendChart({label, kind, values, dates, goal, goalText, bars, minimum, onRange, loading, pending}) {
     const [selected,setSelected] = useState(null), [brush,setBrush] = useState(null), drag = useRef(null);
     const n = values.length, active = selected == null ? n-1 : Math.min(selected,n-1);
     const measured = v => v != null && Number.isFinite(Number(v));
@@ -1063,7 +1064,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const step = share ? (100-low)/2 : trendStep((Math.max(...bounds) || 1)/2,kind), high = low + 2*step;
     const slot = 1000/n, x = i => (i+.5)*slot, y = v => 100 - 100 * (Number(v)-low)/(high-low);
     const todayKey = dayKey(new Date());
-    const readout = (dates[active] === todayKey ? t('indTrendToday') : fmt(new Date(dates[active]+'T12:00:00Z'),{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})) + ' · ' + indValue(values[active],kind);
+    const readout = (dates[active] === todayKey ? t('indTrendToday') : fmt(new Date(dates[active]+'T12:00:00Z'),{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})) + (pending && !measured(values[active]) ? '' : ' · ' + indValue(values[active],kind));
     let pen = false, path = '';
     values.forEach((v,i)=>{ if (!measured(v)) { pen=false; return; } path += (pen?' L':' M')+x(i)+' '+y(v); pen=true; });
     const ticks = [high,low+step,low];
@@ -1074,39 +1075,52 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const move = e => { const d=drag.current; if (!d) { if(e.pointerType==='mouse') pick(e); return; } const dx=e.clientX-d.x, dy=e.clientY-d.y; if (!d.mode && Math.max(Math.abs(dx),Math.abs(dy))>8) { d.mode=Math.abs(dx)>Math.abs(dy)?'horizontal':'vertical'; if(d.mode==='horizontal' && e.currentTarget.setPointerCapture) e.currentTarget.setPointerCapture(d.id); if(d.mode==='vertical') setBrush(null); } if(d.mode==='horizontal') { const i=indexAt(e); setSelected(i); if(onRange) setBrush({from:d.index,to:i}); } };
     const cancel = () => { drag.current=null; setBrush(null); };
     const up = e => { const d=drag.current; cancel(); if(d && d.mode==='horizontal' && onRange) { const i=indexAt(e); onRange(dates[Math.min(d.index,i)],dates[Math.max(d.index,i)]); } };
-    const keyDown = e => { if(e.key==='Escape') { cancel(); return; } let i=active; if(e.key==='ArrowLeft') i--; else if(e.key==='ArrowRight') i++; else if(e.key==='Home') i=0; else if(e.key==='End') i=n-1; else return; e.preventDefault(); setSelected(Math.max(0,Math.min(n-1,i))); };
+    const keyDown = e => { if(e.key==='Escape') { if (drag.current || brush) { e.preventDefault(); e.stopPropagation(); cancel(); } return; } let i=active; if(e.key==='ArrowLeft') i--; else if(e.key==='ArrowRight') i++; else if(e.key==='Home') i=0; else if(e.key==='End') i=n-1; else return; e.preventDefault(); setSelected(Math.max(0,Math.min(n-1,i))); };
     const indices = [0,Math.round((n-1)/3),Math.round(2*(n-1)/3),n-1];
-    return h('article',{className:'ind-trend-card'},h('header',{className:'ind-trend-head'},h('strong',null,label),h('span',null,brush ? boundsText(brush) : readout)),
+    return h('article',{className:'ind-trend-card','aria-busy':pending || undefined},h('header',{className:'ind-trend-head'},h('strong',null,label),h('span',null,brush ? boundsText(brush) : readout)),
       h('div',{className:'ind-trend-body'},h('div',{className:'ind-trend-y',style:{width:Math.max(...ticks.map(v=>indValue(v,kind).length))+'ch'}},...ticks.map(v=>h('span',{key:v,style:{top:y(v)+'%'}},indValue(v,kind)))),
         h('div',{className:'ind-trend-plot',role:'slider',tabIndex:0,'aria-label':label,'aria-valuemin':0,'aria-valuemax':n-1,'aria-valuenow':active,'aria-valuetext':readout,onKeyDown:keyDown,
           style:{touchAction:'pan-y',cursor:onRange?'crosshair':undefined},onPointerMove:move,onPointerLeave:e=>{if(e.pointerType==='mouse' && !drag.current) setSelected(null);},onPointerDown:down,onPointerUp:up,onPointerCancel:cancel},
+          loading && loadingBox(t('sheetLoading'),'ind-trend-wait',sk('80%','sk-title'),sk('55%','sk-title')),
           brush ? h('span',{className:'ind-trend-brush',style:{left:(100*Math.min(brush.from,brush.to)/n)+'%',width:(100*(Math.abs(brush.to-brush.from)+1)/n)+'%'}}) : selected != null && h('span',{className:'ind-trend-hover',style:{left:(100*active/n)+'%',width:(100/n)+'%'}}),
-          (brush || selected != null) && h('span',{className:'ind-trend-tag',style:{left:Math.max(0,Math.min(100,(brush ? (Math.min(brush.from,brush.to)+Math.max(brush.from,brush.to)+1)/2 : active+.5)*100/n))+'%'}},brush ? boundsText(brush) : readout),
-          ...values.map((v,i)=>!measured(v) && h('span',{key:i,className:'ind-trend-hole',style:{left:(100*i/n)+'%',width:(100/n)+'%'}})),
+          (brush || selected != null) && h('span',{className:'ind-trend-tag',style:{left:((brush ? (Math.min(brush.from,brush.to)+Math.max(brush.from,brush.to)+1)/2 : active+.5)*100/n)+'%',transform:'translateX(-'+((brush ? (Math.min(brush.from,brush.to)+Math.max(brush.from,brush.to)+1)/2 : active+.5)*100/n)+'%)'}},brush ? boundsText(brush) : readout),
+          brush && h('span',{className:'ind-trend-dim',style:{left:0,width:(100*Math.min(brush.from,brush.to)/n)+'%'}}),
+          brush && h('span',{className:'ind-trend-dim',style:{left:(100*(Math.max(brush.from,brush.to)+1)/n)+'%',right:0}}),
+          ...values.map((v,i)=>!loading && !measured(v) && h('span',{key:i,className:'ind-trend-hole',style:{left:(100*i/n)+'%',width:(100/n)+'%'}})),
           h('svg',{viewBox:'0 0 1000 100',preserveAspectRatio:'none','aria-hidden':'true'},
             ...ticks.map(v=>h('line',{key:'grid-'+v,x1:0,x2:1000,y1:y(v),y2:y(v),className:'ind-trend-gridline',vectorEffect:'non-scaling-stroke'})),
             goal != null && h('line',{x1:0,x2:1000,y1:y(goal),y2:y(goal),className:'ind-trend-goal',vectorEffect:'non-scaling-stroke'}),
             !bars && h('path',{className:'ind-trend-line',d:path,vectorEffect:'non-scaling-stroke'}),
-            ...values.map((v,i)=>measured(v) && (bars ? h('line',{key:'value-'+i,className:'ind-trend-bar',x1:x(i),x2:x(i),y1:100,y2:v===0 ? 98 : y(v),'data-zero':v===0,strokeWidth:slot*.62,opacity:i===n-1?.5:1}) : h('line',{key:'value-'+i,className:'ind-trend-dot',x1:x(i),x2:x(i),y1:y(v),y2:y(v),vectorEffect:'non-scaling-stroke',opacity:i===n-1?.5:1}))),
+            ...values.map((v,i)=>measured(v) && (bars ? h('line',{key:'value-'+i,className:'ind-trend-bar' + (selected === i ? ' ind-trend-on' : ''),x1:x(i),x2:x(i),y1:100,y2:v===0 ? 98 : y(v),'data-zero':v===0,strokeWidth:slot*.62,opacity:i===n-1?.5:1}) : h('line',{key:'value-'+i,className:'ind-trend-dot' + (selected === i ? ' ind-trend-on' : ''),x1:x(i),x2:x(i),y1:y(v),y2:y(v),vectorEffect:'non-scaling-stroke',opacity:i===n-1?.5:1}))),
             selected != null && h('line',{x1:x(active),x2:x(active),y1:0,y2:100,className:'ind-trend-guide',vectorEffect:'non-scaling-stroke'}))),
         h('div',{className:'ind-trend-x'},...indices.map(i=>h('span',{key:i,style:i===0?{left:0}:i===n-1?{right:0}:{left:x(i)/10+'%',transform:'translateX(-50%)'}},fmt(new Date(dates[i]+'T12:00:00Z'),{day:'numeric',month:'short',timeZone:'UTC'}))))),
       goalText && h('footer',null,h('span',{className:'ind-trend-swatch'}),goalText));
   }
   function IndicatorsTrend({d, keys, onRange}) {
-    const daily = d && d.daily;
+    const dates = d && (d.dates || (Array.isArray(d.daily) && d.daily.map(row=>row.day))), daily = Array.isArray(d?.daily) ? d.daily : d?.pending && Array.isArray(dates) ? dates.map(()=>null) : null;
     if (!Array.isArray(daily) || !daily.length) return null;
     const enough = key => daily.filter(row=>indRead(row,key)!=null && Number.isFinite(Number(indRead(row,key)))).length >= 2;
     const missing = keys.filter(k=>!enough(k));
     return h('section',{className:'ind-trend'},h('h2',null,t('indTrend')),h('p',{className:'caption'},t('indTrendDays',{days:daily.length})),
-      h('div',{className:'ind-trend-grid'},...keys.filter(enough).map(key=>{const f=IND_FIELDS[key], goal=d.goals && d.goals[key]; return h(TrendChart,{key,onRange,label:t(f.label),kind:f.kind,minimum:f.min,values:daily.map(row=>indRead(row,key)),dates:daily.map(row=>row.day),goal:goal == null ? null : goal*(key==='relaunch_minutes'?60:1),goalText:indGoal(d,key),bars:['deliveries','approvals','blocked_s'].includes(key)});})),
-      missing.length>0 && h('p',{className:'caption'},t('indTrendFew',{labels:missing.map(k=>t(IND_FIELDS[k].label)).join(', ')})),keys.includes('tokens_per_card') && enough('tokens_per_card') && h('p',{className:'caption'},t('indTrendUsage')));
+      h('div',{className:'ind-trend-grid'},...keys.filter(key=>enough(key) || d.pending).map(key=>{const f=IND_FIELDS[key], goal=d.goals && d.goals[key]; return h(TrendChart,{key,onRange,loading:d.pending && !enough(key),pending:d.pending,label:t(f.label),kind:f.kind,minimum:f.min,values:daily.map(row=>indRead(row,key)),dates,goal:goal == null ? null : goal*(key==='relaunch_minutes'?60:1),goalText:indGoal(d,key),bars:['deliveries','approvals','blocked_s'].includes(key)});})),
+      !d.pending && missing.length>0 && h('p',{className:'caption'},t('indTrendFew',{labels:missing.map(k=>t(IND_FIELDS[k].label)).join(', ')})),keys.includes('tokens_per_card') && enough('tokens_per_card') && h('p',{className:'caption'},t('indTrendUsage')));
+  }
+  function pendingIndicators(old, known, days, range, todayKey) {
+    const end = range ? range.end : todayKey;
+    const date = new Date(end + 'T12:00:00Z');
+    const start = range ? range.start : (() => { const d = new Date(date); d.setUTCDate(d.getUTCDate() - Math.max(days,14) + 1); return d.toISOString().slice(0,10); })();
+    const dates = [];
+    for (let d = new Date(start + 'T12:00:00Z'); d <= date; d.setUTCDate(d.getUTCDate()+1)) {
+      dates.push(d.toISOString().slice(0,10));
+    }
+    return {pending:true, warming:true, window:null, previous:null, projects:[], cards:[], approvals:{rules:[]}, dates, daily:dates.every(key => known.has(key)) ? dates.map(key => known.get(key)) : null, goals:old?.goals || {}, missed:old?.missed || []};
   }
   function IndicatorsView({indicators:d, error, retry, days, onDays, point, onPoint, onBack, onPick, range, onRange, onUndo, canUndo}) {
     const [from,setFrom] = useState(range?.start || ''), [to,setTo] = useState(range?.end || '');
     useEffect(() => { setFrom(range?.start || ''); setTo(range?.end || ''); }, [range?.start,range?.end]);
     const [showAll,setShowAll] = useState(false), [showProjects,setShowProjects] = useState(false), tab = IND_TABS.includes(point) ? point : 'delivery';
     const labels = {delivery:'indDelivery',autonomy:'indAutonomy',flow:'indFlow',goals:'indGoals'};
-    const w = d && d.window, prev = d && d.previous, approvals = (d && d.approvals) || {};
+    const pending = !!d?.pending, w = d && d.window, prev = d && d.previous, approvals = (d && d.approvals) || {};
     const choose = key => { onPoint(key); setShowAll(false); setShowProjects(false); };
     const keyDown = (e,i) => { let n; if (e.key === 'ArrowRight') n=(i+1)%IND_TABS.length; else if (e.key === 'ArrowLeft') n=(i+IND_TABS.length-1)%IND_TABS.length; else if (e.key === 'Home') n=0; else if (e.key === 'End') n=IND_TABS.length-1; else return; e.preventDefault(); choose(IND_TABS[n]); e.currentTarget.parentElement.querySelectorAll('[role=tab]')[n].focus(); };
     const since = d && d.recorded_since != null && d.start != null && d.recorded_since > d.start && d.recorded_since < d.end ? t('indSince',{date:fmt(new Date(d.recorded_since*1000),{day:'numeric',month:'short'})}) : '';
@@ -1121,20 +1135,22 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         h('label',null,config.language==='fr'?'Du ':'From ',h('input',{type:'date',required:true,value:from,max:to||dayKey(new Date()),onChange:e=>setFrom(e.target.value)})),
         h('label',null,config.language==='fr'?' au ':' to ',h('input',{type:'date',required:true,value:to,min:from||undefined,max:dayKey(new Date()),onChange:e=>setTo(e.target.value)})),
         h('button',{type:'submit'},config.language==='fr'?'Appliquer':'Apply'),canUndo && h('button',{type:'button',onClick:onUndo},config.language==='fr'?'Annuler':'Undo')),
-      d && d.generated_at && h('small',null,t('indComputed',{time:formatTime(new Date(d.generated_at*1000))})),d && d.warming && h('small',{role:'status'},t('indUpdating'))),
+      d && d.generated_at && h('small',null,t('indComputed',{time:formatTime(new Date(d.generated_at*1000))})),d && d.warming && loadingBox(t('indUpdating'),'ind-refresh',sk('44px','sk-title'))),
       error && h(MetricError,{error,retry,stale:!!d,label:t('indicatorErrorLabel')}),
       d && d.failed ? h(ReadFailed,{what:t('indFailed'),retry}) : null,
       d && d.errors && d.errors.length ? h('p',{className:'caption'},text(t('indErrors',{errors:d.errors.map(e => t('indError' + e[0].toUpperCase() + e.slice(1))).join(', ')}))) : null,
       h('div',{role:'tablist',className:'op-index ind-tabs','aria-label':t('indTitle')},...IND_TABS.map((key,i)=>h('button',{type:'button',key,id:'ind-tab-'+key,role:'tab','aria-selected':tab===key,'aria-controls':'ind-panel-'+key,tabIndex:tab===key?0:-1,className:'op-chip',onClick:()=>choose(key),onKeyDown:e=>keyDown(e,i)},t(labels[key]),key==='goals' && indBadge(d)))),
       h('div',{role:'tabpanel',id:'ind-panel-'+tab,'aria-labelledby':'ind-tab-'+tab,className:'ind-panel'},
-        !w && d && d.warming ? h('p',{role:'status'},t('indFirst')) : null,
-        w && figures.length > 0 && h('div',{className:'ind-figures'},...figures.map(key=>{const f=IND_FIELDS[key], v=indRead(w,key), before=indRead(prev,key), goal=indGoal(d,key), missed=indMissed(d).includes(key); return h('div',{key,className:'ind-figure'},h('span',null,t(f.label)),h('strong',null,indValue(v,f.kind)),sub(key) && h('small',null,text(sub(key))),before != null && h('small',null,text(t('indBefore',{value:indValue(before,f.kind)}))),goal && h('small',{className:missed?'ind-missed':''},text(goal+(missed?' · '+t('indMissed'):''))));})),
-        w && tab !== 'goals' && h(IndicatorsTrend,{d,keys:figures,onRange}),
+        (w || pending) && figures.length > 0 && h('div',{className:'ind-figures'},...figures.map(key=>{const f=IND_FIELDS[key], v=indRead(w,key), before=indRead(prev,key), goal=indGoal(d,key), missed=!pending && indMissed(d).includes(key); return h('div',{key,className:'ind-figure'},h('span',null,t(f.label)),h('strong',null,pending ? sk('60%','sk-title') : indValue(v,f.kind)),pending ? h('small',null,sk('80%')) : sub(key) && h('small',null,text(sub(key))),pending ? h('small',null,sk('65%')) : before != null && h('small',null,text(t('indBefore',{value:indValue(before,f.kind)}))),goal && h('small',{className:missed?'ind-missed':''},text(goal+(missed?' · '+t('indMissed'):''))));})),
+        (w || pending) && tab !== 'goals' && h(IndicatorsTrend,{d,keys:figures,onRange}),
+        pending && tab !== 'goals' && h('section',{'aria-busy':true,role:'status','aria-label':t('sheetLoading')},h(IndicatorsTable,{columns:projectCols,rows:Array.from({length:6},()=>projectCols.map(()=>sk('70%','sk-title')))})),
         w && tab !== 'goals' && projectRows.length > 0 && h('section',null,h(IndicatorsTable,{columns:projectCols,rows:projectRows.slice(0,showProjects ? projectRows.length : 6)}),
           !showProjects && projectRows.length > 6 && h('button',{type:'button',className:'btn ind-more',onClick:() => setShowProjects(true)},t('indShowAll',{count:projectRows.length}))),
+        pending && tab === 'delivery' && h('section',null,h('h2',null,t('indCards')),h(IndicatorsTable,{columns:['indCard','indResult','indWhen','indRuns','indAgentTime','indTokenLabel','indCostLabel'],rows:Array.from({length:6},()=>Array.from({length:7},()=>sk('70%','sk-title')))})),
         w && tab === 'delivery' && cards.length > 0 && h('section',null,h('h2',null,t('indCards')),h(IndicatorsTable,{columns:['indCard','indResult','indWhen','indRuns','indAgentTime','indTokenLabel','indCostLabel'],rows:cards.slice(0,showAll?cards.length:10).map(c=>[cardLink(c,c.title),t(c.question?'indQuestion':c.outcome==='abandoned'?'indAbandoned':'indDeliveredResult'),c.at?when(c.at):t('unmeasured'),indValue(c.runs),indValue(c.active_s,'seconds'),indValue(c.tokens,'compact'),indValue(c.cost_usd,'money')])}),!showAll && cards.length>10 && h('button',{type:'button',className:'btn ind-more',onClick:()=>setShowAll(true)},t(d.cards_total > cards.length ? 'indShowLatest' : 'indShowAll',{count:cards.length}))),
+        pending && tab === 'autonomy' && h('section',null,h('h2',null,t('indRepeated')),h(IndicatorsTable,{columns:['indRule','indChoice','indTimes','indLast'],rows:Array.from({length:6},()=>Array.from({length:4},()=>sk('70%','sk-title')))})),
         w && tab === 'autonomy' && h('section',null,h('h2',null,t('indRepeated')),(approvals.rules || []).length ? h(IndicatorsTable,{columns:['indRule','indChoice','indTimes','indLast'],rows:approvals.rules.map(r=>[text(r.label),text(r.choice),indValue(r.count),r.last?when(r.last):t('unmeasured')])}) : h('p',{className:'caption'},t('indNoRepeated'))),
-        tab === 'goals' && h('section',null,h(IndicatorsTable,{columns:['indIndicator','indPeriod','indPrevious','indGoalLabel','indStatus'],rows:allGoals.map(key=>{const f=IND_FIELDS[key], value=indRead(w,key), missed=indMissed(d).includes(key); return [h('button',{type:'button',className:'news-project',onClick:()=>choose(f.tab)},t(f.label)),indValue(value,f.kind),indValue(indRead(prev,key),f.kind),indValue(key==='relaunch_minutes'?d.goals[key]*60:d.goals[key],f.kind),h('span',{className:missed?'ind-missed':''},t(value==null?'indNotMeasured':missed?'indImprove':'indReached'))];})}),h(IndicatorsTrend,{d,keys:allGoals,onRange}),h('p',{className:'caption'},t('indGoalConfig'))),
+        tab === 'goals' && h('section',null,h(IndicatorsTable,{columns:['indIndicator','indPeriod','indPrevious','indGoalLabel','indStatus'],rows:allGoals.map(key=>{const f=IND_FIELDS[key], value=indRead(w,key), missed=indMissed(d).includes(key); return [h('button',{type:'button',className:'news-project',onClick:()=>choose(f.tab)},t(f.label)),pending ? sk('60%','sk-title') : indValue(value,f.kind),pending ? sk('60%','sk-title') : indValue(indRead(prev,key),f.kind),indValue(key==='relaunch_minutes'?d.goals[key]*60:d.goals[key],f.kind),pending ? sk('60%','sk-title') : h('span',{className:missed?'ind-missed':''},t(value==null?'indNotMeasured':missed?'indImprove':'indReached'))];})}),h(IndicatorsTrend,{d,keys:allGoals,onRange}),h('p',{className:'caption'},t('indGoalConfig'))),
         h('details',{className:'figures-how'},h('summary',null,t('figuresHow')),h('ul',null,...t({delivery:'indHowDelivery',autonomy:'indHowAutonomy',flow:'indHowFlow',goals:'indHowGoals'}[tab]).split('|').map(line => h('li',{key:line},text(line)))))));
   }
   // The card's sheet, laid out like the Kanban's task dialog: body, comments, attachments (image thumbnails,
@@ -1333,7 +1349,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
           h('h2',null,...linked(card ? card.title : item.title || item.task_id))),
         error && h('p',{role:'alert',className:'sheet-error'},text(error)),
         message && h('p',{role:'status',className:'sheet-error'},text(message)),
-        !card && !error && h('div',{'aria-busy':true,className:'sheet-loading'},t('sheetLoading')),
+        !card && !error && loadingBox(t('sheetLoading'),'sheet-loading sheet-columns',h('div',{className:'sheet-main'},sk('55%','sk-title'),...[90,95,85,65].map(w=>sk(w+'%'))),h('aside',{className:'sheet-aside'},...[80,70,85].map(w=>sk(w+'%','sk-title')))),
         card && h('div',{className:'sheet-columns'},
           h('div',{className:'sheet-main'},
             ...(task.diagnostics || []).map((d,i)=>h('div',{key:i,className:'sheet-diagnostic'},h('b',null,text(d.title || d.message || d.kind)),d.detail && h('div',{className:'queue-pre'},rich(d.detail)),...(d.actions || []).filter(a=>a.kind === 'unblock').map(a=>button(a.label,()=>move('ready'),'btn',busy)))),
@@ -1389,7 +1405,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       h('button',{type:'button',className:'queue-row-button',onClick:()=>cardOpener && cardOpener(i)},icon(kind==='ready'?'ready':kind==='stale'?'manque':'blocked','st st-' + (kind==='ready'?'ready':'blocked')),h('span',null,h('b',null,text(i.title),' ',kind==='ready' && !i.assignee && h('span',{className:'queue-unassigned-warning',role:'img','aria-label':t('queueUnassignedWarning'),title:t('queueUnassignedWarning')},icon('manque'))),h('small',null,text(kind==='ready'?i.reason:kind==='stale'?t('queueSeen',{hours:Math.max(1,Math.round(i.hours))}):[i.model,i.provider,i.project,i.since?t('queueSince',{time:when(i.since)}):''].filter(Boolean).join(' · '))))),
       kind==='quota' && h('div',{className:'queue-command'},i.alias && h('small',null,t('queueOther',{alias:i.alias})),h('code',null,i.command),h(CopyButton,{value:i.command,cls:'btn',label:t('copyCommand')}))));
     return h('section',{className:'section queue-section'},h('h2',null,t('queueTitle')),
-      error && h('p',{role:'alert'},error), !data && !error && h('p',{role:'status','aria-busy':true},t('sheetLoading')),data && h('div',null,
+      error && h('p',{role:'alert'},error), !data && !error && loadingBox(t('sheetLoading'),'queue-loading',sk('65%','sk-title'),h('div',{className:'queue-slots'},...Array.from({length:12},()=>sk('28px','queue-slot')))),data && h('div',null,
         h('p',null,t(data.limit.max == null ? 'queueUnknownLimit' : data.running.total >= data.limit.max?'queueFull':'queueHeadline',{agents:t('queueAgents' + plural(data.running.total),{running:data.running.total}),max:data.limit.max,queued:t('queueQueued' + (data.counts.ready === 0 ? 'Zero' : plural(data.counts.ready)),{ready:data.counts.ready})})),
         h('div',{className:'queue-slots'},...slotsOf(data).map((p,n)=>queueSlot(p,n,onPick))),
         h('div',{className:'queue-legend'},...data.running.by_project.map((p,i)=>h(p.slug && onPick ? 'button' : 'span',{key:i,type:p.slug && onPick?'button':undefined,onClick:p.slug && onPick?()=>onPick(p.slug):undefined,title:text(p.project)},h('b',null,queueInitials(p.project)), ' ',text(p.project),' ',h('b',null,p.count))), data.limit.max != null && h('span',null,'□ ',t('queueFree',{count:Math.max(0,data.limit.max-data.running.total)}))),
@@ -1456,7 +1472,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const target = goal && goal.target, vision = goal && goal.vision;
     return h('section',{className:'goal' + (target ? '' : ' goal-none')},
       h('h2',null,icon('strategie'),t('goal')),
-      failed ? h(ReadFailed,{what:t('goalReadFailed'),retry:() => setAttempt(n => n+1)}) : goal === undefined ? (slow && h('p',{className:'goal-reading'},t('goalReading'))) : h('p',{className:'goal-target'},target ? text(target) : t('goalUndefined')),
+      failed ? h(ReadFailed,{what:t('goalReadFailed'),retry:() => setAttempt(n => n+1)}) : goal === undefined ? (slow && loadingBox(t('goalReading'),'goal-reading',sk('70%','sk-title'))) : h('p',{className:'goal-target'},target ? text(target) : t('goalUndefined')),
       !failed && vision && h('p',{className:'goal-vision'},text(vision)));
   }
   // The project's last Desktop sessions, from the same projects.project_sessions call as the sidebar.
@@ -1485,7 +1501,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     return h('section',{className:'section threads'},
       h('h2',null,icon('thread'),t('recentThreads')),
       error ? h(ReadFailed,{what:t('threadsFailed',{error}),retry:() => setAttempt(n => n+1)}) :
-      rows === null ? h('p',{role:'status','aria-busy':true},t('sheetLoading')) : rows === false ? null : rows.length === 0 ? h('p',{className:'none'},t('noThreads')) :
+      rows === null ? loadingBox(t('sheetLoading'),'threads-loading',...Array.from({length:4},()=>sk('100%','thread-row'))) : rows === false ? null : rows.length === 0 ? h('p',{className:'none'},t('noThreads')) :
       h('ul',{className:'thread-list'},...rows.map(s => h('li',{key:s.id},
         h('button',{type:'button',className:'thread-row',onClick:() => open(s.id)},
           h('time',null,when(s.last_active || s.started_at)),
@@ -1711,13 +1727,13 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   }
   // First paint: the rack and the pane drawn in dither, no waiting text.
   function RackSkeleton() {
-    const box = useRef(null); useSweep(box);
-    return h('nav',{className:'rack',ref:box,'aria-busy':true},h('header',{className:'rack-header'},h('h1',null,'Pilotage')),
+    const box = useRef(null);
+    return h('nav',{className:'rack',ref:box,'aria-busy':true,'aria-label':t('sheetLoading'),role:'status'},h('header',{className:'rack-header'},h('h1',null,'Pilotage')),
       h('div',{className:'rack-groups'},...[1,2,3,4,5,6].map(i => h('div',{key:i,className:'strip'},sk((50 + i * 7) + '%','sk-title')))));
   }
   function PaneSkeleton() {
-    const box = useRef(null); useSweep(box);
-    return h('div',{ref:box,'aria-busy':true},h('div',{className:'section'},sk('40%','sk-title'),sk('90%','sk-q'),sk('70%','sk-q')),
+    const box = useRef(null);
+    return h('div',{ref:box,'aria-busy':true,role:'status','aria-label':t('sheetLoading')},h('div',{className:'section'},sk('40%','sk-title'),sk('90%','sk-q'),sk('70%','sk-q')),
       h('div',{className:'section'},sk('30%','sk-title'),sk('95%','sk-title'),sk('95%','sk-title')));
   }
   function LoadError({error,reload}) { return h('div',{className:'load-error'},h('p',{role:'alert'},text(error)),button(t('projectRetry'),reload,'btn primary')); }
@@ -1906,23 +1922,26 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     }, [metricDays]);
     useEffect(() => { if (!configReady) return; loadMetrics(); const timer = setInterval(loadMetrics, 300000); return () => { clearInterval(timer); metricsSequence.current++; }; }, [configReady, loadMetrics]);
     const savedIndicators = () => { const d = !range && periodSnapshot('indicators',metricDays); return d?.window != null ? d : null; };
-    const [indicators,setIndicators] = useState(savedIndicators), [indicatorError,setIndicatorError] = useState(false), [indicatorAttempt,setIndicatorAttempt] = useState(0);
-    const indicatorQuery = useRef(''), indicatorLatest = useRef(null);
+    const [indicators,setIndicators] = useState(() => { const saved = savedIndicators(); if (saved) return saved; const prior = snapshot.get('indicators')?.value, rows = snapshot.get('indicator-days'); return pendingIndicators(prior,new Map([...(Array.isArray(rows) ? rows : []),...(Array.isArray(prior?.daily) ? prior.daily : [])].filter(row=>row && row.day).map(row=>[row.day,row])),metricDays,range,dayKey(new Date())); }), [indicatorError,setIndicatorError] = useState(false), [indicatorAttempt,setIndicatorAttempt] = useState(0);
+    const indicatorSnapshot = snapshot.get('indicators')?.value, savedDays = snapshot.get('indicator-days');
+    const indicatorQuery = useRef(''), indicatorLatest = useRef(indicators || indicatorSnapshot || null), indicatorKnown = useRef(new Map([...(Array.isArray(savedDays) ? savedDays : []),...(Array.isArray(indicatorSnapshot?.daily) ? indicatorSnapshot.daily : [])].filter(row=>row && typeof row.day === 'string').map(row=>[row.day,row])));
     useEffect(() => {
       if (!configReady) return undefined;
       let live = true, timer;
       const query = JSON.stringify([metricDays,range?.start,range?.end]);
-      if (indicatorQuery.current !== query) { const kept = savedIndicators(); setIndicators(kept); indicatorLatest.current = kept; indicatorQuery.current = query; }
+      if (indicatorQuery.current !== query) { const kept = savedIndicators(); if (kept) (kept.daily || []).forEach(row=>indicatorKnown.current.set(row.day,row)); const next = kept || pendingIndicators(indicatorLatest.current,indicatorKnown.current,metricDays,range,dayKey(new Date())); indicatorLatest.current = next; setIndicators(next); indicatorQuery.current = query; }
       setIndicatorError(false);
       const load = async () => {
         try {
           const result = await SDK.fetchJSON(API + 'indicators?days=' + metricDays + (range ? '&start_date=' + encodeURIComponent(range.start) + '&end_date=' + encodeURIComponent(range.end) : ''));
           if (!live) return;
-          indicatorLatest.current = result; setIndicators(result); if (!range && result.window != null) snapshot.set('indicators',{days:metricDays,value:result}); setIndicatorError(false);
+          (result.daily || []).forEach(row=>indicatorKnown.current.set(row.day,row)); snapshot.set('indicator-days',[...indicatorKnown.current.values()]);
+          if (result.window == null && result.warming && !result.failed) { const prior=indicatorLatest.current || {}; const next=pendingIndicators({...prior,...result,goals:result.goals ?? prior.goals,missed:result.missed ?? prior.missed},indicatorKnown.current,metricDays,range,dayKey(new Date())); indicatorLatest.current=next; setIndicators(next); } else { const next=result.failed ? {...result,warming:false,pending:false} : result; indicatorLatest.current = next; setIndicators(next); } if (!range && result.window != null) snapshot.set('indicators',{days:metricDays,value:result}); setIndicatorError(false);
           timer = setTimeout(load, result.warming ? (result.window == null ? 4000 : 15000) : 300000);
         } catch (e) {
           if (!live) return;
-          const missing = !indicatorLatest.current && /\b404\b/.test(String(e && e.message));  // an older API: no indicators, no message
+          const missing = /\b404\b/.test(String(e && e.message));
+          setIndicators(current => missing || current?.pending ? null : current);
           setIndicatorError(missing ? '' : readError(e));
           if (!missing) timer = setTimeout(load, 300000);
         }
@@ -2165,14 +2184,14 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 @media(max-width:760px){.pilotage .undo-toast{left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));width:auto;max-width:none;transform:none}}
 `;
   const CSS_INDICATORS = `
-.pilotage .ind-trend{margin-top:28px}.pilotage .ind-trend-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(320px,calc((100% - 12px)/2))),1fr));gap:12px}.pilotage .ind-trend-card{min-width:0;padding:14px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--panel)}.pilotage .ind-trend-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;font-size:12px}.pilotage .ind-trend-head span,.pilotage .ind-trend-card footer{color:var(--muted);font-size:12px}.pilotage .ind-trend-body{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:120px auto;column-gap:8px;margin-top:18px}.pilotage .ind-trend-y{position:relative;min-width:36px;font-size:12px;color:var(--muted);text-align:right}.pilotage .ind-trend-y span{position:absolute;right:0;transform:translateY(-50%);white-space:nowrap}.pilotage .ind-trend-plot{position:relative;min-width:0;touch-action:pan-y}.pilotage .ind-trend-plot:focus-visible{outline:2px solid var(--amber);outline-offset:4px}.pilotage .ind-trend-plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.pilotage .ind-trend-hole{position:absolute;inset-block:0;background:repeating-linear-gradient(135deg,transparent 0 5px,var(--line-soft) 5px 6px)}.pilotage .ind-trend-gridline{stroke:var(--line-soft);stroke-width:1}.pilotage .ind-trend-line{fill:none;stroke:var(--amber);stroke-width:2}.pilotage .ind-trend-dot{stroke:var(--amber);stroke-width:6;stroke-linecap:round}.pilotage .ind-trend-bar{stroke:var(--amber)}.pilotage .ind-trend-goal,.pilotage .ind-trend-guide{stroke:var(--muted);stroke-width:1;stroke-dasharray:4 4}.pilotage .ind-trend-x{grid-column:2;position:relative;height:16px;margin-top:8px;color:var(--muted);font-size:12px}.pilotage .ind-trend-x span{position:absolute;white-space:nowrap}.pilotage .ind-trend-card footer{display:flex;align-items:center;gap:6px;margin-top:10px}.pilotage .ind-trend-swatch{display:inline-block;width:20px;border-top:1px dashed var(--muted)}
+.pilotage .ind-trend{margin-top:28px}.pilotage .ind-trend-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(320px,calc((100% - 12px)/2))),1fr));gap:12px}.pilotage .ind-trend-card{min-width:0;padding:14px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--panel)}.pilotage .ind-trend-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;font-size:12px}.pilotage .ind-trend-head span,.pilotage .ind-trend-card footer{color:var(--muted);font-size:12px}.pilotage .ind-trend-body{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:120px auto;column-gap:8px;margin-top:30px}.pilotage .ind-trend-y{position:relative;min-width:36px;font-size:12px;color:var(--muted);text-align:right}.pilotage .ind-trend-y span{position:absolute;right:0;transform:translateY(-50%);white-space:nowrap}.pilotage .ind-trend-plot{position:relative;min-width:0;touch-action:pan-y}.pilotage .ind-trend-plot:focus-visible{outline:2px solid var(--amber);outline-offset:4px}.pilotage .ind-trend-plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.pilotage .ind-trend-hole{position:absolute;inset-block:0;background:repeating-linear-gradient(135deg,transparent 0 5px,var(--line-soft) 5px 6px)}.pilotage .ind-trend-gridline{stroke:var(--line-soft);stroke-width:1}.pilotage .ind-trend-line{fill:none;stroke:var(--amber);stroke-width:2}.pilotage .ind-trend-dot{stroke:var(--amber);stroke-width:6;stroke-linecap:round}.pilotage .ind-trend-bar{stroke:var(--amber)}.pilotage .ind-trend-goal,.pilotage .ind-trend-guide{stroke:var(--muted);stroke-width:1;stroke-dasharray:4 4}.pilotage .ind-trend-x{grid-column:2;position:relative;height:16px;margin-top:8px;color:var(--muted);font-size:12px}.pilotage .ind-trend-x span{position:absolute;white-space:nowrap}.pilotage .ind-trend-card footer{display:flex;align-items:center;gap:6px;margin-top:10px}.pilotage .ind-trend-swatch{display:inline-block;width:20px;border-top:1px dashed var(--muted)}
 .pilotage .ind-table th:first-child{width:32%}.pilotage .ind-panel .figures-how ul{margin:8px 0 0;padding-left:18px;display:grid;gap:6px}.pilotage .ind-badge{display:inline-block;padding:3px 7px;border-radius:var(--r-chip);background:var(--raised);color:var(--red-text);font-size:12px}.pilotage .ind-missed{color:var(--red-text)}.pilotage .ind-first{color:var(--muted);margin:8px 0}.pilotage .ind-rack{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.pilotage .ind-view{min-width:0;padding:24px}.pilotage .ind-header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.pilotage .ind-header label{display:flex;align-items:center;gap:6px}.pilotage .ind-header small{color:var(--muted)}.pilotage .ind-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:20px 0}.pilotage .ind-tabs [aria-selected=true]{border-color:var(--amber);color:var(--ink)}.pilotage .ind-panel{display:grid;gap:24px;min-width:0}.pilotage .ind-figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}.pilotage .ind-figure{display:flex;flex-direction:column;gap:6px;padding:14px;border:1px solid var(--line);border-radius:var(--r-card);min-width:0}.pilotage .ind-figure strong{font-size:24px;font-variant-numeric:tabular-nums}.pilotage .ind-figure small{color:var(--muted)}.pilotage .ind-figure small.ind-missed{color:var(--red-text)}
+.pilotage .ind-view{min-width:0;padding:24px}.pilotage .ind-header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.pilotage .ind-header label{display:flex;align-items:center;gap:6px}.pilotage .ind-header small{color:var(--muted)}.pilotage .ind-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:20px 0}.pilotage .ind-tabs [aria-selected=true]{border-color:var(--amber);color:var(--ink)}.pilotage .ind-panel{display:grid;gap:24px;min-width:0}.pilotage .ind-figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}.pilotage .ind-figure{display:flex;flex-direction:column;min-height:200px;gap:6px;padding:14px;border:1px solid var(--line);border-radius:var(--r-card);min-width:0}.pilotage .ind-figure strong{font-size:24px;font-variant-numeric:tabular-nums}.pilotage .ind-figure small{color:var(--muted)}.pilotage .ind-figure small.ind-missed{color:var(--red-text)}
 .pilotage .ind-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}.pilotage .ind-table th,.pilotage .ind-table td{padding:10px 6px;border-bottom:1px solid var(--line);text-align:left;overflow-wrap:anywhere;vertical-align:top}.pilotage .ind-table th{color:var(--muted)}.pilotage .ind-table .ind-num{text-align:right;font-variant-numeric:tabular-nums}.pilotage .ind-panel h2{font-size:16px}.pilotage .ind-panel .figures-how{padding:12px;border:1px solid var(--line);border-radius:var(--r-control)}
 .pilotage .ind-rack-label{display:inline-flex;align-items:center;gap:8px;min-width:0}.pilotage .ind-rack-label .ico,.pilotage .ind-badge .ico{flex:none;margin:0}
 .pilotage .ind-table .news-project{white-space:normal;text-align:inherit}.pilotage .ind-more{margin-top:12px}
 @media(max-width:599px){.pilotage .ind-band .ind-band-tiles,.pilotage .ind-band .eyebrow,.pilotage .ind-band .ind-first{display:none}.pilotage .ind-band .pulse-head{display:block}.pilotage .ind-view{padding:0}.pilotage .ind-figures{grid-template-columns:repeat(2,minmax(0,1fr))}.pilotage .ind-table,.pilotage .ind-table tbody,.pilotage .ind-table tr,.pilotage .ind-table td{display:block;width:100%;box-sizing:border-box}.pilotage .ind-table thead{display:none}.pilotage .ind-table tr{border:1px solid var(--line);border-radius:var(--r-card);margin-bottom:10px;padding:8px}.pilotage .ind-table td,.pilotage .ind-table td.ind-num{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:right;border:0}.pilotage .ind-table td:before{content:attr(data-label);color:var(--muted);text-align:left}.pilotage .ind-table td>*{min-width:0}}
-.pilotage .ind-tabs .op-chip{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.pilotage .ind-badge{display:inline-flex;align-items:center}.pilotage .ind-trend-hover,.pilotage .ind-trend-brush{position:absolute;top:0;bottom:0;pointer-events:none;background:color-mix(in srgb,var(--amber) 22%,transparent)}.pilotage .ind-trend-brush{border-inline:2px solid var(--amber)}.pilotage .ind-trend-tag{position:absolute;top:4px;transform:translateX(-50%);z-index:2;max-width:100%;white-space:nowrap;font-size:12px;color:var(--ink);background:var(--panel);padding:3px 6px;border-radius:var(--r-chip);pointer-events:none}
+.pilotage .ind-tabs .op-chip{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.pilotage .ind-badge{display:inline-flex;align-items:center}.pilotage .ind-trend-hover,.pilotage .ind-trend-brush{position:absolute;top:0;bottom:0;pointer-events:none;background:color-mix(in srgb,var(--amber) 22%,transparent)}.pilotage .ind-trend-brush{border-inline:2px solid var(--amber)}.pilotage .ind-trend-wait{position:absolute;inset:25% 15%;z-index:3;pointer-events:none}.pilotage .ind-trend-card{position:relative}.pilotage .ind-trend-dim{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--panel) 60%,transparent);pointer-events:none;z-index:1}.pilotage .ind-trend-dot.ind-trend-on{stroke-width:10px}.pilotage .ind-trend-bar.ind-trend-on{opacity:1;stroke:color-mix(in srgb,var(--amber) 65%,var(--ink))}.pilotage .ind-trend-tag{position:absolute;bottom:calc(100% + 4px);z-index:2;max-width:100%;white-space:nowrap;font-size:12px;color:var(--ink);background:var(--panel);padding:3px 6px;border-radius:var(--r-chip);pointer-events:none}
 `;
   const CSS_TOUCH = `
 @media (pointer:coarse),(max-width:760px){
@@ -2207,7 +2226,7 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 .pilotage .ico.st-running{color:var(--amber)}.pilotage .ico.st-blocked{color:var(--red-text)}.pilotage .ico.st-done{color:var(--ok)}.pilotage .ico.st-ready{color:var(--ui-blue,var(--muted))}.pilotage .ico.st-review{color:var(--ui-yellow,var(--amber))}.pilotage .ico.st-scheduled{color:var(--ui-purple,var(--muted))}.pilotage .ico.st-triage,.pilotage .ico.st-todo{color:var(--muted)}.pilotage .card-sheet .sheet-head-row .menu>button.composer-btn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;min-height:36px;padding:0;border:0;background:none;color:var(--muted);border-radius:var(--r-control)}.pilotage .card-sheet .sheet-head-row .menu>button.composer-btn:hover{background:var(--hover);color:var(--ink)}
 .pilotage .sheet-aside .menu>button{width:100%;justify-content:flex-start;text-align:left}.pilotage .sheet-ws{display:flex;align-items:flex-start;gap:6px}.pilotage .sheet-ws>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}.pilotage .sheet-ws-path{font-size:12px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}.pilotage .sheet-aside .sheet-meta-value{font-size:13px}
 .pilotage .card-sheet .sheet-close{flex:none;height:36px;min-height:36px;width:36px;padding:0;display:inline-flex;align-items:center;justify-content:center}.pilotage .sheet-id,.pilotage .sheet-mono{font-family:var(--mono)}
-.pilotage .sheet-error{margin:0;padding:8px 20px;color:var(--red-text)}.pilotage .sheet-loading{padding:20px}
+.pilotage .pulse-value:has(.sk){width:100%}.pilotage .ind-badge-pending{color:var(--muted)}.pilotage .rack-updating,.pilotage .ind-refresh{display:inline-block;width:44px}.pilotage .threads-loading .sk.thread-row{height:36px}.pilotage .queue-loading .queue-slots{display:flex;gap:4px}.pilotage .queue-loading .sk.queue-slot{height:28px;flex:none}.pilotage .sheet-error{margin:0;padding:8px 20px;color:var(--red-text)}.pilotage .sheet-loading{padding:20px}
 .pilotage .sheet-columns{display:flex;min-height:0;flex:1;overflow:hidden}.pilotage .sheet-main{min-width:0;flex:1;overflow-y:auto;padding:8px 20px 20px;display:flex;flex-direction:column;gap:20px}.pilotage .sheet-aside{width:16rem;flex:none;min-width:0;overflow-y:auto;border-left:1px solid var(--line);padding:8px 16px 20px;display:flex;flex-direction:column;gap:16px}
 .pilotage .sheet-meta-label,.pilotage .sheet-part h3{margin:0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}.pilotage .sheet-meta-value{margin-top:4px;overflow-wrap:anywhere}.pilotage .sheet-part-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.pilotage .sheet-body{line-height:1.55}.pilotage .sheet-edit{display:grid;gap:8px}.pilotage .sheet-edit textarea{width:100%;resize:vertical}.pilotage .sheet-edit>div{display:flex;gap:8px}
 .pilotage .sheet-diagnostic{padding:10px 12px;border:1px solid var(--line-strong);border-radius:var(--r-control)}.pilotage .sheet-comments{list-style:none;margin:0;padding:0;display:grid;gap:12px}.pilotage .sheet-who{display:flex;gap:8px;align-items:baseline}.pilotage .sheet-who small{color:var(--muted)}.pilotage .sheet-badge{padding:1px 6px;font-size:12px}.pilotage .sheet-links{display:grid;gap:4px}.pilotage .card-sheet .sheet-link{display:flex;align-items:flex-start;justify-content:flex-start;gap:6px;width:100%;margin:0;text-align:left;white-space:normal;line-height:1.35}.pilotage .card-sheet .sheet-link .ico.st{margin:2px 0 0;display:inline-block}.pilotage .card-sheet .sheet-link>span{min-width:0;overflow-wrap:anywhere}.pilotage .card-sheet .sheet-head-row .menu>button>span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;-webkit-user-select:none;user-select:none}.pilotage .card-sheet .sheet-head-row .menu>button .ico.st{display:inline-block;margin:0}.pilotage .card-sheet .sheet-head-row .menu-list{left:0;right:auto;display:grid;gap:2px}.pilotage .card-sheet .sheet-head-row .menu:last-of-type .menu-list{left:auto;right:0}.pilotage .card-sheet .menu-list .btn{display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;text-align:left;-webkit-user-select:none;user-select:none}.pilotage .card-sheet .menu-list .btn .ico.st{display:inline-block;margin:0}.pilotage .card-sheet .menu-list .btn.on{background:var(--accent-soft);color:var(--ink);border-color:transparent}.pilotage .card-sheet .sheet-head-row .sheet-close{border:0;background:none;color:var(--muted);border-radius:var(--r-control)}.pilotage .card-sheet .sheet-head-row .sheet-close:hover{background:var(--hover);color:var(--ink)}.pilotage .card-sheet .sheet-head-row .menu>button.composer-btn .ico circle{fill:currentColor}.pilotage .card-sheet .sheet-head-row .menu>button.composer-btn .ico,.pilotage .card-sheet .sheet-head-row .sheet-close .ico{display:block;width:20px;height:20px;margin:0}

@@ -44,7 +44,7 @@ const snapshots = (names, age) => ({'pilotage:config': JSON.stringify(config), '
   };
   const cases = {
     'first opening shows figures and queue while the overview is pending': async () => {
-      const p = await open({}); await p.reply('/config', config); await p.reply('/metrics', metrics(23)); await p.reply('/queue', queue);
+      const p = await open({}); await p.page.locator('.rack[aria-busy=true] .sk-glint').first().waitFor(); await p.reply('/config', config); await p.page.locator('.pulse-tiles[role=status][aria-busy=true] .sk-glint').first().waitFor(); await p.reply('/metrics', metrics(23)); await p.reply('/queue', queue);
       await p.page.locator('.pulse-value', {hasText: '23 / day'}).waitFor({timeout: 5000}); await p.page.locator('.queue-section').waitFor({timeout: 5000});
       await p.page.locator('.queue-section').evaluate(n => { window.queueNode = n; });
       assert.equal(await p.asked('/products'), 0, 'products waits for the overview');
@@ -53,8 +53,16 @@ const snapshots = (names, age) => ({'pilotage:config': JSON.stringify(config), '
       assert.equal(await p.asked('/queue'), 1); assert.equal(await p.inert(), false);
       await p.page.waitForFunction(() => calls.includes('/products')); await p.done();
     },
+    'a card sheet shows its accessible two-column skeleton': async () => {
+      const p=await open({}, '#/pilotage?card=default~t_1');
+      const loading=p.page.locator('.sheet-loading[role=status][aria-busy=true]'); await loading.waitFor();
+      assert.equal(await loading.getAttribute('aria-label'),'Loading…');
+      assert.equal(await loading.locator('.sheet-main > .sk').count(),5);
+      assert.equal(await loading.locator('.sheet-aside > .sk').count(),3);
+      assert.equal((await loading.innerText()).trim(),''); await p.done();
+    },
     'reopening shows the last figures at once, then the fresh ones': async () => {
-      const p = await open(snapshots(['Atlas'])); await p.lists('Atlas'); await p.sees('updating…');
+      const p = await open(snapshots(['Atlas'])); await p.lists('Atlas'); await p.page.locator('.rack-updating[aria-label]').waitFor();
       await p.page.locator('.pulse-value', {hasText: '41 / day'}).waitFor(); await p.page.locator('.queue-section').waitFor();
       assert.equal(await p.inert(), true, 'an old question cannot be answered');
       assert.equal(await p.page.evaluate(() => localStorage.getItem('store:lastVisit')), null);
@@ -90,6 +98,34 @@ const snapshots = (names, age) => ({'pilotage:config': JSON.stringify(config), '
         const p = await open(stored); await p.reply('/config', config); await p.page.locator('.rack[aria-busy=true]').waitFor({timeout: 5000});
         assert.equal(await p.page.getByText('Oldies').count(), 0); await p.reply('/overview', overview(['Atlas'])); await p.lists('Atlas'); await p.done();
       }
+    },
+    'indicator periods keep known days, nodes and goals while the new response is pending': async () => {
+      const p = await open({}, '#/pilotage?view=indicators'); await p.reply('/config', config);
+      const days = await p.page.evaluate(() => Array.from({length: 7}, (_, i) => {const d = new Date(); d.setUTCDate(d.getUTCDate()-6+i); return {day:d.toISOString().slice(0,10), deliveries:i+1};}));
+      const data = {window:{deliveries:7},daily:days,goals:{deliveries:10},missed:['deliveries'],projects:[],cards:[],approvals:{rules:[]}};
+      await p.reply('/indicators', data); await p.page.locator('.ind-trend-plot').first().waitFor();
+      await p.page.evaluate(() => {window.indHeader=document.querySelector('.ind-header');window.indTabs=document.querySelector('.ind-tabs');window.indChart=document.querySelector('.ind-trend-card');});
+      const metricsCalls = await p.asked('/metrics'); const inputs=p.page.locator('.ind-header input[type=date]');
+      await inputs.nth(0).fill(days[1].day); await inputs.nth(1).fill(days[5].day); await p.page.getByRole('button',{name:'Apply',exact:true}).click();
+      await p.page.locator('.ind-refresh[aria-busy=true]').waitFor();
+      assert(await p.page.evaluate(() => indHeader===document.querySelector('.ind-header') && indTabs===document.querySelector('.ind-tabs') && indChart===document.querySelector('.ind-trend-card')));
+      assert.equal(await p.asked('/metrics'),metricsCalls); assert.equal(await p.page.locator('.ind-tabs .ind-badge').count(),1);
+      assert.equal(await p.page.locator('.ind-trend-card').first().locator('.ind-trend-bar').count(),5);
+      await p.fail('/indicators'); await p.page.locator('.metric-error-trigger').waitFor(); assert.equal(await p.page.locator('.ind-refresh').count(),0); await p.done();
+    },
+    'a failed calculation removes its pending placeholders': async () => {
+      const p=await open({}, '#/pilotage?view=indicators'); await p.reply('/config',config);
+      await p.page.locator('.ind-refresh[aria-busy=true]').waitFor(); await p.reply('/indicators',{window:null,warming:true,failed:true});
+      await p.page.locator('.ind-view .read-failed').waitFor({timeout:5000});
+      assert.equal(await p.page.locator('.ind-refresh').count(),0); assert.equal(await p.page.locator('.ind-panel .sk').count(),0); await p.done();
+    },
+    'an unsupported indicator endpoint removes pending placeholders': async () => {
+      const p = await open({}, '#/pilotage?view=indicators'); await p.reply('/config', config);
+      await p.page.locator('.ind-refresh[aria-busy=true]').waitFor();
+      await p.page.waitForFunction(() => window.pending?.['/indicators']?.length);
+      await p.page.evaluate(() => pending['/indicators'].shift().reject(Error('404: not found')));
+      await p.page.waitForFunction(() => !document.querySelector('.ind-refresh'));
+      assert.equal(await p.page.locator('.ind-header .metric-error').count(),0); await p.done();
     },
     'changing the period never shows the other period’s figures': async () => {
       const p = await open(snapshots(['Atlas'])); await p.page.locator('.pulse-value', {hasText: '41 / day'}).waitFor();

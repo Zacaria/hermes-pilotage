@@ -15,7 +15,8 @@ def test_queue_loading_resolution_and_error():
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const src=fs.readFileSync(process.argv[1],'utf8');
 let slots=[],idx=0,effects=[],resolve,reject; const effect=()=>effects.forEach(fn=>fn());
-const ctx={Promise, Math, API:'/', t:k=>k, text:x=>x, plural:n=>n===1?'One':'Other', icon:()=>null,
+const loadingBox=(label,cls,...kids)=>({type:'div',props:{className:cls,role:'status','aria-busy':true,'aria-label':label},kids}); const sk=(width,cls)=>({type:'i',props:{className:'sk '+(cls||''),width},kids:[]});
+const ctx={loadingBox,sk,Promise, Math, API:'/', t:k=>k, text:x=>x, plural:n=>n===1?'One':'Other', icon:()=>null,
   h:(type,props,...kids)=>({type,props:props||{},kids}),
   useState:init=>{const i=idx++; if(!(i in slots)) slots[i]=typeof init==='function'?init():init; return [slots[i],v=>{slots[i]=v}];},
   useRef:v=>{const i=idx++; return slots[i]||(slots[i]={current:v});}, snapshot:{get:()=>null,set:()=>{}},
@@ -28,6 +29,7 @@ const find=(n,p)=>!n||typeof n!=='object'?null:p(n)?n:(n.kids||[]).reduce((a,c)=
  let tree=render(); effect();
  let status=find(tree,n=>n.props.role==='status'); assert(status,'pending queue must have a visible status');
  assert.equal(status.props['aria-busy'],true); assert(JSON.stringify(status).includes('sheetLoading'));
+ assert.equal(status.kids[1].kids.length,12); assert(status.kids[1].kids.every(x=>x.props.className.includes('queue-slot')));
  resolve({running:{total:0,by_project:[]},limit:{max:1},counts:{ready:0},ready:[],stale:[],quota:[]});
  await new Promise(setImmediate); tree=render();
  assert(!find(tree,n=>n.props.role==='status')); assert(JSON.stringify(tree).includes('queueHeadline')); assert(find(tree,n=>n.props.className==='queue-legend'));
@@ -44,7 +46,8 @@ def test_metrics_placeholder_until_data_arrives():
     script = r'''
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const src=fs.readFileSync(process.argv[1],'utf8');
-const ctx={h:(type,props,...kids)=>({type,props:props||{},kids}), t:k=>k, text:x=>x,
+const loadingBox=(label,cls,...kids)=>({type:'div',props:{className:cls,role:'status','aria-busy':true,'aria-label':label},kids}); const sk=(width,cls)=>({type:'i',props:{className:'sk '+(cls||''),width},kids:[]});
+const ctx={loadingBox,sk,h:(type,props,...kids)=>({type,props:props||{},kids}), t:k=>k, text:x=>x,
  useState:x=>[x,()=>{}],useRef:()=>({current:null}),useEffect:()=>{},enter:()=>null,
  METRIC_DAYS:[7],METRICS:[],icon:()=>null,indBadge:()=>null,
  indicatorTiles:()=>[{type:'indicator',props:{},kids:[]}],ReadFailed:'ReadFailed',MetricError:'MetricError'};
@@ -69,7 +72,8 @@ def test_recent_threads_pending_resolved_and_unsupported():
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const src=fs.readFileSync(process.argv[1],'utf8');
 let slots=[],idx=0,effect,resolve,reject;
-const ctx={Promise, t:k=>k, text:x=>x, icon:()=>null, when:()=>'', readError:e=>e.message,
+const loadingBox=(label,cls,...kids)=>({type:'div',props:{className:cls,role:'status','aria-busy':true,'aria-label':label},kids}); const sk=(width,cls)=>({type:'i',props:{className:'sk '+(cls||''),width},kids:[]});
+const ctx={loadingBox,sk,Promise, t:k=>k, text:x=>x, icon:()=>null, when:()=>'', readError:e=>e.message,
  h:(type,props,...kids)=>({type,props:props||{},kids}),
  useState:init=>{const i=idx++; if(!(i in slots)) slots[i]=init; return [slots[i],v=>{slots[i]=v}];},
  useEffect:fn=>{effect=fn}, canOpenSessions:()=>true,
@@ -78,7 +82,7 @@ vm.runInNewContext(src.slice(src.indexOf('  function sessionRows('),src.indexOf(
 const render=()=>{idx=0;return ctx.RecentThreads({projectId:'p'});};
 const find=(n,p)=>!n||typeof n!=='object'?null:p(n)?n:(n.kids||[]).reduce((a,c)=>a||find(c,p),null);
 (async()=>{
- let tree=render(); effect(); assert(find(tree,n=>n.props.role==='status'),'pending threads must show status');
+ let tree=render(); effect(); const pending=find(tree,n=>n.props.role==='status'); assert(pending,'pending threads must show status'); assert.equal(pending.kids.length,4); assert(pending.kids.every(x=>x.props.className.includes('thread-row')));
  resolve({project:[]}); await new Promise(setImmediate); tree=render();
  assert(!find(tree,n=>n.props.role==='status')); assert(JSON.stringify(tree).includes('noThreads'));
  slots=[]; tree=render(); effect(); reject(Error('404')); await new Promise(setImmediate); tree=render();
