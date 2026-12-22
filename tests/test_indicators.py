@@ -195,6 +195,31 @@ def test_daily_calendar_and_wider_read_preserves_periods(home, monkeypatch):
     assert len(pi.calculate(api, 30, now=now)['daily']) == 30
 
 
+def test_explicit_single_day_filters_cards_including_today(home, monkeypatch):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    api = load_api()
+    zone = ZoneInfo('Europe/Paris')
+    monkeypatch.setattr(api, 'local_zone', lambda: zone)
+    now = datetime(2026, 3, 30, 12, tzinfo=zone).timestamp()
+    kb.init_db(board='default')
+    yesterday = datetime(2026, 3, 29, 10, tzinfo=zone).timestamp()
+    today = datetime(2026, 3, 30, 10, tzinfo=zone).timestamp()
+    finished_card('Earlier delivery', yesterday, yesterday + 60)
+    finished_card('Today delivery', today, today + 60)
+    import pilotage_indicators as pi
+    data = pi.calculate(api, 1, now=now, start_date='2026-03-30', end_date='2026-03-30')
+    assert data['window']['deliveries'] == 1
+    assert [c['title'] for c in data['cards']] == ['Today delivery']
+    assert data['previous']['deliveries'] == 1
+    empty = pi.calculate(api, 1, now=now, start_date='2026-03-28', end_date='2026-03-28')
+    assert empty['window']['deliveries'] == 0
+    assert empty['cards'] == []
+    historical = pi.calculate(api, 1, now=now, start_date='2026-03-29', end_date='2026-03-29')
+    assert historical['window']['deliveries'] == 1
+    assert [c['title'] for c in historical['cards']] == ['Earlier delivery']
+
+
 def test_cost_uses_the_api_price(home, monkeypatch):
     api = load_api()
     kb.init_db(board='default')
@@ -250,6 +275,21 @@ def test_route_answers_at_once_and_calculates_in_a_child(home):
             break
         time.sleep(0.5)
     assert data['failed'] is False and data['window']['completed'] == 0 and data['generated_at']
+
+
+def test_route_validates_and_separates_explicit_ranges(home, monkeypatch):
+    api = load_api()
+    import pilotage_indicators as pi
+    app = FastAPI()
+    app.include_router(api.router)
+    client = TestClient(app)
+    for query in ('start_date=2026-02-30&end_date=2026-03-01', 'start_date=2026-01-01',
+                  'start_date=2026-03-02&end_date=2026-03-01', 'start_date=bad&end_date=2026-03-01'):
+        assert client.get('/indicators?' + query).status_code == 422
+    monkeypatch.setattr(pi, 'start_child', lambda *args: type('Child', (), {'poll': lambda self: None})())
+    result = client.get('/indicators?start_date=2026-03-01&end_date=2026-03-01')
+    assert result.status_code == 200 and result.json()['warming']
+    assert result.json()['days'] == 1
 
 
 def test_route_says_when_the_calculation_failed(home, monkeypatch):

@@ -107,7 +107,8 @@ def read_sessions(api, profile, path, since, until):
         if not have:
             return [], {}, []
         cols = ','.join(c if c in have else f'NULL AS {c}' for c in wanted)
-        rows = [dict(r, profile=profile, path=str(path)) for r in db.execute(f'SELECT {cols} FROM sessions WHERE started_at>=? AND started_at<?', (since, until))]
+        overlap = '(ended_at IS NULL OR ended_at>=?)' if 'ended_at' in have else '1 OR ? IS NULL'
+        rows = [dict(r, profile=profile, path=str(path)) for r in db.execute(f'SELECT {cols} FROM sessions WHERE started_at<? AND ({overlap})', (until, since))]
         known = {r['id']: r for r in rows}
         missing = {r['parent_session_id'] for r in rows} - set(known) - {None}
         while missing:
@@ -118,7 +119,7 @@ def read_sessions(api, profile, path, since, until):
         if table_columns(db, 'session_model_usage'):
             usage = [dict(r) for r in db.execute(
                 'SELECT u.session_id,u.model,u.billing_provider,u.input_tokens,u.output_tokens,u.cache_read_tokens,u.cache_write_tokens,u.first_seen,u.last_seen '
-                'FROM session_model_usage u LEFT JOIN sessions s ON s.id=u.session_id WHERE u.first_seen>=? OR s.started_at>=?', (since, since))]
+                'FROM session_model_usage u LEFT JOIN sessions s ON s.id=u.session_id WHERE u.last_seen>=? OR u.last_seen IS NULL OR s.started_at>=?', (since, since))]
     return rows, known, usage
 
 
@@ -167,6 +168,20 @@ def api_cost(usage, errors):
 
 def tokens(usage):
     return sum(usage[b + '_tokens'] or 0 for b in BUCKETS)
+
+
+def period_tokens(usage, start, end):
+    """Usage rows are cumulative; a row crossing a boundary cannot be split."""
+    relevant = []
+    for row in usage:
+        first, last = row['first_seen'], row['last_seen']
+        if first is None or last is None:
+            return None
+        if first < end and last >= start:
+            if first < start or last >= end:
+                return None
+            relevant.append(row)
+    return sum(map(tokens, relevant)) if relevant else None
 
 
 # --- projects ---------------------------------------------------------------------------------------
@@ -219,7 +234,8 @@ def turns_cache(root):
     path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(path, timeout=10)
     db.executescript('CREATE TABLE IF NOT EXISTS turns(path TEXT, session_id TEXT, activity REAL, version INTEGER, data TEXT, PRIMARY KEY(path, session_id));'
-                     'CREATE TABLE IF NOT EXISTS results(days INTEGER PRIMARY KEY, ts REAL, data TEXT);')
+                     'CREATE TABLE IF NOT EXISTS results(days INTEGER PRIMARY KEY, ts REAL, data TEXT);'
+                     'CREATE TABLE IF NOT EXISTS range_results(range_key TEXT PRIMARY KEY, ts REAL, data TEXT);')
     return db
 
 
@@ -272,7 +288,7 @@ def read_board(api, slug, path, projects, card_sessions, usage_of, since, now):
     units, cards = [], []
     with closing(api.ro(path)) as db:
         for r in db.execute('SELECT r.profile, r.task_id, r.status, r.outcome, r.started_at, r.ended_at, t.title, t.workspace_path FROM task_runs r JOIN tasks t ON t.id=r.task_id '
-                            'WHERE r.started_at>=? AND r.started_at<?', (since, now)):
+                            'WHERE r.started_at<? AND (r.ended_at IS NULL OR r.ended_at>=?)', (now, since)):
             # A quota wall or an operator's reclaim is not work: the card is queued and runs again.
             if (r['outcome'] or r['status']) in ('rate_limited', 'reclaimed'):
                 continue
@@ -308,7 +324,7 @@ def add_work(cards, units):
             work[(u['board'], u['task_id'])].append(u)
     total = lambda runs, key: sum(u[key] or 0 for u in runs) if any(u[key] is not None for u in runs) else None
     for c in cards:
-        runs = work[(c['board'], c['task_id'])]
+        runs = [u for u in work[(c['board'], c['task_id'])] if u['start'] <= c['at']]
         cost = total(runs, 'cost')
         c.update(runs=len(runs), active_s=total(runs, 'active_s'), tokens=total(runs, 'tokens'), cost_usd=None if cost is None else round(cost, 3))
 
@@ -380,14 +396,43 @@ def approval_detail(approvals, measured):
             'rules': [{'label': label, 'choice': choice, 'count': len(ts), 'last': round(max(ts))} for (label, choice), ts in repeated]}
 
 
-def calculate(api, days=7, now=None, root=None):
-    """Every indicator over the `days` before `now`, and over the same length before that."""
+def calculate(api, days=7, now=None, root=None, start_date=None, end_date=None):
+    """Calculate indicators over a rolling or inclusive local-calendar period."""
     now = now or time.time()
     root = Path(root or root_path())
-    start, previous, errors = now - days * 86400, now - 2 * days * 86400, set()
+    errors = set()
+    end = now
+    if start_date and end_date:
+        first = datetime.fromisoformat(start_date).replace(tzinfo=api.local_zone())
+        last = datetime.fromisoformat(end_date).replace(tzinfo=api.local_zone())
+        days = (last.date() - first.date()).days + 1
+        start = first.timestamp()
+        end = min(now, (last + timedelta(days=1)).timestamp())
+        previous = (first - timedelta(days=days)).timestamp()
+    else:
+        start, previous = now - days * 86400, now - 2 * days * 86400
     today = datetime.fromtimestamp(now, api.local_zone()).replace(hour=0, minute=0, second=0, microsecond=0)
-    chart_start = today - timedelta(days=max(days, CHART_DAYS) - 1)
+    chart_start = first if start_date and end_date else today - timedelta(days=max(days, CHART_DAYS) - 1)
+    chart_days = days if start_date and end_date else max(days, CHART_DAYS)
     since = min(previous, (chart_start - timedelta(days=2)).timestamp())
+    # Closed-card totals include all their runs, even those before either period.
+    for board in api.kb.list_boards(include_archived=False):
+        slug = board['slug']
+        board_path = api.kb.kanban_home() / 'kanban.db' if slug == 'default' else api.kb.board_dir(slug) / 'kanban.db'
+        if not board_path.exists():
+            continue
+        try:
+            with closing(api.ro(board_path)) as db:
+                earliest = db.execute(
+                    "SELECT min(r.started_at) FROM task_runs r JOIN tasks t ON t.id=r.task_id "
+                    "WHERE (t.completed_at>=? AND t.completed_at<?) OR "
+                    "(t.status='archived' AND t.completed_at IS NULL AND EXISTS "
+                    "(SELECT 1 FROM task_events e WHERE e.task_id=t.id AND e.kind='archived' AND e.created_at>=? AND e.created_at<?))",
+                    (since, end, since, end)).fetchone()[0]
+                if earliest is not None:
+                    since = min(since, earliest)
+        except sqlite3.Error:
+            errors.add('boards')
     events = (None, [], [])
     try:
         events = retry(lambda: read_events(api, root, since, now))
@@ -398,7 +443,7 @@ def calculate(api, days=7, now=None, root=None):
         with closing(api.ro(path)) as conn:
             projects = api.projects_db.list_projects(conn, include_archived=False)
     resolve = folder_resolver(api)
-    units, cards, all_usage, period_usage = [], [], [], []
+    units, cards, all_usage = [], [], []
     usage_of, card_sessions = {}, collections.defaultdict(list)
     with closing(turns_cache(root)) as cache:
         cache.execute('DELETE FROM turns WHERE activity<?', (now - 90 * 86400,))
@@ -424,8 +469,6 @@ def calculate(api, days=7, now=None, root=None):
                         if cost is not None:
                             entry['cost'] = (entry['cost'] or 0) + cost
                 all_usage += usage
-                recent_ids = {s['id'] for s in rows if s['started_at'] >= previous}
-                period_usage += [u for u in usage if (u['first_seen'] is not None and u['first_seen'] >= previous) or u['session_id'] in recent_ids]
                 units += retry(lambda: session_units(api, cache, store, rows, events[1], now))
                 cache.commit()
             except sqlite3.Error:
@@ -447,37 +490,34 @@ def calculate(api, days=7, now=None, root=None):
     facts = api.metric_facts(int(now), since=int(since))
     daily = []
     daily_events = (events[0], events[1], [a for a in events[2] if events[0] is not None and a['ts'] >= events[0]])
-    for i in range(max(days, CHART_DAYS)):
+    for i in range(chart_days):
         day = chart_start + timedelta(days=i)
         a, b = day.timestamp(), min(now, (day + timedelta(days=1)).timestamp())
-        usage = [u for u in all_usage if a <= (u['first_seen'] or 0) < b]
-        spent_day = sum(map(tokens, usage)) if usage else None
+        spent_day = period_tokens(all_usage, a, b)
         result = values(api, units, facts, cards, spent_day, daily_events, a, b, False)
         daily.append(dict(day=day.date().isoformat(), **{k: result[k] for k in DAILY_FIELDS}))
     # The charts read further back than the two periods; their figures keep to their own dates.
-    units = [u for u in units if u['start'] >= previous]
+    units = [u for u in units if u['start'] >= previous or u['end'] > previous]
     cards = [dict(c) for c in cards if c['at'] >= previous]
-    add_work(cards, units)
     events = (events[0], [w for w in events[1] if w[2] >= previous], [a for a in events[2] if a['ts'] >= previous])
     alone = {(f['board'], f['task_id']): f['alone'] for f in facts['deliveries']}
-    # Usage belongs to the period it was first seen in; a period that ended earlier drops what ran past its end.
-    spent = sum(tokens(u) for u in period_usage if start <= (u['first_seen'] or 0) and (u['last_seen'] or 0) < now) if period_usage else None
-    spent_before = sum(tokens(u) for u in period_usage if previous <= (u['first_seen'] or 0) < start) if period_usage else None
-    current = [u for u in units if u['start'] >= start]
-    shown = sorted((c for c in cards if c['at'] >= start), key=lambda c: -c['at'])
-    in_period = [a for a in events[2] if a['ts'] >= start]
-    window = values(api, current, facts, cards, spent, events, start, now, False)
+    spent = period_tokens(all_usage, start, end)
+    spent_before = period_tokens(all_usage, previous, start)
+    current = [u for u in units if u['start'] < end and (u['end'] > start or u['start'] >= start)]
+    shown = sorted((c for c in cards if start <= c['at'] < end), key=lambda c: -c['at'])
+    in_period = [a for a in events[2] if start <= a['ts'] < end]
+    window = values(api, units, facts, cards, spent, events, start, end, False)
     names = {p.slug: p.name for p in projects}
     per_project = []
     for slug in {u['project'] for u in current} | {c['project'] for c in shown}:
         own = lambda items: [i for i in items if i['project'] == slug]
         project_facts = {k: [f for f in v if (f['project'].slug if f['project'] else '') == slug] for k, v in facts.items()}
-        figures = values(api, own(current), project_facts, own(cards), None, events, start, now, False)
+        figures = values(api, own(units), project_facts, own(cards), None, events, start, end, False)
         # A question or an approval is recorded for the whole installation, not for a project.
         figures.update(blocked_s=None, waits=None, approvals=None)
         per_project.append(dict(figures, slug=slug, name=names.get(slug, '')))
     per_project.sort(key=lambda p: (-p['deliveries'], -p['requests'], not p['slug'], p['name'].lower()))
-    return {'generated_at': round(time.time()), 'days': days, 'start': start, 'end': now, 'recorded_since': events[0],
+    return {'generated_at': round(time.time()), 'days': days, 'start': start, 'end': end, 'recorded_since': events[0],
             'window': window, 'previous': values(api, units, facts, cards, spent_before, events, previous, start, True),
             'projects': per_project, 'daily': daily,
             'cards': [dict(c, project={'slug': c['project'], 'name': names.get(c['project'], c['project'])} if c['project'] else None,
@@ -490,11 +530,14 @@ def calculate(api, days=7, now=None, root=None):
 _children, _failed, _lock = {}, {}, threading.Lock()
 
 
-def start_child(days, root):
+def start_child(days, root, start_date=None, end_date=None):
     """One low-priority calculation per period; the child's own lock covers a second dashboard."""
     env = {k: v for k, v in os.environ.items() if k not in KANBAN_ENV}
     env['PYTHONPATH'] = os.pathsep.join(p for p in sys.path if p)
-    return subprocess.Popen([sys.executable, str(Path(__file__).resolve()), '--days', str(days), '--root', str(root)], env=env, stdin=subprocess.DEVNULL,
+    args = [sys.executable, str(Path(__file__).resolve()), '--days', str(days), '--root', str(root)]
+    if start_date:
+        args += ['--start-date', start_date, '--end-date', end_date]
+    return subprocess.Popen(args, env=env, stdin=subprocess.DEVNULL,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
@@ -507,29 +550,32 @@ def missed_goals(window, goals):
     return out
 
 
-def read(api, days):
+def read(api, days, start_date=None, end_date=None):
     """The last result for this period, with the current goals; starts a calculation when it is missing or old."""
     root, now, result, stamp = root_path(), time.time(), None, 0
+    key = f'{start_date}_{end_date}' if start_date else days
+    if start_date:
+        days = (datetime.fromisoformat(end_date).date() - datetime.fromisoformat(start_date).date()).days + 1
     path = data_dir(root) / 'indicators.db'
     if path.exists():
         try:
             with closing(api.ro(path)) as db:
-                row = db.execute('SELECT ts, data FROM results WHERE days=?', (days,)).fetchone()
+                row = db.execute('SELECT ts, data FROM range_results WHERE range_key=?' if start_date else 'SELECT ts, data FROM results WHERE days=?', (key,)).fetchone()
             if row:
                 stamp, result = row[0], json.loads(row[1])
         except (sqlite3.Error, ValueError):
             pass
     with _lock:
-        child = _children.get(days)
+        child = _children.get(key)
         if child and child.poll() is not None:
             if child.returncode:
-                _failed[days] = now
+                _failed[key] = now
             else:
-                _failed.pop(days, None)
-            del _children[days]
+                _failed.pop(key, None)
+            del _children[key]
             child = None
-        if not child and now - stamp > FRESH_S and now - _failed.get(days, 0) > RETRY_S:
-            child = _children[days] = start_child(days, root)
+        if not child and now - stamp > FRESH_S and now - _failed.get(key, 0) > RETRY_S:
+            child = _children[key] = start_child(days, root, start_date, end_date) if start_date else start_child(days, root)
     empty = {'generated_at': None, 'days': days, 'start': now - days * 86400, 'end': now, 'recorded_since': None, 'window': None, 'previous': None,
              'projects': [], 'cards': [], 'cards_total': 0, 'approvals': approval_detail([], False), 'errors': []}
     goals = api.config()['goals']
@@ -541,13 +587,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--days', type=int, default=7)
     parser.add_argument('--root', type=Path, default=None, help='Hermes root; the dashboard passes its own')
+    parser.add_argument('--start-date')
+    parser.add_argument('--end-date')
     args = parser.parse_args()
     days, root = args.days, args.root or root_path()
     os.nice(10)
     for name in KANBAN_ENV:  # a worker's own board must not stand for every board
         os.environ.pop(name, None)
     data_dir(root).mkdir(parents=True, exist_ok=True)
-    with open(data_dir(root) / f'indicators-{days}.lock', 'w') as lock:
+    key = f'{args.start_date}_{args.end_date}' if args.start_date else days
+    with open(data_dir(root) / f'indicators-{key}.lock', 'w') as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
@@ -556,9 +605,9 @@ def main():
         api = importlib.util.module_from_spec(spec)
         sys.modules[spec.name] = api
         spec.loader.exec_module(api)
-        result = calculate(api, days, root=root)
+        result = calculate(api, days, root=root, start_date=args.start_date, end_date=args.end_date)
         with closing(turns_cache(root)) as db:
-            db.execute('INSERT OR REPLACE INTO results VALUES (?,?,?)', (days, time.time(), json.dumps(result)))
+            db.execute('INSERT OR REPLACE INTO range_results VALUES (?,?,?)' if args.start_date else 'INSERT OR REPLACE INTO results VALUES (?,?,?)', (key, time.time(), json.dumps(result)))
             db.commit()
 
 

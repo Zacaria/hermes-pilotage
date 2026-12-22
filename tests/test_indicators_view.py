@@ -79,7 +79,7 @@ assert(flat(page({indicators:{...charts,daily:daily.map(x=>({...x,without_owner_
 let selection=null; ctx.useState=()=>[selection,v=>{selection=v;}];
 const renderChart=()=>ctx.probe.TrendChart({label:'Cards',values:[1,null,0],dates:['2026-03-01','2026-03-02','2026-03-03'],bars:true});
 let slider=nodes(renderChart()).find(x=>x.props.role==='slider');
-assert.equal(slider.props['aria-valuenow'],2); assert(slider.props['aria-valuetext'].includes('today, so far'));
+assert.equal(slider.props['aria-valuenow'],2); assert(!slider.props['aria-valuetext'].includes('today, so far'));
 slider.props.onKeyDown({key:'ArrowLeft',preventDefault(){}}); slider=nodes(renderChart()).find(x=>x.props.role==='slider');
 assert.equal(slider.props['aria-valuenow'],1); assert(slider.props['aria-valuetext'].includes('not measured'));
 slider.props.onKeyDown({key:'Home',preventDefault(){}}); assert.equal(selection,0);

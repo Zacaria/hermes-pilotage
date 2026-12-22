@@ -565,8 +565,20 @@ def metrics(days: Annotated[int, Query(ge=1, le=30)] = 7):
 
 
 @router.get('/indicators')
-def indicators(days: Annotated[int, Query(ge=1, le=30)] = 7):
-    return pilotage_indicators.read(sys.modules[__name__], days)
+def indicators(days: Annotated[int, Query(ge=1, le=30)] = 7, start_date: str | None = None, end_date: str | None = None):
+    if start_date is not None or end_date is not None:
+        try:
+            if not start_date or not end_date or not all(re.fullmatch(r'\d{4}-\d{2}-\d{2}', v) for v in (start_date, end_date)):
+                raise ValueError()
+            first, last = (datetime.strptime(v, '%Y-%m-%d').date() for v in (start_date, end_date))
+            span = (last - first).days + 1
+            if first > last or last > datetime.now(local_zone()).date() or span > 3660:
+                raise ValueError()
+            # Calculation reads the preceding period and two chart lookback days.
+            first - timedelta(days=max(span, 2))
+        except (ValueError, OverflowError):
+            raise HTTPException(status_code=422, detail='Invalid date range')
+    return pilotage_indicators.read(sys.modules[__name__], days, start_date, end_date)
 
 
 def history_items(projects, selected=None):

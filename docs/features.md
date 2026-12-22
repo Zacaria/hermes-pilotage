@@ -26,7 +26,11 @@ Everything Pilotage shows and does, in detail. The [README](../README.md) gives 
 
 The `daily` series covers local calendar days, oldest first: at least 14 days, or the selected period if longer. Today is partial. Charts leave gaps for unmeasured days, distinguish measured zeroes, and show configured goals as dashed lines. Token usage is counted on the day it was first seen.
 
-`GET /indicators?days=1..30` answers from the last calculation, with `warming: true` while a new one runs. The calculation runs in a separate low-priority process, at most every ten minutes and only while someone looks at the page. The first one over 30 days can take a few minutes; the next ones take seconds.
+Choose a preset or enter inclusive **From** and **to** dates and select **Apply**; dates must be ordered and cannot extend past today in the configured timezone. Drag horizontally across a chart with a mouse or finger to select the days at either end (in either direction); a vertical touch scrolls the page. A click or tap inspects a day without changing the period; arrow keys, Home and End inspect chart days too. **Undo** restores the preceding custom selection or preset; choosing a preset clears that undo history. The `start_date` and `end_date` URL parameters preserve a custom selection for sharing, reload, and browser Back/Forward. Data can take time to recalculate; the page indicates when it is updating.
+
+`GET /indicators?days=1..30` answers from the last calculation; pass both `start_date=YYYY-MM-DD` and `end_date=YYYY-MM-DD` for a custom inclusive range of at most 3,660 days. Invalid, reversed, incomplete, future or unrepresentable ranges return HTTP 422. Responses carry `warming: true` while a new calculation runs. The calculation runs in a separate low-priority process, at most every ten minutes and only while someone looks at the page. The first one over 30 days can take a few minutes; the next ones take seconds.
+
+Token usage is stored as cumulative rows, not timestamped individual calls. If a row crosses a period or day boundary, the tokens-per-card figure for that period is unavailable rather than attributing the entire row to one side.
 
 | Figure | What it counts |
 |---|---|

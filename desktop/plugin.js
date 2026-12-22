@@ -10,9 +10,9 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.27.2'; // same as plugin.yaml: shown in the header, tells which update the client runs
-  const ADDRESS_KEYS = ['projet','vue','carte','historique','point'];
-  const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint'};
+  const VERSION = '3.28.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const ADDRESS_KEYS = ['projet','vue','carte','historique','point','start_date','end_date'];
+  const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
     const [path, query = ''] = location.hash.slice(1).split('?');
     if (path !== '/pilotage') return null;
@@ -1030,25 +1030,30 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const power = 10 ** Math.floor(Math.log10(half)), whole = v => kind || Number.isInteger(v);
     return [1,1.5,2,2.5,3,4,5,6,8,10].map(v => Number((v*power).toPrecision(3))).find(v => v >= half*.9999 && whole(v)) || 1;
   }
-  function TrendChart({label, kind, values, dates, goal, goalText, bars, minimum}) {
-    const [selected,setSelected] = useState(null);
+  function TrendChart({label, kind, values, dates, goal, goalText, bars, minimum, onRange}) {
+    const [selected,setSelected] = useState(null), drag = useRef(null);
     const n = values.length, active = selected == null ? n-1 : Math.min(selected,n-1);
     const measured = v => v != null && Number.isFinite(Number(v));
     const numbers = values.filter(measured).map(Number), bounds = goal == null ? numbers : [...numbers,Number(goal)];
     const share = minimum && kind === 'pct', low = share ? Math.min(80,Math.floor(Math.min(...bounds)/10)*10) : 0;
     const step = share ? (100-low)/2 : trendStep((Math.max(...bounds) || 1)/2,kind), high = low + 2*step;
     const slot = 1000/n, x = i => (i+.5)*slot, y = v => 100 - 100 * (Number(v)-low)/(high-low);
-    const readout = (active === n-1 ? t('indTrendToday') : fmt(new Date(dates[active]+'T12:00:00Z'),{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})) + ' · ' + indValue(values[active],kind);
+    const todayKey = dayKey(new Date());
+    const readout = (dates[active] === todayKey ? t('indTrendToday') : fmt(new Date(dates[active]+'T12:00:00Z'),{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})) + ' · ' + indValue(values[active],kind);
     let pen = false, path = '';
     values.forEach((v,i)=>{ if (!measured(v)) { pen=false; return; } path += (pen?' L':' M')+x(i)+' '+y(v); pen=true; });
     const ticks = [high,low+step,low];
-    const pick = e => { const r=e.currentTarget.getBoundingClientRect(); setSelected(Math.max(0,Math.min(n-1,Math.floor((e.clientX-r.left)/r.width*n)))); };
+    const indexAt = e => { const r=e.currentTarget.getBoundingClientRect(); return Math.max(0,Math.min(n-1,Math.floor((e.clientX-r.left)/r.width*n))); };
+    const pick = e => setSelected(indexAt(e));
+    const down = e => { pick(e); drag.current={x:e.clientX,y:e.clientY,index:indexAt(e),id:e.pointerId,mode:''}; };
+    const move = e => { const d=drag.current; if (!d) { if(e.pointerType==='mouse') pick(e); return; } const dx=e.clientX-d.x, dy=e.clientY-d.y; if (!d.mode && Math.max(Math.abs(dx),Math.abs(dy))>8) { d.mode=Math.abs(dx)>Math.abs(dy)?'horizontal':'vertical'; if(d.mode==='horizontal' && e.currentTarget.setPointerCapture) e.currentTarget.setPointerCapture(d.id); } if(d.mode==='horizontal') pick(e); };
+    const up = e => { const d=drag.current; drag.current=null; if(d && d.mode==='horizontal' && onRange) { const i=indexAt(e); onRange(dates[Math.min(d.index,i)],dates[Math.max(d.index,i)]); } };
     const keyDown = e => { let i=active; if(e.key==='ArrowLeft') i--; else if(e.key==='ArrowRight') i++; else if(e.key==='Home') i=0; else if(e.key==='End') i=n-1; else return; e.preventDefault(); setSelected(Math.max(0,Math.min(n-1,i))); };
     const indices = [0,Math.round((n-1)/3),Math.round(2*(n-1)/3),n-1];
     return h('article',{className:'ind-trend-card'},h('header',{className:'ind-trend-head'},h('strong',null,label),h('span',null,readout)),
       h('div',{className:'ind-trend-body'},h('div',{className:'ind-trend-y',style:{width:Math.max(...ticks.map(v=>indValue(v,kind).length))+'ch'}},...ticks.map(v=>h('span',{key:v,style:{top:y(v)+'%'}},indValue(v,kind)))),
         h('div',{className:'ind-trend-plot',role:'slider',tabIndex:0,'aria-label':label,'aria-valuemin':0,'aria-valuemax':n-1,'aria-valuenow':active,'aria-valuetext':readout,onKeyDown:keyDown,
-          onPointerMove:e=>{if(e.pointerType==='mouse') pick(e);},onPointerLeave:e=>{if(e.pointerType==='mouse') setSelected(null);},onPointerDown:pick},
+          style:{touchAction:'pan-y'},onPointerMove:move,onPointerLeave:e=>{if(e.pointerType==='mouse') setSelected(null);},onPointerDown:down,onPointerUp:up,onPointerCancel:()=>{drag.current=null;}},
           ...values.map((v,i)=>!measured(v) && h('span',{key:i,className:'ind-trend-hole',style:{left:(100*i/n)+'%',width:(100/n)+'%'}})),
           h('svg',{viewBox:'0 0 1000 100',preserveAspectRatio:'none','aria-hidden':'true'},
             ...ticks.map(v=>h('line',{key:'grid-'+v,x1:0,x2:1000,y1:y(v),y2:y(v),className:'ind-trend-gridline',vectorEffect:'non-scaling-stroke'})),
@@ -1059,16 +1064,18 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         h('div',{className:'ind-trend-x'},...indices.map(i=>h('span',{key:i,style:i===0?{left:0}:i===n-1?{right:0}:{left:x(i)/10+'%',transform:'translateX(-50%)'}},fmt(new Date(dates[i]+'T12:00:00Z'),{day:'numeric',month:'short',timeZone:'UTC'}))))),
       goalText && h('footer',null,h('span',{className:'ind-trend-swatch'}),goalText));
   }
-  function IndicatorsTrend({d, keys}) {
+  function IndicatorsTrend({d, keys, onRange}) {
     const daily = d && d.daily;
     if (!Array.isArray(daily) || !daily.length) return null;
     const enough = key => daily.filter(row=>indRead(row,key)!=null && Number.isFinite(Number(indRead(row,key)))).length >= 2;
     const missing = keys.filter(k=>!enough(k));
     return h('section',{className:'ind-trend'},h('h2',null,t('indTrend')),h('p',{className:'caption'},t('indTrendDays',{days:daily.length})),
-      h('div',{className:'ind-trend-grid'},...keys.filter(enough).map(key=>{const f=IND_FIELDS[key], goal=d.goals && d.goals[key]; return h(TrendChart,{key,label:t(f.label),kind:f.kind,minimum:f.min,values:daily.map(row=>indRead(row,key)),dates:daily.map(row=>row.day),goal:goal == null ? null : goal*(key==='relaunch_minutes'?60:1),goalText:indGoal(d,key),bars:['deliveries','approvals','blocked_s'].includes(key)});})),
+      h('div',{className:'ind-trend-grid'},...keys.filter(enough).map(key=>{const f=IND_FIELDS[key], goal=d.goals && d.goals[key]; return h(TrendChart,{key,onRange,label:t(f.label),kind:f.kind,minimum:f.min,values:daily.map(row=>indRead(row,key)),dates:daily.map(row=>row.day),goal:goal == null ? null : goal*(key==='relaunch_minutes'?60:1),goalText:indGoal(d,key),bars:['deliveries','approvals','blocked_s'].includes(key)});})),
       missing.length>0 && h('p',{className:'caption'},t('indTrendFew',{labels:missing.map(k=>t(IND_FIELDS[k].label)).join(', ')})),keys.includes('tokens_per_card') && enough('tokens_per_card') && h('p',{className:'caption'},t('indTrendUsage')));
   }
-  function IndicatorsView({indicators:d, error, retry, days, onDays, point, onPoint, onBack, onPick}) {
+  function IndicatorsView({indicators:d, error, retry, days, onDays, point, onPoint, onBack, onPick, range, onRange, onUndo, canUndo}) {
+    const [from,setFrom] = useState(range?.start || ''), [to,setTo] = useState(range?.end || '');
+    useEffect(() => { setFrom(range?.start || ''); setTo(range?.end || ''); }, [range?.start,range?.end]);
     const [showAll,setShowAll] = useState(false), [showProjects,setShowProjects] = useState(false), tab = IND_TABS.includes(point) ? point : 'delivery';
     const labels = {delivery:'indDelivery',autonomy:'indAutonomy',flow:'indFlow',goals:'indGoals'};
     const w = d && d.window, prev = d && d.previous, approvals = (d && d.approvals) || {};
@@ -1081,7 +1088,11 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const projectCols = tab === 'delivery' ? ['indProject','indDelivered','indWithout','indCost'] : tab === 'autonomy' ? ['indProject','indRequests','indCorrection','indRequestCount'] : ['indProject','indParallel','indRelaunch'];
     const cards = d && d.cards || [], allGoals = Object.keys(IND_FIELDS).filter(k => d && d.goals && d.goals[k] != null);
     return h('div',{className:'ind-view'},h('header',{className:'pane-bar ind-header'},h('button',{type:'button',className:'pane-back','aria-label':t('historyBack'),onClick:onBack},'←'),h('h1',null,t('indTitle')),
-      h('label',null,t('metricOver'),h('select',{value:String(days),onChange:e=>onDays(Number(e.target.value)),title:t('metricPeriod')},...METRIC_DAYS.map(n=>h('option',{key:n,value:String(n)},t('rackDays',{days:n}))))),
+      h('label',null,t('metricOver'),h('select',{value:range?'custom':String(days),onChange:e=>onDays(Number(e.target.value)),title:t('metricPeriod')},range && h('option',{value:'custom',disabled:true},config.language==='fr'?'Personnalisée':'Custom'),...METRIC_DAYS.map(n=>h('option',{key:n,value:String(n)},t('rackDays',{days:n}))))),
+      h('form',{className:'ind-range',onSubmit:e=>{e.preventDefault(); if(from && to && from<=to && to<=dayKey(new Date()) && onRange) onRange(from,to);}},
+        h('label',null,config.language==='fr'?'Du ':'From ',h('input',{type:'date',required:true,value:from,max:to||dayKey(new Date()),onChange:e=>setFrom(e.target.value)})),
+        h('label',null,config.language==='fr'?' au ':' to ',h('input',{type:'date',required:true,value:to,min:from||undefined,max:dayKey(new Date()),onChange:e=>setTo(e.target.value)})),
+        h('button',{type:'submit'},config.language==='fr'?'Appliquer':'Apply'),canUndo && h('button',{type:'button',onClick:onUndo},config.language==='fr'?'Annuler':'Undo')),
       d && d.generated_at && h('small',null,t('indComputed',{time:formatTime(new Date(d.generated_at*1000))})),d && d.warming && h('small',{role:'status'},t('indUpdating'))),
       error || (d && d.failed) ? h(ReadFailed,{what:t(error ? 'metricsReadFailed' : 'indFailed'),retry}) : null,
       d && d.errors && d.errors.length ? h('p',{className:'caption'},text(t('indErrors',{errors:d.errors.map(e => t('indError' + e[0].toUpperCase() + e.slice(1))).join(', ')}))) : null,
@@ -1089,12 +1100,12 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       h('div',{role:'tabpanel',id:'ind-panel-'+tab,'aria-labelledby':'ind-tab-'+tab,className:'ind-panel'},
         !w && d && d.warming ? h('p',{role:'status'},t('indFirst')) : null,
         w && figures.length > 0 && h('div',{className:'ind-figures'},...figures.map(key=>{const f=IND_FIELDS[key], v=indRead(w,key), before=indRead(prev,key), goal=indGoal(d,key), missed=indMissed(d).includes(key); return h('div',{key,className:'ind-figure'},h('span',null,t(f.label)),h('strong',null,indValue(v,f.kind)),sub(key) && h('small',null,text(sub(key))),before != null && h('small',null,text(t('indBefore',{value:indValue(before,f.kind)}))),goal && h('small',{className:missed?'ind-missed':''},text(goal+(missed?' · '+t('indMissed'):''))));})),
-        w && tab !== 'goals' && h(IndicatorsTrend,{d,keys:figures}),
+        w && tab !== 'goals' && h(IndicatorsTrend,{d,keys:figures,onRange}),
         w && tab !== 'goals' && projectRows.length > 0 && h('section',null,h(IndicatorsTable,{columns:projectCols,rows:projectRows.slice(0,showProjects ? projectRows.length : 6)}),
           !showProjects && projectRows.length > 6 && h('button',{type:'button',className:'btn ind-more',onClick:() => setShowProjects(true)},t('indShowAll',{count:projectRows.length}))),
         w && tab === 'delivery' && cards.length > 0 && h('section',null,h('h2',null,t('indCards')),h(IndicatorsTable,{columns:['indCard','indResult','indWhen','indRuns','indAgentTime','indTokenLabel','indCostLabel'],rows:cards.slice(0,showAll?cards.length:10).map(c=>[cardLink(c,c.title),t(c.question?'indQuestion':c.outcome==='abandoned'?'indAbandoned':'indDeliveredResult'),c.at?when(c.at):t('unmeasured'),indValue(c.runs),indValue(c.active_s,'seconds'),indValue(c.tokens,'compact'),indValue(c.cost_usd,'money')])}),!showAll && cards.length>10 && h('button',{type:'button',className:'btn ind-more',onClick:()=>setShowAll(true)},t(d.cards_total > cards.length ? 'indShowLatest' : 'indShowAll',{count:cards.length}))),
         w && tab === 'autonomy' && h('section',null,h('h2',null,t('indRepeated')),(approvals.rules || []).length ? h(IndicatorsTable,{columns:['indRule','indChoice','indTimes','indLast'],rows:approvals.rules.map(r=>[text(r.label),text(r.choice),indValue(r.count),r.last?when(r.last):t('unmeasured')])}) : h('p',{className:'caption'},t('indNoRepeated'))),
-        tab === 'goals' && h('section',null,h(IndicatorsTable,{columns:['indIndicator','indPeriod','indPrevious','indGoalLabel','indStatus'],rows:allGoals.map(key=>{const f=IND_FIELDS[key], value=indRead(w,key), missed=indMissed(d).includes(key); return [h('button',{type:'button',className:'news-project',onClick:()=>choose(f.tab)},t(f.label)),indValue(value,f.kind),indValue(indRead(prev,key),f.kind),indValue(key==='relaunch_minutes'?d.goals[key]*60:d.goals[key],f.kind),h('span',{className:missed?'ind-missed':''},t(value==null?'indNotMeasured':missed?'indImprove':'indReached'))];})}),h(IndicatorsTrend,{d,keys:allGoals}),h('p',{className:'caption'},t('indGoalConfig'))),
+        tab === 'goals' && h('section',null,h(IndicatorsTable,{columns:['indIndicator','indPeriod','indPrevious','indGoalLabel','indStatus'],rows:allGoals.map(key=>{const f=IND_FIELDS[key], value=indRead(w,key), missed=indMissed(d).includes(key); return [h('button',{type:'button',className:'news-project',onClick:()=>choose(f.tab)},t(f.label)),indValue(value,f.kind),indValue(indRead(prev,key),f.kind),indValue(key==='relaunch_minutes'?d.goals[key]*60:d.goals[key],f.kind),h('span',{className:missed?'ind-missed':''},t(value==null?'indNotMeasured':missed?'indImprove':'indReached'))];})}),h(IndicatorsTrend,{d,keys:allGoals,onRange}),h('p',{className:'caption'},t('indGoalConfig'))),
         h('details',{className:'figures-how'},h('summary',null,t('figuresHow')),h('ul',null,...t({delivery:'indHowDelivery',autonomy:'indHowAutonomy',flow:'indHowFlow',goals:'indHowGoals'}[tab]).split('|').map(line => h('li',{key:line},text(line)))))));
   }
   // The card's sheet, laid out like the Kanban's task dialog: body, comments, attachments (image thumbnails,
@@ -1719,7 +1730,12 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const [doneDays, setDoneDays] = useState(() => DONE_DAYS.includes(Number(storage.get('doneDays', 7))) ? Number(storage.get('doneDays', 7)) : 7);
     const pickDoneDays = d => { setDoneDays(d); storage.set('doneDays', d); };
     const [metrics, setMetrics] = useState(null), [metricError,setMetricError] = useState(false), [metricDays, setMetricDays] = useState(() => METRIC_DAYS.includes(Number(storage.get('metricDays', 7))) ? Number(storage.get('metricDays', 7)) : 7);
-    const pickMetricDays = d => { setMetricDays(d); storage.set('metricDays', d); };
+    const [range,setRange] = useState(() => initialAddress.current?.start_date && initialAddress.current?.end_date ? {start:initialAddress.current.start_date,end:initialAddress.current.end_date} : null);
+    const [rangeHistory,setRangeHistory] = useState([]);
+    const updateRange = (next, remember=true) => { if (remember) setRangeHistory(old => [...old,range]); setRange(next); const address=readAddress(); if(address) writeAddress({...address,start_date:next?.start || '',end_date:next?.end || ''}); };
+    const chooseRange = (start,end) => updateRange({start,end});
+    const undoRange = () => { if (!rangeHistory.length) return; updateRange(rangeHistory[rangeHistory.length-1],false); setRangeHistory(old=>old.slice(0,-1)); };
+    const pickMetricDays = d => { setMetricDays(d); storage.set('metricDays', d); setRangeHistory([]); updateRange(null,false); };
     const home = useRef(0), pane = useRef(null), narrow = useNarrow();
     // The visit shown stays fixed for this session; the stored one moves on after VISIT_DWELL on the
     // page or when it closes, to the time of the last data displayed (server clock, like the cards).
@@ -1762,6 +1778,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         const next = addressSelection(address);
         if (next !== sel) select(next, true);
         setPoint(address.point);
+        setRange(old => { const next = address.start_date && address.end_date ? {start:address.start_date,end:address.end_date} : null; return old?.start===next?.start && old?.end===next?.end ? old : next; });
         setSheet(previous => {
           const card = addressCard(address);
           return card && previous && card.board === previous.board && card.task_id === previous.task_id ? previous : card;
@@ -1853,7 +1870,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       setIndicators(null); setIndicatorError(false);
       const load = async () => {
         try {
-          const result = await SDK.fetchJSON(API + 'indicators?days=' + metricDays);
+          const result = await SDK.fetchJSON(API + 'indicators?days=' + metricDays + (range ? '&start_date=' + encodeURIComponent(range.start) + '&end_date=' + encodeURIComponent(range.end) : ''));
           if (!live) return;
           setIndicators(result); setIndicatorError(false);
           timer = setTimeout(load, result.warming ? (result.window == null ? 4000 : 15000) : 300000);
@@ -1865,7 +1882,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         }
       };
       load(); return () => { live = false; clearTimeout(timer); };
-    }, [configReady, metricDays, indicatorAttempt]);
+    }, [configReady, metricDays, indicatorAttempt, range?.start, range?.end]);
     const retryIndicators = () => setIndicatorAttempt(n => n+1);
     const loadProducts = useCallback(async () => {
       if (!settings.modules.products) return;
@@ -1909,7 +1926,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         h(Rack,{data,selected:open ? sel : '',onSelect:select,counts,narrow,doneDays,onDoneDays:pickDoneDays,visit,onSeen:markSeen,onlyChanged,onOnlyChanged:pickOnlyChanged,indicators}),
         h('main',{className:'pane',ref:pane},
           slug ? h(ProjectPane,Object.assign({key:slug,slug,onBack:() => select('')}, common))
-            : indOpen ? h(IndicatorsView,{indicators,error:indicatorError,retry:retryIndicators,days:metricDays,onDays:pickMetricDays,point,onPoint:choosePoint,onBack:() => select(''),onPick:common.onPick})
+            : indOpen ? h(IndicatorsView,{indicators,error:indicatorError,retry:retryIndicators,days:metricDays,onDays:pickMetricDays,range,onRange:chooseRange,onUndo:undoRange,canUndo:rangeHistory.length>0,point,onPoint:choosePoint,onBack:() => select(''),onPick:common.onPick})
             : list ? h(ListPane,{key:list,kind:list,data,reload,onPick:common.onPick,onBack:() => select('')})
               : h(Overview,Object.assign({part:!narrow ? 'all' : open ? 'rest' : 'deck',onBack:() => select('')}, common)))),
       toast && h('div',{key:toast.key,className:'undo-toast',role:'status','aria-live':'polite',onKeyDown:e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();undoReply();}}},
@@ -2162,6 +2179,7 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 .pilotage .sheet-main>.sheet-update+.sheet-fold{margin-top:12px}.pilotage .sheet-main>.sheet-fold+.sheet-fold{margin-top:0}.pilotage .sheet-main>.sheet-fold{border-bottom:1px solid var(--line)}.pilotage .sheet-fold h3{margin:0}.pilotage .sheet-fold h3 .sheet-fold-button{width:100%;display:flex;align-items:center;gap:12px;text-align:left;min-height:52px;padding:12px 4px;background:none;border:0;color:var(--ink);font:inherit;cursor:pointer}.pilotage .sheet-fold-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.pilotage .sheet-fold-chevron{display:flex;color:var(--muted)}.pilotage .sheet-fold-chevron.closed{transform:rotate(-90deg)}.pilotage .sheet-fold-text{min-width:0;display:grid;gap:4px}.pilotage .sheet-fold-text strong{font-size:14px}.pilotage .sheet-fold-preview{font-size:12px;font-weight:400;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pilotage .sheet-fold-content{padding:8px 0 18px}.pilotage .sheet-fold-content[hidden]{display:none}.pilotage .sheet-fold-edit{display:flex;justify-content:flex-end;margin-bottom:8px}.pilotage .sheet-fold .sheet-comments{gap:0}.pilotage .sheet-fold .sheet-comments>li{padding:16px 0}.pilotage .sheet-fold .sheet-comments>li:first-child{padding-top:0}.pilotage .sheet-fold .sheet-comments>li+li{border-top:1px solid var(--line-soft)}
 .pilotage .sheet-zoom{cursor:default;padding:0;flex-direction:column}.pilotage .sheet-zoom-stage{flex:1;width:100%;min-height:0;display:flex;align-items:center;justify-content:center;padding:56px 16px 72px;overflow:hidden;touch-action:none}.pilotage .sheet-zoom-stage img{max-width:100%;max-height:100%;object-fit:contain;transform-origin:center;cursor:zoom-in;user-select:none;-webkit-user-select:none}.pilotage .sheet-zoom-stage.zoomed img{cursor:grab}.pilotage .sheet-zoom-tools{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--line-strong);border-radius:var(--r-floating);background:var(--raised);box-shadow:var(--shadow)}.pilotage .sheet-zoom-tools .sheet-icon{width:44px;height:44px;min-height:44px;color:var(--ink)}.pilotage .sheet-zoom-tools .sheet-icon:nth-child(2){width:auto;min-width:64px;padding:0 8px;font:600 12px var(--mono)}.pilotage .sheet-zoom>.sheet-close{position:absolute;top:12px;right:12px;width:44px;height:44px;color:var(--ink)}
 @media(pointer:coarse),(max-width:899px){.pilotage .sheet-icon,.pilotage .card-sheet .sheet-id{min-height:44px}.pilotage .sheet-icon{height:44px}.pilotage .sheet-icon{width:44px}.pilotage .sheet-part-title .sheet-icon{margin:-12px 0}}
+.pilotage .ind-range{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.pilotage .ind-range input,.pilotage .ind-range button{min-height:44px;max-width:100%;padding:6px 9px;border:1px solid var(--line);border-radius:var(--r-control);background:var(--panel);color:var(--ink);font:inherit}.pilotage .ind-range button{cursor:pointer}.pilotage .ind-range button:hover{background:var(--hover)}
 ` + CSS_TOUCH;
     document.head.appendChild(style);
     ctx.onDispose(() => style.remove());
