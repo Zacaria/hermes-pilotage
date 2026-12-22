@@ -91,7 +91,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.35.0'
+    assert version == '3.36.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -229,8 +229,8 @@ def test_counted_words_agree_with_their_number():
                 assert "(s)" not in text, (lang, key)
         assert len(keys) > 100, lang
         expected = {
-            'fr': {'queueAgentsOne': '{running} agent au travail', 'queueAgentsOther': '{running} agents au travail', 'queueQueuedZero': 'aucune carte en file', 'queueQueuedOne': '{ready} carte en file', 'queueQueuedOther': '{ready} cartes en file'},
-            'en': {'queueAgentsOne': '{running} agent at work', 'queueAgentsOther': '{running} agents at work', 'queueQueuedZero': 'no cards queued', 'queueQueuedOne': '{ready} card queued', 'queueQueuedOther': '{ready} cards queued'},
+            'fr': {'queueAgentsOne': '{running} agent au travail', 'queueAgentsOther': '{running} agents au travail', 'queueQueuedZero': 'aucune carte prête', 'queueQueuedOne': '{ready} carte prête', 'queueQueuedOther': '{ready} cartes prêtes'},
+            'en': {'queueAgentsOne': '{running} agent at work', 'queueAgentsOther': '{running} agents at work', 'queueQueuedZero': 'no cards ready', 'queueQueuedOne': '{ready} card ready', 'queueQueuedOther': '{ready} cards ready'},
         }
         for key, value in expected[lang].items():
             assert keys[key] == value
@@ -247,16 +247,16 @@ const ctx={config:{language:'fr'}, data:null, h:(_tag,_props,child)=>child};
 vm.createContext(ctx);
 vm.runInContext(dict+'\nthis.headline = () => '+expr+';',ctx);
 function render(lang,running,max,ready) {ctx.config.language=lang; ctx.data={running:{total:running},limit:{max},counts:{ready}}; return ctx.headline();}
-assert.equal(render('fr',0,null,0),'0 agent au travail · limite globale inconnue · aucune carte en file');
-assert.equal(render('en',1,null,1),'1 agent at work · global limit unknown · 1 card queued');
-assert.equal(render('fr',0,3,0),'0 agent au travail sur 3 · aucune carte en file');
-assert.equal(render('fr',1,3,1),'1 agent au travail sur 3 · 1 carte en file');
-assert.equal(render('fr',2,3,2),'2 agents au travail sur 3 · 2 cartes en file');
-assert.equal(render('fr',3,3,0),'3 agents au travail sur 3 : limite atteinte · aucune carte en file');
-assert.equal(render('en',0,3,0),'0 agents at work out of 3 · no cards queued');
-assert.equal(render('en',1,3,1),'1 agent at work out of 3 · 1 card queued');
-assert.equal(render('en',2,3,2),'2 agents at work out of 3 · 2 cards queued');
-assert.equal(render('en',3,3,1),'3 agents at work out of 3: limit reached · 1 card queued');
+assert.equal(render('fr',0,null,0),'0 agent au travail · limite globale inconnue · aucune carte prête');
+assert.equal(render('en',1,null,1),'1 agent at work · global limit unknown · 1 card ready');
+assert.equal(render('fr',0,3,0),'0 agent au travail sur 3 · aucune carte prête');
+assert.equal(render('fr',1,3,1),'1 agent au travail sur 3 · 1 carte prête');
+assert.equal(render('fr',2,3,2),'2 agents au travail sur 3 · 2 cartes prêtes');
+assert.equal(render('fr',3,3,0),'3 agents au travail sur 3 : limite atteinte · aucune carte prête');
+assert.equal(render('en',0,3,0),'0 agents at work out of 3 · no cards ready');
+assert.equal(render('en',1,3,1),'1 agent at work out of 3 · 1 card ready');
+assert.equal(render('en',2,3,2),'2 agents at work out of 3 · 2 cards ready');
+assert.equal(render('en',3,3,1),'3 agents at work out of 3: limit reached · 1 card ready');
 """
     subprocess.run(['node', '-e', script, str(PKG / 'desktop' / 'plugin.js')], check=True)
 

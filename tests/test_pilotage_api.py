@@ -58,6 +58,19 @@ def env(tmp_path, monkeypatch):
     return TestClient(app), pid
 
 
+def test_art_route_allowlist(env):
+    client, _ = env
+    response = client.get('/art/smith')
+    assert response.status_code == 200
+    uri = response.json()['src']
+    assert uri.startswith('data:image/webp;base64,')
+    expected = Path(__file__).resolve().parents[1] / 'dashboard/art/smith.webp'
+    assert base64.b64decode(uri.split(',', 1)[1]) == expected.read_bytes()
+    assert client.get('/art/unknown').status_code == 404
+    assert client.get('/art/%2e%2e').status_code == 404
+    assert client.get('/art/%2e%2e%2fplugin_api').status_code == 404
+
+
 def create(**kwargs):
     with kbc.connect_closing(board='default') as conn:
         if kwargs.get('initial_status') == 'ready':
