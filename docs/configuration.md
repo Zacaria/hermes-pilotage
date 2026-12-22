@@ -54,7 +54,7 @@ products:
 
 Tokens are never read from this file. Pilotage asks Hermes for the secret named in `token_env` (the active profile's `.env`, or the environment).
 
-Each figure covers the last 7 days against the 7 before. Hover a figure to see what it counts; a project's page lists each figure with its definition, source and last read time. By default:
+Each figure covers the last 7 days against the 7 before. Each project's usage cell and usage checkpoint show what its own figure counts and its source; the figure definitions section also shows the last read time. By default:
 
 | Figure | Counts | Source |
 | --- | --- | --- |
@@ -63,7 +63,7 @@ Each figure covers the last 7 days against the 7 before. Hover a figure to see w
 | Sign-ups | addresses confirmed on the interest list | feedback database |
 | Feedback | feedback received through the widget, spam excluded | feedback database |
 
-A product can replace a figure with its own query in a `pilotage.json` at the root of its repository. Give each one a `description`: one sentence saying what is counted. Without it, the project page shows the label and source and says the definition is missing.
+A product can replace a figure with its own query in a `pilotage.json` at the root of its repository. Give each one a `description`: one sentence saying what is counted. Without it, the project page shows the label and source and says the definition is missing. For the default usage counter, Pilotage can show the event names observed in the feedback database during the last 7 days; it cannot infer what those names mean. For a custom `actions` query, those event names still come from the feedback database and are not necessarily a breakdown of the custom figure.
 
 ```json
 {
