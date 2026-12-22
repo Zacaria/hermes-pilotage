@@ -7,11 +7,12 @@ Everything Pilotage shows and does, in detail. The [README](../README.md) gives 
 - **Waiting on you**: blocked cards that need your answer, one at a time, with reply, park and abandon. Replies can include images, stored as card attachments. With the field empty, the send button reads « OK »: one click comments « OK » and unblocks the card; typing or attaching an image brings the arrow back.
   A one-click « OK » disappears immediately and can be undone for five seconds; the reply is sent after that delay, or immediately when leaving the page. A typed reply or image is sent immediately.
 - **Drafts**: a reply, an abandon reason, a request, a new card or a post being edited keeps its text in the page's local storage while you type, so a reload, a Pilotage update or an app restart gives it back (the request panel and the new-card form reopen with it). The draft goes once sent, and after 14 days. Attached images are not kept.
-- **Card sheet**: the Kanban task dialog layout in Pilotage's theme, with a status menu, editable description and its comments. The description, result, summary and comments read as fields: each `**Label:**` line (Next action, Outcome, Steps, Done when…) gets its own heading, numbered and dashed lines become lists. Copy the number from its chip at the right of the header, reassign, choose a model, open linked cards, upload attachments and download them all as one ZIP from the icon beside « Attachments »; an opened image zooms (wheel, pinch, double click, − / + buttons, keys − + 0) and pans by dragging; statuses carry coloured icons; blocked cards retain the reply-and-unblock composer.
+- **Card sheet**: the latest update and reply field come first, followed by comments newest first and a folded editable description. The update, description, result and comments read as fields: each `**Label:**` line (Next action, Outcome, Steps, Done when…) gets its own heading, numbered and dashed lines become lists. Copy the number from its chip at the right of the header, reassign, choose a model, open linked cards, upload attachments and download them all as one ZIP from the icon beside « Attachments »; an opened image zooms (wheel, pinch, double click, − / + buttons, keys − + 0) and pans by dragging; statuses carry coloured icons; blocked cards retain the reply-and-unblock composer.
 - **Copy text**: every text in Pilotage (questions, delivery lines, history, card sheets) can be highlighted and copied, although the Hermes app makes its own interface unselectable.
 - **Links**: a web address in a card text (questions, delivery lines, history, the card sheet's body and comments) is a link; it opens outside Hermes without opening the card.
-- **Queue**: host capacity as one slot per worker, each named by its project (free slots stay empty), queued cards and their reasons, silent agents and quota requeues.
+- **Queue**: host capacity as one horizontal row of slots, one per worker; active slots show the project's configured Hermes icon when available and its name (free slots stay empty). On narrow screens the row scrolls horizontally to retain 44 px targets. Queued cards and their reasons, silent agents and quota requeues follow. A warning icon marks ready cards with no assigned profile, even when another reason for waiting is displayed; its explanation is available to screen readers and on hover.
 - **Pace**: deliveries per day, idea-to-delivery time, time cards wait on you, retry rate, with 14-day trends. `GET /metrics` also gives `without_owner` / `without_owner_pct` (aliases `sans_toi` / `sans_toi_pct`): deliveries that never waited on you and carry no comment of yours.
+- **Indicators**: a band under Pace (delivered without you, requests handled without intervention, average parallelism, tokens per delivered card) and a page with four tabs, Delivery, Autonomy, Flow and Goals. Each tab gives its figures with the previous period of the same length, a table by project and, folded, how each figure is calculated. A figure that cannot be measured says « not measured », never 0. See [Indicators](#indicators).
 - **Projects**: one row per project with its in-progress, ready, blocked and delivered counts (1, 7, 14 or 30 days).
 - **Since your last visit**: a line under the column title says what changed since you last looked (« Since your visit yesterday 18:40: 4 delivered, 2 waiting on you ») with **Mark all as seen**; each project shows a « +N » pill next to its name (cards delivered, blocked or created since then) and **Only what changed** filters the column. The visit time is kept in the page's local storage, never on the server; it moves forward after 60 s on the page or when you leave it, not when you open it.
 - **New thread**: in the Hermes app, a project's page opens a new Hermes session in the project's main folder, so it is filed under that project in the sidebar.
@@ -21,6 +22,29 @@ Everything Pilotage shows and does, in detail. The [README](../README.md) gives 
 - **Latest news and History**: what shipped today and yesterday, and a side panel going back one day at a time, filtered by one or several projects.
 - **Optional modules**, off by default: a request form that files cards, a product board (analytics, feedback, uptime, security headers) and a Buffer communications planner.
 
+## Indicators
+
+`GET /indicators?days=1..30` answers from the last calculation, with `warming: true` while a new one runs. The calculation runs in a separate low-priority process, at most every ten minutes and only while someone looks at the page. The first one over 30 days can take a few minutes; the next ones take seconds.
+
+| Figure | What it counts |
+|---|---|
+| Cards delivered | Finished cards that are not a question to you, archived since or not. `completed` also counts the questions. |
+| Delivered without you | Deliveries that never waited on you and carry no comment of yours. |
+| Tokens per delivered card | Every token of the period, chats and scheduled tasks included, divided by the deliveries. |
+| Cost per completed card | What the cards' runs would cost at the public API price, subscriptions included, averaged over every completed card. |
+| Requests without intervention | Your requests the agent handled without a question or an approval. |
+| Approvals by hand | Approvals you gave. An approval that expired unanswered is counted apart. |
+| Correction rate | Share of your follow-up messages that correct the agent. |
+| Average parallelism | Mean number of agents at work, over the time when at least one works. |
+| Blocked with nothing else running | Time a question or an approval stays open while no agent works. |
+| Median relaunch delay | Time between the end of an answer and your next message on the same subject, up to four hours. |
+
+**What it reads.** The Kanban boards, the Hermes projects and, read-only, the session store of every profile of this installation: times, tokens, and the text of your messages, which is classified in memory as a new request, a follow-up or a correction. Nothing leaves the machine.
+
+**What it stores**, under `<Hermes root>/pilotage/`: `indicators.db` (results and the dates of each exchange, without its text) and `events.db`. The latter is written by three hooks each time an agent asks you a question or an approval: date, session, kind, the rule that triggered and your choice. The question, the command and your answer are never stored.
+
+Hermes keeps no history of questions and approvals, so these figures start when the plugin is enabled; the page says « measured since ». Enable the plugin in each profile whose questions should count. To bring in events recorded in the same tables by another tool: `python dashboard/pilotage_events.py import <events.db>`.
+
 ## Look, accessibility and errors
 
 The page follows the Hermes app's theme (light or dark) and works down to a 390 px phone screen. On touch and narrow screens, interactive controls have touch targets at least 44 px wide and 44 px high; no text is under 12 px and text meets AA contrast (4.5:1) in both themes: quieter text takes a theme text colour instead of opacity, and alert or accent text is mixed with the ink (`--red-text`, `--amber-text`). On a phone the figures board lays its five measures on two rows so each label shows in full. The owner's queue uses one name throughout. Card numbers stay searchable and copyable via the icon on each row; the number is also readable in the card sheet. Search results show the project and state, not the board or number. Its corners and pictograms come from the Hermes client, following Hermes v1's shape and icon set.
@@ -29,4 +53,4 @@ A failed read is distinguished from an empty result: the project objective offer
 
 ## Addresses
 
-Pilotage's route keeps the open view in its hash query: `project`, `view`, `card`, `history` and `checkpoint` identify a project, list, card, history panel and checkpoint. The French names `projet`, `vue`, `carte`, `historique` and `point` still work; English takes precedence when both are present. Back and Forward restore those views. For a cold start use `https://<host>/?pilotage&project=<slug>`; a card can be linked as `https://<host>/?pilotage&project=<slug>&card=<board>~<task_id>`. Search and the request form remain temporary.
+Pilotage's route keeps the open view in its hash query: `project`, `view`, `card`, `history` and `checkpoint` identify a project, list, card, history panel and checkpoint. `view=indicators&checkpoint=delivery|autonomy|flow|goals` opens a tab of the indicators. The French names `projet`, `vue`, `carte`, `historique` and `point` still work; English takes precedence when both are present. Back and Forward restore those views. For a cold start use `https://<host>/?pilotage&project=<slug>`; a card can be linked as `https://<host>/?pilotage&project=<slug>&card=<board>~<task_id>`. Search and the request form remain temporary.
