@@ -768,6 +768,14 @@ def test_checkpoint_tabs_keyboard_pattern():
         assert token in js
 
 
+def test_expanded_triage_detail_has_row_aligned_padding():
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    triage = js.split('function TriageList(', 1)[1].split('\n  function ', 1)[0]
+    assert "className:'triage-entry'" in triage
+    assert "h(Row,{item:i,triage:true" in triage
+    assert '.pilotage .triage-entry .ask{margin:0;padding:12px 14px;border-radius:var(--r-card)}' in js
+
+
 def test_triage_prefix_grouping():
     js = (PKG / 'desktop' / 'plugin.js').read_text()
     assert 'function groupTriage(' in js

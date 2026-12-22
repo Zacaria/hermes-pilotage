@@ -1785,7 +1785,7 @@ h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{k
 .pilotage .triage-group>summary::-webkit-details-marker{display:none}.pilotage .triage-group>summary:after{content:'›';margin-left:auto;font-size:20px;color:var(--muted)}
 .pilotage .triage-count{font:600 12px var(--mono);padding:2px 8px;border-radius:var(--r-chip);border:1px solid var(--line);color:var(--muted)}
 .pilotage .triage-toggle{width:100%;min-height:48px;display:flex;align-items:center;gap:12px;padding:8px 14px;border:0;border-bottom:1px solid var(--line-soft);background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
-.pilotage .triage-project{color:var(--muted);flex:0 0 170px}.pilotage .triage-title{flex:1;min-width:0}.pilotage .triage-entry .ask{margin:0;border-radius:var(--r-card)}
+.pilotage .triage-project{color:var(--muted);flex:0 0 170px}.pilotage .triage-title{flex:1;min-width:0}.pilotage .triage-entry .ask{margin:0;padding:12px 14px;border-radius:var(--r-card)}
 @media(max-width:600px){.pilotage .triage-toggle{flex-wrap:wrap;gap:2px 10px}.pilotage .triage-project{flex-basis:100%}}
 .pilotage .figures-how{margin-top:10px;border-top:1px solid var(--line-soft)}.pilotage .figures-how>summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--muted)}.pilotage .figures-empty{margin:10px 0 0;color:var(--ink)}.pilotage .figures-empty small{display:block;color:var(--muted);font-size:12px;margin-top:4px}
 .pilotage .card-id:not(.sheet-number-copy)>span{position:absolute;width:1px;height:1px;min-width:0;overflow:hidden;clip-path:inset(50%)}
