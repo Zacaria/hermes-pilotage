@@ -38,6 +38,7 @@ const metrics = {window:{livraisons:0,attentes:0,essais:0},days:7,curve:[],proje
       const nav=page.locator('.ind-rack'), badge=nav.locator('.ind-badge'); await badge.waitFor();
       const nb=await nav.boundingBox(), bb=await badge.boundingBox(), lb=await nav.locator('.ind-rack-label').boundingBox(); assert(bb.x>=nb.x && bb.x+bb.width<=nb.x+nb.width+1 && bb.height>0); assert(Math.abs((bb.y+bb.height/2)-(lb.y+lb.height/2))<=2,'badge aligned with label');
       await nav.click(); const plot=page.locator('.ind-trend-plot').first(); await plot.waitFor(); await plot.scrollIntoViewIfNeeded();
+      const tab=await page.locator('.ind-tabs .op-chip').last().evaluate(e=>{const r=document.createRange();r.selectNodeContents(e.firstChild);const a=r.getBoundingClientRect(),i=e.querySelector('.ind-badge').getBoundingClientRect();return {dy:Math.abs(a.y+a.height/2-i.y-i.height/2),gap:i.x-a.right};}); assert(tab.dy<=2 && tab.gap>=0,'goals badge on the label line');
       const box=()=>plot.boundingBox(); let b=await box();
       for (const fraction of [.02,.98]) {await page.mouse.move(b.x+b.width*fraction,b.y+b.height/2);const tag=plot.locator('.ind-trend-tag');await tag.waitFor();const t=await tag.boundingBox();assert(t.x>=b.x-1 && t.x+t.width<=b.x+b.width+1 && t.y+t.height<=b.y-3);}
       assert.equal(await plot.locator('.ind-trend-on').count(),1);

@@ -252,12 +252,19 @@ def turns_cache(root):
 
 def session_units(api, cache, path, rows, waits, now):
     """Requests and subagents of one store. Scheduled tasks are left out; card sessions count through their runs."""
-    units = []
+    units, fresh = [], []
     by_session = collections.defaultdict(list)
     for sid, start, end in waits:
         by_session[sid].append((start, end))
+
+    def save():
+        # Written in one go: a lock held while sessions are read makes a calculation for another period fail.
+        cache.executemany('INSERT OR REPLACE INTO turns VALUES (?,?,?,?,?)', fresh)
+        cache.commit()
+        fresh.clear()
+
     with closing(api.ro(path)) as db:
-        for n, s in enumerate(rows):
+        for s in rows:
             if s['source'] in ('kanban', 'cron'):
                 continue
             if s['source'] == 'subagent':
@@ -270,9 +277,9 @@ def session_units(api, cache, path, rows, waits, now):
             row = cache.execute('SELECT data FROM turns WHERE path=? AND session_id=? AND activity=? AND version=?', (str(path), s['id'], activity, TURNS_VERSION)).fetchone()
             turns = json.loads(row[0]) if row else extract_turns(db, s['id'])
             if not row:
-                cache.execute('INSERT OR REPLACE INTO turns VALUES (?,?,?,?,?)', (str(path), s['id'], activity, TURNS_VERSION, json.dumps(turns)))
-                if n % 100 == 0:
-                    cache.commit()
+                fresh.append((str(path), s['id'], activity, TURNS_VERSION, json.dumps(turns)))
+                if len(fresh) == 100:
+                    save()
             for i, turn in enumerate(turns):
                 last = i + 1 == len(turns)
                 until = (s['ended_at'] or now) if last else turns[i + 1]['started_at']
@@ -284,6 +291,7 @@ def session_units(api, cache, path, rows, waits, now):
                 units.append({'kind': 'request', 'start': turn['started_at'], 'end': end, 'project': s['project'],
                               'follow_up': turn['follow_up'] if i else None, 'relaunch_s': round(delay) if 0 < delay <= RELAUNCH_MAX_S else None,
                               'asked': turn['asked'] or any(a < until and b >= turn['started_at'] for a, b in by_session[s['id']])})
+    save()
     return units
 
 
@@ -459,6 +467,7 @@ def calculate(api, days=7, now=None, root=None, start_date=None, end_date=None):
     usage_of, card_sessions = {}, collections.defaultdict(list)
     with closing(turns_cache(root)) as cache:
         cache.execute('DELETE FROM turns WHERE activity<?', (now - 90 * 86400,))
+        cache.commit()
         try:
             stores = list(session_stores(root))
         except Exception:  # a Hermes without the storage interface
@@ -484,7 +493,6 @@ def calculate(api, days=7, now=None, root=None, start_date=None, end_date=None):
                 # Earlier card runs need their sessions and usage, not unrelated old chat turns.
                 metric_rows = [s for s in rows if s['ended_at'] is None or s['ended_at'] >= metrics_since]
                 units += retry(lambda: session_units(api, cache, store, metric_rows, events[1], now))
-                cache.commit()
             except sqlite3.Error:
                 errors.add('sessions')
     for board in api.kb.list_boards(include_archived=False):

@@ -239,6 +239,26 @@ def test_cost_uses_the_api_price(home, monkeypatch):
     assert data['window']['autonomy_pct'] is None and data['recorded_since'] is None  # nothing recorded yet
 
 
+def test_reading_sessions_leaves_the_cache_open_for_another_period(home, monkeypatch):
+    api = load_api()
+    kb.init_db(board='default')
+    t0 = NOW - DAY
+    store(home, [{'id': f's{i}', 'source': 'chat', 'start': t0 + i, 'end': t0 + 60 + i} for i in range(3)],
+          messages=[(f's{i}', 'user', 'hello', t0 + i, None) for i in range(3)])
+    import pilotage_indicators as pi
+    extract, writes = pi.extract_turns, []
+
+    def other_period_writes(db, session_id):
+        with sqlite3.connect(pi.data_dir(pi.root_path()) / 'indicators.db', timeout=0) as other:
+            writes.append(other.execute("INSERT OR REPLACE INTO results VALUES (30, 1, '{}')").rowcount)
+        other.close()
+        return extract(db, session_id)
+
+    monkeypatch.setattr(pi, 'extract_turns', other_period_writes)
+    data = pi.calculate(api, 7, now=NOW)
+    assert writes == [1, 1, 1] and data['errors'] == []
+
+
 def test_fresh_installation_measures_nothing_without_error(home):
     api = load_api()
     kb.init_db(board='default')
