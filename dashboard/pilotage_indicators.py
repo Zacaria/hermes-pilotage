@@ -415,6 +415,7 @@ def calculate(api, days=7, now=None, root=None, start_date=None, end_date=None):
     chart_start = first if start_date and end_date else today - timedelta(days=max(days, CHART_DAYS) - 1)
     chart_days = days if start_date and end_date else max(days, CHART_DAYS)
     since = min(previous, (chart_start - timedelta(days=2)).timestamp())
+    metrics_since = since
     # Closed-card totals include all their runs, even those before either period.
     for board in api.kb.list_boards(include_archived=False):
         slug = board['slug']
@@ -469,7 +470,9 @@ def calculate(api, days=7, now=None, root=None, start_date=None, end_date=None):
                         if cost is not None:
                             entry['cost'] = (entry['cost'] or 0) + cost
                 all_usage += usage
-                units += retry(lambda: session_units(api, cache, store, rows, events[1], now))
+                # Earlier card runs need their sessions and usage, not unrelated old chat turns.
+                metric_rows = [s for s in rows if s['ended_at'] is None or s['ended_at'] >= metrics_since]
+                units += retry(lambda: session_units(api, cache, store, metric_rows, events[1], now))
                 cache.commit()
             except sqlite3.Error:
                 errors.add('sessions')
