@@ -83,7 +83,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.23.5'
+    assert version == '3.23.6'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -782,6 +782,14 @@ def test_checkpoint_tabs_keyboard_pattern():
     js = (PKG / 'desktop' / 'plugin.js').read_text()
     for token in ("role:'tablist'", "role:'tab'", "role:'tabpanel'", "'aria-selected'", "'aria-controls'", "'aria-labelledby'", "'ArrowRight'", "'ArrowLeft'", "'Home'", "'End'"):
         assert token in js
+
+
+def test_expanded_triage_detail_has_row_aligned_padding():
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    triage = js.split('function TriageList(', 1)[1].split('\n  function ', 1)[0]
+    assert "className:'triage-entry'" in triage
+    assert "h(Row,{item:i,triage:true" in triage
+    assert '.pilotage .triage-entry .ask{margin:0;padding:12px 14px;border-radius:var(--r-card)}' in js
 
 
 def test_triage_prefix_grouping():
