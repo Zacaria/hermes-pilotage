@@ -123,7 +123,7 @@
   }
   const metrics = [['visites','Visites'],['actions','Actions'],['inscrits','Inscrits'],['prospects','Prospects'],['retours','Retours']];
   function Kpis({values}) {
-    return h('div',{className:'pp-kpis'},...metrics.map(([key,label])=>{const k=values[key] || {}; return h('div',{className:'pp-kpi',key,title:k.missing || k.source || ''},h('span',null,text(k.label || label)),h('strong',null,k.missing ? '—' : k.week),!k.missing && h('small',null,'sem. passée : ',k.before));}));
+    return h('div',{className:'pp-kpis'},...metrics.map(([key,label])=>{const k=values[key] || {}; return h('div',{className:'pp-kpi',key,title:k.missing || k.source || ''},h('span',null,text(k.label || label)),h('strong',null,k.missing ? '—' : k.week),!k.missing && h('small',null,'sem. passée : ',k.before),key === 'actions' && h('small',{className:'usage-definition'},text((k.about && k.about.counts) || 'Définition absente du pilotage.json du produit'), ' · ', text('Source : ' + ((k.about && k.about.source) || '—'))));}));
   }
   function Products() {
     const [data,setData]=useState(null), [error,setError]=useState(''), [busy,setBusy]=useState(false);
@@ -142,6 +142,7 @@
     const states={ok:'Fait',encours:'En cours',manque:'Manque',na:'Sans objet'};
     const status={running:'En cours',ready:'Prête',todo:'À faire',review:'En revue',blocked:'Bloquée',triage:'À trier',scheduled:'Reportée',done:'Terminée'};
     return h('article',{className:'op-aspect'},h('div',{className:'op-aspect-head'},h('h3',null,text(item.label)),h('span',{className:'op-state op-'+item.state},states[item.state])),h('p',null,text(item.summary)),
+      item.key === 'usage' && h('p',{className:'usage-definition'},text((item.about && item.about.counts) || 'Définition absente du pilotage.json du produit'), ' · ', text('Source : ' + ((item.about && item.about.source) || '—'))),
       item.numbers.length>0 && h('div',{className:'op-numbers'},...item.numbers.map((n,i)=>h('div',{key:i,className:'op-number'},h('span',null,text(n.label)),h('strong',null,text(n.value)),n.before != null && h('small',null,text('sem. passée : '+n.before))))),
       item.checks.length>0 && h('ul',{className:'op-checks'},...item.checks.map((c,i)=>h('li',{key:i},h('span',{'aria-label':c.ok === null ? 'À vérifier' : c.ok ? 'Oui' : 'Non'},c.ok === null ? '…' : c.ok ? '✓' : '✗'),' ',text(c.label),c.detail && h('small',null,' — ',text(c.detail))))),
       item.cards.length>0 && h('div',{className:'op-next'},h('strong',null,'Ensuite'),h('ul',null,...item.cards.map(c=>h('li',{key:c.board+c.task_id},link(c.board,c.task_id,text(c.title)),' ',h('small',null,text(status[c.status] || c.status)))))),

@@ -33,8 +33,14 @@ from hermes_cli import kanban_db as kb, kanban_db_connect as kbc, projects_db
 from hermes_cli.profiles import list_profile_names
 from hermes_cli.sqlite_util import write_txn
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+# After an update Hermes remounts this file but keeps its helpers in memory: drop ours, so both are the same version.
+_here = Path(__file__).resolve().parent
+for _name, _module in list(sys.modules.items()):
+    if _name.startswith('pilotage_') and _name != __name__ and Path(getattr(_module, '__file__', None) or '/').parent == _here:
+        del sys.modules[_name]
+sys.path.insert(0, str(_here))
 from pilotage_config import load_config, timezone_name, home as config_home
+import pilotage_indicators
 import pilotage_queue
 from pilotage_urls import fetch, legal_url, web_url
 from agent.secret_scope import get_secret
@@ -85,6 +91,7 @@ def readable(text):
     return text
 
 
+@lru_cache(maxsize=8192)
 def norm(s):
     s = ''.join(c for c in unicodedata.normalize('NFKD', (s or '').lower()) if not unicodedata.combining(c))
     return ' '.join(re.sub(r'[^a-z0-9]+', ' ', s).split())
@@ -167,11 +174,12 @@ def delivery(i):
 def frise(items, since=0):
     """Deliveries by day, newest first, each with every delivery and the profiles involved."""
     days = {}
+    zone = local_zone()
     for i in sorted((i for i in items if i['task'].status == 'done' and i['task'].completed_at), key=lambda i: i['task'].completed_at, reverse=True):
         t = i['task']
         if t.completed_at < since:
             continue
-        day = datetime.fromtimestamp(t.completed_at, local_zone()).date().isoformat()
+        day = datetime.fromtimestamp(t.completed_at, zone).date().isoformat()
         group = days.setdefault(day, {'day': day, 'items': [], 'who': set()})
         item = {k: v for k, v in delivery(i).items() if k != 'at'}
         if 'project' in i:
@@ -240,9 +248,14 @@ def native_kanban():
         return module
 
 
+def owner_authors():
+    owner = config()['owner']
+    return {a.strip().lower() for a in owner['authors'] + [owner['name']]}
+
+
 @router.get('/card')
 def card_endpoint(board: str, task_id: str):
-    result = pilotage_queue.card(board, task_id, ro, mapping, readable, _tr)
+    result = pilotage_queue.card(board, task_id, ro, mapping, readable, _tr, owner_authors())
     if result is None:
         raise HTTPException(404, _tr('card_missing'))
     detail = native_kanban().get_task(task_id, board=board, run_state_type=None, run_state_name=None)
@@ -326,7 +339,9 @@ def search(q: Annotated[str, Query(max_length=120)] = ''):
 def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7, since: Annotated[int, Query(ge=0)] = 0):
     now = int(time.time())
     last_visit = since  # `since` is reused below for each card's own date
-    today = datetime.now(local_zone()).date()
+    zone = local_zone()
+    today = datetime.now(zone).date()
+    yesterday_start = datetime.combine(today - timedelta(days=1), datetime.min.time(), tzinfo=zone).timestamp()
     path = projects_db.projects_db_path()
     if path.exists():
         with closing(ro(path)) as conn:
@@ -393,7 +408,7 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7, since: Annotate
             big.append((last_activity, {'id':p.id, 'slug':p.slug, 'name':p.name, 'objective':p.description or '', 'status':status, 'last_delivery':latest,
                 'en_cours':[card(i) for i in items if i['task'].status in ('running','review')],
                 'ensuite':[card(i) for i in ordered if i['task'].status in ('todo','ready')][:3],
-                'attend':[{**card(i), 'me':is_me(i['task'])} for i in items if i['task'].status == 'blocked'], 'frise':frise(completed, now - 14*86400),
+                'attend':[{**card(i), 'me':is_me(i['task'])} for i in items if i['task'].status == 'blocked'], 'frise':frise(completed, yesterday_start),
                 'counts':state_counts(items, now - done_days*86400)}))
         elif last_activity >= now - 30*86400:
             others.append((last_activity, {'id':p.id, 'slug':p.slug, 'name':p.name, 'text':latest['text'] if latest else '', 'at':latest['at'] if latest else last_activity, 'status':status}))
@@ -458,7 +473,7 @@ def human_waits(conn):
     return spans + [(tid, start, None) for tid, start in open_.items()]
 
 
-def metric_facts(now):
+def metric_facts(now, since=None):
     """One fact per delivery, wait and try, with its time, project and board."""
     path = projects_db.projects_db_path()
     projects = []
@@ -466,28 +481,29 @@ def metric_facts(now):
         with closing(ro(path)) as conn:
             projects = projects_db.list_projects(conn, include_archived=False)
     facts = {'deliveries': [], 'waits': [], 'tries': []}
-    owner = config()['owner']
-    owner_authors = {a.strip().lower() for a in owner['authors'] + [owner['name']]}
-    since = now - (CURVE_DAYS + max(METRIC_DAYS)) * 86400
+    authors = owner_authors()
+    if since is None:
+        since = now - (CURVE_DAYS + max(METRIC_DAYS)) * 86400
     for board in kb.list_boards(include_archived=False):
         slug = board['slug']
         path = kb.kanban_home() / 'kanban.db' if slug == 'default' else kb.board_dir(slug) / 'kanban.db'
         if not path.exists():
             continue
         with closing(ro(path)) as conn:
-            tasks = {t.id: t for t in kb.list_tasks(conn, include_archived=False)}
+            # A finished card stays a delivery once archived; one archived unfinished is not.
+            tasks = {t.id: t for t in kb.list_tasks(conn, include_archived=True) if t.status != 'archived' or t.completed_at}
             created_blocked = {r['task_id'] for r in conn.execute("SELECT task_id FROM task_events WHERE kind='blocked' AND payload LIKE '%\"initial_status\"%'")}
             waits = human_waits(conn)
             waited = {tid for tid, _, _ in waits}
             children = {r['parent_id'] for r in conn.execute('SELECT parent_id FROM task_links')}
             answers, commented = {}, set()
             for r in conn.execute('SELECT task_id, author, body, created_at FROM task_comments'):
-                if r['author'].lower() in owner_authors:
+                if r['author'].strip().lower() in authors:
                     commented.add(r['task_id'])
                     if r['created_at'] >= since - 30 * 86400:
                         answers.setdefault(r['task_id'], []).append(r['body'])
         for t in tasks.values():
-            if t.status != 'done' or not t.completed_at or t.completed_at < since:
+            if t.status not in ('done', 'archived') or not t.completed_at or t.completed_at < since:
                 continue
             p = mapping(t, slug, projects)
             base = {'at': t.completed_at, 'project': p, 'board': slug, 'task_id': t.id}
@@ -550,6 +566,23 @@ def metrics(days: Annotated[int, Query(ge=1, le=30)] = 7):
     return {'generated_at': now, 'days': days, 'window': dict(window, par_jour=round(window['livraisons'] / days, 1)),
             'curve': curve, 'projects': projects,
             'boards': {b: summarize(g, now - days * 86400, now + 1) for b, g in sorted(boards.items())}}
+
+
+@router.get('/indicators')
+def indicators(days: Annotated[int, Query(ge=1, le=30)] = 7, start_date: str | None = None, end_date: str | None = None):
+    if start_date is not None or end_date is not None:
+        try:
+            if not start_date or not end_date or not all(re.fullmatch(r'\d{4}-\d{2}-\d{2}', v) for v in (start_date, end_date)):
+                raise ValueError()
+            first, last = (datetime.strptime(v, '%Y-%m-%d').date() for v in (start_date, end_date))
+            span = (last - first).days + 1
+            if first > last or last > datetime.now(local_zone()).date() or span > 3660:
+                raise ValueError()
+            # Calculation reads the preceding period and two chart lookback days.
+            first - timedelta(days=max(span, 2))
+        except (ValueError, OverflowError):
+            raise HTTPException(status_code=422, detail='Invalid date range')
+    return pilotage_indicators.read(sys.modules[__name__], days, start_date, end_date)
 
 
 def history_items(projects, selected=None):
@@ -729,7 +762,7 @@ class CardAttachment(TaskBody):
 
 
 def require_card(body):
-    if pilotage_queue.card(body.board, body.task_id, ro, mapping, readable, _tr) is None:
+    if pilotage_queue.card(body.board, body.task_id, ro, mapping, readable, _tr, owner_authors()) is None:
         raise HTTPException(404, _tr('card_missing'))
 
 
@@ -1604,7 +1637,10 @@ def aspects(entry, cards, endpoints, home, paths, extra, urls, crm):
             revenue=entry.get('revenus');
             if revenue: metric(_tr('aspect_text_56'),revenue)
             state='ok' if revenue and (revenue.get('total') or 0)>0 else 'encours' if opened else 'na' if not revenue and not matches else 'manque'; summary=_tr('aspect_text_57') if state == 'na' else _tr('aspect_text_58') if state == 'ok' else _tr('aspect_text_59'); addlink(_tr('aspect_text_60'),(m.get('links') or {}).get('payments'))
-        out.append(dict(key=key,label=label,state=state,summary=summary,numbers=numbers,checks=checks,cards=[dict(board=b,task_id=t.id,title=readable(t.title),status=t.status) for b,t in display],links=links,create={'title':title,'assignee':assignee} if not opened and state != 'ok' and entry['native'] else None))
+        item = dict(key=key,label=label,state=state,summary=summary,numbers=numbers,checks=checks,cards=[dict(board=b,task_id=t.id,title=readable(t.title),status=t.status) for b,t in display],links=links,create={'title':title,'assignee':assignee} if not opened and state != 'ok' and entry['native'] else None)
+        if key == 'usage':
+            item['about'] = k['actions'].get('about', {})
+        out.append(item)
     return out
 
 

@@ -7,6 +7,22 @@ from pathlib import Path
 PKG = Path(__file__).resolve().parent.parent
 
 
+def test_queue_slot_rendering():
+    import shutil, subprocess
+    import pytest
+    if not shutil.which('node'):
+        pytest.skip('node unavailable')
+    subprocess.run(['node', str(PKG / 'tests/test_queue_slots.js'), str(PKG / 'desktop/plugin.js')], check=True)
+
+
+def test_queue_slot_browser_layout():
+    import os, shutil, subprocess
+    import pytest
+    if not os.environ.get('PW_MODULE') or not shutil.which('node'):
+        pytest.skip('set PW_MODULE to a Playwright module to run the browser layout test')
+    subprocess.run(['node', str(PKG / 'tests/test_queue_layout.cjs'), str(PKG / 'desktop/plugin.js')], check=True)
+
+
 def test_card_sheet_native_drawer_wiring():
     js = (PKG / 'desktop' / 'plugin.js').read_text()
     sheet = js.split('function CardSheet(', 1)[1].split('\n  function Queue(', 1)[0]
@@ -47,7 +63,8 @@ def test_sheet_head_attachments_zoom_and_reply_spacing():
     for needle in ("addEventListener('wheel'", "{passive:false}", 'onPointerMove', 'onDoubleClick', "t('sheetZoomIn')", "t('sheetZoomOut')", "t('sheetZoomFit')"):
         assert needle in viewer
     assert 'h(ZoomViewer,{zoom' in sheet
-    assert sheet.count("sheet-reply") == 2 and '.pilotage .sheet-reply{margin-top:28px}' in js
+    assert sheet.count("sheet-reply") == 3 and '.pilotage .sheet-reply{margin-top:28px}' in js
+    assert sheet.index("id:'description'") < sheet.index("className:'sheet-update'") < sheet.index("className:'sheet-reply'") < sheet.index("id:'comments'")
 
 
 def test_pilotage_address_navigation_and_cold_start():
@@ -62,12 +79,19 @@ def test_pilotage_address_navigation_and_cold_start():
     assert 'ADDRESS_KEYS' in bookmark and 'ADDRESS_ALIASES' in bookmark and "host.navigate('/pilotage'" in bookmark
 
 
+def test_queue_unknown_limit_is_not_rendered_as_full():
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    queue = js.split('function Queue(', 1)[1].split('\n  // `part`', 1)[0]
+    assert "data.limit.max == null ? 'queueUnknownLimit'" in queue
+    assert "queueUnknownLimit:" in js
+
+
 def test_package_has_both_halves_and_one_version():
     yaml = (PKG / "plugin.yaml").read_text()
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.22.1'
+    assert version == '3.31.1'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -217,12 +241,14 @@ def test_counted_words_agree_with_their_number():
 const fs=require('fs'), vm=require('vm'), assert=require('assert');
 const src=fs.readFileSync(process.argv[1],'utf8');
 const dict=src.slice(src.indexOf('  const I18N ='),src.indexOf('  const typo ='));
-const line=src.split('\n').find(l=>l.includes("h('p',null,t(data.running.total >="));
+const line=src.split('\n').find(l=>l.includes("h('p',null,t(data.limit.max == null"));
 const expr=line.trim().replace(/,$/,'');
 const ctx={config:{language:'fr'}, data:null, h:(_tag,_props,child)=>child};
 vm.createContext(ctx);
 vm.runInContext(dict+'\nthis.headline = () => '+expr+';',ctx);
 function render(lang,running,max,ready) {ctx.config.language=lang; ctx.data={running:{total:running},limit:{max},counts:{ready}}; return ctx.headline();}
+assert.equal(render('fr',0,null,0),'0 agent au travail · limite globale inconnue · aucune carte en file');
+assert.equal(render('en',1,null,1),'1 agent at work · global limit unknown · 1 card queued');
 assert.equal(render('fr',0,3,0),'0 agent au travail sur 3 · aucune carte en file');
 assert.equal(render('fr',1,3,1),'1 agent au travail sur 3 · 1 carte en file');
 assert.equal(render('fr',2,3,2),'2 agents au travail sur 3 · 2 cartes en file');
@@ -390,6 +416,8 @@ def test_no_shipped_python_reads_credential_files():
     # Catalog review of 3.14.0 (rule 11): every Python file the install ships, not only the API,
     # gets secrets through Hermes. The KPI script that read ~/.hermes/.env and every profile's
     # state.db left the package in 3.17.1 (it is operator tooling, not plugin runtime).
+    # The indicators read the sessions where Hermes says they are (persistence_assembly.store_location),
+    # read-only and for no credential; README and docs/features.md say so.
     shipped = sorted(p for p in PKG.rglob("*.py") if not ({"tests", ".git", "__pycache__"} & set(p.relative_to(PKG).parts)))
     assert PKG / "dashboard" / "plugin_api.py" in shipped and PKG / "buffer_sync.py" in shipped
     for name in ("pr_" + "sync.py", "ago" + "ra_bridge.py"):
@@ -645,9 +673,11 @@ def test_card_sheet_has_the_reply_field_when_the_card_waits():
     # reply goes to /reply, then the sheet reloads the card and the page refreshes.
     js = (PKG / "desktop" / "plugin.js").read_text()
     sheet = js.split("function CardSheet(", 1)[1].split("\n  function ", 1)[0]
-    assert "card.status === 'blocked' ? h('div',{className:'sheet-reply'},h(Composer,{" in sheet
-    assert "write('reply',{text:value,images})" in sheet
-    assert "placeholder:t('replyPlaceholder')" in sheet and "t('replySent')" in sheet
+    assert "card.status === 'blocked' ? h('div',{className:'sheet-reply'}" in sheet
+    assert "h(Composer,{onSend:reply,busy,draft:replyKey" in sheet
+    assert "outbox.hold({...item,title:card.title},value,images,quick?'ok':'text')" in sheet
+    assert "placeholder:t('replyPlaceholder')" in sheet and "replyEntry.phase === 'sent'" in sheet
+    assert "h(ReplyStatus,{entry:replyEntry,outbox})" in sheet
     assert "item:sheet,close:closeSheet,onChanged:reload" in js
     assert "The 3.8 reply field stays on the card row, not here." not in js
 
@@ -660,10 +690,10 @@ def test_fields_keep_their_draft_across_a_reload():
     import shutil, subprocess
     import pytest
     js = (PKG / 'desktop' / 'plugin.js').read_text()
-    for wired in ("useDraft(cardDraft('abandon',item))", "draft:cardDraft('reply',item)", "useDraft('request')",
+    for wired in ("useDraft(cardDraft('abandon',item))", "key = cardDraft('reply',item)", "useDraft('request')",
                   "useDraft('post:' + post.id, expected)", "useDraft('card-title:' + slug)", "useDraft('card-text:' + slug)"):
         assert wired in js, wired
-    assert js.count("draft:cardDraft('reply',card)") == 2  # next-up card and card sheet
+    assert 'draft:replyKey' in js and 'draft:key' in js  # sheet, next-up card and row
     assert "draftSweep();" in js.split("register(ctx) {", 1)[1]
     if not shutil.which('node'):
         pytest.skip('node unavailable')
@@ -768,6 +798,14 @@ def test_checkpoint_tabs_keyboard_pattern():
         assert token in js
 
 
+def test_expanded_triage_detail_has_row_aligned_padding():
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    triage = js.split('function TriageList(', 1)[1].split('\n  function ', 1)[0]
+    assert "className:'triage-entry'" in triage
+    assert "h(Row,{item:i,triage:true" in triage
+    assert '.pilotage .triage-entry .ask{margin:0;padding:12px 14px;border-radius:var(--r-card)}' in js
+
+
 def test_triage_prefix_grouping():
     js = (PKG / 'desktop' / 'plugin.js').read_text()
     assert 'function groupTriage(' in js
@@ -795,10 +833,11 @@ def test_a_failed_read_is_said_not_shown_as_empty():
     assert 'Failed to fetch' in js.split('function readError(')[1].split('\n  function ', 1)[0]
 
 
-def test_one_click_reply_can_be_undone_for_five_seconds():
+def test_every_reply_can_be_undone_for_five_seconds():
     js = (PKG / 'desktop' / 'plugin.js').read_text()
-    for token in ('UNDO_MS = 5000', "role:'status'", "addEventListener('pagehide'", "addEventListener('visibilitychange'", 'Réponse « {label} » envoyée', 'Reply “{label}” sent', 'Annuler', 'Undo'):
+    for token in ('UNDO_MS = 5000', "role:'status'", "addEventListener('pagehide'", "addEventListener('visibilitychange'", 'Envoi de ta réponse dans {count} s', 'Sending your reply in {count} s', 'Annuler', 'Undo'):
         assert token in js
+    assert 'function useOutbox(' in js and 'function ReplyStatus(' in js
 
 
 def test_figures_disclosure_and_empty_board_translations():
