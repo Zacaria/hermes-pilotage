@@ -11,8 +11,8 @@ def test_indicator_rendering_and_tabs():
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
 let s = fs.readFileSync(process.argv[1], 'utf8');
 s = s.slice(s.indexOf('// Pilotage, ')).replace(/import .*\n/g, '').replace('export default {', 'globalThis.plugin = {');
-s += `\nglobalThis.probe = {Pulse,IndicatorsView,TrendChart,readAddress,writeAddress,IND_TABS,setLang: v => config.language=v};`;
-const h = (type, props, ...children) => typeof type === 'function' ? type({...props,children}) : ({type,props:props||{},children:children.flat(Infinity)});
+s += `\nglobalThis.probe = {Overview,Pulse,IndicatorsView,TrendChart,readAddress,writeAddress,IND_TABS,setLang: v => config.language=v};`;
+const h = (type, props, ...children) => typeof type === 'function' ? (['Deck','Queue'].includes(type.name) ? null : type({...props,children})) : ({type,props:props||{},children:children.flat(Infinity)});
 const location = {hash:'#/pilotage?view=indicators&checkpoint=flow',pathname:'/',search:'',replace(v){this.hash=v.slice(v.indexOf('#'));}};
 const ctx = {h, sdk:{}, useState:x=>[typeof x==='function'?x():x,()=>{}], useEffect:()=>{}, useRef:x=>({current:x}), useCallback:x=>x,
   location, URLSearchParams, Intl, Date, console, localStorage:{getItem:()=>null}, navigator:{}, setTimeout, clearTimeout};
@@ -33,6 +33,18 @@ let tiles=nodes(band).filter(x=>x.type==='button' && x.props.className==='pulse-
 setLang('fr'); assert(flat(IndicatorsBand({indicators:d,onOpen(){}})).includes('1 objectif manqué'));
 d.missed=['autonomy','parallelism']; assert(flat(IndicatorsBand({indicators:d,onOpen(){}})).includes('2 objectifs manqués'));
 setLang('en'); assert(flat(IndicatorsBand({indicators:d,onOpen(){}})).includes('2 goals missed'));
+// Exercise the real Overview composition and its independent retry/navigation handlers.
+let metricRetries=0, indicatorRetries=0;
+const overview = overrides => ctx.probe.Overview({data:{a_toi:[],de_cote:[],profiles:[]},part:'deck',metricDays:7,onMetricDays(){},onPick(){},metrics,indicators:d,onIndicators:x=>destination=x,onMetricRetry:()=>metricRetries++,onIndicatorRetry:()=>indicatorRetries++,...overrides});
+const retryButton = tree => nodes(tree).find(x=>x.type==='button' && x.props.className==='btn' && flat(x)==='Retry');
+let brokenMetrics=overview({metrics:null,metricError:true});
+assert(flat(brokenMetrics).includes('90 %'), 'indicator value remains visible when metrics fail');
+assert(nodes(brokenMetrics).some(x=>x.type==='button' && x.props.className==='btn ind-all'), 'indicator navigation remains available');
+nodes(brokenMetrics).find(x=>x.type==='button' && x.props.className==='btn ind-all').props.onClick(); assert.equal(destination,'delivery');
+assert(retryButton(brokenMetrics), 'metrics retry is available'); retryButton(brokenMetrics).props.onClick(); assert.equal(metricRetries,1);
+let brokenIndicators=overview({indicators:null,indicatorError:true});
+assert(nodes(brokenIndicators).filter(x=>x.type==='button' && x.props.className==='pulse-tile' && !x.props.disabled).length>=4, 'pace tiles remain enabled');
+assert(retryButton(brokenIndicators), 'indicator retry is available'); retryButton(brokenIndicators).props.onClick(); assert.equal(indicatorRetries,1);
 let view=IndicatorsView({indicators:d,days:7,point:'flow',onPoint(){},onBack(){},onDays(){},onPick(){}});
 assert.equal(nodes(view).filter(x=>x.props.role==='tab').length,4); assert.equal(nodes(view).filter(x=>x.props.role==='tab' && x.props['aria-selected'])[0].props.id,'ind-tab-flow');
 assert.deepEqual(Array.from(IND_TABS),['delivery','autonomy','flow','goals']);

@@ -971,6 +971,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         w && h('small',{className:'pulse-sub'},text(m.sub(w, metrics.days))),
         w && h(Curve,{values:metrics.curve.map(m.curve),days:Math.min(metrics.days, 14)}))),
         ...indicatorTiles(indicators,onIndicators)),
+      metricError && h(ReadFailed,{what:t('metricsReadFailed'),retry:onMetricRetry}),
       indicatorError && h(ReadFailed,{what:t('metricsReadFailed'),retry:onIndicatorRetry}),
       indicators && indicators.failed && h(ReadFailed,{what:t('indFailed'),retry:onIndicatorRetry}),
       indicators && !indicators.window && indicators.warming && h('p',{className:'ind-first',role:'status'},t('indFirst')),
@@ -1364,7 +1365,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   function Overview({data, products, loading, productError, onPick, onHistory, onRefresh, reload, part, onBack, metrics, metricError, onMetricRetry, metricDays, onMetricDays, holdReply, replyErrors, focusReply, indicators, indicatorError, onIndicatorRetry, onIndicators}) {
     const [jump, setJump] = useState(null);
     const next = data.a_toi.slice(1, 5), parked = data.de_cote || [];
-    const pulse = metricError ? h(ReadFailed,{what:t('metricsReadFailed'),retry:onMetricRetry}) : h(Pulse,{metrics,days:metricDays,onDays:onMetricDays,onPick,indicators,onIndicators,indicatorError,onIndicatorRetry});
+    const pulse = h(Pulse,{metrics,days:metricDays,onDays:onMetricDays,onPick,indicators,onIndicators,indicatorError,onIndicatorRetry,metricError,onMetricRetry});
     const deck = h('div',{className:'deck-layout'},
       h(Deck,{items:data.a_toi,profiles:data.profiles,reload,jump,holdReply,replyErrors,focusReply}),
       next.length > 0 && h('aside',{className:'next-up'},h('h3',null,t('overviewNext')),
