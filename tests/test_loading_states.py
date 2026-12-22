@@ -14,15 +14,15 @@ def test_queue_loading_resolution_and_error():
     script = r'''
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const src=fs.readFileSync(process.argv[1],'utf8');
-let slots=[],idx=0,effect,resolve,reject;
+let slots=[],idx=0,effects=[],resolve,reject; const effect=()=>effects.forEach(fn=>fn());
 const ctx={Promise, Math, API:'/', t:k=>k, text:x=>x, plural:n=>n===1?'One':'Other', icon:()=>null,
   h:(type,props,...kids)=>({type,props:props||{},kids}),
   useState:init=>{const i=idx++; if(!(i in slots)) slots[i]=typeof init==='function'?init():init; return [slots[i],v=>{slots[i]=v}];},
   useRef:v=>{const i=idx++; return slots[i]||(slots[i]={current:v});}, snapshot:{get:()=>null,set:()=>{}},
-  useEffect:fn=>{effect=fn}, SDK:{fetchJSON:()=>new Promise((a,b)=>{resolve=a;reject=b})},
+  useEffect:fn=>{effects.push(fn)}, SDK:{fetchJSON:()=>new Promise((a,b)=>{resolve=a;reject=b})},
   setInterval:()=>1,clearInterval:()=>{},cardOpener:null};
 vm.runInNewContext(src.slice(src.indexOf('  function slotsOf('),src.indexOf('  // `part`:'))+'\nthis.Queue=Queue;',ctx);
-const render=()=>{idx=0; return ctx.Queue({});};
+const render=()=>{idx=0; effects=[]; return ctx.Queue({});};
 const find=(n,p)=>!n||typeof n!=='object'?null:p(n)?n:(n.kids||[]).reduce((a,c)=>a||find(c,p),null);
 (async()=>{
  let tree=render(); effect();
