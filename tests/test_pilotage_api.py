@@ -69,6 +69,139 @@ def post(client, action, task, **kwargs):
     return client.post('/' + action, json={'board': 'default', 'task_id': task, **kwargs})
 
 
+def test_house_lists_and_limit_write_restore(env):
+    import yaml
+    client, pid = env
+    home = Path(os.environ['HERMES_HOME'])
+    cfg = home / 'config.yaml'
+    cfg.write_text('other: keep\nkanban:\n  max_in_progress: 12\n  max_spawn: 4\n')
+    now = int(time.time())
+    running = create(title='Working', project_id=pid)
+    mine = create(title='Question')
+    blocked = create(title='Dependency')
+    ready = create(title='Ready')
+    scheduled = [create(title=f'Scheduled {n}') for n in range(8)]
+    done = create(title='Done')
+    old = create(title='Old')
+    with kbc.connect_closing(board='default') as conn:
+        conn.execute("UPDATE tasks SET status='running', started_at=? WHERE id=?", (now-10, running))
+        kb.block_task(conn, mine, reason='?', kind='needs_input')
+        conn.execute("UPDATE tasks SET status='blocked', block_kind='dependency' WHERE id=?", (blocked,))
+        for n, tid in enumerate(scheduled):
+            conn.execute("UPDATE tasks SET status='scheduled', scheduled_until=? WHERE id=?", (now+100+n, tid))
+        for tid, stamp in ((done, now-20), (old, now-901)):
+            conn.execute("UPDATE tasks SET status='done', completed_at=? WHERE id=?", (stamp, tid))
+    response = client.get('/queue')
+    assert response.status_code == 200, response.text
+    house = response.json()['house']
+    assert [x['task_id'] for x in house['work']] == [running]
+    assert [x['task_id'] for x in house['mine']] == [mine]
+    assert [x['task_id'] for x in house['blocked']] == [blocked]
+    assert any(x['task_id'] == ready for x in house['ready'])
+    assert [x['task_id'] for x in house['scheduled']['next']] == scheduled[:6]
+    assert house['scheduled']['more'] == 2
+    assert [x['task_id'] for x in house['done']] == [done]
+    result = client.post('/queue/limit', json={'max': 20})
+    assert result.status_code == 200, result.text
+    assert result.json()['previous'] == {'max_in_progress': 12, 'max_spawn': 4}
+    assert yaml.safe_load(cfg.read_text()) == {'other': 'keep', 'kanban': {'max_in_progress': 20, 'max_spawn': 20}}
+    assert client.post('/queue/limit', json={'restore': result.json()['previous']}).status_code == 200
+    assert yaml.safe_load(cfg.read_text()) == {'other': 'keep', 'kanban': {'max_in_progress': 12, 'max_spawn': 4}}
+    for value in (0, 65, True):
+        assert client.post('/queue/limit', json={'max': value}).status_code == 422
+
+
+@pytest.mark.parametrize('spawn', [None, 0, 3])
+def test_limit_spawn_policy(env, spawn):
+    import yaml
+    client, _ = env
+    path = Path(os.environ['HERMES_HOME']) / 'config.yaml'
+    data = {'unrelated': {'value': 1}, 'kanban': {'max_in_progress': 12}}
+    if spawn is not None:
+        data['kanban']['max_spawn'] = spawn
+    path.write_text(yaml.safe_dump(data))
+    result = client.post('/queue/limit', json={'max': 20})
+    assert result.status_code == 200, result.text
+    written = yaml.safe_load(path.read_text())
+    assert written['unrelated'] == data['unrelated']
+    assert written['kanban'].get('max_spawn') == (20 if spawn == 3 else spawn)
+    assert client.post('/queue/limit', json={'restore': result.json()['previous']}).status_code == 200
+    assert yaml.safe_load(path.read_text()) == data
+
+
+def test_house_activity_from_state_db(env):
+    import sqlite3
+    client, _ = env
+    root = kb.kanban_home()
+    db = root / 'profiles' / 'alex' / 'state.db'
+    db.parent.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(db) as state:
+        state.execute('CREATE TABLE messages (id INTEGER PRIMARY KEY, session_id TEXT, role TEXT, tool_name TEXT, tool_calls TEXT, timestamp REAL)')
+        now = time.time()
+        for session, tool, stamp in [('one', 'mcp__test__write_file', now), ('two', 'terminal', now-1000)]:
+            state.execute('INSERT INTO messages(session_id,role,tool_calls,timestamp) VALUES (?, ?, ?, ?)',
+                          (session, 'assistant', json.dumps([{'function': {'name': tool}}]), stamp))
+    ids = [create(title=f'Work {n}') for n in range(3)]
+    with kbc.connect_closing(board='default') as conn:
+        for tid, session, path in zip(ids, ['one', 'two', 'one'], [db, db, db.parent.parent.parent / 'outside' / 'state.db']):
+            conn.execute("UPDATE tasks SET status='running' WHERE id=?", (tid,))
+            conn.execute("INSERT INTO task_events(task_id,kind,payload,created_at) VALUES (?, 'owner_admitted', ?, ?)",
+                         (tid, json.dumps({'db': str(path), 'session_id': session}), int(now)))
+    activities = {x['task_id']: x['activity'] for x in client.get('/queue').json()['house']['work']}
+    assert [activities[x] for x in ids] == ['write', 'idle', 'think']
+
+
+def test_limit_live_dispatch_refresh_and_writer_effects(env):
+    import stat
+    from hermes_cli.config import load_config
+    from gateway.kanban_watchers_dispatcher import _KanbanDispatcher, _resolve_dispatcher_settings
+    client, _ = env
+    path = Path(os.environ['HERMES_HOME']) / 'config.yaml'
+    path.write_text('# example comment\nkanban:\n  max_in_progress: 12\n')
+    path.chmod(0o600)
+    settings = _resolve_dispatcher_settings({'max_in_progress': 12}, kb)
+    dispatcher = _KanbanDispatcher(kb, settings)
+    result = client.post('/queue/limit', json={'max': 20})
+    assert result.status_code == 200, result.text
+    dispatcher.refresh_caps(load_config)
+    assert settings.max_in_progress == 20
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert '# example comment' in path.read_text()
+    path.chmod(0o640)
+    assert client.post('/queue/limit', json={'max': 21}).status_code == 200
+    assert stat.S_IMODE(path.stat().st_mode) == 0o640
+
+
+def test_limit_refuses_managed_and_locked(env, monkeypatch):
+    import hermes_cli.config as config_module
+    import hermes_cli.config_store as store
+    from hermes_cli.config_backend import ConfigLockedError
+    client, _ = env
+    path = Path(os.environ['HERMES_HOME']) / 'config.yaml'
+    path.write_text('kanban:\n  max_in_progress: 12\n')
+    before = path.read_bytes()
+    monkeypatch.setattr(config_module, 'is_managed', lambda: True)
+    assert client.get('/queue').json()['limit']['editable'] is False
+    assert client.post('/queue/limit', json={'max': 20}).status_code == 409
+    monkeypatch.setattr(config_module, 'is_managed', lambda: False)
+    def locked(*args, **kwargs):
+        raise ConfigLockedError('kanban.max_in_progress', 'managed', 'Locked')
+    monkeypatch.setattr(store, 'check_key_write_locks', locked)
+    assert client.get('/queue').json()['limit']['editable'] is False
+    assert client.post('/queue/limit', json={'max': 20}).status_code == 409
+    assert path.read_bytes() == before
+
+
+def test_limit_rejects_non_mapping_kanban(env):
+    client, _ = env
+    path = Path(os.environ['HERMES_HOME']) / 'config.yaml'
+    path.write_text('kanban: broken\n')
+    before = path.read_bytes()
+    assert client.get('/queue').json()['limit']['editable'] is False
+    assert client.post('/queue/limit', json={'max': 20}).status_code == 409
+    assert path.read_bytes() == before
+
+
 def test_queue_and_card_are_read_only(env):
     client, pid = env
     tid = create(project_id=pid, title='Carte test', body='Texte de la carte')

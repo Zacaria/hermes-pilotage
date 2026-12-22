@@ -1,6 +1,8 @@
 """Read-only queue and card inspection across native Kanban boards."""
 import base64
 import io
+import json
+import sqlite3
 import zipfile
 import mimetypes
 import re
@@ -32,14 +34,53 @@ except ImportError:
     list_profile_names = lambda: []
 
 
+def editable(kanban):
+    try:
+        from hermes_cli.config import get_config_path, is_managed, user_config_edit, _write_user_config  # noqa: F401 (the write needs them)
+        from hermes_cli.config_store import check_key_write_locks
+        if is_managed() or not isinstance(kanban, dict):
+            return False
+        check_key_write_locks(get_config_path().parent, sets=('kanban.max_in_progress', 'kanban.max_spawn'))
+        return True
+    except Exception:
+        return False
+
+
+def change_limit(maximum, restore):
+    from hermes_cli.config import get_config_path, is_managed, user_config_edit, _write_user_config
+    from hermes_cli.config_store import check_key_write_locks
+    path = get_config_path()
+    if is_managed():
+        raise ValueError('Hermes configuration is managed and cannot be edited.')
+    with user_config_edit(path) as doc:
+        kanban = doc.get('kanban', {})
+        if not isinstance(kanban, dict):
+            raise ValueError('Hermes kanban configuration is not a mapping.')
+        previous = {key: kanban.get(key) for key in ('max_in_progress', 'max_spawn')}
+        values = restore if restore is not None else {'max_in_progress': maximum}
+        if restore is None and type(kanban.get('max_spawn')) is int and kanban['max_spawn'] > 0:
+            values['max_spawn'] = maximum
+        check_key_write_locks(path.parent, sets=[f'kanban.{k}' for k, v in values.items() if v is not None],
+                              unsets=[f'kanban.{k}' for k, v in values.items() if v is None])
+        for key, value in values.items():
+            if value is None:
+                kanban.pop(key, None)
+            else:
+                kanban[key] = value
+        doc['kanban'] = kanban
+        _write_user_config(path, doc)
+    return previous
+
+
 def settings():
     try:
         cfg = load_config_readonly() or {}
-        kanban = cfg.get('kanban') or {}
+        kanban = cfg.get('kanban', {})
+        can_edit = editable(kanban)
         if not isinstance(kanban, dict):
             kanban = {}
     except Exception:
-        cfg, kanban = {}, {}
+        cfg, kanban, can_edit = {}, {}, False
     explicit = kanban.get('max_in_progress')
     explicit = explicit if type(explicit) is int and explicit > 0 else None
     try:
@@ -53,7 +94,15 @@ def settings():
     cap = cap if type(cap) is int and cap > 0 else None
     spawn = kanban.get('max_spawn')
     spawn = spawn if type(spawn) is int else None
-    return {'max': maximum, 'source': source, 'per_profile': cap, 'max_spawn': spawn}, cfg
+    try:
+        advised = dispatch.derive_default_max_in_progress() if dispatch else None
+    except Exception:
+        advised = None
+    interval = kanban.get('dispatch_interval_seconds', 60)
+    if type(interval) not in (int, float) or interval <= 0:
+        interval = 60
+    return {'max': maximum, 'source': source, 'per_profile': cap, 'max_spawn': spawn,
+            'paused': spawn == 0, 'advised': advised, 'interval': interval, 'editable': can_edit}, cfg
 
 
 def epoch(value):
@@ -114,25 +163,105 @@ def quota_info(conn, task):
     return True, since
 
 
-def build(ro, mapping, readable, tr, config):
+def activities(sessions, ro, now):
+    """What each running card's worker does now, from its last tool call; never a message's content."""
+    groups, result = {}, {}
+    if not sessions:
+        return result
+    try:
+        from pilotage_indicators import session_stores
+        stores = {path.resolve() for _, path in session_stores(kb.kanban_home())}
+    except Exception:
+        return result
+    for key, payload in sessions.items():
+        try:
+            data = json.loads(payload or '{}')
+            path = Path(data['db']).resolve()
+            if path not in stores or not isinstance(data['session_id'], str):
+                continue
+            groups.setdefault(path, []).append((key, data['session_id']))
+        except (ValueError, KeyError, TypeError, OSError):
+            continue
+    for path, group in groups.items():
+        try:
+            with closing(ro(path)) as conn:
+                conn.execute('PRAGMA busy_timeout=1000')
+                for key, session in group:
+                    rows = conn.execute('SELECT role, tool_name, tool_calls, timestamp FROM messages WHERE session_id=? ORDER BY id DESC LIMIT 4', (session,)).fetchall()
+                    if not rows:
+                        continue
+                    last = epoch(rows[0]['timestamp'])
+                    if last is not None and now - last > 900:
+                        result[key] = 'idle'
+                        continue
+                    for row in rows:
+                        name = None
+                        if row['role'] == 'assistant' and row['tool_calls']:
+                            try:
+                                calls = json.loads(row['tool_calls'])
+                                name = calls[-1]['function']['name']
+                            except (ValueError, TypeError, KeyError, IndexError):
+                                pass
+                        elif row['role'] == 'tool':
+                            name = row['tool_name']
+                        if not isinstance(name, str):
+                            continue
+                        name = re.sub(r'^mcp__.*?__', '', name)
+                        if name == 'kanban_heartbeat':
+                            continue
+                        if name in ('write_file', 'patch', 'skill_manage', 'memory') or name.startswith(('kanban_comment', 'kanban_complete', 'kanban_create')):
+                            result[key] = 'write'
+                        elif name in ('read_file', 'search_files', 'skill_view', 'session_search') or name.startswith(('kanban_show', 'kanban_list')):
+                            result[key] = 'read'
+                        elif name.startswith(('web_', 'browser_')) or name in ('vision_analyze', 'computer_use'):
+                            result[key] = 'browse'
+                        elif name == 'delegate_task':
+                            result[key] = 'delegate'
+                        else:
+                            result[key] = 'run'
+                        break
+        except (sqlite3.Error, OSError):
+            continue
+    return result
+
+
+def build(ro, mapping, readable, tr, config, is_me):
     now = int(time.time())
     limit, cfg = settings()
     projects = get_projects(ro)
     boards = [b['slug'] for b in kb.list_boards(include_archived=False)]
     profiles = set(list_profile_names())
-    entries = []
+    entries, mine, blocked, scheduled, done, sessions = [], [], [], [], [], {}
+    def base_for(task, board):
+        project = mapping(task, board, projects)
+        return {'board': board, 'task_id': task.id, 'title': readable(task.title),
+                'project': project.name if project else tr('no_project'),
+                'project_slug': project.slug if project else None, 'assignee': task.assignee}
     for board in boards:
         path = board_path(board)
         if not path.exists():
             continue
         with closing(ro(path)) as conn:
-            for task in kb.list_tasks(conn, include_archived=False):
-                if task.status not in ('running', 'ready'):
+            recent = conn.execute("SELECT * FROM tasks WHERE status='done' AND completed_at>=? ORDER BY completed_at DESC LIMIT 30", (now-900,)).fetchall()
+            for row in recent:
+                task = kb.Task.from_row(row)
+                base = base_for(task, board)
+                base.pop('assignee')
+                done.append(dict(base, completed_at=epoch(task.completed_at)))
+            tasks = [(status, task) for status in ('running', 'ready', 'blocked', 'scheduled') for task in kb.list_tasks(conn, status=status, include_archived=False)]
+            for status, task in tasks:
+                base = base_for(task, board)
+                if status == 'blocked':
+                    event = conn.execute("SELECT created_at FROM task_events WHERE task_id=? AND kind='blocked' ORDER BY id DESC LIMIT 1", (task.id,)).fetchone()
+                    (mine if is_me(task) else blocked).append(dict(base, since=epoch(event['created_at']) if event else None))
                     continue
-                project = mapping(task, board, projects)
-                base = {'board': board, 'task_id': task.id, 'title': readable(task.title),
-                        'project': project.name if project else tr('no_project'),
-                        'project_slug': project.slug if project else None, 'assignee': task.assignee}
+                if status == 'scheduled':
+                    scheduled.append(dict(base, until=epoch(getattr(task, 'scheduled_until', None))))
+                    continue
+                if status == 'running':
+                    event = conn.execute("SELECT payload FROM task_events WHERE task_id=? AND kind='owner_admitted' ORDER BY id DESC LIMIT 1", (task.id,)).fetchone()
+                    if event:
+                        sessions[(board, task.id)] = event['payload']
                 p = parents(conn, task) if task.status == 'ready' and not task.claim_lock else []
                 guard = check_respawn_guard(conn, task.id, lane='ready') if task.status == 'ready' and not task.claim_lock else None
                 is_quota, since = quota_info(conn, task)
@@ -195,7 +324,16 @@ def build(ro, mapping, readable, tr, config):
                     break
             command = 'hermes kanban --board {} set-model {} {} --provider {}'.format(*(shlex.quote(str(x)) for x in (base['board'], task.id, replacement, replacement_provider)))
             quota.append(dict(base, model=model, provider=provider, since=since, command=command, alias=alias))
-    return {'generated_at':now, 'limit':limit, 'running':{'total':len(running), 'by_project':[{'project':name, 'slug':slug, 'count':n, 'icon':project_icons.get(slug)} for (name, slug), n in by_project.items()], 'by_profile':dict(by_profile)}, 'ready':ready, 'stale':stale, 'quota':quota, 'stale_hours':hours, 'counts':{'running':len(running), 'ready':sum(t.status == 'ready' for t, *_ in entries)}, 'boards':boards}
+    activity = activities(sessions, ro, now)
+    stale_ids = {(x['board'], x['task_id']) for x in stale}
+    work = [dict(base, started_at=epoch(task.started_at), activity=activity.get((base['board'], task.id), 'think'),
+                 stale=(base['board'], task.id) in stale_ids) for task, base, *_ in running]
+    work.sort(key=lambda x: (x['started_at'] is None, x['started_at'] or 0))
+    scheduled.sort(key=lambda x: (x['until'] is None, x['until'] or 0))
+    done.sort(key=lambda x: x['completed_at'] or 0, reverse=True)
+    house = {'work': work, 'ready': ready, 'mine': mine, 'blocked': blocked,
+             'scheduled': {'next': scheduled[:6], 'more': max(0, len(scheduled)-6)}, 'done': done[:30]}
+    return {'house':house, 'generated_at':now, 'limit':limit, 'running':{'total':len(running), 'by_project':[{'project':name, 'slug':slug, 'count':n, 'icon':project_icons.get(slug)} for (name, slug), n in by_project.items()], 'by_profile':dict(by_profile)}, 'ready':ready, 'stale':stale, 'quota':quota, 'stale_hours':hours, 'counts':{'running':len(running), 'ready':sum(t.status == 'ready' for t, *_ in entries)}, 'boards':boards}
 
 
 # The card sheet (desktop/plugin.js CardSheet) shows what the Kanban's task dialog shows, read-only:

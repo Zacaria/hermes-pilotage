@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.34.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.35.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -167,7 +167,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       plannedModel:'Planned model', modelsUsed:'Models used', modelsByRun:'By run', modelTurnOne:'{count} turn', modelTurnOther:'{count} turns', modelEffort:'effort {effort}', modelNotMeasured:'Model not measured', modelReadFailed:'Could not read models',
       indTrend:'Trend', indTrendDays:'last {days} days', indTrendToday:'today, so far', indTrendFew:'Not enough measured days yet: {labels}.', indTrendUsage:'Tokens are counted on the day usage was first seen.',
       rackUpdating:'updating…', indBrushOne:'{count} day', indBrushOther:'{count} days',
-      queueFree:'{count} free', queueDetails:'Queue details',
+      queueDetails:'Queue details',
       queueUnassignedWarning:'No profile assigned to this ready card',
       indTitle:'Indicators', indEyebrow:'AUTONOMY', indMissedOne:'{count} goal missed', indMissedOther:'{count} goals missed', indMissed:'missed', indDelivery:'Delivery', indAutonomy:'Autonomy', indFlow:'Flow', indGoals:'Goals', indWithout:'Delivered without you', indRequests:'Requests without intervention', indParallel:'Average parallelism', indTokens:'Tokens per delivered card', indDelivered:'Cards delivered', indApprovals:'Approvals by hand', indCorrection:'Correction rate', indBlocked:'Blocked with nothing else running', indRelaunch:'Median relaunch delay', indCost:'Cost per completed card', indOf:'{n} of {total} cards', indCompleted:'{completed} completed, questions included · {abandoned} abandoned', indTasks:'chats and scheduled tasks included', indPrice:'API price equivalent', indRequestCount:'Requests', indRequestOne:'{count} request', indRequestOther:'{count} requests', indFollowOne:'{count} follow-up message', indFollowOther:'{count} follow-up messages', indWaitOne:'{count} wait on you', indWaitOther:'{count} waits on you', indRelaunchOne:'{count} relaunch', indRelaunchOther:'{count} relaunches', indUnanswered:'{count} unanswered', indDenied:'{count} denied', indSince:'measured since {date}', indComputed:'computed at {time}', indUpdating:'updating', indBefore:'before: {value}', indGoal:'goal {op} {value}', indProject:'Project', indCards:'Cards', indCard:'Card', indResult:'Result', indWhen:'When', indRuns:'Runs', indAgentTime:'Agent time', indTokenLabel:'Tokens', indCostLabel:'Cost', indDeliveredResult:'Delivered', indQuestion:'Question', indAbandoned:'Abandoned', indShowAll:'Show all ({count})', indShowLatest:'Show the {count} latest', indRepeated:'Approvals you repeat', indNoRepeated:'No repeated approvals.', indRule:'Rule', indChoice:'Choice', indTimes:'Times', indLast:'Last', indIndicator:'Indicator', indPeriod:'Period', indPrevious:'Previous', indGoalLabel:'Goal', indStatus:'Status', indReached:'Reached', indImprove:'To improve', indNotMeasured:'Not measured', indGoalConfig:'Goals are set in pilotage.yaml, section goals.', indErrors:'Part of the data could not be read: {errors}.', indHowDelivery:'A delivered card is a finished card that is not a question to you.|Without you: the card never waited on you and carries no comment of yours.|Tokens per card: every token of the period, chats and scheduled tasks included, divided by the delivered cards.|Cost: what the card’s runs would cost at the API price, subscriptions included, averaged over every completed card, questions included.', indHowAutonomy:'A request counts as handled without intervention when the agent asked you no question and no approval.|An approval left unanswered until it expires is not counted as an approval.|Correction rate: the share of your follow-up messages that correct the agent (« no », « wrong », « revert »…).|Only the date, the rule and your choice are recorded, never the command.', indHowFlow:'Parallelism: the mean number of agents at work, over the time when at least one works.|Blocked: a question or an approval is open while no agent works.|Relaunch delay: the time between the end of an agent’s answer and your next message on the same subject, up to four hours.', indHowGoals:'A goal is reached or missed over the chosen period; the previous one has the same length.', indRequestsShort:'Without intervention', indFailed:'The indicators could not be calculated.', indErrorSessions:'sessions', indErrorBoards:'boards', indErrorEvents:'questions and approvals', indErrorPricing:'prices',
       metricsErrorLabel:'Pace figures error', indicatorErrorLabel:'Indicators error', metricsStale:'Last successful figures are shown and may be out of date.',
@@ -180,6 +180,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       searchButton:'Search', searchLabel:'Quick search', searchPlaceholder:'Project or card title', searchEmpty:'Nothing found.',
       searchHint:'A few letters of a project or a card', searchProject:'Project', searchAction:'Action', searchNewThread:'New thread · {project}',
       searchNewCard:'New card · {project}', searchKeys:'↑ ↓ to move · Enter to open · Esc to close', paletteCommand:'Pilotage: search a project or a card', searchTitle:'Search a project or a card ({keys})',
+      houseEnlarge:'Enlarge', houseReduce:'Reduce', houseLabelReady:'Ready · {count}', houseLabelScheduled:'Scheduled · {count}', houseLabelWork:'At work · {count}/{max}', houseLabelWorkOpen:'At work · {count}', houseLabelMine:'Waiting on you · {count}', houseLabelBlocked:'Other blocked · {count}', houseLabelExit:'Exit', houseMore:'{count} more, enlarge to see them', houseLater:'{count} more scheduled later', houseDo_write:'writing', houseDo_run:'running a command', houseDo_read:'reading', houseDo_browse:'browsing the web', houseDo_delegate:'has delegated', houseDo_think:'thinking', houseDo_idle:'silent for a while', houseStale:'no news', houseMine:'waiting on you', houseMineSince:'waiting on you since {time}', houseBlocked:'blocked', houseBlockedSince:'blocked since {time}', houseScheduled:'scheduled', houseUntil:'scheduled: {date}', houseReady:'ready: {reason}', houseReadyBare:'ready', houseSlots:'Desks', houseSlotsLess:'One desk less', houseSlotsMore:'One desk more', houseSlotsEdit:'Type a number, from 1 to 64', houseSlotsValue:'{count} desks. Type a number', houseSlotsSet:'{from} → {to} desks. Hermes applies it within {seconds} s, without a restart.', houseSlotsBack:'Back to {to} desks.', houseSlotsFailed:'Hermes refused the change. The number of desks stays the same.', housePaused:'Launches are paused in Hermes (max_spawn = 0).', housePerProfile:'Each profile is limited to {cap} cards at a time: the {max} desks fill up only with several profiles.', houseAdvised:'Hermes advises at most {count} desks for this machine’s memory.',
       queueUnknownLimit:'{agents} · global limit unknown · {queued}', queueTitle:'Queue', queueField:'{label}: ', queueSince:'since {time}', queueHeadline:'{agents} out of {max} · {queued}', queueFull:'{agents} out of {max}: limit reached · {queued}', queueAgentsOne:'{running} agent at work', queueAgentsOther:'{running} agents at work', queueQueuedZero:'no cards queued', queueQueuedOne:'{ready} card queued', queueQueuedOther:'{ready} cards queued', queueReady:'Ready without an agent', queueStale:'No news for {hours}\u00a0h', queueSeen:'last seen {hours}\u00a0h ago', queueQuota:'Waiting for quota', queueEmpty:'No cards queued.', queueOther:'other provider: {alias}', queueAssignee:'Profile', queueCreated:'Created', queueStarted:'Started', queueHeartbeat:'Last heartbeat', queueParents:'Parents', queueFailure:'Last failure', queueBody:'Description', queueComments:'Last comments', queueKanban:'Open Kanban', sheetOpen:'Open the card « {title} »', sheetComments:'Comments', sheetNoComments:'No comments yet.', sheetAttachments:'Attachments', sheetHistory:'History', sheetCompleted:'Completed', sheetDownload:'Download {name}', sheetDownloadAll:'Download all', sheetPreparing:'Preparing…', sheetDownloadAllTitle:'Download the {count} attachments (zip)', sheetZoomClose:'Close the image', sheetZoomIn:'Zoom in', sheetZoomOut:'Zoom out', sheetZoomFit:'Fit to screen',                 pluginDescription:"Project status, public products, questions and timelines.",
       listEmpty:"Nothing here.", listNoProject:"Cards without a project.", listSteward:"{who} attaches them.", listIdeas:"Ideas left without a follow-up. Resume, set aside or abandon.", listUntil:"until {date}", listWaitingOne:"{count} question waiting", listWaitingOther:"{count} questions waiting", countWaiting:"Waiting on you", countDeliveredOne:"delivered today", countDeliveredOther:"delivered today", countSort:"to sort",
       offSite:"No site connected", offAdmin:"No admin page specified", offAnalytics:"No analytics connected", offLogs:"No logs specified", offDatabase:"No database specified", offUsers:"No users page specified", offRepo:"No remote repository", linkDatabase:"Database", linkUsers:"Users", linkRepo:"Repository", statusWaiting:"Waiting on you", statusProgress:"Moving", statusNone:"Nothing planned", projectNothing:"Nothing.", newThread:"New thread", newThreadTitle:"New Hermes session in {folder}", newThreadFailed:"Could not open a session: {error}", goal:"Objective", goalUndefined:"Objective to be defined", recentThreads:"Recent threads", noThreads:"No thread in this project yet.", threadsFailed:"Threads unavailable: {error}", threadUntitled:"Untitled thread", newCard:"New card", cardTitle:"Title", cardText:"Text (optional)", cardCreate:"Create the card", cardCreating:"Creating…", cardCreated:"Card created:", projectCardCreated:"Card created in triage on {board}. Nothing is assigned or started.", cancel2:"Cancel", comTodoOne:"1 post to approve", comTodoOther:"{count} posts to approve", projectWaitingHere:"Waiting on you ", projectNoWaiting:"Nothing is waiting on you on this project.", projectWork:"Work", projectOthers:"Waiting on someone else", projectCheckpoints:"Checkpoints", projectCheckpointsAria:"Checkpoints", figuresHow:"How it is calculated", figuresEmpty:"Nothing measured yet.", figuresEmptyMany:"Nothing measured across {count} products.", projectRetry:"Retry", projectTimeline:"Timeline", projectPark:"Set this project aside", projectParkHelp:"It leaves Latest news; its questions remain in Waiting on you.", projectUnavailable:"{label} unavailable: {reason}", projectMissingSentinel:"Not yet specified",
@@ -206,7 +207,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       plannedModel:'Modèle prévu', modelsUsed:'Modèles utilisés', modelsByRun:'Par passage', modelTurnOne:'{count} tour', modelTurnOther:'{count} tours', modelEffort:'effort {effort}', modelNotMeasured:'Modèle non mesuré', modelReadFailed:'Lecture des modèles impossible',
       indTrend:'Évolution', indTrendDays:'{days} derniers jours', indTrendToday:'aujourd’hui, en cours', indTrendFew:'Pas encore assez de jours mesurés : {labels}.', indTrendUsage:'Les tokens sont comptés le jour où leur usage est apparu.',
       rackUpdating:'mise à jour…', indBrushOne:'{count} jour', indBrushOther:'{count} jours',
-      queueFree:'{count} libres', queueDetails:'Détails de la file',
+      queueDetails:'Détails de la file',
       queueUnassignedWarning:'Aucun profil assigné à cette carte prête',
       indTitle:'Indicateurs', indEyebrow:'L’AUTONOMIE', indMissedOne:'{count} objectif manqué', indMissedOther:'{count} objectifs manqués', indMissed:'manqué', indDelivery:'Livraison', indAutonomy:'Autonomie', indFlow:'Flux', indGoals:'Objectifs', indWithout:'Livrées sans toi', indRequests:'Demandes sans intervention', indParallel:'Parallélisme moyen', indTokens:'Tokens par carte livrée', indDelivered:'Cartes livrées', indApprovals:'Validations manuelles', indCorrection:'Taux de correction', indBlocked:'Bloqué sans autre travail', indRelaunch:'Délai de relance médian', indCost:'Coût par carte terminée', indOf:'{n} sur {total} cartes', indCompleted:'{completed} terminées, questions comprises · {abandoned} abandonnées', indTasks:'chats et tâches planifiées compris', indPrice:'équivalent au tarif API', indRequestCount:'Demandes', indRequestOne:'{count} demande', indRequestOther:'{count} demandes', indFollowOne:'{count} message de suivi', indFollowOther:'{count} messages de suivi', indWaitOne:'{count} attente de toi', indWaitOther:'{count} attentes de toi', indRelaunchOne:'{count} relance', indRelaunchOther:'{count} relances', indUnanswered:'{count} sans réponse', indDenied:'{count} de refus', indSince:'mesuré depuis le {date}', indComputed:'calculé à {time}', indUpdating:'mise à jour en cours', indBefore:'avant : {value}', indGoal:'objectif {op} {value}', indProject:'Projet', indCards:'Cartes', indCard:'Carte', indResult:'Résultat', indWhen:'Quand', indRuns:'Essais', indAgentTime:'Temps agent', indTokenLabel:'Tokens', indCostLabel:'Coût', indDeliveredResult:'Livrée', indQuestion:'Question', indAbandoned:'Abandonnée', indShowAll:'Tout voir ({count})', indShowLatest:'Voir les {count} dernières', indRepeated:'Validations que tu répètes', indNoRepeated:'Aucune validation répétée.', indRule:'Règle', indChoice:'Choix', indTimes:'Fois', indLast:'Dernière', indIndicator:'Indicateur', indPeriod:'Période', indPrevious:'Avant', indGoalLabel:'Objectif', indStatus:'État', indReached:'Atteint', indImprove:'À améliorer', indNotMeasured:'Non mesuré', indGoalConfig:'Les objectifs sont définis dans pilotage.yaml, section goals.', indErrors:'Une partie des données n’a pas pu être lue : {errors}.', indHowDelivery:'Une carte livrée est une carte terminée qui n’est pas une question pour toi.|Sans toi : la carte ne t’a jamais attendu et ne porte aucun commentaire de toi.|Tokens par carte : tous les tokens de la période, chats et tâches planifiées compris, divisés par les cartes livrées.|Coût : ce que les essais de la carte coûteraient au tarif API, abonnements compris, en moyenne sur toutes les cartes terminées, questions comprises.', indHowAutonomy:'Une demande est sans intervention quand l’agent ne t’a posé aucune question ni demandé de validation.|Une validation restée sans réponse jusqu’à son expiration ne compte pas comme une validation.|Taux de correction : la part de tes messages de suivi qui corrigent l’agent (« non », « il manque », « erreur »…).|Seuls la date, la règle et ton choix sont enregistrés, jamais la commande.', indHowFlow:'Parallélisme : le nombre moyen d’agents au travail, sur le temps où au moins un travaille.|Bloqué : une question ou une validation est ouverte alors qu’aucun agent ne travaille.|Délai de relance : le temps entre la fin d’une réponse et ton message suivant sur le même sujet, jusqu’à quatre heures.', indHowGoals:'Un objectif est atteint ou manqué sur la période choisie ; la période d’avant a la même durée.', indRequestsShort:'Sans intervention', indFailed:'Les indicateurs n’ont pas pu être calculés.', indErrorSessions:'sessions', indErrorBoards:'tableaux', indErrorEvents:'questions et validations', indErrorPricing:'tarifs',
       metricsErrorLabel:'Erreur des chiffres de rythme', indicatorErrorLabel:'Erreur des indicateurs', metricsStale:'Les derniers chiffres obtenus sont affichés et peuvent être périmés.',
@@ -219,6 +220,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       searchButton:'Rechercher', searchLabel:'Recherche rapide', searchPlaceholder:'Projet ou titre de carte', searchEmpty:'Rien trouvé.',
       searchHint:'Quelques lettres d’un projet ou d’une carte', searchProject:'Projet', searchAction:'Action', searchNewThread:'Nouveau thread · {project}',
       searchNewCard:'Nouvelle carte · {project}', searchKeys:'↑ ↓ pour choisir · Entrée pour ouvrir · Échap pour fermer', paletteCommand:'Pilotage : rechercher un projet ou une carte', searchTitle:'Rechercher un projet ou une carte ({keys})',
+      houseEnlarge:'Agrandir', houseReduce:'Réduire', houseLabelReady:'Prêtes · {count}', houseLabelScheduled:'Planifiées · {count}', houseLabelWork:'Au travail · {count}/{max}', houseLabelWorkOpen:'Au travail · {count}', houseLabelMine:'À toi · {count}', houseLabelBlocked:'Autres bloquées · {count}', houseLabelExit:'Sortie', houseMore:'{count} de plus, agrandis pour les voir', houseLater:'{count} autres planifiées plus tard', houseDo_write:'écrit', houseDo_run:'lance une commande', houseDo_read:'lit', houseDo_browse:'cherche sur le web', houseDo_delegate:'a délégué', houseDo_think:'réfléchit', houseDo_idle:'silencieux depuis un moment', houseStale:'sans nouvelles', houseMine:'à toi', houseMineSince:'à toi depuis {time}', houseBlocked:'bloquée', houseBlockedSince:'bloquée depuis {time}', houseScheduled:'planifiée', houseUntil:'prévue {date}', houseReady:'prête : {reason}', houseReadyBare:'prête', houseSlots:'Postes', houseSlotsLess:'Un poste de moins', houseSlotsMore:'Un poste de plus', houseSlotsEdit:'Taper un nombre, de 1 à 64', houseSlotsValue:'{count} postes. Taper un nombre', houseSlotsSet:'{from} → {to} postes. Hermes l’applique d’ici {seconds} s, sans redémarrage.', houseSlotsBack:'Retour à {to} postes.', houseSlotsFailed:'Hermes a refusé le changement. Le nombre de postes ne bouge pas.', housePaused:'Les lancements sont en pause dans Hermes (max_spawn = 0).', housePerProfile:'Chaque profil est limité à {cap} cartes à la fois : les {max} postes ne se remplissent qu’avec plusieurs profils.', houseAdvised:'Hermes conseille {count} postes au plus pour la mémoire de cette machine.',
       queueUnknownLimit:'{agents} · limite globale inconnue · {queued}', queueTitle:'File', queueField:'{label} : ', queueSince:'depuis {time}', queueHeadline:'{agents} sur {max} · {queued}', queueFull:'{agents} sur {max} : limite atteinte · {queued}', queueAgentsOne:'{running} agent au travail', queueAgentsOther:'{running} agents au travail', queueQueuedZero:'aucune carte en file', queueQueuedOne:'{ready} carte en file', queueQueuedOther:'{ready} cartes en file', queueReady:'Prêtes sans agent', queueStale:'Sans nouvelles depuis {hours}\u00a0h', queueSeen:'dernier signe il y a {hours}\u00a0h', queueQuota:'En attente de quota', queueEmpty:'Aucune carte en file.', queueOther:'autre fournisseur : {alias}', queueAssignee:'Profil', queueCreated:'Créée', queueStarted:'Démarrée', queueHeartbeat:'Dernier signe', queueParents:'Cartes parentes', queueFailure:'Dernier échec', queueBody:'Description', queueComments:'Derniers commentaires', queueKanban:'Ouvrir le Kanban', sheetOpen:'Ouvrir la fiche « {title} »', sheetComments:'Commentaires', sheetNoComments:'Aucun commentaire.', sheetAttachments:'Pièces jointes', sheetHistory:'Historique', sheetCompleted:'Terminée', sheetDownload:'Télécharger {name}', sheetDownloadAll:'Tout télécharger', sheetPreparing:'Préparation…', sheetDownloadAllTitle:'Télécharger les {count} pièces jointes (zip)', sheetZoomClose:'Fermer l’image', sheetZoomIn:'Zoomer', sheetZoomOut:'Dézoomer', sheetZoomFit:'Ajuster à l’écran',                 pluginDescription:"Ça en est où ? Produits publics, ce qui est à toi, les projets et leur frise.",
       listEmpty:"Rien ici.", listNoProject:"Des cartes sans projet.", listSteward:"{who} les rattache.", listIdeas:"Des idées restées sans suite. Reprendre, mettre de côté ou abandonner.", listUntil:"jusqu’au {date}", listWaitingOne:"{count} question en attente", listWaitingOther:"{count} questions en attente", countWaiting:"à toi", countDeliveredOne:"livrée aujourd’hui", countDeliveredOther:"livrées aujourd’hui", countSort:"à trier",
       offSite:"Pas de site branché", offAdmin:"Pas d’admin déclarée", offAnalytics:"Pas d’analytics branché", offLogs:"Pas de logs déclarés", offDatabase:"Pas de base déclarée", offUsers:"Pas de page utilisateurs déclarée", offRepo:"Pas de dépôt distant", linkDatabase:"Base de données", linkUsers:"Utilisateurs", linkRepo:"Dépôt", statusWaiting:"À toi", statusProgress:"Avance", statusNone:"Rien de prévu", projectNothing:"Rien.", newThread:"Nouveau thread", newThreadTitle:"Nouvelle session Hermes dans {folder}", newThreadFailed:"Impossible d'ouvrir une session : {error}", goal:"Objectif", goalUndefined:"Objectif à définir", recentThreads:"Threads récents", noThreads:"Aucun thread dans ce projet pour l’instant.", threadsFailed:"Threads indisponibles : {error}", threadUntitled:"Thread sans titre", newCard:"Nouvelle carte", cardTitle:"Titre", cardText:"Texte (facultatif)", cardCreate:"Créer la carte", cardCreating:"Création…", cardCreated:"Carte créée :", projectCardCreated:"Carte créée en triage sur {board}. Rien n’est assigné ni lancé.", cancel2:"Annuler", comTodoOne:"1 post à valider", comTodoOther:"{count} posts à valider", projectWaitingHere:"À toi sur ce projet ", projectNoWaiting:"Rien n’attend de toi sur ce projet.", projectWork:"Le travail", projectOthers:"Attend quelqu’un d’autre", projectCheckpoints:"Les points de contrôle", projectCheckpointsAria:"Points de contrôle", figuresHow:"Comment c’est calculé", figuresEmpty:"Rien de mesuré pour l’instant.", figuresEmptyMany:"Rien de mesuré sur {count} produits.", projectRetry:"Réessayer", projectTimeline:"La frise", projectPark:"Mettre ce projet de côté", projectParkHelp:"Il quitte les Dernières nouvelles ; ses questions restent dans « À toi ».", projectUnavailable:"{label} indisponible : {reason}", projectMissingSentinel:"Pas encore renseigné",
@@ -1557,38 +1559,316 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
               (card.attachments || []).length >= 2 && h('button',{type:'button',className:'sheet-icon sheet-download-all',disabled:zipBusy,'aria-busy':zipBusy,'aria-label':zipBusy ? t('sheetPreparing') : t('sheetDownloadAllTitle',{count:card.attachments.length}),title:zipBusy ? t('sheetPreparing') : t('sheetDownloadAllTitle',{count:card.attachments.length}),onClick:downloadAll},icon('download')),true))),
         zoom && h(ZoomViewer,{zoom,close:()=>setZoom(null)})));
   }
-  // One slot per running worker (named by its project), then free slots up to the host limit.
-  function slotsOf(data) {
-    const slots = [];
-    data.running.by_project.forEach(p => { for (let n = 0; n < p.count; n++) slots.push(p); });
-    while (slots.length < data.limit.max) slots.push(null);
-    return slots;
+  // The queue as a house seen from above. A straight corridor runs from the entrance to the exit: ready cards wait
+  // outside, running cards sit at a desk, blocked cards wait in the two rooms next to the exit, delivered cards leave.
+  // houseLayout is pure: (width, desks, robots per room, enlarged) → rooms, desks and the way from any spot to the
+  // corridor. Wide: entrance on the left, exit on the right. Narrow: entrance on top, exit at the bottom.
+  const HOUSE_KINDS = ['ready','scheduled','work','mine','blocked'];
+  function houseLayout({width, max, counts = {}, big = false, tall = 0}) {
+    const W = Math.max(300,Math.round(width)), vertical = W < (big ? 900 : 640), hall = big ? 20 : 13, label = big ? 30 : 24, half = Math.ceil(Math.max(1,max) / 2);
+    const count = kind => counts[kind] || 0, step = vertical ? 70 : 84;
+    const perRow = w => Math.max(1,Math.floor((w - 12) / step)), needs = (kind,w) => label + Math.ceil(Math.max(1,count(kind)) / perRow(w)) * 88 + 8;
+    let height, mid, rooms, office, cols, rows, exitAt;
+    if (!vertical) {
+      const yard = Math.round(big ? Math.max(190,W * .19) : Math.min(210,Math.max(108,W * .17))), out = big ? 68 : 52;
+      const wait = Math.round(big ? Math.max(190,W * .22) : Math.min(230,Math.max(108,W * .19)));
+      const oW = W - yard - out - wait, inner = oW - 14;
+      // The number of rows that gives the biggest robots; enlarged, never under a finger's size (the house then grows).
+      const room = big ? Math.max(200,tall / 2 - hall - label - 6) : 88; let best = 0; cols = half; rows = 1;
+      for (let r = 1; r <= 6; r++) { const c = Math.ceil(half / r), size = big ? Math.min((room / r - 16) * .8,inner / c * .66,104) : Math.min(room / r * .94,inner / c * .66); if (size > best + .5) { best = size; cols = c; rows = r; } }
+      if (big && best < 56) { cols = Math.max(1,Math.min(half,Math.floor(inner / 92))); rows = Math.ceil(half / cols); }
+      const side = big ? Math.max(label + rows * 92 + 6,needs('ready',yard),needs('scheduled',yard),needs('mine',wait),needs('blocked',wait)) : 0;
+      height = big ? Math.max(tall,side * 2 + hall * 2) : 236; mid = Math.round(height / 2) + (big ? 0 : 7); exitAt = W - out;
+      office = {x:yard,y:0,w:oW,h:height};
+      rooms = {ready:{x:0,y:0,w:yard - 4,h:mid - hall},scheduled:{x:0,y:mid + hall,w:yard - 4,h:height - mid - hall},office,
+        mine:{x:yard + oW,y:0,w:wait,h:mid - hall},blocked:{x:yard + oW,y:mid + hall,w:wait,h:height - mid - hall},exit:{x:exitAt,y:0,w:out,h:height}};
+    } else {
+      const yard = big ? Math.max(needs('ready',W / 2 - 24),needs('scheduled',W / 2 - 24)) : 88, wait = big ? Math.max(needs('mine',W / 2 - 24),needs('blocked',W / 2 - 24)) : 86, out = big ? 44 : 28;
+      const inner = W / 2 - hall - 10;
+      if (big) { cols = Math.max(1,Math.min(half,Math.floor(inner / 70))); rows = Math.ceil(half / cols); }
+      else { cols = half <= 6 ? 2 : half <= 18 ? 3 : 4; cols = Math.min(half,cols); rows = Math.ceil(half / cols); }
+      const oH = big ? label + rows * 88 + 8 : label + Math.max(110,Math.min(half <= 8 ? 142 : half <= 18 ? 186 : 228,rows * 64)) + 4;
+      height = yard + oH + wait + out; mid = Math.round(W / 2); exitAt = height - out;
+      office = {x:0,y:yard,w:W,h:oH};
+      rooms = {ready:{x:0,y:0,w:mid - hall,h:yard - 4},scheduled:{x:mid + hall,y:0,w:W - mid - hall,h:yard - 4},office,
+        mine:{x:0,y:yard + oH,w:mid - hall,h:wait},blocked:{x:mid + hall,y:yard + oH,w:W - mid - hall,h:wait},exit:{x:0,y:exitAt,w:W,h:out}};
+    }
+    // Desks: two blocks on either side of the corridor, filled from the entrance.
+    const blocks = vertical ? [{x:7,y:office.y + label,w:mid - hall - 9,h:office.h - label - 4},{x:mid + hall + 2,y:office.y + label,w:W - mid - hall - 9,h:office.h - label - 4}]
+      : [{x:office.x + 7,y:label,w:office.w - 14,h:mid - hall - label},{x:office.x + 7,y:mid + hall + 2,w:office.w - 14,h:height - mid - hall - 8}];
+    const dx = blocks[0].w / cols, dy = Math.min(blocks[0].h,blocks[1].h) / rows, name = big ? 16 : 0;
+    const size = Math.floor(Math.min((dy - name) * (big ? .8 : .94),dx * .66,big ? 104 : 58)), desks = [];
+    for (let i = 0; i < max; i++) {
+      const b = blocks[i % 2], n = i >> 1, c = vertical ? n % cols : Math.floor(n / rows), r = vertical ? Math.floor(n / cols) : n % rows;
+      const x = b.x + dx * (c + .5), y = b.y + dy * (r + .5) - name / 2;
+      desks.push({x,y,gate:vertical ? b.y + dy * r + 2 : b.x + dx * c + 1});
+    }
+    // The other rooms: the biggest robots that all fit; past the smallest size, the last place shows « +N ».
+    const places = {};
+    for (const kind of ['ready','scheduled','mine','blocked']) {
+      const r = rooms[kind], n = count(kind), w = r.w - 12, hh = r.h - label - 4;
+      let s = big ? 56 : 44, per, lines;
+      if (big) { per = perRow(r.w); lines = Math.max(1,Math.ceil(n / per)); }
+      else for (;; s -= 4) { per = Math.max(1,Math.floor(w / (s + 6))); lines = Math.max(1,Math.floor(hh / (s + 2))); if (per * lines >= n || s <= 28) break; }
+      const pitchX = Math.min(big ? 96 : s + 14,w / per), pitchY = big ? 88 : Math.min(s + 8,hh / lines), cap = per * lines;
+      const near = kind === 'ready' && !vertical, x0 = near ? r.x + r.w - 6 : r.x + 6, dir = near ? -1 : 1;
+      // Ready cards queue at the door; people waiting sit along the corridor side.
+      places[kind] = {size:s,cap,shown:n <= cap ? n : cap - 1,at:i => {
+        const x = x0 + dir * pitchX * (i % per + .5), y = r.y + label + pitchY * (Math.floor(i / per) + .5) - name / 2;
+        return {x,y,gate:kind === 'ready' || kind === 'scheduled' ? (vertical ? y : x) : vertical ? r.y + r.h - 16 : r.x + r.w - 20};
+      }};
+    }
+    const spot = (kind,i) => kind === 'work' ? desks[i] : places[kind].at(i);
+    const length = vertical ? height : W, along = u => vertical ? {x:mid,y:u} : {x:u,y:mid};
+    // Way from a spot to the corridor, always through a door or an aisle.
+    const toHall = p => [{x:p.x,y:p.y},vertical ? {x:p.x,y:p.gate} : {x:p.gate,y:p.y},along(p.gate)];
+    const outside = {before:[along(-40)],after:[along(length + 40)]};
+    return {width:W,height,vertical,mid,hall,label,rooms,desks,size,cell:{w:dx,h:dy},places,spot,toHall,outside,entrance:vertical ? office.y : office.x,exit:exitAt};
   }
-  function queueInitials(name) {
-    const words = String(name || '').trim().split(/\s+/).filter(Boolean);
-    return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] || '').slice(0,2)).toLocaleUpperCase();
+  const houseKey = item => item.board + '\u0000' + item.task_id;
+  // What changed between two readings: who moved, who arrived, who left (delivered or not).
+  function houseMoves(prev, next) {
+    const index = house => { const m = new Map(); HOUSE_KINDS.forEach(kind => house[kind].forEach(item => m.set(houseKey(item),{kind,item}))); return m; };
+    const before = index(prev), after = index(next), done = new Set((next.done || []).map(houseKey)), moves = [];
+    after.forEach(({kind,item},key) => { const old = before.get(key); if (!old || old.kind !== kind) moves.push({key,item,from:old ? old.kind : null,to:kind}); });
+    before.forEach(({kind,item},key) => { if (!after.has(key)) moves.push({key,item,from:kind,to:done.has(key) ? 'delivered' : kind === 'ready' || kind === 'scheduled' ? 'away' : 'exit'}); });
+    return moves;
   }
-  function queueSlot(p, n, onPick) {
-    if (!p) return h('span',{key:'free'+n,className:'queue-slot','aria-hidden':true});
-    const name = text(p.project), clickable = p.slug && onPick;
-    const props = {key:'busy'+n,className:'queue-slot busy',title:name,'aria-label':name};
-    if (clickable) { props.type='button'; props.onClick=()=>onPick(p.slug); }
-    return h(clickable ? 'button' : 'span',props,queueInitials(name));
+  // Same shape whatever the API: before the backend restarts, the old answer still fills the desks and the entrance.
+  function houseOf(data) {
+    const v = data.house;
+    if (v) return {work:v.work,ready:v.ready,mine:v.mine,blocked:v.blocked,scheduled:v.scheduled.next,more:v.scheduled.more,done:v.done};
+    const work = data.running.by_project.flatMap(p => Array.from({length:p.count},(_,i) => ({board:'',task_id:'',anonymous:(p.slug || p.project) + i,title:p.project,project:p.project,project_slug:p.slug,activity:'think'})));
+    work.forEach(item => { item.task_id = 'project:' + item.anonymous; });
+    return {work,ready:data.ready,mine:[],blocked:[],scheduled:[],more:0,done:[]};
+  }
+  // A card keeps its desk between readings; a freed desk is reused, lowest first.
+  const houseDesks = new Map();
+  function seatDesks(work) {
+    const here = new Set(work.map(houseKey));
+    houseDesks.forEach((_,key) => { if (!here.has(key)) houseDesks.delete(key); });
+    const used = new Set(houseDesks.values());
+    work.forEach(item => { const key = houseKey(item), at = houseDesks.get(key); if (at != null && at < Math.max(work.length,seatDesks.max || 0)) return; used.delete(at); let n = 0; while (used.has(n)) n++; used.add(n); houseDesks.set(key,n); });
+  }
+  const px = (x,y,w,ht,fill,extra) => h('rect',Object.assign({x,y,width:w,height:ht,fill},extra || {}));
+  // The robot, drawn on a 24 × 24 grid: four builds per project hash, tinted and dithered like the project's logo
+  // pattern, its logo or initials on the chest. All the drawing is here.
+  const BOT_SHADE = (() => { const bayer = [0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5]; let d = ''; for (let y = 0; y < 18; y++) for (let x = 0; x < 28; x++) if (bayer[(y % 4) * 4 + x % 4] < (x / 28 * 9 + y / 18 * 8 - 3)) d += `M${x / 2} ${y / 2}h.5v.5h-.5z`; return d; })();
+  function botArt(slug, name, logo, letters) {
+    const color = logoPattern(slug || name).color, dark = `color-mix(in srgb,${color} 38%,black)`, light = `color-mix(in srgb,${color} 55%,white)`;
+    let hash = 7; for (const c of Array.from(slug || name || '')) hash = Math.imul(hash ^ c.codePointAt(0),16777619) >>> 0;
+    const build = (hash >>> 9) % 4, eyes = 'white', glass = `color-mix(in srgb,${color} 12%,black)`;
+    const head = [[px(8,3,8,1,light),px(7,4,10,5,color),px(8,5,8,3,glass)],[px(6,3,12,1,light),px(6,4,12,5,color),px(7,5,10,3,glass)],[px(8,1,8,1,light),px(8,2,8,7,color),px(9,4,6,3,glass)],[px(5,4,14,1,light),px(5,5,14,4,color),px(6,5,12,3,glass)]][build];
+    const crest = [[px(11.5,0,1,3,dark),px(11,0,2,1,light)],[px(6,0,1,2,light),px(7,1,1,2,color),px(17,0,1,2,light),px(16,1,1,2,color)],[px(6,2,2,3,dark),px(16,2,2,3,dark),px(11,0,2,1,light)],[px(10,1,4,1,light),px(9,2,6,2,color),px(11,0,2,1,light)]][build];
+    const top = [5,5,4.5,5.5][build], look = build === 3 ? [8,14] : [9,13];
+    const text = projectInitials(name);
+    return h('svg',{viewBox:'0 0 24 24',shapeRendering:'crispEdges','aria-hidden':true},
+      px(5,22.5,14,1.5,'black',{fillOpacity:.28}),
+      h('g',{className:'b-wheels'},px(5,20,4,3,dark),px(15,20,4,3,dark),px(6,21,1,1,light,{className:'b-hub'}),px(16,21,1,1,light,{className:'b-hub'})),
+      h('g',{className:'b-body'},
+        px(5,10,14,10,color),px(4,11,1,8,dark),px(19,11,1,8,dark),px(5,10,14,1,light),
+        h('path',{d:BOT_SHADE,transform:'translate(5 11)',fill:dark,fillOpacity:.75}),
+        h('g',{className:'b-arm b-left'},px(1,10,3,3,color),px(1,10,3,1,light),px(1.5,13,2,4,dark),px(1,17,3,2,color)),
+        h('g',{className:'b-arm b-right'},px(20,10,3,3,color),px(20,10,3,1,light),px(20.5,13,2,4,dark),px(20,17,3,2,color)),
+        px(5.5,10.5,13,9,dark),px(6,11,12,8,'var(--bg)'),
+        logo ? h('image',{href:logo.src,x:6.5,y:11.25,width:11,height:7.5,preserveAspectRatio:'xMidYMid meet',style:{imageRendering:'auto'}})
+          : letters ? h('text',{x:12,y:15.3,textAnchor:'middle',dominantBaseline:'central',className:'bot-letters',fontSize:7},text)
+          : h('path',{d:BOT_SHADE,transform:'translate(6 11) scale(.857 .888)',fill:color})),
+      h('g',{className:'b-head'},...crest,...head,h('g',{className:'b-eyes'},px(look[0],top + 1,2,1.5,eyes),px(look[1],top + 1,2,1.5,eyes))));
+  }
+  // What the worker does now, on its screen (24 × 16 grid).
+  function screenArt(activity) {
+    const ink = 'var(--amber)', soft = 'var(--muted)', bars = widths => widths.map((w,i) => px(3,2 + i * 3,w,1.5,i % 2 ? soft : ink,{key:i,className:'s-line',style:{animationDelay:i * .35 + 's'}}));
+    if (activity === 'write') return bars([14,18,10,16]);
+    if (activity === 'run') return h('g',{className:'s-scroll'},...bars([8,14,6,17,11,15,7,13,9,16]));
+    if (activity === 'read') return h('g',null,px(5,1,14,14,'white'),...[3,5.5,8,10.5].map((y,i) => px(7,y,i === 3 ? 6 : 10,1,'black',{key:y})),px(5,3,14,2,ink,{className:'s-read',fillOpacity:.45}));
+    if (activity === 'browse') return h('g',null,px(2,1,20,2.5,soft),px(3,1.75,1,1,ink),h('circle',{cx:12,cy:9.5,r:4.5,fill:'none',stroke:ink,strokeWidth:1.2}),h('ellipse',{cx:12,cy:9.5,rx:2,ry:4.5,fill:'none',stroke:ink,strokeWidth:.9,className:'s-globe'}),px(7.5,9,9,1,ink));
+    if (activity === 'delegate') return h('g',null,px(10,6,4,4,ink),...[[3,2],[17,2],[3,11],[17,11]].map(([x,y],i) => px(x,y,4,3,soft,{key:i,className:'s-blink',style:{animationDelay:i * .3 + 's'}})));
+    if (activity === 'think') return h('g',null,...[6,11,16].map((x,i) => px(x,7,2.5,2.5,ink,{key:x,className:'s-blink',style:{animationDelay:i * .3 + 's'}})));
+    return null;
+  }
+  // The building, as one drawing under the robots: ground, rooms, walls with their doors, desks and furniture.
+  function HousePlan({layout, work, seats, max, wait}) {
+    const {width:W,height:H,vertical,mid,hall,rooms,desks,size,cell,places,entrance,exit} = layout, id = 'house' + W + (size | 0), out = [];
+    const o = rooms.office, m = rooms.mine, b = rooms.blocked, k = {fill:'none',className:'plan-wall'};
+    const box = (x,y,w,ht,cls) => out.push(h('rect',{key:out.length,x,y,width:w,height:ht,className:cls})), wall = d => out.push(h('path',Object.assign({key:out.length,d},k)));
+    const fill = (r,pattern) => out.push(h('rect',{key:out.length,x:r.x,y:r.y,width:r.w,height:r.h,fill:`url(#${id + pattern})`}));
+    box(0,0,W,H,'plan-ground'); fill({x:0,y:0,w:W,h:H},'g');
+    if (vertical) {
+      box(2,entrance,W - 4,exit - entrance,'plan-floor'); fill({x:2,y:entrance,w:W - 4,h:exit - entrance},'f');
+      box(mid - hall,0,hall * 2,H,'plan-hall'); fill({x:mid - hall,y:0,w:hall * 2,h:H},'h');
+      if (wait) box(m.x + 2,m.y,m.w - 2,m.h,'plan-yours');
+      const a = entrance, c = m.y, e = exit, L = 2, R = W - 2, d = e - 30;
+      wall(`M${mid - hall} ${a}H${L}V${e}H${mid - hall}M${mid + hall} ${a}H${R}V${e}H${mid + hall}`);
+      wall(`M${L} ${c}H${mid - hall}V${d}M${R} ${c}H${mid + hall}V${d}`);
+    } else {
+      box(entrance,2,exit - entrance,H - 4,'plan-floor'); fill({x:entrance,y:2,w:exit - entrance,h:H - 4},'f');
+      box(0,mid - hall,W,hall * 2,'plan-hall'); fill({x:0,y:mid - hall,w:W,h:hall * 2},'h');
+      if (wait) box(m.x,2,m.w,m.h - 2,'plan-yours');
+      const a = entrance, c = m.x, e = exit, T = 2, B = H - 2, d = e - 34;
+      wall(`M${a} ${mid - hall}V${T}H${e}V${mid - hall}M${a} ${mid + hall}V${B}H${e}V${mid + hall}`);
+      wall(`M${c} ${T}V${mid - hall}H${d}M${c} ${B}V${mid + hall}H${d}`);
+    }
+    // Doormats at the entrance and at the exit.
+    [entrance,exit].forEach((u,i) => { const s = i ? 'plan-mat out' : 'plan-mat'; vertical ? box(mid - hall + 3,u - 3,hall * 2 - 6,6,s) : box(u - 3,mid - hall + 3,6,hall * 2 - 6,s); });
+    // One desk per real slot; the ones past the limit (it was just lowered) are dashed.
+    const by = new Map(work.map((item,i) => [seats[i],item]));
+    desks.forEach((p,i) => {
+      const item = by.get(i), s = size, wide = Math.min(cell.w * .94,s * 1.62), x = p.x - wide / 2, act = item ? item.stale ? 'idle' : item.activity || 'think' : null, sw = Math.max(9,wide - s * .74), sh = sw * .7, sx = p.x + wide / 2 - sw - 1, sy = p.y - s * .4;
+      out.push(h('g',{key:'d' + i,className:'plan-desk' + (item ? ' on act-' + act : '') + (i >= max ? ' over' : ''),shapeRendering:'crispEdges'},
+        h('rect',{x,y:p.y - s * .02,width:wide,height:s * .3,rx:1.5,className:'desk-top'}),h('rect',{x,y:p.y + s * .28,width:wide,height:Math.max(2,s * .1),className:'desk-side'}),
+        h('rect',{x:sx,y:sy,width:sw,height:sh,rx:1,className:'desk-screen'}),h('rect',{x:sx + sw * .4,y:sy + sh,width:sw * .2,height:Math.max(1,p.y - sy - sh + s * .04),className:'desk-side'}),
+        item && h('svg',{x:sx + 1,y:sy + 1,width:Math.max(1,sw - 2),height:Math.max(1,sh - 2),viewBox:'0 0 24 16',preserveAspectRatio:'xMidYMid slice'},screenArt(act)),
+        !item && s > 30 && h('rect',{x:p.x - s * .36,y:p.y + s * .08,width:s * .3,height:s * .28,rx:2,className:'desk-chair'})));
+    });
+    // Seats in the waiting rooms, benches outside.
+    ['mine','blocked','scheduled'].forEach(kind => { const place = places[kind]; for (let i = 0; i < Math.max(place.shown,kind === 'scheduled' ? 0 : Math.min(place.cap,3)); i++) { const p = place.at(i), s = place.size; out.push(h('g',{key:kind + i,shapeRendering:'crispEdges'},h('rect',{x:p.x - s * .5,y:p.y + s * .1,width:s,height:s * .22,rx:1.5,className:'plan-seat'}),h('rect',{x:p.x - s * .42,y:p.y + s * .32,width:3,height:s * .16,className:'desk-side'}),h('rect',{x:p.x + s * .42 - 3,y:p.y + s * .32,width:3,height:s * .16,className:'desk-side'}))); } });
+    const plant = (x,y) => out.push(h('g',{key:'p' + x + y,transform:`translate(${x} ${y})`,shapeRendering:'crispEdges'},px(-5,-7,10,8,'color-mix(in srgb,var(--ok) 70%,black)'),px(-3,-9,6,2,'var(--ok)'),px(-7,-5,2,4,'var(--ok)'),px(5,-5,2,4,'var(--ok)'),px(-3,-6,3,2,'var(--ok)'),px(1,-3,3,2,'var(--ok)'),px(-4,1,8,2,'color-mix(in srgb,var(--ui-yellow,var(--amber)) 70%,black)'),px(-3,3,6,4,'color-mix(in srgb,var(--ui-yellow,var(--amber)) 50%,black)')));
+    if (vertical) { plant(W - 12,o.y + 12); } else { plant(o.x + o.w - 11,14); plant(exit + (W - exit) / 2,H - 14); plant(exit + (W - exit) / 2 - 8,H - 24); }
+    const dots = (cells,step,cls) => h('path',{className:cls,d:cells.map(([x,y]) => `M${x * step} ${y * step}h${step}v${step}h-${step}z`).join('')});
+    return h('svg',{className:'house-plan',width:W,height:H,viewBox:`0 0 ${W} ${H}`,'aria-hidden':true},
+      h('defs',null,h('pattern',{id:id + 'g',width:16,height:16,patternUnits:'userSpaceOnUse'},dots([[0,0],[5,1],[2,4],[7,5],[4,7]],2,'dot-ground')),
+        h('pattern',{id:id + 'f',width:24,height:24,patternUnits:'userSpaceOnUse'},h('path',{d:'M0 .5H24M.5 0V24',className:'floor-line'})),
+        h('pattern',{id:id + 'h',width:8,height:8,patternUnits:'userSpaceOnUse'},dots([[0,0],[2,2]],2,'dot-hall'))),...out);
+  }
+  const houseState = (item,kind) => kind === 'work' ? t(item.stale ? 'houseStale' : 'houseDo_' + (item.activity || 'think')) : kind === 'mine' ? t(item.since ? 'houseMineSince' : 'houseMine',{time:when(item.since)}) : kind === 'blocked' ? t(item.since ? 'houseBlockedSince' : 'houseBlocked',{time:when(item.since)})
+    : kind === 'scheduled' ? t(item.until ? 'houseUntil' : 'houseScheduled',{date:when(item.until)}) : item.reason ? t('houseReady',{reason:item.reason}) : t('houseReadyBare');
+  function HouseBot({item, kind, at, size, big, onPick, delay}) {
+    const slug = item.project_slug, logo = useLogo(slug), label = text(item.title) + ' — ' + text(item.project) + ' · ' + houseState(item,kind), act = kind === 'work' ? item.stale ? 'idle' : item.activity || 'think' : '';
+    const go = () => item.anonymous ? slug && onPick && onPick(slug) : cardOpener && cardOpener({board:item.board,task_id:item.task_id,title:item.title});
+    return h('button',{type:'button',className:'house-bot is-' + kind + (act ? ' act-' + act : '') + (item.stale ? ' stale' : ''),'data-key':houseKey(item),title:label,'aria-label':label,onClick:go,
+      style:{left:at.x,top:at.y,width:size,height:size,'--delay':-delay + 's'}},
+      h('span',{className:'bot-art'},botArt(slug,item.project,logo,size >= 24)),
+      kind === 'mine' ? h('i',{className:'bot-sign mine'},'!') : kind === 'blocked' ? h('i',{className:'bot-sign'},'…') : kind === 'scheduled' ? h('i',{className:'bot-sign z'},'z') : item.stale ? h('i',{className:'bot-sign mine'},'?') : act === 'think' ? h('i',{className:'bot-sign dots'},h('b'),h('b'),h('b')) : act === 'delegate' ? h('i',{className:'bot-waves'},h('b'),h('b')) : null,
+      h('i',{className:'bot-parcel','aria-hidden':true}),
+      big && h('span',{className:'bot-name'},text(item.project)));
+  }
+  const HOUSE_MS = 2600;
+  function House({data, onPick, big, onEnlarge}) {
+    const root = useRef(null), last = useRef(null), [width,setWidth] = useState(0), [tall,setTall] = useState(0), [leaving,setLeaving] = useState([]);
+    useEffect(() => { const el = root.current; if (!el) return; const fit = () => { setWidth(el.clientWidth); if (big) setTall(Math.max(0,window.innerHeight - 130)); }; fit(); const watch = new ResizeObserver(fit); watch.observe(el); return () => watch.disconnect(); },[]);
+    const house = houseOf(data), max = data.limit.max == null ? house.work.length : data.limit.max;
+    seatDesks.max = max; seatDesks(house.work);
+    const seats = house.work.map(item => houseDesks.get(houseKey(item))), total = Math.max(max,...seats.map(n => n + 1));
+    const counts = {ready:house.ready.length,scheduled:house.scheduled.length,mine:house.mine.length,blocked:house.blocked.length};
+    const layout = houseLayout({width:width || 800,max:total,counts,big,tall}), placed = new Map();
+    HOUSE_KINDS.forEach(kind => house[kind].forEach((item,i) => { if (kind !== 'work' && i >= layout.places[kind].shown) return; placed.set(houseKey(item),{item,kind,at:layout.spot(kind,kind === 'work' ? seats[i] : i),size:kind === 'work' ? layout.size : layout.places[kind].size}); }));
+    useEffect(() => {
+      const before = last.current; last.current = {house,placed,layout,width};
+      // First drawing, resize or hidden page: everyone is simply in place.
+      if (!before || !before.width || before.width !== width || before.layout.height !== layout.height || document.hidden || !root.current || !root.current.animate) return;
+      const bot = key => Array.from(root.current.querySelectorAll('.house-bot')).find(el => el.dataset.key === key);
+      const moves = houseMoves(before.house,house), moved = new Set(moves.map(m => m.key)), gone = [];
+      const travel = (el,way,end,ms) => {
+        const steps = way.filter((p,i) => !i || Math.abs(p.x - way[i-1].x) + Math.abs(p.y - way[i-1].y) > 1), lengths = steps.map((p,i) => i ? Math.hypot(p.x - steps[i-1].x,p.y - steps[i-1].y) : 0), sum = lengths.reduce((a,c) => a + c,0) || 1; let run = 0;
+        el.classList.add('moving');
+        const motion = el.animate(steps.map((p,i) => { run += lengths[i]; return {offset:Math.min(1,run / sum),transform:`translate(-50%,-50%) translate(${p.x - end.x}px,${p.y - end.y}px)`}; }),{duration:ms,easing:'linear'});
+        motion.onfinish = motion.oncancel = () => el.classList.remove('moving');
+      };
+      const flip = list => list.slice().reverse();
+      moves.forEach(move => {
+        const from = before.placed.get(move.key), to = placed.get(move.key);
+        if (to) {
+          const el = bot(move.key); if (!el) return;
+          const start = from ? layout.toHall(from.at) : layout.outside.before;
+          travel(el,start.concat(flip(layout.toHall(to.at))),to.at,HOUSE_MS);
+        } else if (from && !HOUSE_KINDS.includes(move.to)) gone.push(Object.assign({},from,{key:move.key,to:move.to}));
+      });
+      // Someone slid along the queue or the bench.
+      placed.forEach((to,key) => { const from = before.placed.get(key); if (moved.has(key) || !from || from.kind !== to.kind || Math.hypot(from.at.x - to.at.x,from.at.y - to.at.y) < 1) return; const el = bot(key); if (el) travel(el,[from.at,to.at],to.at,700); });
+      if (gone.length) { setLeaving(old => old.filter(x => !gone.some(g => g.key === x.key)).concat(gone)); }
+    });
+    const drop = key => setLeaving(old => old.filter(x => x.key !== key));
+    const mineOn = house.mine.length > 0, room = (kind,r,label,more) => h('span',{key:'l' + kind,className:'house-label label-' + kind,style:{left:r.x + 7,top:r.y + (big ? 8 : 5),maxWidth:r.w - 9}},label,more);
+    const chips = ['ready','mine','blocked','scheduled'].map(kind => { const p = layout.places[kind], extra = counts[kind] - p.shown; if (extra <= 0) return null; const at = p.at(p.shown); return h('button',{key:'m' + kind,type:'button',className:'house-more',style:{left:at.x,top:at.y,width:p.size,height:p.size},title:t('houseMore',{count:extra}),'aria-label':t('houseMore',{count:extra}),onClick:onEnlarge},'+' + extra); });
+    const r = layout.rooms, exitAt = layout.vertical ? {x:layout.mid,y:layout.exit} : {x:layout.exit,y:layout.mid};
+    return h('div',{ref:root,className:'house' + (big ? ' big' : '') + (layout.vertical ? ' tight' : ''),style:{height:layout.height}},width > 0 && [
+      h(HousePlan,{key:'plan',layout,work:house.work,seats,max,wait:mineOn}),
+      room('ready',r.ready,t('houseLabelReady',{count:house.ready.length})),
+      room('scheduled',r.scheduled,t('houseLabelScheduled',{count:house.scheduled.length}),house.more > 0 && h('b',{title:t('houseLater',{count:house.more})},' +' + house.more)),
+      room('office',r.office,data.limit.max == null ? t('houseLabelWorkOpen',{count:house.work.length}) : t('houseLabelWork',{count:house.work.length,max:data.limit.max})),
+      room('mine',r.mine,t('houseLabelMine',{count:house.mine.length})),
+      room('blocked',r.blocked,t('houseLabelBlocked',{count:house.blocked.length})),
+      h('span',{key:'lexit',className:'house-label label-exit',style:layout.vertical ? {left:layout.mid + layout.hall + 8,top:layout.exit + (big ? 14 : 7)} : {left:layout.exit + 7,top:layout.mid - layout.hall - 20}},t('houseLabelExit')),
+      ...Array.from(placed,([key,p],i) => h(HouseBot,{key,item:p.item,kind:p.kind,at:p.at,size:p.size,big,onPick,delay:(Array.from(key).reduce((n,c) => n + c.charCodeAt(0),0) % 23) / 10})),
+      ...leaving.map(g => h(HouseLeaver,{key:'gone' + g.key,gone:g,layout,exitAt,done:() => drop(g.key)})),
+      ...chips]);
+  }
+  // A card that left: delivered with its parcel through the exit, or simply gone. Removed once outside.
+  function HouseLeaver({gone, layout, exitAt, done}) {
+    const ref = useRef(null), delivered = gone.to === 'delivered', logo = useLogo(gone.item.project_slug);
+    useEffect(() => {
+      const way = layout.toHall(gone.at).concat(gone.to === 'away' ? layout.outside.before : layout.outside.after);
+      const lengths = way.map((p,i) => i ? Math.hypot(p.x - way[i-1].x,p.y - way[i-1].y) : 0), sum = lengths.reduce((a,c) => a + c,0) || 1; let run = 0;
+      ref.current.animate(way.map((p,i) => { run += lengths[i]; return {offset:Math.min(1,run / sum),transform:`translate(-50%,-50%) translate(${p.x}px,${p.y}px)`}; }),{duration:HOUSE_MS + 600,easing:'linear',fill:'forwards'});
+      const timer = setTimeout(done,HOUSE_MS + 1900); return () => clearTimeout(timer);
+    },[]);
+    return h('span',{'aria-hidden':true},
+      h('span',{ref,className:'house-bot house-leaver moving' + (delivered ? ' delivered' : ''),style:{left:0,top:0,width:gone.size,height:gone.size,transform:`translate(-50%,-50%) translate(${gone.at.x}px,${gone.at.y}px)`}},h('span',{className:'bot-art'},botArt(gone.item.project_slug,gone.item.project,logo,gone.size >= 24)),h('i',{className:'bot-parcel'})),
+      delivered && h('span',{className:'house-confetti',style:{left:exitAt.x,top:exitAt.y}},...Array.from({length:14},(_,i) => h('i',{key:i,style:{'--x':Math.round(Math.cos(i * 2.4) * (12 + i * 1.6)) + 'px','--y':Math.round(Math.sin(i * 2.4) * (12 + i * 1.6)) + 'px',background:['var(--amber)','var(--ui-green,var(--ok))','var(--ui-blue,var(--ink))','var(--ui-purple,var(--ink))'][i % 4]}}))));
+  }
+  // The number of desks is Hermes's own limit. Presses are grouped, then written once; « Undo » puts the old values back.
+  function HouseSlots({limit, onLimit}) {
+    const [draft,setDraft] = useState(null), [editing,setEditing] = useState(false), [note,setNote] = useState(null), [error,setError] = useState(''), timer = useRef(null), fade = useRef(null), focus = useRef(null);
+    useEffect(() => () => { clearTimeout(timer.current); clearTimeout(fade.current); },[]);
+    useEffect(() => { if (editing && focus.current) { focus.current.focus(); focus.current.select(); } },[editing]);
+    const shown = draft == null ? limit.max : draft;
+    const send = (body,from,undo) => SDK.fetchJSON(API + 'queue/limit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r => {
+      onLimit(r.limit); setDraft(null); setNote({text:t(undo ? 'houseSlotsBack' : 'houseSlotsSet',{from,to:r.limit.max,seconds:r.limit.interval}) + (!undo && r.limit.max > from && r.limit.advised && r.limit.max > r.limit.advised ? ' ' + t('houseAdvised',{count:r.limit.advised}) : ''),previous:undo ? null : r.previous,to:r.limit.max}); clearTimeout(fade.current); fade.current = setTimeout(() => setNote(null),8000);
+    }).catch(() => { setDraft(null); setNote(null); setError(t('houseSlotsFailed')); });
+    const change = (value,now) => { const n = Math.max(1,Math.min(64,Math.round(value))); if (!Number.isFinite(n)) return; setError(''); setNote(null); setDraft(n); clearTimeout(timer.current); timer.current = setTimeout(() => n === limit.max ? setDraft(null) : send({max:n},limit.max),now ? 0 : 600); };
+    const apply = () => { const v = Number(focus.current.value); setEditing(false); if (Number.isInteger(v) && v !== shown) change(v,true); };
+    return h('div',{className:'house-slots'},h('div',{className:'slots-set'},h('span',{className:'slots-name'},t('houseSlots')),
+      h('div',{className:'slots-step',role:'group','aria-label':t('houseSlots')},
+        h('button',{type:'button','aria-label':t('houseSlotsLess'),title:t('houseSlotsLess'),disabled:shown <= 1,onClick:() => change(shown - 1)},'−'),
+        editing ? h('input',{ref:focus,type:'number',min:1,max:64,defaultValue:shown,'aria-label':t('houseSlots'),onBlur:apply,onKeyDown:e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } if (e.key === 'Escape') { e.stopPropagation(); e.currentTarget.value = shown; setEditing(false); } }})
+          : h('button',{type:'button',className:'slots-value',title:t('houseSlotsEdit'),'aria-label':t('houseSlotsValue',{count:shown}),onClick:() => setEditing(true)},shown),
+        h('button',{type:'button','aria-label':t('houseSlotsMore'),title:t('houseSlotsMore'),disabled:shown >= 64,onClick:() => change(shown + 1)},'+'))),
+      (note || error) && h('p',{className:'slots-note',role:error ? 'alert' : 'status'},error || note.text,' ',!error && note.previous && h('button',{type:'button',className:'slots-undo',onClick:() => { const back = note; setNote(null); send({restore:back.previous},back.to,true); }},t('undoAction'))));
+  }
+  function HouseDialog({data, onPick, close}) {
+    const panel = useRef(null);
+    useEffect(() => { const before = document.activeElement; panel.current.focus(); return () => { if (before && before.isConnected) before.focus(); }; },[]);
+    const key = e => {
+      if (e.key === 'Escape') { e.stopPropagation(); close(); }
+      if (e.key !== 'Tab') return;
+      const stops = Array.from(panel.current.querySelectorAll('button:not(:disabled)')), first = stops[0], end = stops[stops.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === panel.current)) { e.preventDefault(); end.focus(); }
+      else if (!e.shiftKey && document.activeElement === end) { e.preventDefault(); first.focus(); }
+    };
+    return h('div',Object.assign({className:'comms-overlay house-overlay'},backdrop(close)),h('div',{ref:panel,className:'house-dialog',role:'dialog','aria-modal':'true','aria-label':t('queueTitle'),tabIndex:-1,onKeyDown:key},
+      h('div',{className:'house-head'},h('h2',null,t('queueTitle')),h('button',{type:'button',className:'btn house-size',onClick:close},t('houseReduce'))),
+      h('div',{className:'house-scroll'},h(House,{data,onPick:onPick && (slug => { close(); onPick(slug); }),big:true}))));
   }
   function Queue({onPick, refresh}) {
-    const [data,setData] = useState(() => { const d = snapshot.get('queue'); return d && d.limit && d.running && d.counts && Array.isArray(d.running.by_project) && ['ready','stale','quota'].every(k=>Array.isArray(d[k])) ? d : null; }), [error,setError] = useState('');
-    const lastLoad = useRef(0), alive = useRef(false);
-    const load = () => { lastLoad.current = Date.now(); SDK.fetchJSON(API + 'queue').then(value=>{if(alive.current){setData(value);snapshot.set('queue',value);setError('');}}).catch(()=>{if(alive.current)setError(t('readFailed'));}); };
-    useEffect(() => { alive.current = true; load(); const timer = setInterval(load,60000); return () => {alive.current=false;clearInterval(timer);}; }, []);
+    const [data,setData] = useState(() => { const d = snapshot.get('queue'); return d && d.limit && d.running && d.counts && Array.isArray(d.running.by_project) && ['ready','stale','quota'].every(k=>Array.isArray(d[k])) ? d : null; }), [error,setError] = useState(''), [big,setBig] = useState(false);
+    const lastLoad = useRef(0), alive = useRef(false), flight = useRef(false);
+    const load = () => {
+      // One reading at a time; one that hangs does not hold the next ones back.
+      if (flight.current && Date.now() - lastLoad.current < 10000) return;
+      flight.current = true; lastLoad.current = Date.now();
+      SDK.fetchJSON(API + 'queue').then(value=>{if(alive.current){setData(value);snapshot.set('queue',value);setError('');}}).catch(()=>{if(alive.current)setError(t('readFailed'));}).finally(()=>{flight.current=false;});
+    };
+    useEffect(() => {
+      alive.current = true; load();
+      const seen = () => { if (!document.hidden) load(); }, timer = setInterval(seen,10000);
+      document.addEventListener('visibilitychange',seen);
+      return () => { alive.current = false; clearInterval(timer); document.removeEventListener('visibilitychange',seen); };
+    }, []);
     useEffect(() => { if (Date.now() - lastLoad.current >= 10000) load(); }, [refresh]);
+    const limit = data && data.limit, notes = !limit || limit.max == null ? [] : [limit.paused && t('housePaused'),limit.per_profile && limit.per_profile < limit.max && t('housePerProfile',{cap:limit.per_profile,max:limit.max})].filter(Boolean);
     const rows = (items,kind) => items.map(i=>h('div',{className:'queue-row',key:kind+i.board+i.task_id},
       h('button',{type:'button',className:'queue-row-button',onClick:()=>cardOpener && cardOpener(i)},icon(kind==='ready'?'ready':kind==='stale'?'manque':'blocked','st st-' + (kind==='ready'?'ready':'blocked')),h('span',null,h('b',null,text(i.title),' ',kind==='ready' && !i.assignee && h('span',{className:'queue-unassigned-warning',role:'img','aria-label':t('queueUnassignedWarning'),title:t('queueUnassignedWarning')},icon('manque'))),h(CardModels,{board:i.board,task_id:i.task_id}),h('small',null,text(kind==='ready'?i.reason:kind==='stale'?t('queueSeen',{hours:Math.max(1,Math.round(i.hours))}):[i.model,i.provider,i.project,i.since?t('queueSince',{time:when(i.since)}):''].filter(Boolean).join(' · '))))),
       kind==='quota' && h('div',{className:'queue-command'},i.alias && h('small',null,t('queueOther',{alias:i.alias})),h('code',null,i.command),h(CopyButton,{value:i.command,cls:'btn',label:t('copyCommand')}))));
-    return h('section',{className:'section queue-section'},h('h2',null,t('queueTitle')),
-      error && h('p',{role:'alert'},error), !data && !error && loadingBox(t('sheetLoading'),'queue-loading',sk('65%','sk-title'),h('div',{className:'queue-slots'},...Array.from({length:12},()=>sk('28px','queue-slot')))),data && h('div',null,
-        h('p',null,t(data.limit.max == null ? 'queueUnknownLimit' : data.running.total >= data.limit.max?'queueFull':'queueHeadline',{agents:t('queueAgents' + plural(data.running.total),{running:data.running.total}),max:data.limit.max,queued:t('queueQueued' + (data.counts.ready === 0 ? 'Zero' : plural(data.counts.ready)),{ready:data.counts.ready})})),
-        h('div',{className:'queue-slots'},...slotsOf(data).map((p,n)=>queueSlot(p,n,onPick))),
-        h('div',{className:'queue-legend'},...data.running.by_project.map((p,i)=>h(p.slug && onPick ? 'button' : 'span',{key:i,type:p.slug && onPick?'button':undefined,onClick:p.slug && onPick?()=>onPick(p.slug):undefined,title:text(p.project)},h('b',null,queueInitials(p.project)), ' ',text(p.project),' ',h('b',null,p.count))), data.limit.max != null && h('span',null,'□ ',t('queueFree',{count:Math.max(0,data.limit.max-data.running.total)}))),
+    return h('section',{className:'section queue-section'},
+      h('div',{className:'house-head'},h('h2',null,t('queueTitle')),
+        data && h('p',null,t(data.limit.max == null ? 'queueUnknownLimit' : data.running.total >= data.limit.max?'queueFull':'queueHeadline',{agents:t('queueAgents' + plural(data.running.total),{running:data.running.total}),max:data.limit.max,queued:t('queueQueued' + (data.counts.ready === 0 ? 'Zero' : plural(data.counts.ready)),{ready:data.counts.ready})})),
+        data && limit.editable && limit.max != null && h(HouseSlots,{limit,onLimit:next => setData(d => Object.assign({},d,{limit:next}))}),
+        data && h('button',{type:'button',className:'btn house-size','aria-haspopup':'dialog',onClick:() => setBig(true)},t('houseEnlarge'))),
+      error && h('p',{role:'alert'},error), !data && !error && loadingBox(t('sheetLoading'),'queue-loading',sk('100%','house-wait')),data && h('div',null,
+        ...notes.map(note => h('p',{key:note,className:'house-note'},text(note))),
+        h(House,{data,onPick,onEnlarge:() => setBig(true)}),
+        big && h(HouseDialog,{data,onPick,close:() => setBig(false)}),
         (data.ready.length>0 || data.stale.length>0 || data.quota.length>0) && h('details',{className:'queue-details'},h('summary',null,t('queueDetails')),
           data.ready.length>0 && h('div',null,h('h3',null,t('queueReady')), ...rows(data.ready,'ready')),
           data.stale.length>0 && h('div',null,h('h3',null,t('queueStale',{hours:data.stale_hours})), ...rows(data.stale,'stale')),
@@ -1620,7 +1900,8 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         h('div',{className:'next-up-list',ref:listRef},...next.map((i, n) => h('button',{key:i.board + i.task_id,type:'button','aria-current':n === at ? 'true' : undefined,onClick:() => setIndex(n)},
           h('small',null,text(i.project)),h('span',null,text(i.title || i.question)),h(CardModels,{board:i.board,task_id:i.task_id}),i.title && i.question !== i.title && h('em',null,...linked(i.question))))))) : error ? h(LoadError,{error,reload}) : h(PaneSkeleton);
     const queue = h(Queue,{onPick,refresh:data?.generated_at});
-    if (part === 'deck') return h('div',{className:'overview'},pulse,queue,deck);
+    // On a phone the house comes first, so it shows whole without scrolling.
+    if (part === 'deck') return h('div',{className:'overview'},queue,pulse,deck);
     return h('div',{className:'overview'},
       part === 'rest' ? h('header',{className:'pane-bar'},
         h('button',{type:'button',className:'pane-back','aria-label':t('historyProjects'),onClick:onBack},'←'),h('h1',null,t('rackOverview'))) : pulse,
@@ -2444,20 +2725,20 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 .pilotage .ico.st-running{color:var(--amber)}.pilotage .ico.st-blocked{color:var(--red-text)}.pilotage .ico.st-done{color:var(--ok)}.pilotage .ico.st-ready{color:var(--ui-blue,var(--muted))}.pilotage .ico.st-review{color:var(--ui-yellow,var(--amber))}.pilotage .ico.st-scheduled{color:var(--ui-purple,var(--muted))}.pilotage .ico.st-triage,.pilotage .ico.st-todo{color:var(--muted)}.pilotage .card-sheet .sheet-head-row .menu>button.composer-btn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;min-height:36px;padding:0;border:0;background:none;color:var(--muted);border-radius:var(--r-control)}.pilotage .card-sheet .sheet-head-row .menu>button.composer-btn:hover{background:var(--hover);color:var(--ink)}
 .pilotage .sheet-aside .menu>button{width:100%;justify-content:flex-start;text-align:left}.pilotage .sheet-ws{display:flex;align-items:flex-start;gap:6px}.pilotage .sheet-ws>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}.pilotage .sheet-ws-path{font-size:12px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}.pilotage .sheet-aside .sheet-meta-value{font-size:13px}
 .pilotage .card-sheet .sheet-close{flex:none;height:36px;min-height:36px;width:36px;padding:0;display:inline-flex;align-items:center;justify-content:center}.pilotage .sheet-id,.pilotage .sheet-mono{font-family:var(--mono)}
-.pilotage .pulse-value:has(.sk){width:100%}.pilotage .rack-updating{display:inline-block;width:44px}.pilotage .ind-header{position:relative}.pilotage .ind-computed{min-width:110px}.pilotage .ind-refresh{position:absolute;inset:auto 0 -1px}.pilotage .ind-refresh .sk{height:3px;margin:0}.pilotage .threads-loading .sk.thread-row{height:36px}.pilotage .queue-loading .queue-slots{display:flex;gap:4px}.pilotage .queue-loading .sk.queue-slot{height:28px;flex:none}.pilotage .sheet-error{margin:0;padding:8px 20px;color:var(--red-text)}.pilotage .sheet-loading{padding:20px}
+.pilotage .pulse-value:has(.sk){width:100%}.pilotage .rack-updating{display:inline-block;width:44px}.pilotage .ind-header{position:relative}.pilotage .ind-computed{min-width:110px}.pilotage .ind-refresh{position:absolute;inset:auto 0 -1px}.pilotage .ind-refresh .sk{height:3px;margin:0}.pilotage .threads-loading .sk.thread-row{height:36px}.pilotage .sheet-error{margin:0;padding:8px 20px;color:var(--red-text)}.pilotage .sheet-loading{padding:20px}
 .pilotage .sheet-columns{display:flex;min-height:0;flex:1;overflow:hidden}.pilotage .sheet-main{min-width:0;flex:1;overflow-y:auto;padding:8px 20px 20px;display:flex;flex-direction:column;gap:20px}.pilotage .sheet-aside{width:16rem;flex:none;min-width:0;overflow-y:auto;border-left:1px solid var(--line);padding:8px 16px 20px;display:flex;flex-direction:column;gap:16px}
 .pilotage .sheet-meta-label,.pilotage .sheet-part h3{margin:0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}.pilotage .sheet-meta-value{margin-top:4px;overflow-wrap:anywhere}.pilotage .sheet-part-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.pilotage .sheet-body{line-height:1.55}.pilotage .sheet-edit{display:grid;gap:8px}.pilotage .sheet-edit textarea{width:100%;resize:vertical}.pilotage .sheet-edit>div{display:flex;gap:8px}
 .pilotage .sheet-diagnostic{padding:10px 12px;border:1px solid var(--line-strong);border-radius:var(--r-control)}.pilotage .sheet-comments{list-style:none;margin:0;padding:0;display:grid;gap:12px}.pilotage .sheet-who{display:flex;gap:8px;align-items:baseline}.pilotage .sheet-who small{color:var(--muted)}.pilotage .sheet-badge{padding:1px 6px;font-size:12px}.pilotage .sheet-links{display:grid;gap:4px}.pilotage .card-sheet .sheet-link{display:flex;align-items:flex-start;justify-content:flex-start;gap:6px;width:100%;margin:0;text-align:left;white-space:normal;line-height:1.35}.pilotage .card-sheet .sheet-link .ico.st{margin:2px 0 0;display:inline-block}.pilotage .card-sheet .sheet-link>span{min-width:0;overflow-wrap:anywhere}.pilotage .card-sheet .sheet-head-row .menu>button>span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;-webkit-user-select:none;user-select:none}.pilotage .card-sheet .sheet-head-row .menu>button .ico.st{display:inline-block;margin:0}.pilotage .card-sheet .sheet-head-row .menu-list{left:0;right:auto;display:grid;gap:2px}.pilotage .card-sheet .sheet-head-row .menu:last-of-type .menu-list{left:auto;right:0}.pilotage .card-sheet .menu-list .btn{display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;text-align:left;-webkit-user-select:none;user-select:none}.pilotage .card-sheet .menu-list .btn .ico.st{display:inline-block;margin:0}.pilotage .card-sheet .menu-list .btn.on{background:var(--accent-soft);color:var(--ink);border-color:transparent}.pilotage .card-sheet .sheet-head-row .sheet-close{border:0;background:none;color:var(--muted);border-radius:var(--r-control)}.pilotage .card-sheet .sheet-head-row .sheet-close:hover{background:var(--hover);color:var(--ink)}.pilotage .card-sheet .sheet-head-row .menu>button.composer-btn .ico circle{fill:currentColor}.pilotage .card-sheet .sheet-head-row .menu>button.composer-btn .ico,.pilotage .card-sheet .sheet-head-row .sheet-close .ico{display:block;width:20px;height:20px;margin:0}
 .pilotage .sheet-atts{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:12px}.pilotage .sheet-att{min-width:0;display:grid;gap:4px}.pilotage .sheet-att small{color:var(--muted)}.pilotage .sheet-thumb{display:block;width:100%;aspect-ratio:4/3;min-height:0;padding:0;border:1px solid var(--line);border-radius:var(--r-control);overflow:hidden;background:var(--panel);cursor:zoom-in}.pilotage button.sheet-thumb{min-height:0}.pilotage .sheet-thumb img{display:block;width:100%;height:100%;object-fit:cover}.pilotage .sheet-att-meta{display:flex;align-items:center;gap:6px;min-width:0}.pilotage .sheet-att-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.pilotage button.sheet-att-get{flex:none;height:32px;min-height:32px;width:32px;padding:0;display:inline-flex;align-items:center;justify-content:center}
 .pilotage .sheet-zoom{position:fixed;inset:0;z-index:1100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:56px 16px 16px;cursor:zoom-out}.pilotage .sheet-zoom img{max-width:100%;max-height:100%;object-fit:contain}.pilotage .sheet-zoom .sheet-close{position:absolute;top:12px;right:12px}
 @media(max-width:720px){.pilotage .card-sheet{width:100vw;max-width:none;height:100dvh;max-height:none;border:0;border-radius:0}.pilotage .sheet-columns{display:block;overflow-y:auto}.pilotage .sheet-main,.pilotage .sheet-aside{width:auto;overflow:visible;padding:16px}.pilotage .sheet-aside{border-left:0;border-top:1px solid var(--line)}}
-.pilotage .queue-section{min-width:0}.pilotage .queue-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));grid-auto-rows:minmax(56px,auto);gap:6px;margin:12px 0}.pilotage .queue-slots .queue-slot{display:flex;align-items:center;justify-content:center;min-width:0;min-height:56px;padding:6px;border:1px dashed var(--line);border-radius:var(--r-chip);font-family:inherit;font-size:13px;font-weight:600;line-height:1.2;text-align:center;overflow-wrap:anywhere;color:inherit}.pilotage button.queue-slot{background:none;cursor:pointer}.pilotage .queue-slot.busy{border-style:solid;border-color:var(--ink);background:var(--ink);color:var(--bg)}.pilotage .queue-section h3{margin:18px 0 8px}.pilotage .queue-row{min-width:0;border-top:1px solid var(--line);padding:10px 0}.pilotage .queue-row-button{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;color:inherit;cursor:pointer}.pilotage .queue-row-button span{min-width:0}.pilotage .queue-row-button b,.pilotage .queue-row-button small{display:block;overflow-wrap:anywhere}.pilotage .queue-command{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0 0 28px}.pilotage .queue-command code{min-width:0;flex:1 1 100%;overflow-wrap:anywhere}.pilotage .queue-chip{display:inline-flex;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-chip)}.pilotage .queue-sheet{border-radius:var(--r-card);overflow-wrap:anywhere}.pilotage .queue-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pilotage .queue-status>*{margin:0}.pilotage .queue-pre{white-space:pre-wrap;overflow-wrap:anywhere}
-.pilotage .queue-slots{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}.pilotage .queue-slots .queue-slot{gap:4px;box-sizing:border-box;overflow:hidden}.pilotage .queue-slot-icon{flex:none}.pilotage .queue-slot-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:720px){.pilotage .queue-slots{grid-auto-columns:minmax(44px,1fr);overflow-x:auto}}
-.pilotage .overview .pulse-tiles{grid-template-columns:repeat(8,minmax(0,1fr));gap:0}.pilotage .overview .pulse-tile{min-height:0;padding:8px;gap:3px}.pilotage .overview .pulse-sub{display:none}.pilotage .overview .pulse-label{min-height:30px;font-size:12px}.pilotage .overview .pulse-value{font-size:18px}.pilotage .overview .pulse-curve{height:20px}.pilotage .overview .pulse-head{display:flex;align-items:center;gap:8px}.pilotage .overview .compact-autonomy{margin-left:auto}.pilotage .overview .section{margin-top:12px}.pilotage .overview .queue-section{padding:10px 14px}.pilotage .queue-slots{grid-auto-columns:minmax(30px,1fr);overflow-x:auto;margin:6px 0}.pilotage .queue-slots .queue-slot{height:32px;min-height:32px;padding:2px}.pilotage .queue-legend{display:flex;flex-wrap:wrap;gap:2px 10px;max-height:54px;overflow:auto;color:var(--muted);font-size:12px}.pilotage .queue-legend button{border:0;background:transparent;color:inherit;cursor:pointer;font:inherit;padding:0}.pilotage .queue-legend b{color:var(--ink)}.pilotage .queue-details summary{cursor:pointer;color:var(--muted)}
-.pilotage .overview .deck{height:230px}.pilotage .overview .deck-body{padding:10px 16px 4px}.pilotage .overview .deck .q{font-size:20px;margin:4px 0}.pilotage .overview .deck-ask>.acts{padding:4px 16px}.pilotage .overview .deck-nav{padding:4px 16px}.pilotage .overview .pulse-label{white-space:normal;line-height:1.2}.pilotage .overview .pulse{margin-bottom:0}.pilotage .queue-slots{grid-auto-columns:32px;grid-auto-rows:32px}.pilotage .queue-slots .queue-slot.busy{background:var(--accent-soft);color:var(--ink);border-color:var(--amber)}
+.pilotage .queue-section{min-width:0}.pilotage .queue-section h3{margin:18px 0 8px}.pilotage .queue-row{min-width:0;border-top:1px solid var(--line);padding:10px 0}.pilotage .queue-row-button{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;color:inherit;cursor:pointer}.pilotage .queue-row-button span{min-width:0}.pilotage .queue-row-button b,.pilotage .queue-row-button small{display:block;overflow-wrap:anywhere}.pilotage .queue-command{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0 0 28px}.pilotage .queue-command code{min-width:0;flex:1 1 100%;overflow-wrap:anywhere}.pilotage .queue-chip{display:inline-flex;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-chip)}.pilotage .queue-sheet{border-radius:var(--r-card);overflow-wrap:anywhere}.pilotage .queue-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pilotage .queue-status>*{margin:0}.pilotage .queue-pre{white-space:pre-wrap;overflow-wrap:anywhere}
+
+.pilotage .overview .pulse-tiles{grid-template-columns:repeat(8,minmax(0,1fr));gap:0}.pilotage .overview .pulse-tile{min-height:0;padding:8px;gap:3px}.pilotage .overview .pulse-sub{display:none}.pilotage .overview .pulse-label{min-height:30px;font-size:12px}.pilotage .overview .pulse-value{font-size:18px}.pilotage .overview .pulse-curve{height:20px}.pilotage .overview .pulse-head{display:flex;align-items:center;gap:8px}.pilotage .overview .compact-autonomy{margin-left:auto}.pilotage .overview .section{margin-top:12px}.pilotage .overview .queue-section{padding:10px 14px}.pilotage .queue-details summary{cursor:pointer;color:var(--muted)}
+.pilotage .overview .deck{height:230px}.pilotage .overview .deck-body{padding:10px 16px 4px}.pilotage .overview .deck .q{font-size:20px;margin:4px 0}.pilotage .overview .deck-ask>.acts{padding:4px 16px}.pilotage .overview .deck-nav{padding:4px 16px}.pilotage .overview .pulse-label{white-space:normal;line-height:1.2}.pilotage .overview .pulse{margin-bottom:0}
 @media(min-width:900px){.pilotage .overview .deck{height:260px}}
 .pilotage .overview .deck-layout{margin-top:12px}.pilotage .overview .deck-layout .deck-section{margin:0}.pilotage .next-up{height:0;min-height:100%}.pilotage .next-up-list{display:flex;flex-direction:column;overflow:auto;min-height:0;position:relative}.pilotage .next-up button{flex:0 0 auto;min-height:44px;align-content:start;cursor:pointer}.pilotage .next-up button[aria-current=true]{background:var(--accent-soft);box-shadow:inset 4px 0 var(--amber)}
-@media(max-width:899px){.pilotage .overview .deck{height:390px}.pilotage .overview .pulse-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.pilotage .overview .pulse-tile{min-height:44px}.pilotage .overview .pulse-label{min-height:0}.pilotage .overview .compact-autonomy{display:none}.pilotage .queue-legend{max-height:none}.pilotage .queue-legend button{min-height:44px}.pilotage .queue-slots{grid-auto-columns:44px;grid-auto-rows:44px}.pilotage .queue-slots .queue-slot{height:44px;min-height:44px}}
+@media(max-width:899px){.pilotage .overview .deck{height:390px}.pilotage .overview .pulse-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.pilotage .overview .pulse-tile{min-height:44px}.pilotage .overview .pulse-label{min-height:0}.pilotage .overview .compact-autonomy{display:none}}
 @media(max-width:720px){.pilotage .comms-overlay:has(.card-sheet){padding:0}.pilotage .comms-dialog.card-sheet{width:100%;height:100dvh;max-height:none;border:0;border-radius:0}}
 .pilotage .card-sheet .sheet-id{align-self:stretch;min-height:36px;height:auto;padding:0 10px;color:var(--ink)}.pilotage .sheet-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;min-height:36px;padding:0;border:0;border-radius:var(--r-control);background:none;color:var(--muted);cursor:pointer}.pilotage .sheet-icon:hover{background:var(--hover);color:var(--ink)}.pilotage .sheet-icon:disabled{opacity:.45;cursor:default}.pilotage .sheet-icon .ico{display:block;width:18px;height:18px;margin:0}.pilotage .sheet-part-title{display:flex;align-items:center;gap:4px}.pilotage .sheet-part-title .sheet-icon{margin:-8px 0}
 .pilotage .sheet-main{gap:0;padding-top:4px}.pilotage .sheet-main>*+*{margin-top:28px}.pilotage .sheet-part-head{margin-bottom:14px}
@@ -2467,6 +2748,29 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 .pilotage .sheet-zoom{cursor:default;padding:0;flex-direction:column}.pilotage .sheet-zoom-stage{flex:1;width:100%;min-height:0;display:flex;align-items:center;justify-content:center;padding:56px 16px 72px;overflow:hidden;touch-action:none}.pilotage .sheet-zoom-stage img{max-width:100%;max-height:100%;object-fit:contain;transform-origin:center;cursor:zoom-in;user-select:none;-webkit-user-select:none}.pilotage .sheet-zoom-stage.zoomed img{cursor:grab}.pilotage .sheet-zoom-tools{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--line-strong);border-radius:var(--r-floating);background:var(--raised);box-shadow:var(--shadow)}.pilotage .sheet-zoom-tools .sheet-icon{width:44px;height:44px;min-height:44px;color:var(--ink)}.pilotage .sheet-zoom-tools .sheet-icon:nth-child(2){width:auto;min-width:64px;padding:0 8px;font:600 12px var(--mono)}.pilotage .sheet-zoom>.sheet-close{position:absolute;top:12px;right:12px;width:44px;height:44px;color:var(--ink)}
 @media(pointer:coarse),(max-width:899px){.pilotage .sheet-icon,.pilotage .card-sheet .sheet-id{min-height:44px}.pilotage .sheet-icon{height:44px}.pilotage .sheet-icon{width:44px}.pilotage .sheet-part-title .sheet-icon{margin:-12px 0}}
 .pilotage .ind-range{display:flex;align-items:center;gap:8px;flex:1 0 100%;flex-wrap:wrap;min-width:0}.pilotage .ind-range input,.pilotage .ind-range button{min-height:44px;max-width:100%;padding:6px 9px;border:1px solid var(--line);border-radius:var(--r-control);background:var(--panel);color:var(--ink);font:inherit}.pilotage .ind-range button{cursor:pointer}.pilotage .ind-range button:hover{background:var(--hover)}
+.pilotage .house-head{display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px}.pilotage .house-head h2{margin:0}.pilotage .house-head>p{margin:0;flex:1 1 200px;min-width:0;color:var(--muted)}.pilotage .house-note{margin:4px 0 0;color:var(--muted);font-size:13px}
+.pilotage .house-slots{display:contents}.pilotage .slots-set{display:flex;align-items:center;gap:8px}.pilotage .slots-name{color:var(--muted);font-size:13px}.pilotage .slots-step{display:inline-flex;border:1px solid var(--line-strong);border-radius:var(--r-control);overflow:hidden}.pilotage .slots-step button,.pilotage .slots-step input{width:34px;min-width:34px;height:32px;min-height:32px;padding:0;border:0;background:none;color:var(--ink);font:600 14px var(--mono);text-align:center;cursor:pointer}.pilotage .slots-step input{width:48px;cursor:text;outline-offset:-2px;-moz-appearance:textfield}.pilotage .slots-step button:hover:not(:disabled){background:var(--hover)}.pilotage .slots-step button:focus-visible{outline-offset:-2px}.pilotage .slots-step button:disabled{opacity:.4;cursor:default}.pilotage .slots-step .slots-value{border-inline:1px solid var(--line);width:42px}.pilotage .house-head>.slots-note{margin:0;font-size:13px;color:var(--muted);flex:1 0 100%;order:3}.pilotage .slots-note[role=alert]{color:var(--red-text)}.pilotage .slots-undo{border:0;background:none;padding:0 4px;color:var(--ink);text-decoration:underline;cursor:pointer;font:inherit}
+.pilotage .house{position:relative;width:100%;margin:10px 0 8px;overflow:hidden;border-radius:var(--r-control)}.pilotage .house.big{margin:0}.pilotage .house-plan{position:absolute;left:0;top:0;display:block}.pilotage .house-wait{display:block;height:236px;border-radius:var(--r-control)}
+.pilotage .plan-ground{fill:color-mix(in srgb,var(--ok) 9%,var(--bg))}.pilotage .dot-ground{fill:color-mix(in srgb,var(--ok) 20%,transparent)}.pilotage .plan-floor{fill:color-mix(in srgb,var(--ink) 4%,var(--bg))}.pilotage .floor-line{stroke:var(--line);stroke-width:1;fill:none}.pilotage .plan-hall{fill:color-mix(in srgb,var(--ink) 9%,var(--bg))}.pilotage .dot-hall{fill:color-mix(in srgb,var(--ink) 9%,transparent)}.pilotage .plan-yours{fill:color-mix(in srgb,var(--amber) 20%,transparent)}.pilotage .plan-wall{stroke:color-mix(in srgb,var(--ink) 62%,var(--bg));stroke-width:4;stroke-linecap:square}.pilotage .plan-mat{fill:var(--muted)}.pilotage .plan-mat.out{fill:var(--ok)}
+.pilotage .desk-top,.pilotage .plan-seat{fill:color-mix(in srgb,var(--ui-yellow,var(--amber)) 46%,var(--bg))}.pilotage .desk-side{fill:color-mix(in srgb,var(--ui-yellow,var(--amber)) 26%,var(--bg))}.pilotage .desk-screen{fill:color-mix(in srgb,var(--muted) 55%,var(--bg));stroke:color-mix(in srgb,var(--ink) 45%,var(--bg));stroke-width:1}.pilotage .on .desk-screen{fill:black;stroke:color-mix(in srgb,var(--amber) 60%,var(--ink))}.pilotage .on.act-idle .desk-screen{fill:color-mix(in srgb,var(--muted) 55%,var(--bg));stroke:var(--line-strong)}.pilotage .desk-chair{fill:color-mix(in srgb,var(--ink) 28%,var(--bg))}.pilotage .plan-desk:not(.on) .desk-top{fill:color-mix(in srgb,var(--ui-yellow,var(--amber)) 26%,var(--bg))}.pilotage .plan-desk:not(.on) .desk-side{fill:color-mix(in srgb,var(--ui-yellow,var(--amber)) 16%,var(--bg))}.pilotage .plan-desk:not(.on) .desk-screen{fill:color-mix(in srgb,var(--muted) 30%,var(--bg));stroke:none}.pilotage .plan-desk:not(.on) .desk-chair{fill:color-mix(in srgb,var(--ink) 16%,var(--bg))}.pilotage .plan-desk.over .desk-top{stroke:var(--amber);stroke-dasharray:3 2}
+.pilotage .house-label{position:absolute;z-index:3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:16px;font-weight:600;letter-spacing:-.02em;color:var(--ink);pointer-events:none}.pilotage .house-label b{pointer-events:auto}.pilotage .house-label.label-exit{color:var(--muted)}.pilotage .house.big .house-label{font-size:14px;line-height:18px}
+.pilotage .house button.house-bot,.pilotage .house .house-leaver{position:absolute;z-index:2;box-sizing:border-box;min-width:0 !important;min-height:0 !important;padding:0;border:0;border-radius:var(--r-chip);background:none;transform:translate(-50%,-50%);cursor:pointer;overflow:visible}.pilotage .house button.house-bot:hover,.pilotage .house button.house-bot:focus-visible{z-index:5;background:color-mix(in srgb,var(--ink) 14%,transparent)}.pilotage .house .house-bot.moving{z-index:4}.pilotage .bot-art,.pilotage .bot-art svg{display:block;width:100%;height:100%;overflow:visible}.pilotage .bot-letters{font-family:var(--mono);font-weight:800;fill:var(--ink)}
+.pilotage .bot-name{position:absolute;left:50%;top:100%;transform:translateX(-50%);max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:16px;color:var(--ink)}
+.pilotage .bot-sign{position:absolute;right:-5px;top:-5px;min-width:14px;height:14px;padding:0 2px;box-sizing:border-box;border:1px solid var(--line-strong);border-radius:var(--r-chip);background:var(--bg);color:var(--ink);font:800 12px/11px var(--mono);text-align:center;font-style:normal}.pilotage .bot-sign.mine{background:var(--amber);border-color:var(--amber);color:var(--bg);animation:bot-call 2.4s ease-in-out var(--delay) infinite}.pilotage .bot-sign.z{border:0;background:none;color:var(--ink);animation:bot-z 3.6s ease-in-out var(--delay) infinite}.pilotage .bot-sign.dots{display:flex;align-items:center;gap:1px;padding:0 2px}.pilotage .bot-sign.dots b{width:2px;height:2px;background:var(--ink);animation:s-blink 1.6s steps(2,jump-none) infinite}.pilotage .bot-sign.dots b:nth-child(2){animation-delay:.3s}.pilotage .bot-sign.dots b:nth-child(3){animation-delay:.6s}
+.pilotage .bot-waves{position:absolute;left:50%;top:0}.pilotage .bot-waves b{position:absolute;left:-7px;top:-9px;width:14px;height:14px;box-sizing:border-box;border:2px solid var(--amber);border-radius:50%;clip-path:inset(0 0 50% 0);animation:bot-wave 2s linear infinite}.pilotage .bot-waves b+b{animation-delay:-1s}
+.pilotage .bot-parcel{display:none}.pilotage .delivered .bot-parcel{display:block;position:absolute;left:26%;top:58%;width:48%;height:34%;border:1px solid color-mix(in srgb,var(--ui-yellow,var(--amber)) 40%,black);background:linear-gradient(90deg,transparent 42%,white 42% 58%,transparent 58%),color-mix(in srgb,var(--ui-yellow,var(--amber)) 80%,white)}
+.pilotage .house-bot :is(.b-head,.b-arm,.b-eyes,.b-body,.b-hub){transform-box:fill-box;transform-origin:center}.pilotage .house-bot .b-arm{transform-origin:50% 0}
+.pilotage .is-work .b-head,.pilotage .is-ready .b-head{animation:bot-breathe 2.8s steps(2,jump-none) var(--delay) infinite}.pilotage .is-ready .b-eyes,.pilotage .is-mine .b-eyes{animation:bot-look 5s steps(1) var(--delay) infinite}
+.pilotage .act-write .b-arm{animation:bot-type .5s steps(2,jump-none) var(--delay) infinite alternate}.pilotage .act-write .b-right{animation-direction:alternate-reverse}.pilotage .act-run .b-right{animation:bot-type .8s steps(2,jump-none) var(--delay) infinite alternate}.pilotage .act-read .b-head{animation:bot-scan 3s ease-in-out var(--delay) infinite}.pilotage .act-browse .b-right{animation:bot-mouse 2.2s ease-in-out var(--delay) infinite}.pilotage .act-browse .b-eyes{animation:bot-look 3s steps(1) var(--delay) infinite}.pilotage .act-think .b-head{animation:bot-tilt 4s ease-in-out var(--delay) infinite}
+.pilotage .act-idle .b-head,.pilotage .is-scheduled .b-head{animation:none;transform:translateY(8%) rotate(7deg)}.pilotage .act-idle .b-eyes,.pilotage .is-scheduled .b-eyes{transform:scaleY(.3)}.pilotage .is-scheduled .bot-art{filter:saturate(.45)}.pilotage .is-mine .b-right{animation:bot-raise 2.4s ease-in-out var(--delay) infinite}.pilotage .is-blocked .b-head{animation:bot-tilt 6s ease-in-out var(--delay) infinite}
+.pilotage .moving .bot-art{animation:bot-roll .36s steps(2,jump-none) infinite}.pilotage .moving .b-hub{animation:bot-spin .3s steps(4) infinite}.pilotage .moving .bot-sign,.pilotage .moving .bot-waves{display:none}
+.pilotage .s-line{transform-box:fill-box;transform-origin:left;animation:s-grow 2.4s steps(6) infinite}.pilotage .s-scroll{animation:s-scroll 2s steps(5) infinite}.pilotage .s-scroll .s-line{animation:none}.pilotage .s-read{animation:s-read 3s steps(4) infinite}.pilotage .s-globe{transform-box:fill-box;transform-origin:center;animation:s-globe 2.4s steps(6) infinite alternate}.pilotage .s-blink{animation:s-blink 1.6s steps(2,jump-none) infinite}
+.pilotage .house-confetti{position:absolute;z-index:4;pointer-events:none}.pilotage .house-confetti i{position:absolute;width:4px;height:4px;opacity:0;animation:house-pop 1.3s cubic-bezier(.2,.7,.4,1) 2.7s}
+.pilotage .house.tight .bot-name{max-width:68px}
+.pilotage .house button.house-more{position:absolute;z-index:2;transform:translate(-50%,-50%);min-width:0 !important;min-height:0 !important;padding:0;border:1px dashed var(--line-strong);border-radius:var(--r-chip);background:var(--bg);color:var(--ink);font:700 12px var(--mono);cursor:pointer}
+.pilotage .house-overlay{z-index:950}.pilotage .house-dialog{display:flex;flex-direction:column;gap:10px;box-sizing:border-box;width:min(1500px,100%);max-height:100%;padding:14px 16px 16px;border:1px solid var(--line-strong);border-radius:var(--r-floating);background:var(--bg);outline:none}.pilotage .house-dialog .house-head{flex:none;justify-content:space-between}.pilotage .house-scroll{min-height:0;overflow:auto}
+@keyframes bot-breathe{50%{transform:translateY(5%)}}@keyframes bot-look{0%,60%{transform:none}66%{transform:translateX(-14%)}80%{transform:translateX(14%)}94%{transform:none}97%{transform:scaleY(.2)}}@keyframes bot-type{from{transform:translateY(-22%)}to{transform:none}}@keyframes bot-scan{0%,100%{transform:translateX(-9%)}50%{transform:translateX(9%)}}@keyframes bot-mouse{0%,100%{transform:none}30%{transform:translate(35%,-10%)}65%{transform:translate(-15%,6%)}}@keyframes bot-tilt{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}@keyframes bot-raise{0%,100%{transform:translateY(-62%)}50%{transform:translateY(-84%)}}@keyframes bot-call{0%,70%,100%{transform:none}82%{transform:translateY(-3px)}}@keyframes bot-z{0%,100%{transform:none;opacity:0}50%{transform:translate(2px,-4px);opacity:1}}@keyframes bot-wave{from{transform:scale(.4);opacity:1}to{transform:scale(1.7);opacity:0}}@keyframes bot-roll{50%{transform:translateY(-3%)}}@keyframes bot-spin{to{transform:rotate(360deg)}}
+@keyframes s-grow{from{transform:scaleX(.1)}60%,to{transform:none}}@keyframes s-scroll{to{transform:translateY(-15px)}}@keyframes s-read{to{transform:translateY(8px)}}@keyframes s-globe{from{transform:scaleX(1)}to{transform:scaleX(.15)}}@keyframes s-blink{50%{opacity:0}}@keyframes house-pop{0%{opacity:1;transform:none}70%{opacity:1}to{opacity:0;transform:translate(var(--x),var(--y))}}
 ` + CSS_TOUCH;
     document.head.appendChild(style);
     ctx.onDispose(() => style.remove());

@@ -1,6 +1,6 @@
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
 const src = fs.readFileSync(process.argv[2], 'utf8');
-const start = src.indexOf('  function SheetFold('), end = src.indexOf('  // One slot per running worker', start);
+const start = src.indexOf('  function SheetFold('), end = src.indexOf('  // The queue as a house seen from above', start);
 assert(start >= 0 && end > start);
 const card = {body:'Original description',status:'running',task:{},comments:[],links:{parents:[],children:[]}};
 let slots=[], i=0, writes=[];

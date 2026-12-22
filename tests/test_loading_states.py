@@ -21,18 +21,18 @@ const ctx={loadingBox,sk,Promise, Math, API:'/', t:k=>k, text:x=>x, plural:n=>n=
   useState:init=>{const i=idx++; if(!(i in slots)) slots[i]=typeof init==='function'?init():init; return [slots[i],v=>{slots[i]=v}];},
   useRef:v=>{const i=idx++; return slots[i]||(slots[i]={current:v});}, snapshot:{get:()=>null,set:()=>{}},
   useEffect:fn=>{effects.push(fn)}, SDK:{fetchJSON:()=>new Promise((a,b)=>{resolve=a;reject=b})},
-  setInterval:()=>1,clearInterval:()=>{},cardOpener:null};
-vm.runInNewContext(src.slice(src.indexOf('  function slotsOf('),src.indexOf('  // `part`:'))+'\nthis.Queue=Queue;',ctx);
+  setInterval:()=>1,clearInterval:()=>{},cardOpener:null,House:'House',HouseSlots:'HouseSlots',HouseDialog:'HouseDialog',document:{addEventListener(){},removeEventListener(){}}};
+vm.runInNewContext(src.slice(src.indexOf('  function Queue('),src.indexOf('  // `part`:'))+'\nthis.Queue=Queue;',ctx);
 const render=()=>{idx=0; effects=[]; return ctx.Queue({});};
 const find=(n,p)=>!n||typeof n!=='object'?null:p(n)?n:(n.kids||[]).reduce((a,c)=>a||find(c,p),null);
 (async()=>{
  let tree=render(); effect();
  let status=find(tree,n=>n.props.role==='status'); assert(status,'pending queue must have a visible status');
  assert.equal(status.props['aria-busy'],true); assert(JSON.stringify(status).includes('sheetLoading'));
- assert.equal(status.kids[1].kids.length,12); assert(status.kids[1].kids.every(x=>x.props.className.includes('queue-slot')));
+ assert(status.kids[0].props.className.includes('house-wait'),'the house keeps its place while loading');
  resolve({running:{total:0,by_project:[]},limit:{max:1},counts:{ready:0},ready:[],stale:[],quota:[]});
  await new Promise(setImmediate); tree=render();
- assert(!find(tree,n=>n.props.role==='status')); assert(JSON.stringify(tree).includes('queueHeadline')); assert(find(tree,n=>n.props.className==='queue-legend'));
+ assert(!find(tree,n=>n.props.role==='status')); assert(JSON.stringify(tree).includes('queueHeadline')); assert(find(tree,n=>n.type==='House'));
  slots=[]; tree=render(); effect(); reject(Error('offline')); await new Promise(setImmediate); tree=render();
  assert(find(tree,n=>n.props.role==='alert')); assert(!find(tree,n=>n.props.role==='status'));
 })().catch(e=>{console.error(e);process.exit(1)});

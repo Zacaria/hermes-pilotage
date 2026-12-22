@@ -28,7 +28,7 @@ from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, conint
 from hermes_cli import kanban_db as kb, kanban_db_connect as kbc, projects_db
 from hermes_cli.profiles import list_profile_names
 from hermes_cli.sqlite_util import write_txn
@@ -221,7 +221,33 @@ def changes(items, since):
 
 @router.get('/queue')
 def queue_endpoint():
-    return pilotage_queue.build(ro, mapping, readable, _tr, config())
+    return pilotage_queue.build(ro, mapping, readable, _tr, config(), is_me)
+
+
+class LimitMax(BaseModel):
+    max: conint(strict=True, ge=1, le=64)
+    model_config = ConfigDict(extra='forbid')
+
+
+class LimitPrevious(BaseModel):
+    max_in_progress: conint(strict=True, ge=0, le=1000) | None
+    max_spawn: conint(strict=True, ge=0, le=1000) | None
+    model_config = ConfigDict(extra='forbid')
+
+
+class LimitRestore(BaseModel):
+    restore: LimitPrevious
+    model_config = ConfigDict(extra='forbid')
+
+
+@router.post('/queue/limit')
+def queue_limit_endpoint(body: LimitMax | LimitRestore):
+    try:
+        restore = body.restore.model_dump() if isinstance(body, LimitRestore) else None
+        previous = pilotage_queue.change_limit(body.max if isinstance(body, LimitMax) else None, restore)
+    except Exception as exc:
+        raise HTTPException(409, f'Cannot edit Hermes queue limit: {exc}') from exc
+    return {'previous': previous, 'limit': pilotage_queue.settings()[0]}
 
 
 _kanban_load_lock = RLock()

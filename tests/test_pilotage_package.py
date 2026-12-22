@@ -7,20 +7,20 @@ from pathlib import Path
 PKG = Path(__file__).resolve().parent.parent
 
 
-def test_queue_slot_rendering():
+def test_queue_house_plan():
     import shutil, subprocess
     import pytest
     if not shutil.which('node'):
         pytest.skip('node unavailable')
-    subprocess.run(['node', str(PKG / 'tests/test_queue_slots.js'), str(PKG / 'desktop/plugin.js')], check=True)
+    subprocess.run(['node', str(PKG / 'tests/queue_house.js'), str(PKG / 'desktop/plugin.js')], check=True)
 
 
-def test_queue_slot_browser_layout():
+def test_queue_house_browser():
     import os, shutil, subprocess
     import pytest
-    if not os.environ.get('PW_MODULE') or not shutil.which('node'):
-        pytest.skip('set PW_MODULE to a Playwright module to run the browser layout test')
-    subprocess.run(['node', str(PKG / 'tests/test_queue_layout.cjs'), str(PKG / 'desktop/plugin.js')], check=True)
+    if not os.environ.get('REACT_ESM_DIR') or not (os.environ.get('NODE_PATH') or os.environ.get('PW_MODULE')) or not shutil.which('node'):
+        pytest.skip('set REACT_ESM_DIR and NODE_PATH or PW_MODULE to run the browser check')
+    subprocess.run(['node', str(PKG / 'tests/queue_house_browser.cjs')], check=True)
 
 
 def test_card_sheet_native_drawer_wiring():
@@ -91,7 +91,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.34.0'
+    assert version == '3.35.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
