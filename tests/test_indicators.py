@@ -242,3 +242,25 @@ def test_a_question_left_open_stops_counting_after_a_day(home):
     events(home, NOW - 9 * DAY, waits=[('a', 's', NOW - 5 * DAY, None)])
     _, waits, _ = pi.read_events(api, home, NOW - 7 * DAY, NOW)
     assert waits == [('s', NOW - 5 * DAY, NOW - 4 * DAY)]
+
+
+def test_an_update_without_restart_replaces_the_helper_modules(home):
+    # The gateway remounts plugin_api.py after an update but keeps its helpers in memory: a settings module
+    # from the previous version would not know the goals and the page would fail until a restart.
+    from types import ModuleType
+    kb.init_db(board='default')
+    stale = ModuleType('pilotage_config')
+    stale.__file__ = str(ROOT / 'dashboard/pilotage_config.py')
+    stale.load_config, stale.timezone_name, stale.home = (lambda: ({'language': 'en'}, [])), (lambda c: 'UTC'), (lambda: home)
+    elsewhere = ModuleType('pilotage_other')
+    elsewhere.__file__ = str(home / 'pilotage_other.py')
+    sys.modules.update(pilotage_config=stale, pilotage_other=elsewhere)
+    try:
+        spec = importlib.util.spec_from_file_location('indicators_remounted_api', ROOT / 'dashboard/plugin_api.py')
+        api = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = api
+        spec.loader.exec_module(api)
+        assert api.config()['goals']['parallelism'] == 3
+        assert sys.modules['pilotage_other'] is elsewhere  # another plugin's module is left alone
+    finally:
+        sys.modules.pop('pilotage_other', None)
