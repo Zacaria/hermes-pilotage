@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.28.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.29.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -29,6 +29,12 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     else location.hash = hash;
   }
   let rest = null, storage = null, os = null;
+  const snapshot = {
+    get(name) { try { const s = JSON.parse(localStorage.getItem('pilotage:snapshot:' + name)); return s && typeof s.at === 'number' && Date.now() - s.at <= 7*86400000 && s.at <= Date.now() && s.value != null ? s.value : null; } catch (_) { return null; } },
+    set(name,value) { try { localStorage.setItem('pilotage:snapshot:' + name,JSON.stringify({at:Date.now(),value})); } catch (_) {} }
+  };
+  const overviewSnapshot = () => { const d = snapshot.get('overview'); return d && ['projets','a_toi','a_trier','hors_projet'].every(k => Array.isArray(d[k])) ? d : null; };
+  const periodSnapshot = (name,days) => { const d = snapshot.get(name); return d && d.days === days && d.value && typeof d.value === 'object' ? d.value : null; };
   // The Electron client denies `target=_blank` popups: external links go through the host's
   // audited OS door (ctx.os.openExternal). Without that door (a browser), the link opens normally.
   function openOutside(e, a) {
@@ -156,6 +162,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   const I18N = {
     en: {
       indTrend:'Trend', indTrendDays:'last {days} days', indTrendToday:'today, so far', indTrendFew:'Not enough measured days yet: {labels}.', indTrendUsage:'Tokens are counted on the day usage was first seen.',
+      rackUpdating:'updating…',
       queueFree:'{count} free', queueDetails:'Queue details',
       queueUnassignedWarning:'No profile assigned to this ready card',
       indTitle:'Indicators', indEyebrow:'AUTONOMY', indAll:'All indicators', indMissedOne:'{count} goal missed', indMissedOther:'{count} goals missed', indMissed:'missed', indFirst:'First calculation, a minute or two', indDelivery:'Delivery', indAutonomy:'Autonomy', indFlow:'Flow', indGoals:'Goals', indWithout:'Delivered without you', indRequests:'Requests without intervention', indParallel:'Average parallelism', indTokens:'Tokens per delivered card', indDelivered:'Cards delivered', indApprovals:'Approvals by hand', indCorrection:'Correction rate', indBlocked:'Blocked with nothing else running', indRelaunch:'Median relaunch delay', indCost:'Cost per completed card', indOf:'{n} of {total} cards', indCompleted:'{completed} completed, questions included · {abandoned} abandoned', indTasks:'chats and scheduled tasks included', indPrice:'API price equivalent', indRequestCount:'Requests', indRequestOne:'{count} request', indRequestOther:'{count} requests', indFollowOne:'{count} follow-up message', indFollowOther:'{count} follow-up messages', indWaitOne:'{count} wait on you', indWaitOther:'{count} waits on you', indRelaunchOne:'{count} relaunch', indRelaunchOther:'{count} relaunches', indUnanswered:'{count} unanswered', indDenied:'{count} denied', indSince:'measured since {date}', indComputed:'computed at {time}', indUpdating:'updating', indBefore:'before: {value}', indGoal:'goal {op} {value}', indProject:'Project', indCards:'Cards', indCard:'Card', indResult:'Result', indWhen:'When', indRuns:'Runs', indAgentTime:'Agent time', indTokenLabel:'Tokens', indCostLabel:'Cost', indDeliveredResult:'Delivered', indQuestion:'Question', indAbandoned:'Abandoned', indShowAll:'Show all ({count})', indShowLatest:'Show the {count} latest', indRepeated:'Approvals you repeat', indNoRepeated:'No repeated approvals.', indRule:'Rule', indChoice:'Choice', indTimes:'Times', indLast:'Last', indIndicator:'Indicator', indPeriod:'Period', indPrevious:'Previous', indGoalLabel:'Goal', indStatus:'Status', indReached:'Reached', indImprove:'To improve', indNotMeasured:'Not measured', indGoalConfig:'Goals are set in pilotage.yaml, section goals.', indErrors:'Part of the data could not be read: {errors}.', indHowDelivery:'A delivered card is a finished card that is not a question to you.|Without you: the card never waited on you and carries no comment of yours.|Tokens per card: every token of the period, chats and scheduled tasks included, divided by the delivered cards.|Cost: what the card’s runs would cost at the API price, subscriptions included, averaged over every completed card, questions included.', indHowAutonomy:'A request counts as handled without intervention when the agent asked you no question and no approval.|An approval left unanswered until it expires is not counted as an approval.|Correction rate: the share of your follow-up messages that correct the agent (« no », « wrong », « revert »…).|Only the date, the rule and your choice are recorded, never the command.', indHowFlow:'Parallelism: the mean number of agents at work, over the time when at least one works.|Blocked: a question or an approval is open while no agent works.|Relaunch delay: the time between the end of an agent’s answer and your next message on the same subject, up to four hours.', indHowGoals:'A goal is reached or missed over the chosen period; the previous one has the same length.', indRequestsShort:'Without intervention', indFailed:'The indicators could not be calculated.', indErrorSessions:'sessions', indErrorBoards:'boards', indErrorEvents:'questions and approvals', indErrorPricing:'prices',
@@ -191,6 +198,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     },
     fr: {
       indTrend:'Évolution', indTrendDays:'{days} derniers jours', indTrendToday:'aujourd’hui, en cours', indTrendFew:'Pas encore assez de jours mesurés : {labels}.', indTrendUsage:'Les tokens sont comptés le jour où leur usage est apparu.',
+      rackUpdating:'mise à jour…',
       queueFree:'{count} libres', queueDetails:'Détails de la file',
       queueUnassignedWarning:'Aucun profil assigné à cette carte prête',
       indTitle:'Indicateurs', indEyebrow:'L’AUTONOMIE', indAll:'Tous les indicateurs', indMissedOne:'{count} objectif manqué', indMissedOther:'{count} objectifs manqués', indMissed:'manqué', indFirst:'Premier calcul, une à deux minutes', indDelivery:'Livraison', indAutonomy:'Autonomie', indFlow:'Flux', indGoals:'Objectifs', indWithout:'Livrées sans toi', indRequests:'Demandes sans intervention', indParallel:'Parallélisme moyen', indTokens:'Tokens par carte livrée', indDelivered:'Cartes livrées', indApprovals:'Validations manuelles', indCorrection:'Taux de correction', indBlocked:'Bloqué sans autre travail', indRelaunch:'Délai de relance médian', indCost:'Coût par carte terminée', indOf:'{n} sur {total} cartes', indCompleted:'{completed} terminées, questions comprises · {abandoned} abandonnées', indTasks:'chats et tâches planifiées compris', indPrice:'équivalent au tarif API', indRequestCount:'Demandes', indRequestOne:'{count} demande', indRequestOther:'{count} demandes', indFollowOne:'{count} message de suivi', indFollowOther:'{count} messages de suivi', indWaitOne:'{count} attente de toi', indWaitOther:'{count} attentes de toi', indRelaunchOne:'{count} relance', indRelaunchOther:'{count} relances', indUnanswered:'{count} sans réponse', indDenied:'{count} de refus', indSince:'mesuré depuis le {date}', indComputed:'calculé à {time}', indUpdating:'mise à jour en cours', indBefore:'avant : {value}', indGoal:'objectif {op} {value}', indProject:'Projet', indCards:'Cartes', indCard:'Carte', indResult:'Résultat', indWhen:'Quand', indRuns:'Essais', indAgentTime:'Temps agent', indTokenLabel:'Tokens', indCostLabel:'Coût', indDeliveredResult:'Livrée', indQuestion:'Question', indAbandoned:'Abandonnée', indShowAll:'Tout voir ({count})', indShowLatest:'Voir les {count} dernières', indRepeated:'Validations que tu répètes', indNoRepeated:'Aucune validation répétée.', indRule:'Règle', indChoice:'Choix', indTimes:'Fois', indLast:'Dernière', indIndicator:'Indicateur', indPeriod:'Période', indPrevious:'Avant', indGoalLabel:'Objectif', indStatus:'État', indReached:'Atteint', indImprove:'À améliorer', indNotMeasured:'Non mesuré', indGoalConfig:'Les objectifs sont définis dans pilotage.yaml, section goals.', indErrors:'Une partie des données n’a pas pu être lue : {errors}.', indHowDelivery:'Une carte livrée est une carte terminée qui n’est pas une question pour toi.|Sans toi : la carte ne t’a jamais attendu et ne porte aucun commentaire de toi.|Tokens par carte : tous les tokens de la période, chats et tâches planifiées compris, divisés par les cartes livrées.|Coût : ce que les essais de la carte coûteraient au tarif API, abonnements compris, en moyenne sur toutes les cartes terminées, questions comprises.', indHowAutonomy:'Une demande est sans intervention quand l’agent ne t’a posé aucune question ni demandé de validation.|Une validation restée sans réponse jusqu’à son expiration ne compte pas comme une validation.|Taux de correction : la part de tes messages de suivi qui corrigent l’agent (« non », « il manque », « erreur »…).|Seuls la date, la règle et ton choix sont enregistrés, jamais la commande.', indHowFlow:'Parallélisme : le nombre moyen d’agents au travail, sur le temps où au moins un travaille.|Bloqué : une question ou une validation est ouverte alors qu’aucun agent ne travaille.|Délai de relance : le temps entre la fin d’une réponse et ton message suivant sur le même sujet, jusqu’à quatre heures.', indHowGoals:'Un objectif est atteint ou manqué sur la période choisie ; la période d’avant a la même durée.', indRequestsShort:'Sans intervention', indFailed:'Les indicateurs n’ont pas pu être calculés.', indErrorSessions:'sessions', indErrorBoards:'tableaux', indErrorEvents:'questions et validations', indErrorPricing:'tarifs',
@@ -673,7 +681,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     }, [enabled, stamp, attempt]);
     return [count,error,() => setAttempt(n => n+1)];
   }
-  function Rack({data, selected, onSelect, counts, narrow, doneDays, onDoneDays, visit, onSeen, onlyChanged, onOnlyChanged, indicators}) {
+  function Rack({data, updating, selected, onSelect, counts, narrow, doneDays, onDoneDays, visit, onSeen, onlyChanged, onOnlyChanged, indicators}) {
     const box = useRef(null);
     useEffect(() => { const runs = enter(box.current ? box.current.querySelectorAll('.strip') : [], 0.03); return () => runs && runs.forEach(r => r.cancel()); }, []);
     const parked = data.de_cote || [], filtering = !!visit && onlyChanged;
@@ -689,7 +697,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     return h('nav',{className:'rack',ref:box,'aria-label':t('rackProjects')},
       h('header',{className:'rack-header'},h('h1',null,'Pilotage'),
         h('button',{type:'button',className:'rack-search',title:t('searchTitle',{keys:SEARCH_KEYS()}),onClick:openSearch},icon('search'),h('span',null,t('searchButton')),h('kbd',null,SEARCH_KEYS())),
-        h('span',null,'v' + VERSION + ' · ' + t('rackAsOf',{time:formatTime(new Date(data.generated_at * 1000))})),
+        h('span',null,'v' + VERSION + ' · ' + t('rackAsOf',{time:(dayKey(new Date(data.generated_at * 1000)) !== dayKey(new Date()) ? dayKey(new Date(data.generated_at * 1000)) + ' ' : '') + formatTime(new Date(data.generated_at * 1000))}),updating && h('span',{role:'status'},' · ' + t('rackUpdating'))),
         h(VisitLine,{data,visit,onSeen}),
         (config.warnings || []).length ? h('p',{className:'config-warnings',role:'note'},t('configWarnings') + ' ' + config.warnings.join(' · ')) : null),
       h('button',{type:'button',className:'strip strip-home','aria-current':!selected && !narrow ? 'page' : undefined,onClick:() => onSelect(narrow ? '#ensemble' : '')},
@@ -1352,9 +1360,9 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     return h(clickable ? 'button' : 'span',props,queueInitials(name));
   }
   function Queue({onPick, refresh}) {
-    const [data,setData] = useState(null), [error,setError] = useState('');
+    const [data,setData] = useState(() => { const d = snapshot.get('queue'); return d && d.limit && d.running && d.counts && Array.isArray(d.running.by_project) && ['ready','stale','quota'].every(k=>Array.isArray(d[k])) ? d : null; }), [error,setError] = useState('');
     const lastLoad = useRef(0), alive = useRef(false);
-    const load = () => { lastLoad.current = Date.now(); SDK.fetchJSON(API + 'queue').then(value=>{if(alive.current){setData(value);setError('');}}).catch(()=>{if(alive.current)setError(t('readFailed'));}); };
+    const load = () => { lastLoad.current = Date.now(); SDK.fetchJSON(API + 'queue').then(value=>{if(alive.current){setData(value);snapshot.set('queue',value);setError('');}}).catch(()=>{if(alive.current)setError(t('readFailed'));}); };
     useEffect(() => { alive.current = true; load(); const timer = setInterval(load,60000); return () => {alive.current=false;clearInterval(timer);}; }, []);
     useEffect(() => { if (Date.now() - lastLoad.current >= 10000) load(); }, [refresh]);
     const rows = (items,kind) => items.map(i=>h('div',{className:'queue-row',key:kind+i.board+i.task_id},
@@ -1372,16 +1380,17 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   }
   // `part`: a computer shows everything; a phone shows the question on the home screen ('deck')
   // and the board with the news on their own screen ('rest').
-  function Overview({data, products, loading, productError, onPick, onHistory, onRefresh, reload, part, onBack, metrics, metricPending, metricError, onMetricRetry, metricDays, onMetricDays, holdReply, replyErrors, focusReply, indicators, indicatorError, onIndicatorRetry, onIndicators}) {
-    const [jump, setJump] = useState(null);
-    const next = data.a_toi.slice(1, 5), parked = data.de_cote || [];
+  function Overview({data, fresh, error, products, loading, productError, onPick, onHistory, onRefresh, reload, part, onBack, metrics, metricPending, metricError, onMetricRetry, metricDays, onMetricDays, holdReply, replyErrors, focusReply, indicators, indicatorError, onIndicatorRetry, onIndicators}) {
+    const [jump, setJump] = useState(null), deckRef = useRef(null);
+    useEffect(() => { if (deckRef.current) deckRef.current.inert = !fresh; }, [fresh,!!data,part]);
+    const next = data ? data.a_toi.slice(1, 5) : [], parked = data?.de_cote || [];
     const pulse = h(Pulse,{metrics,metricPending,days:metricDays,onDays:onMetricDays,onPick,indicators,onIndicators,indicatorError,onIndicatorRetry,metricError,onMetricRetry});
-    const deck = h('div',{className:'deck-layout'},
+    const deck = data ? h('div',{className:'deck-layout',ref:deckRef,'aria-busy':!fresh},
       h(Deck,{items:data.a_toi,profiles:data.profiles,reload,jump,holdReply,replyErrors,focusReply}),
       next.length > 0 && h('aside',{className:'next-up'},h('h3',null,t('overviewNext')),
         ...next.map((i, n) => h('button',{key:i.board + i.task_id,type:'button',onClick:() => setJump({index:n + 1})},
-          h('small',null,text(i.project)),h('span',null,text(i.title || i.question)),i.title && i.question !== i.title && h('em',null,...linked(i.question))))));
-    const queue = h(Queue,{onPick,refresh:data.generated_at});
+          h('small',null,text(i.project)),h('span',null,text(i.title || i.question)),i.title && i.question !== i.title && h('em',null,...linked(i.question)))))) : error ? h(LoadError,{error,reload}) : h(PaneSkeleton);
+    const queue = h(Queue,{onPick,refresh:data?.generated_at});
     if (part === 'deck') return h('div',{className:'overview'},pulse,queue,deck);
     return h('div',{className:'overview'},
       part === 'rest' ? h('header',{className:'pane-bar'},
@@ -1390,7 +1399,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       part === 'rest' ? null : deck,
       config.modules.products && h(Board,{products,loading,error:productError,onPick,onRefresh,parked}),
       h('section',{className:'section news-section'},h('h2',null,t('overviewNews')),
-        h(Timeline,{projects:data.projets.filter(p => !parked.some(x => x.slug === p.slug)),onPick}),button(t('overviewHistory'),() => onHistory(''),'btn history-open')));
+        data ? h(Timeline,{projects:data.projets.filter(p => !parked.some(x => x.slug === p.slug)),onPick}) : h(PaneSkeleton),data && button(t('overviewHistory'),() => onHistory(''),'btn history-open')));
   }
   // Why a project link is off, when its pilotage.json has no note for it.
   // Everything about one project in one place: what waits for the owner, its figures, the work,
@@ -1681,17 +1690,19 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
             data.a_trier.length ? h(TriageList,{items:data.a_trier,profiles:data.profiles,reload}) : empty));
   }
   // First paint: the rack and the pane drawn in dither, no waiting text.
-  function Skeleton() {
-    const box = useRef(null);
-    useSweep(box);
-    return h('div',{className:'shell',ref:box,'aria-busy':true},
-      h('nav',{className:'rack'},h('header',{className:'rack-header'},h('h1',null,'Pilotage')),
-        h('div',{className:'rack-groups'},...[1,2,3,4,5,6].map(i => h('div',{key:i,className:'strip'},sk((50 + i * 7) + '%','sk-title'))))),
-      h('main',{className:'pane'},h('div',{className:'section'},sk('40%','sk-title'),sk('90%','sk-q'),sk('70%','sk-q')),
-        h('div',{className:'section'},sk('30%','sk-title'),sk('95%','sk-title'),sk('95%','sk-title'))));
+  function RackSkeleton() {
+    const box = useRef(null); useSweep(box);
+    return h('nav',{className:'rack',ref:box,'aria-busy':true},h('header',{className:'rack-header'},h('h1',null,'Pilotage')),
+      h('div',{className:'rack-groups'},...[1,2,3,4,5,6].map(i => h('div',{key:i,className:'strip'},sk((50 + i * 7) + '%','sk-title')))));
   }
+  function PaneSkeleton() {
+    const box = useRef(null); useSweep(box);
+    return h('div',{ref:box,'aria-busy':true},h('div',{className:'section'},sk('40%','sk-title'),sk('90%','sk-q'),sk('70%','sk-q')),
+      h('div',{className:'section'},sk('30%','sk-title'),sk('95%','sk-title'),sk('95%','sk-title')));
+  }
+  function LoadError({error,reload}) { return h('div',{className:'load-error'},h('p',{role:'alert'},text(error)),button(t('projectRetry'),reload,'btn primary')); }
   function Body() {
-    const [settings, setSettings] = useState(() => config), [configReady, setConfigReady] = useState(false), [configError,setConfigError] = useState(false), [configAttempt,setConfigAttempt] = useState(0);
+    const [settings, setSettings] = useState(() => config), [configReady, setConfigReady] = useState(() => { try { return !!localStorage.getItem('pilotage:config'); } catch (_) { return false; } }), [configError,setConfigError] = useState(false), [configAttempt,setConfigAttempt] = useState(0);
     useEffect(() => {
       let live = true;
       SDK.fetchJSON(API + 'config').then(value => {
@@ -1711,7 +1722,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       const parts = (address.carte || '').split('~');
       return parts.length === 2 && parts.every(Boolean) ? {board:parts[0],task_id:parts[1],title:''} : null;
     };
-    const [sel, setSel] = useState(() => initialHasKeys ? addressSelection(initialAddress.current) : storage.get('page','') || ''), [rawData, setData] = useState(null), [error, setError] = useState('');
+    const [sel, setSel] = useState(() => initialHasKeys ? addressSelection(initialAddress.current) : storage.get('page','') || ''), [rawData, setData] = useState(overviewSnapshot), [fresh,setFresh] = useState(false), [error, setError] = useState('');
     const [hiddenReplies,setHiddenReplies] = useState({}), [toast,setToast] = useState(null), [replyErrors,setReplyErrors] = useState({}), [focusReply,setFocusReply] = useState('');
     const heldReply = useRef(null), mountedReply = useRef(true);
     const data = rawData && {...rawData,a_toi:rawData.a_toi.filter(item => !hiddenReplies[cardDraft('reply',item)])};
@@ -1724,24 +1735,25 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       if (searchPending) { searchPending = false; setSearchOpen(true); }
       return () => { searchOpener = null; cardOpener = null; };
     }, []);
-    const [generatedAt,setGeneratedAt] = useState(null);
-    const [products, setProducts] = useState(null), [productError, setProductError] = useState(''), [loading, setLoading] = useState(false);
+    const [generatedAt,setGeneratedAt] = useState(() => snapshot.get('products')?.generated_at || null);
+    const [products, setProducts] = useState(() => { const p = snapshot.get('products'); return Array.isArray(p?.products) ? p.products : null; }), [productError, setProductError] = useState(''), [loading, setLoading] = useState(false);
     const [doneDays, setDoneDays] = useState(() => DONE_DAYS.includes(Number(storage.get('doneDays', 7))) ? Number(storage.get('doneDays', 7)) : 7);
     const pickDoneDays = d => { setDoneDays(d); storage.set('doneDays', d); };
-    const [metrics, setMetrics] = useState(null), [metricPending,setMetricPending] = useState(true), [metricError,setMetricError] = useState(false), [metricDays, setMetricDays] = useState(() => METRIC_DAYS.includes(Number(storage.get('metricDays', 7))) ? Number(storage.get('metricDays', 7)) : 7);
+    const [metricDays, setMetricDays] = useState(() => METRIC_DAYS.includes(Number(storage.get('metricDays', 7))) ? Number(storage.get('metricDays', 7)) : 7);
+    const [metrics, setMetrics] = useState(() => periodSnapshot('metrics',metricDays)), [metricPending,setMetricPending] = useState(true), [metricError,setMetricError] = useState(false), metricSequence = useRef(0);
     const [range,setRange] = useState(() => initialAddress.current?.start_date && initialAddress.current?.end_date ? {start:initialAddress.current.start_date,end:initialAddress.current.end_date} : null);
     const [rangeHistory,setRangeHistory] = useState([]);
     const updateRange = (next, remember=true) => { if (remember) setRangeHistory(old => [...old,range]); setRange(next); const address=readAddress(); if(address) writeAddress({...address,start_date:next?.start || '',end_date:next?.end || ''}); };
     const chooseRange = (start,end) => updateRange({start,end});
     const undoRange = () => { if (!rangeHistory.length) return; updateRange(rangeHistory[rangeHistory.length-1],false); setRangeHistory(old=>old.slice(0,-1)); };
-    const pickMetricDays = d => { setMetricDays(d); storage.set('metricDays', d); setRangeHistory([]); updateRange(null,false); };
+    const pickMetricDays = d => { if (d !== metricDays) { metricSequence.current++; setMetrics(periodSnapshot('metrics',d)); } setMetricDays(d); storage.set('metricDays', d); setRangeHistory([]); updateRange(null,false); };
     const home = useRef(0), pane = useRef(null), narrow = useNarrow();
     // The visit shown stays fixed for this session; the stored one moves on after VISIT_DWELL on the
     // page or when it closes, to the time of the last data displayed (server clock, like the cards).
     const [visit, setVisit] = useState(() => Number(storage.get('lastVisit', 0)) || 0), shown = useRef(0), since = useRef(visit);
     const [onlyChanged, setOnlyChanged] = useState(() => storage.get('onlyChanged', false) === true);
     const pickOnlyChanged = on => { setOnlyChanged(on); storage.set('onlyChanged', on); };
-    shown.current = data ? data.generated_at : 0;
+    shown.current = fresh && data ? data.generated_at : 0;
     useEffect(() => {
       const save = () => { if (shown.current) storage.set('lastVisit', shown.current); };
       const hidden = () => { if (document.visibilityState === 'hidden') save(); };
@@ -1749,7 +1761,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       window.addEventListener('pagehide', save); document.addEventListener('visibilitychange', hidden);
       return () => { clearTimeout(timer); window.removeEventListener('pagehide', save); document.removeEventListener('visibilitychange', hidden); save(); };
     }, []);
-    const markSeen = () => { if (!data) return; since.current = data.generated_at; setVisit(data.generated_at); storage.set('lastVisit', data.generated_at); reload(); };
+    const markSeen = () => { if (!fresh || !data) return; since.current = data.generated_at; setVisit(data.generated_at); storage.set('lastVisit', data.generated_at); reload(); };
     // Pilotage scrolls inside the Webapp pane; a plain document (tests, a bare tab) scrolls the window.
     const scroller = () => { const root = document.querySelector('.pilotage-scroll'); return root && getComputedStyle(root).overflowY !== 'visible' ? root : null; };
     const select = (next, fromAddress = false) => {
@@ -1767,7 +1779,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       const apply = () => {
         const address = readAddress();
         if (!address) return;
-        const validProject = !address.projet || !data || data.projets.some(p => p.slug === address.projet) || (data.de_cote || []).some(p => p.slug === address.projet) || (data.projects || []).some(p => p.slug === address.projet);
+        const validProject = !address.projet || !fresh || !data || data.projets.some(p => p.slug === address.projet) || (data.de_cote || []).some(p => p.slug === address.projet) || (data.projects || []).some(p => p.slug === address.projet);
         const validList = !address.vue || ['ensemble','trier','hors','cote','indicators','indicateurs'].includes(address.vue) || (address.vue === 'communications' && settings.modules.communications);
         if (!validProject || !validList || (address.carte && !addressCard(address))) {
           if (sel) select('', true);
@@ -1789,7 +1801,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       };
       window.addEventListener('hashchange', apply); window.addEventListener('popstate', apply);
       return () => { window.removeEventListener('hashchange', apply); window.removeEventListener('popstate', apply); };
-    }, [sel, rawData, settings.modules.communications]);
+    }, [sel, rawData, fresh, settings.modules.communications]);
     useEffect(() => {
       if (initialAddress.current && !initialHasKeys) {
         const next = storage.get('page','') || '';
@@ -1823,7 +1835,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       return () => { watch && watch.disconnect(); window.removeEventListener('resize', fit); };
     }, []);
     const reload = useCallback(async () => {
-      try { setData(await SDK.fetchJSON(API + 'overview?done_days=' + doneDays + (since.current ? '&since=' + since.current : ''))); setError(''); } catch (e) { setError(readError(e)); }
+      try { const value = await SDK.fetchJSON(API + 'overview?done_days=' + doneDays + (since.current ? '&since=' + since.current : '')); setData(value); snapshot.set('overview',{...value,projets:value.projets.map(({changes,...p})=>p)}); setFresh(true); setError(''); } catch (e) { setError(readError(e)); }
     }, [doneDays]);
     // A held reply is owned by the page, not the row that disappears.
     const flushReply = useCallback(() => {
@@ -1859,20 +1871,20 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     }, []);
     // The four figures load on their own: an older API without /metrics simply shows no band.
     const loadMetrics = useCallback(async () => {
-      setMetricPending(true); setMetricError(false);
-      try { setMetrics(await SDK.fetchJSON(API + 'metrics?days=' + metricDays)); setMetricError(false); } catch (e) { setMetrics(null); setMetricError(!/\b404\b/.test(String(e && e.message))); } finally { setMetricPending(false); }
+      const sequence = ++metricSequence.current; setMetricPending(true); setMetricError(false);
+      try { const value = await SDK.fetchJSON(API + 'metrics?days=' + metricDays); if (sequence !== metricSequence.current) return; setMetrics(value); snapshot.set('metrics',{days:metricDays,value}); setMetricError(false); } catch (e) { if (sequence !== metricSequence.current) return; const missing = /\b404\b/.test(String(e && e.message)); if (missing) setMetrics(null); setMetricError(!missing); } finally { if (sequence === metricSequence.current) setMetricPending(false); }
     }, [metricDays]);
     useEffect(() => { if (!configReady) return; loadMetrics(); const timer = setInterval(loadMetrics, 300000); return () => clearInterval(timer); }, [configReady, loadMetrics]);
-    const [indicators,setIndicators] = useState(null), [indicatorError,setIndicatorError] = useState(false), [indicatorAttempt,setIndicatorAttempt] = useState(0);
+    const [indicators,setIndicators] = useState(() => { const d = !range && periodSnapshot('indicators',metricDays); return d?.window != null ? d : null; }), [indicatorError,setIndicatorError] = useState(false), [indicatorAttempt,setIndicatorAttempt] = useState(0);
     useEffect(() => {
       if (!configReady) return undefined;
       let live = true, timer;
-      setIndicators(null); setIndicatorError(false);
+      const cached = !range && periodSnapshot('indicators',metricDays); setIndicators(cached?.window != null ? cached : null); setIndicatorError(false);
       const load = async () => {
         try {
           const result = await SDK.fetchJSON(API + 'indicators?days=' + metricDays + (range ? '&start_date=' + encodeURIComponent(range.start) + '&end_date=' + encodeURIComponent(range.end) : ''));
           if (!live) return;
-          setIndicators(result); setIndicatorError(false);
+          setIndicators(result); if (!range && result.window != null) snapshot.set('indicators',{days:metricDays,value:result}); setIndicatorError(false);
           timer = setTimeout(load, result.warming ? (result.window == null ? 4000 : 15000) : 300000);
         } catch (e) {
           if (!live) return;
@@ -1887,18 +1899,18 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const loadProducts = useCallback(async () => {
       if (!settings.modules.products) return;
       setLoading(true);
-      try { const d = await SDK.fetchJSON(API + 'products'); setProducts(d.products); setGeneratedAt(d.generated_at); setProductError(''); }
+      try { const d = await SDK.fetchJSON(API + 'products'); setProducts(d.products); setGeneratedAt(d.generated_at); snapshot.set('products',{products:d.products,generated_at:d.generated_at}); setProductError(''); }
       catch (e) { setProductError(readError(e)); } finally { setLoading(false); }
     }, [settings.modules.products]);
     useEffect(() => {
       if (!configReady) return;
-      reload(); loadProducts();
+      let live = true; reload().finally(() => { if (live) loadProducts(); });
       // Refresh every minute, unless a reply is being written.
       const timer = setInterval(() => { if (!Array.from(document.querySelectorAll('.pilotage textarea, .pilotage input[type=text]')).some(a => a === document.activeElement || a.value.trim())) reload(); }, 60000);
-      return () => clearInterval(timer);
+      return () => { live = false; clearInterval(timer); };
     }, [configReady, reload, loadProducts]);
     useEffect(() => {
-      if (!data) return;
+      if (!data || !fresh) return;
       const address = readAddress();
       if (!address) return;
       const projectKnown = !address.projet || data.projets.some(p => p.slug === address.projet) || (data.de_cote || []).some(p => p.slug === address.projet) || (data.projects || []).some(p => p.slug === address.projet);
@@ -1906,39 +1918,38 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       if (!projectKnown || !listKnown || (address.carte && !addressCard(address))) {
         select('', true); setSheet(null); setHistory(null); setPoint(''); writeAddress({}, {replace:true});
       }
-    }, [rawData, settings.modules.communications]);
-    useEffect(() => { const runs = enter(pane.current ? pane.current.children : []); return () => runs && runs.forEach(r => r.cancel()); }, [sel, data != null]);
-    if (!data) return h('div',{className:'pilotage'},error
-      ? h('div',{className:'load-error'},h('p',{role:'alert'},text(error)),button(t('projectRetry'),reload,'btn primary')) : h(Skeleton));
-    boardNames = data.boards || {};
-    const today = dayKey(new Date(data.generated_at * 1000)), delivered = data.projets.reduce((n, p) => n + (p.frise || []).filter(d => d.day === today).reduce((m, d) => m + d.items.length, 0), 0);
-    const counts = [[data.a_toi.length,t('countWaiting')],[data.projets.reduce((n, p) => n + p.en_cours.length, 0),t('rackRunningOther')],[delivered,t('countDelivered' + plural(delivered))],[data.a_trier.length,t('countSort')]];
+    }, [rawData, fresh, settings.modules.communications]);
+    useEffect(() => { const runs = enter(pane.current ? pane.current.children : []); return () => runs && runs.forEach(r => r.cancel()); }, [sel]);
+    boardNames = data?.boards || {};
+    const today = data && dayKey(new Date(data.generated_at * 1000)), delivered = data ? data.projets.reduce((n, p) => n + (p.frise || []).filter(d => d.day === today).reduce((m, d) => m + d.items.length, 0), 0) : 0;
+    const counts = data ? [[data.a_toi.length,t('countWaiting')],[data.projets.reduce((n, p) => n + p.en_cours.length, 0),t('rackRunningOther')],[delivered,t('countDelivered' + plural(delivered))],[data.a_trier.length,t('countSort')]] : [];
     const asked = sel.startsWith('#projet/') ? sel.slice(8) : '';
-    const slug = asked && (data.projets.some(p => p.slug === asked) || (data.de_cote || []).some(p => p.slug === asked) || (data.projects || []).some(p => p.slug === asked)) ? asked : '';
+    const slug = data && asked && (data.projets.some(p => p.slug === asked) || (data.de_cote || []).some(p => p.slug === asked) || (data.projects || []).some(p => p.slug === asked)) ? asked : '';
     const list = sel.startsWith('#liste/') && (sel !== '#liste/communications' || settings.modules.communications) ? sel.slice(7) : '', indOpen = sel === '#indicateurs', open = slug || list || (indOpen ? 'indicateurs' : '') || (narrow && sel === '#ensemble' ? 'ensemble' : '');
     const onIndicators = key => { select('#indicateurs'); setPoint(key); const address = readAddress(); if (address) writeAddress({...address,projet:'',vue:'indicators',carte:'',point:key},{replace:true}); };
-    const common = {data,products,generatedAt,loading,productError,onPick:s => select('#projet/' + s),onHistory:openHistory,onRefresh:loadProducts,reload,metrics,metricPending,metricError,onMetricRetry:loadMetrics,metricDays,onMetricDays:pickMetricDays,point,onPoint:choosePoint,holdReply,replyErrors,focusReply,indicators,indicatorError,onIndicatorRetry:retryIndicators,onIndicators};
-    return h('div',{className:'pilotage' + (open ? ' has-selection' : '')},
-      h(VersionBanner,{deployed:data.version}),
+    const common = {data,fresh,error,products,generatedAt,loading,productError,onPick:s => select('#projet/' + s),onHistory:openHistory,onRefresh:loadProducts,reload,metrics,metricPending,metricError,onMetricRetry:loadMetrics,metricDays,onMetricDays:pickMetricDays,point,onPoint:choosePoint,holdReply,replyErrors,focusReply,indicators,indicatorError,onIndicatorRetry:retryIndicators,onIndicators};
+    return h('div',{className:'pilotage' + (open || asked && !fresh ? ' has-selection' : '')},
+      h(VersionBanner,{deployed:data?.version}),
       configError && h(ReadFailed,{what:t('configReadFailed'),retry:() => setConfigAttempt(n => n+1)}),
-      error && h('p',{className:'stale',role:'alert'},text(error)),
+      error && data && h('p',{className:'stale',role:'alert'},text(error)),
       h('div',{className:'shell'},
-        h(Rack,{data,selected:open ? sel : '',onSelect:select,counts,narrow,doneDays,onDoneDays:pickDoneDays,visit,onSeen:markSeen,onlyChanged,onOnlyChanged:pickOnlyChanged,indicators}),
+        data ? h(Rack,{data,updating:!fresh && !error,selected:open ? sel : '',onSelect:select,counts,narrow,doneDays,onDoneDays:pickDoneDays,visit,onSeen:markSeen,onlyChanged,onOnlyChanged:pickOnlyChanged,indicators}) : h(RackSkeleton),
         h('main',{className:'pane',ref:pane},
-          slug ? h(ProjectPane,Object.assign({key:slug,slug,onBack:() => select('')}, common))
-            : indOpen ? h(IndicatorsView,{indicators,error:indicatorError,retry:retryIndicators,days:metricDays,onDays:pickMetricDays,range,onRange:chooseRange,onUndo:undoRange,canUndo:rangeHistory.length>0,point,onPoint:choosePoint,onBack:() => select(''),onPick:common.onPick})
+          indOpen ? h(IndicatorsView,{indicators,error:indicatorError,retry:retryIndicators,days:metricDays,onDays:pickMetricDays,range,onRange:chooseRange,onUndo:undoRange,canUndo:rangeHistory.length>0,point,onPoint:choosePoint,onBack:() => select(''),onPick:common.onPick})
+            : (asked && !slug && !fresh || list && !data) ? (error ? h(LoadError,{error,reload}) : h(PaneSkeleton))
+            : slug ? h(ProjectPane,Object.assign({key:slug,slug,onBack:() => select('')}, common))
             : list ? h(ListPane,{key:list,kind:list,data,reload,onPick:common.onPick,onBack:() => select('')})
               : h(Overview,Object.assign({part:!narrow ? 'all' : open ? 'rest' : 'deck',onBack:() => select('')}, common)))),
       toast && h('div',{key:toast.key,className:'undo-toast',role:'status','aria-live':'polite',onKeyDown:e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();undoReply();}}},
         h('div',{className:'undo-copy'},h('div',null,t('undoReply',{label:toast.label})),h('div',{className:'undo-title'},text(toast.item.title || toast.item.question))),
         h('button',{type:'button',className:'btn',onClick:undoReply},t('undoAction')),
         h('div',{className:'undo-progress','aria-hidden':true,style:{animationDuration:UNDO_MS+'ms'}})),
-      settings.modules.requests && h(Ask,{projects:data.projects || [],reload}),
-      history && h(HistoryPanel,{key:history.project,initialProject:history.project,projects:data.projects || [],close:closeHistory,onPick:common.onPick}),
-      searchOpen && h(QuickSearch,{project:slug ? {slug, name:((data.projects || []).find(x => x.slug === slug) || data.projets.find(x => x.slug === slug) || {name:slug}).name} : null,
-        folder:slug ? ((data.projects || []).find(x => x.slug === slug) || {}).path : null,
+      settings.modules.requests && h(Ask,{projects:data?.projects || [],reload}),
+      history && h(HistoryPanel,{key:history.project,initialProject:history.project,projects:data?.projects || [],close:closeHistory,onPick:common.onPick}),
+      searchOpen && h(QuickSearch,{project:slug ? {slug, name:((data?.projects || []).find(x => x.slug === slug) || data?.projets.find(x => x.slug === slug) || {name:slug}).name} : null,
+        folder:slug ? ((data?.projects || []).find(x => x.slug === slug) || {}).path : null,
         onProject:common.onPick,onCard:item => cardOpener && cardOpener(item),close:() => setSearchOpen(false)}),
-      sheet && h(CardSheet,{key:sheet.board + sheet.task_id,item:sheet,close:closeSheet,onChanged:reload,onOpen:cardOpener,profiles:data.profiles || [],onMissing:() => { setSheet(null); setHistory(null); setPoint(''); select('',true); writeAddress({}, {replace:true}); }}));
+      sheet && h(CardSheet,{key:sheet.board + sheet.task_id,item:sheet,close:closeSheet,onChanged:reload,onOpen:cardOpener,profiles:data?.profiles || [],onMissing:() => { setSheet(null); setHistory(null); setPoint(''); select('',true); writeAddress({}, {replace:true}); }}));
   }
   // The Webapp page is a pane, not the document: Pilotage scrolls inside it.
   function Page() { return h('div',{className:'pilotage-scroll'},h(Body)); }

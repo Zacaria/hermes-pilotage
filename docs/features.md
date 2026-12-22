@@ -4,6 +4,8 @@ Everything Pilotage shows and does, in detail. The [README](../README.md) gives 
 
 ## On the page
 
+The page opens at once on the last figures kept in this browser's local storage for up to seven days, then refreshes them. Each block appears as soon as its own data arrives.
+
 - **Waiting on you**: blocked cards that need your answer, one at a time, with reply, park and abandon. Replies can include images, stored as card attachments. With the field empty, the send button reads « OK »: one click comments « OK » and unblocks the card; typing or attaching an image brings the arrow back.
   A one-click « OK » disappears immediately and can be undone for five seconds; the reply is sent after that delay, or immediately when leaving the page. A typed reply or image is sent immediately.
 - **Drafts**: a reply, an abandon reason, a request, a new card or a post being edited keeps its text in the page's local storage while you type, so a reload, a Pilotage update or an app restart gives it back (the request panel and the new-card form reopen with it). The draft goes once sent, and after 14 days. Attached images are not kept.
