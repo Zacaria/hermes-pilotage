@@ -11,19 +11,25 @@ def test_indicator_rendering_and_tabs():
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
 let s = fs.readFileSync(process.argv[1], 'utf8');
 s = s.slice(s.indexOf('// Pilotage, ')).replace(/import .*\n/g, '').replace('export default {', 'globalThis.plugin = {');
-s += `\nglobalThis.probe = {IndicatorsBand,IndicatorsView,TrendChart,readAddress,writeAddress,IND_TABS,setLang: v => config.language=v};`;
+s += `\nglobalThis.probe = {Pulse,IndicatorsView,TrendChart,readAddress,writeAddress,IND_TABS,setLang: v => config.language=v};`;
 const h = (type, props, ...children) => typeof type === 'function' ? type({...props,children}) : ({type,props:props||{},children:children.flat(Infinity)});
 const location = {hash:'#/pilotage?view=indicators&checkpoint=flow',pathname:'/',search:'',replace(v){this.hash=v.slice(v.indexOf('#'));}};
 const ctx = {h, sdk:{}, useState:x=>[typeof x==='function'?x():x,()=>{}], useEffect:()=>{}, useRef:x=>({current:x}), useCallback:x=>x,
   location, URLSearchParams, Intl, Date, console, localStorage:{getItem:()=>null}, navigator:{}, setTimeout, clearTimeout};
 vm.createContext(ctx); vm.runInContext(s,ctx);
-const {IndicatorsBand,IndicatorsView,readAddress,writeAddress,IND_TABS,setLang}=ctx.probe;
+const {Pulse,IndicatorsView,readAddress,writeAddress,IND_TABS,setLang}=ctx.probe;
+const metrics={window:{livraisons:0,attentes:0,essais:0},days:7,curve:[],projects:[]};
+const loading = Pulse({metrics:null,days:7,onDays(){},onPick(){},indicators:null,onIndicators(){}});
+assert(loading, 'initial null metrics must render');
+let destination=null;
+const IndicatorsBand=({indicators,retry})=>Pulse({metrics,days:7,onDays(){},onPick(){},indicators,onIndicators:x=>destination=x,onIndicatorRetry:retry});
 const flat = n => !n ? '' : typeof n !== 'object' ? String(n) : n.children.map(flat).join(' ');
 const nodes = n => !n || typeof n !== 'object' ? [] : [n,...n.children.flatMap(nodes)];
 let d={window:null,warming:true,missed:[],goals:{},projects:[],cards:[],approvals:{rules:[]}};
 assert(flat(IndicatorsBand({indicators:d,onOpen(){}})).includes('First calculation'));
 d={...d,window:{without_owner_pct:null,autonomy_pct:90,parallelism:2.1,tokens_per_card:12300000},warming:false,missed:['autonomy'],goals:{autonomy:97}};
 let band=IndicatorsBand({indicators:d,onOpen(){}}); assert(flat(band).includes('not measured')); assert(flat(band).includes('1 goal missed')); assert(flat(band).includes('missed'));
+let tiles=nodes(band).filter(x=>x.type==='button' && x.props.className==='pulse-tile'); assert.equal(tiles.length,8); tiles[5].props.onClick(); assert.equal(destination,'autonomy');
 setLang('fr'); assert(flat(IndicatorsBand({indicators:d,onOpen(){}})).includes('1 objectif manqué'));
 d.missed=['autonomy','parallelism']; assert(flat(IndicatorsBand({indicators:d,onOpen(){}})).includes('2 objectifs manqués'));
 setLang('en'); assert(flat(IndicatorsBand({indicators:d,onOpen(){}})).includes('2 goals missed'));

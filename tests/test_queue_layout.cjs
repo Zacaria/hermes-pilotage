@@ -26,16 +26,14 @@ const fs = require('fs'), assert = require('assert');
         document.querySelector('.pilotage').append(Queue({onPick:s=>picked=s}));
         const row=document.querySelector('.queue-slots'), slots=[...row.children], boxes=slots.map(x=>x.getBoundingClientRect()), bounds=row.getBoundingClientRect();
         slots[0].click();
-        return {count:slots.length,tops:[...new Set(boxes.map(b=>b.top))], widths:boxes.map(b=>b.width),scrollWidth:row.scrollWidth,clientWidth:row.clientWidth,first:boxes[0].left,last:boxes.at(-1).right,rowLeft:bounds.left,rowRight:bounds.right,icon:slots[0].querySelector('i')?.dataset.icon,name:slots[2].textContent,picked,bodyWidth:document.documentElement.scrollWidth};
+        return {count:slots.length,tops:[...new Set(boxes.map(b=>b.top))], widths:boxes.map(b=>b.width),scrollWidth:row.scrollWidth,clientWidth:row.clientWidth,first:boxes[0].left,last:boxes.at(-1).right,rowLeft:bounds.left,rowRight:bounds.right,initials:slots[0].textContent,name:slots[2].textContent,picked,bodyWidth:document.documentElement.scrollWidth};
       },{fragment});
       assert.equal(result.count,12,JSON.stringify(result));
       assert.equal(result.tops.length,1,JSON.stringify(result));
-      assert.equal(result.icon,'rocket'); assert.equal(result.name,'Garden'); assert.equal(result.picked,'example');
+      assert.equal(result.initials,'LE'); assert.equal(result.name,'GA'); assert.equal(result.picked,'example');
       assert(result.bodyWidth<=width,JSON.stringify(result));
-      if(mobile) {
-        assert(result.widths.every(w=>w>=44),JSON.stringify(result));
-        assert(result.scrollWidth>result.clientWidth,JSON.stringify(result));
-      } else {
+      assert(result.widths.every(w=>w>=30),JSON.stringify(result));
+      if(width>=900) {
         assert(result.scrollWidth<=result.clientWidth+1,JSON.stringify(result));
         assert(result.first>=result.rowLeft-0.1 && result.last<=result.rowRight+0.1,JSON.stringify(result));
       }

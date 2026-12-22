@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.26.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.27.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint'};
   function readAddress() {
@@ -156,6 +156,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   const I18N = {
     en: {
       indTrend:'Trend', indTrendDays:'last {days} days', indTrendToday:'today, so far', indTrendFew:'Not enough measured days yet: {labels}.', indTrendUsage:'Tokens are counted on the day usage was first seen.',
+      queueFree:'{count} free', queueDetails:'Queue details',
       queueUnassignedWarning:'No profile assigned to this ready card',
       indTitle:'Indicators', indEyebrow:'AUTONOMY', indAll:'All indicators', indMissedOne:'{count} goal missed', indMissedOther:'{count} goals missed', indMissed:'missed', indFirst:'First calculation, a minute or two', indDelivery:'Delivery', indAutonomy:'Autonomy', indFlow:'Flow', indGoals:'Goals', indWithout:'Delivered without you', indRequests:'Requests without intervention', indParallel:'Average parallelism', indTokens:'Tokens per delivered card', indDelivered:'Cards delivered', indApprovals:'Approvals by hand', indCorrection:'Correction rate', indBlocked:'Blocked with nothing else running', indRelaunch:'Median relaunch delay', indCost:'Cost per completed card', indOf:'{n} of {total} cards', indCompleted:'{completed} completed, questions included · {abandoned} abandoned', indTasks:'chats and scheduled tasks included', indPrice:'API price equivalent', indRequestCount:'Requests', indRequestOne:'{count} request', indRequestOther:'{count} requests', indFollowOne:'{count} follow-up message', indFollowOther:'{count} follow-up messages', indWaitOne:'{count} wait on you', indWaitOther:'{count} waits on you', indRelaunchOne:'{count} relaunch', indRelaunchOther:'{count} relaunches', indUnanswered:'{count} unanswered', indDenied:'{count} denied', indSince:'measured since {date}', indComputed:'computed at {time}', indUpdating:'updating', indBefore:'before: {value}', indGoal:'goal {op} {value}', indProject:'Project', indCards:'Cards', indCard:'Card', indResult:'Result', indWhen:'When', indRuns:'Runs', indAgentTime:'Agent time', indTokenLabel:'Tokens', indCostLabel:'Cost', indDeliveredResult:'Delivered', indQuestion:'Question', indAbandoned:'Abandoned', indShowAll:'Show all ({count})', indShowLatest:'Show the {count} latest', indRepeated:'Approvals you repeat', indNoRepeated:'No repeated approvals.', indRule:'Rule', indChoice:'Choice', indTimes:'Times', indLast:'Last', indIndicator:'Indicator', indPeriod:'Period', indPrevious:'Previous', indGoalLabel:'Goal', indStatus:'Status', indReached:'Reached', indImprove:'To improve', indNotMeasured:'Not measured', indGoalConfig:'Goals are set in pilotage.yaml, section goals.', indErrors:'Part of the data could not be read: {errors}.', indHowDelivery:'A delivered card is a finished card that is not a question to you.|Without you: the card never waited on you and carries no comment of yours.|Tokens per card: every token of the period, chats and scheduled tasks included, divided by the delivered cards.|Cost: what the card’s runs would cost at the API price, subscriptions included, averaged over every completed card, questions included.', indHowAutonomy:'A request counts as handled without intervention when the agent asked you no question and no approval.|An approval left unanswered until it expires is not counted as an approval.|Correction rate: the share of your follow-up messages that correct the agent (« no », « wrong », « revert »…).|Only the date, the rule and your choice are recorded, never the command.', indHowFlow:'Parallelism: the mean number of agents at work, over the time when at least one works.|Blocked: a question or an approval is open while no agent works.|Relaunch delay: the time between the end of an agent’s answer and your next message on the same subject, up to four hours.', indHowGoals:'A goal is reached or missed over the chosen period; the previous one has the same length.', indRequestsShort:'Without intervention', indFailed:'The indicators could not be calculated.', indErrorSessions:'sessions', indErrorBoards:'boards', indErrorEvents:'questions and approvals', indErrorPricing:'prices',
       undoReply:'Reply “{label}” sent', undoAction:'Undo',
@@ -190,6 +191,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     },
     fr: {
       indTrend:'Évolution', indTrendDays:'{days} derniers jours', indTrendToday:'aujourd’hui, en cours', indTrendFew:'Pas encore assez de jours mesurés : {labels}.', indTrendUsage:'Les tokens sont comptés le jour où leur usage est apparu.',
+      queueFree:'{count} libres', queueDetails:'Détails de la file',
       queueUnassignedWarning:'Aucun profil assigné à cette carte prête',
       indTitle:'Indicateurs', indEyebrow:'L’AUTONOMIE', indAll:'Tous les indicateurs', indMissedOne:'{count} objectif manqué', indMissedOther:'{count} objectifs manqués', indMissed:'manqué', indFirst:'Premier calcul, une à deux minutes', indDelivery:'Livraison', indAutonomy:'Autonomie', indFlow:'Flux', indGoals:'Objectifs', indWithout:'Livrées sans toi', indRequests:'Demandes sans intervention', indParallel:'Parallélisme moyen', indTokens:'Tokens par carte livrée', indDelivered:'Cartes livrées', indApprovals:'Validations manuelles', indCorrection:'Taux de correction', indBlocked:'Bloqué sans autre travail', indRelaunch:'Délai de relance médian', indCost:'Coût par carte terminée', indOf:'{n} sur {total} cartes', indCompleted:'{completed} terminées, questions comprises · {abandoned} abandonnées', indTasks:'chats et tâches planifiées compris', indPrice:'équivalent au tarif API', indRequestCount:'Demandes', indRequestOne:'{count} demande', indRequestOther:'{count} demandes', indFollowOne:'{count} message de suivi', indFollowOther:'{count} messages de suivi', indWaitOne:'{count} attente de toi', indWaitOther:'{count} attentes de toi', indRelaunchOne:'{count} relance', indRelaunchOther:'{count} relances', indUnanswered:'{count} sans réponse', indDenied:'{count} de refus', indSince:'mesuré depuis le {date}', indComputed:'calculé à {time}', indUpdating:'mise à jour en cours', indBefore:'avant : {value}', indGoal:'objectif {op} {value}', indProject:'Projet', indCards:'Cartes', indCard:'Carte', indResult:'Résultat', indWhen:'Quand', indRuns:'Essais', indAgentTime:'Temps agent', indTokenLabel:'Tokens', indCostLabel:'Coût', indDeliveredResult:'Livrée', indQuestion:'Question', indAbandoned:'Abandonnée', indShowAll:'Tout voir ({count})', indShowLatest:'Voir les {count} dernières', indRepeated:'Validations que tu répètes', indNoRepeated:'Aucune validation répétée.', indRule:'Règle', indChoice:'Choix', indTimes:'Fois', indLast:'Dernière', indIndicator:'Indicateur', indPeriod:'Période', indPrevious:'Avant', indGoalLabel:'Objectif', indStatus:'État', indReached:'Atteint', indImprove:'À améliorer', indNotMeasured:'Non mesuré', indGoalConfig:'Les objectifs sont définis dans pilotage.yaml, section goals.', indErrors:'Une partie des données n’a pas pu être lue : {errors}.', indHowDelivery:'Une carte livrée est une carte terminée qui n’est pas une question pour toi.|Sans toi : la carte ne t’a jamais attendu et ne porte aucun commentaire de toi.|Tokens par carte : tous les tokens de la période, chats et tâches planifiées compris, divisés par les cartes livrées.|Coût : ce que les essais de la carte coûteraient au tarif API, abonnements compris, en moyenne sur toutes les cartes terminées, questions comprises.', indHowAutonomy:'Une demande est sans intervention quand l’agent ne t’a posé aucune question ni demandé de validation.|Une validation restée sans réponse jusqu’à son expiration ne compte pas comme une validation.|Taux de correction : la part de tes messages de suivi qui corrigent l’agent (« non », « il manque », « erreur »…).|Seuls la date, la règle et ton choix sont enregistrés, jamais la commande.', indHowFlow:'Parallélisme : le nombre moyen d’agents au travail, sur le temps où au moins un travaille.|Bloqué : une question ou une validation est ouverte alors qu’aucun agent ne travaille.|Délai de relance : le temps entre la fin d’une réponse et ton message suivant sur le même sujet, jusqu’à quatre heures.', indHowGoals:'Un objectif est atteint ou manqué sur la période choisie ; la période d’avant a la même durée.', indRequestsShort:'Sans intervention', indFailed:'Les indicateurs n’ont pas pu être calculés.', indErrorSessions:'sessions', indErrorBoards:'tableaux', indErrorEvents:'questions et validations', indErrorPricing:'tarifs',
       undoReply:'Réponse « {label} » envoyée', undoAction:'Annuler',
@@ -952,21 +954,26 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       ...values.map((v, i) => v != null && i !== lastKnown && values[i - 1] == null && values[i + 1] == null ? h('circle',{key:i,className:'lone',cx:x(i),cy:y(v),r:1.6}) : null),
       lastKnown != null && h('circle',{cx:x(lastKnown),cy:y(values[lastKnown]),r:2.4}));
   }
-  function Pulse({metrics, days, onDays, onPick}) {
+  function Pulse({metrics, days, onDays, onPick, indicators, onIndicators, indicatorError, onIndicatorRetry, metricError, onMetricRetry}) {
     const [open, setOpen] = useState(null), box = useRef(null);
     useEffect(() => { const runs = enter(box.current ? box.current.querySelectorAll('.pulse-tile') : [], 0.06); return () => runs && runs.forEach(r => r.cancel()); }, [metrics != null]);
-    if (!metrics) return null;
-    const w = metrics.window, shown = METRICS.find(m => m.key === open);
+    const w = metrics && metrics.window, shown = metrics && METRICS.find(m => m.key === open);
     return h('section',{className:'pulse',ref:box,'aria-label':t('metricAria')},
       h('div',{className:'pulse-head'},h('span',{className:'eyebrow'},t('metricPace')),
         h('label',{className:'pulse-days'},t('metricOver'),h('select',{value:String(days),onChange:e => onDays(Number(e.target.value)),title:t('metricPeriod')},
-          ...METRIC_DAYS.map(d => h('option',{key:d,value:String(d)},t('rackDays',{days:d})))),h('small',null,t('metricCurves')))),
-      h('div',{className:'pulse-tiles'},...METRICS.map(m => h('button',{key:m.key,type:'button',className:'pulse-tile' + (open === m.key ? ' on' : ''),'aria-expanded':open === m.key,
+          ...METRIC_DAYS.map(d => h('option',{key:d,value:String(d)},t('rackDays',{days:d})))),h('small',null,t('metricCurves'))),
+        h('span',{className:'eyebrow compact-autonomy'},t('indEyebrow')),
+        h('button',{type:'button',className:'btn ind-all',onClick:() => onIndicators('delivery')},t('indAll'),indBadge(indicators))),
+      h('div',{className:'pulse-tiles'},...METRICS.map(m => h('button',{key:m.key,type:'button',className:'pulse-tile' + (open === m.key ? ' on' : ''),'aria-expanded':open === m.key,disabled:!w,
           onClick:() => setOpen(open === m.key ? null : m.key)},
         h('span',{className:'pulse-label'},text(t(m.label))),
-        h('b',{className:'pulse-value'},text(m.value(w, metrics.days))),
-        h('small',{className:'pulse-sub'},text(m.sub(w, metrics.days))),
-        h(Curve,{values:metrics.curve.map(m.curve),days:Math.min(metrics.days, 14)})))),
+        h('b',{className:'pulse-value'},w ? text(m.value(w, metrics.days)) : '—'),
+        w && h('small',{className:'pulse-sub'},text(m.sub(w, metrics.days))),
+        w && h(Curve,{values:metrics.curve.map(m.curve),days:Math.min(metrics.days, 14)}))),
+        ...indicatorTiles(indicators,onIndicators)),
+      indicatorError && h(ReadFailed,{what:t('metricsReadFailed'),retry:onIndicatorRetry}),
+      indicators && indicators.failed && h(ReadFailed,{what:t('indFailed'),retry:onIndicatorRetry}),
+      indicators && !indicators.window && indicators.warming && h('p',{className:'ind-first',role:'status'},t('indFirst')),
       shown && h('div',{className:'pulse-detail'},
         h('h3',null,text(t('metricByProject',{label:t(shown.label)})),h('small',null,' · ' + t('rackDays',{days:metrics.days}))),
         ...metrics.projects.filter(shown.has).map(p => h('div',{key:p.slug || p.name,className:'pulse-row'},
@@ -999,20 +1006,17 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     if (goal == null || !f) return null;
     return t('indGoal',{op:f.min ? '≥' : '≤',value:indValue(key === 'relaunch_minutes' ? goal * 60 : goal,f.kind)});
   };
-  function IndicatorsBand({indicators, onOpen, retry}) {
-    if (!indicators) return null;
-    if (indicators.failed) return h(ReadFailed,{what:t('indFailed'),retry});
-    const d = indicators, w = d.window, first = !w && d.warming;
-    return h('section',{className:'pulse ind-band','aria-label':t('indTitle')},
-      h('div',{className:'pulse-head'},h('span',{className:'eyebrow'},t('indEyebrow')),
-        h('button',{type:'button',className:'btn ind-all',onClick:() => onOpen('delivery')},t('indAll'),indBadge(d))),
-      h('div',{className:'pulse-tiles ind-band-tiles'},...['without_owner','autonomy','parallelism','tokens_per_card'].map(key => {
-        const f = IND_FIELDS[key], goal = indGoal(d,key), missed = indMissed(d).includes(key);
-        const sub = key === 'without_owner' && w && w.without_owner != null && w.deliveries != null ? t('indOf',{n:num(w.without_owner,0),total:num(w.deliveries,0)}) : key === 'autonomy' && w && w.requests ? t('indRequest' + plural(w.requests),{count:num(w.requests,0)}) : '';
-        return h('button',{key,type:'button',className:'pulse-tile',onClick:() => onOpen(f.tab)},h('span',{className:'pulse-label'},text(t(f.short || f.label))),
-          h('b',{className:'pulse-value'},first ? sk('60%','sk-title') : text(indValue(indRead(w,key),f.kind))),
-          sub && h('small',{className:'pulse-sub'},text(sub)), goal && h('small',{className:'pulse-sub' + (missed ? ' ind-missed' : '')},text(goal + (missed ? ' · ' + t('indMissed') : ''))));
-      })),first && h('p',{className:'ind-first',role:'status'},t('indFirst')));
+  function indicatorTiles(d, onOpen) {
+    const w = d && d.window, first = d && !w && d.warming;
+    return ['without_owner','autonomy','parallelism','tokens_per_card'].map(key => {
+      const f = IND_FIELDS[key], goal = indGoal(d,key), missed = indMissed(d).includes(key);
+      const sub = key === 'without_owner' && w && w.without_owner != null && w.deliveries != null ? t('indOf',{n:num(w.without_owner,0),total:num(w.deliveries,0)}) : key === 'autonomy' && w && w.requests ? t('indRequest' + plural(w.requests),{count:num(w.requests,0)}) : '';
+      const daily = d && Array.isArray(d.daily) ? d.daily.map(row=>indRead(row,key)) : [];
+      return h('button',{key,type:'button',className:'pulse-tile',onClick:() => onOpen(f.tab)},h('span',{className:'pulse-label'},text(t(f.short || f.label))),
+        h('b',{className:'pulse-value' + (missed ? ' ind-missed' : '')},first ? sk('60%','sk-title') : text(indValue(indRead(w,key),f.kind))),
+        sub && h('small',{className:'pulse-sub'},text(sub)), goal && h('small',{className:'pulse-sub' + (missed ? ' ind-missed' : '')},text(goal + (missed ? ' · ' + t('indMissed') : ''))),
+        daily.length > 0 && h(Curve,{values:daily,days:Math.min(daily.length,14)}));
+    });
   }
   function IndicatorsTable({columns, rows}) {
     return h('table',{className:'ind-table'},h('thead',null,h('tr',null,...columns.map((c,i) => h('th',{key:i,scope:'col',className:i ? 'ind-num' : ''},text(t(c)))))),
@@ -1323,14 +1327,16 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     while (slots.length < data.limit.max) slots.push(null);
     return slots;
   }
+  function queueInitials(name) {
+    const words = String(name || '').trim().split(/\s+/).filter(Boolean);
+    return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] || '').slice(0,2)).toLocaleUpperCase();
+  }
   function queueSlot(p, n, onPick) {
     if (!p) return h('span',{key:'free'+n,className:'queue-slot','aria-hidden':true});
     const name = text(p.project), clickable = p.slug && onPick;
     const props = {key:'busy'+n,className:'queue-slot busy',title:name,'aria-label':name};
     if (clickable) { props.type='button'; props.onClick=()=>onPick(p.slug); }
-    return h(clickable ? 'button' : 'span',props,
-      p.icon && typeof sdk.Codicon === 'function' && /^[a-z0-9-]+$/.test(p.icon) && h(sdk.Codicon,{name:p.icon,className:'queue-slot-icon','aria-hidden':true}),
-      h('span',{className:'queue-slot-name'},name));
+    return h(clickable ? 'button' : 'span',props,queueInitials(name));
   }
   function Queue({onPick, refresh}) {
     const [data,setData] = useState(null), [error,setError] = useState('');
@@ -1347,30 +1353,30 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       error && h('p',{role:'alert'},error),data && h('div',null,
         h('p',null,t(data.limit.max == null ? 'queueUnknownLimit' : data.running.total >= data.limit.max?'queueFull':'queueHeadline',{agents:t('queueAgents' + plural(data.running.total),{running:data.running.total}),max:data.limit.max,queued:t('queueQueued' + (data.counts.ready === 0 ? 'Zero' : plural(data.counts.ready)),{ready:data.counts.ready})})),
         h('div',{className:'queue-slots'},...slotsOf(data).map((p,n)=>queueSlot(p,n,onPick))),
-        data.ready.length>0 && h('div',null,h('h3',null,t('queueReady')), ...rows(data.ready,'ready')),
-        data.stale.length>0 && h('div',null,h('h3',null,t('queueStale',{hours:data.stale_hours})), ...rows(data.stale,'stale')),
-        data.quota.length>0 && h('div',null,h('h3',null,t('queueQuota')), ...rows(data.quota,'quota')),
-        !data.ready.length && !data.stale.length && !data.quota.length && h('p',{className:'none'},t('queueEmpty'))));
+        h('div',{className:'queue-legend'},...data.running.by_project.map((p,i)=>h(p.slug && onPick ? 'button' : 'span',{key:i,type:p.slug && onPick?'button':undefined,onClick:p.slug && onPick?()=>onPick(p.slug):undefined,title:text(p.project)},h('b',null,queueInitials(p.project)), ' ',text(p.project),' ',h('b',null,p.count))), data.limit.max != null && h('span',null,'□ ',t('queueFree',{count:Math.max(0,data.limit.max-data.running.total)}))),
+        (data.ready.length>0 || data.stale.length>0 || data.quota.length>0) && h('details',{className:'queue-details'},h('summary',null,t('queueDetails')),
+          data.ready.length>0 && h('div',null,h('h3',null,t('queueReady')), ...rows(data.ready,'ready')),
+          data.stale.length>0 && h('div',null,h('h3',null,t('queueStale',{hours:data.stale_hours})), ...rows(data.stale,'stale')),
+          data.quota.length>0 && h('div',null,h('h3',null,t('queueQuota')), ...rows(data.quota,'quota')))));
   }
   // `part`: a computer shows everything; a phone shows the question on the home screen ('deck')
   // and the board with the news on their own screen ('rest').
   function Overview({data, products, loading, productError, onPick, onHistory, onRefresh, reload, part, onBack, metrics, metricError, onMetricRetry, metricDays, onMetricDays, holdReply, replyErrors, focusReply, indicators, indicatorError, onIndicatorRetry, onIndicators}) {
     const [jump, setJump] = useState(null);
     const next = data.a_toi.slice(1, 5), parked = data.de_cote || [];
-    const pulse = metricError ? h(ReadFailed,{what:t('metricsReadFailed'),retry:onMetricRetry}) : h(Pulse,{metrics,days:metricDays,onDays:onMetricDays,onPick});
+    const pulse = metricError ? h(ReadFailed,{what:t('metricsReadFailed'),retry:onMetricRetry}) : h(Pulse,{metrics,days:metricDays,onDays:onMetricDays,onPick,indicators,onIndicators,indicatorError,onIndicatorRetry});
     const deck = h('div',{className:'deck-layout'},
       h(Deck,{items:data.a_toi,profiles:data.profiles,reload,jump,holdReply,replyErrors,focusReply}),
       next.length > 0 && h('aside',{className:'next-up'},h('h3',null,t('overviewNext')),
         ...next.map((i, n) => h('button',{key:i.board + i.task_id,type:'button',onClick:() => setJump({index:n + 1})},
           h('small',null,text(i.project)),h('span',null,text(i.title || i.question)),i.title && i.question !== i.title && h('em',null,...linked(i.question))))));
-    const band = indicatorError ? h(ReadFailed,{what:t('metricsReadFailed'),retry:onIndicatorRetry}) : h(IndicatorsBand,{indicators,onOpen:onIndicators,retry:onIndicatorRetry});
-    if (part === 'deck') return h('div',{className:'overview'},pulse,band,deck);
+    const queue = h(Queue,{onPick,refresh:data.generated_at});
+    if (part === 'deck') return h('div',{className:'overview'},pulse,queue,deck);
     return h('div',{className:'overview'},
       part === 'rest' ? h('header',{className:'pane-bar'},
         h('button',{type:'button',className:'pane-back','aria-label':t('historyProjects'),onClick:onBack},'←'),h('h1',null,t('rackOverview'))) : pulse,
-      part === 'rest' ? null : band,
+      part === 'rest' ? null : queue,
       part === 'rest' ? null : deck,
-      h(Queue,{onPick,refresh:data.generated_at}),
       config.modules.products && h(Board,{products,loading,error:productError,onPick,onRefresh,parked}),
       h('section',{className:'section news-section'},h('h2',null,t('overviewNews')),
         h(Timeline,{projects:data.projets.filter(p => !parked.some(x => x.slug === p.slug)),onPick}),button(t('overviewHistory'),() => onHistory(''),'btn history-open')));
@@ -2091,7 +2097,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 `;
   const CSS_INDICATORS = `
 .pilotage .ind-trend{margin-top:28px}.pilotage .ind-trend-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}.pilotage .ind-trend-card{min-width:0;padding:14px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--panel)}.pilotage .ind-trend-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;font-size:12px}.pilotage .ind-trend-head span,.pilotage .ind-trend-card footer{color:var(--muted);font-size:12px}.pilotage .ind-trend-body{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:120px auto;column-gap:8px;margin-top:18px}.pilotage .ind-trend-y{position:relative;min-width:36px;font-size:12px;color:var(--muted);text-align:right}.pilotage .ind-trend-y span{position:absolute;right:0;transform:translateY(-50%);white-space:nowrap}.pilotage .ind-trend-plot{position:relative;min-width:0;touch-action:pan-y}.pilotage .ind-trend-plot:focus-visible{outline:2px solid var(--amber);outline-offset:4px}.pilotage .ind-trend-plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.pilotage .ind-trend-hole{position:absolute;inset-block:0;background:repeating-linear-gradient(135deg,transparent 0 5px,var(--line-soft) 5px 6px)}.pilotage .ind-trend-gridline{stroke:var(--line-soft);stroke-width:1}.pilotage .ind-trend-line{fill:none;stroke:var(--amber);stroke-width:2}.pilotage .ind-trend-dot{stroke:var(--amber);stroke-width:6;stroke-linecap:round}.pilotage .ind-trend-bar{stroke:var(--amber)}.pilotage .ind-trend-goal,.pilotage .ind-trend-guide{stroke:var(--muted);stroke-width:1;stroke-dasharray:4 4}.pilotage .ind-trend-x{grid-column:2;position:relative;height:16px;margin-top:8px;color:var(--muted);font-size:12px}.pilotage .ind-trend-x span{position:absolute;white-space:nowrap}.pilotage .ind-trend-card footer{display:flex;align-items:center;gap:6px;margin-top:10px}.pilotage .ind-trend-swatch{display:inline-block;width:20px;border-top:1px dashed var(--muted)}
-.pilotage .ind-band .pulse-tile{min-height:104px}.pilotage .ind-band .pulse-sub{min-height:0}.pilotage .ind-table th:first-child{width:32%}.pilotage .ind-panel .figures-how ul{margin:8px 0 0;padding-left:18px;display:grid;gap:6px}.pilotage .ind-all{display:inline-flex;align-items:center;gap:8px;min-height:44px}.pilotage .ind-badge{display:inline-block;padding:3px 7px;border-radius:var(--r-chip);background:var(--raised);color:var(--red-text);font-size:12px}.pilotage .ind-missed{color:var(--red-text)}.pilotage .ind-first{color:var(--muted);margin:8px 0}.pilotage .ind-rack{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pilotage .ind-table th:first-child{width:32%}.pilotage .ind-panel .figures-how ul{margin:8px 0 0;padding-left:18px;display:grid;gap:6px}.pilotage .ind-all{display:inline-flex;align-items:center;gap:8px;min-height:44px}.pilotage .ind-badge{display:inline-block;padding:3px 7px;border-radius:var(--r-chip);background:var(--raised);color:var(--red-text);font-size:12px}.pilotage .ind-missed{color:var(--red-text)}.pilotage .ind-first{color:var(--muted);margin:8px 0}.pilotage .ind-rack{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .pilotage .ind-view{min-width:0;padding:24px}.pilotage .ind-header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.pilotage .ind-header label{display:flex;align-items:center;gap:6px}.pilotage .ind-header small{color:var(--muted)}.pilotage .ind-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:20px 0}.pilotage .ind-tabs [aria-selected=true]{border-color:var(--amber);color:var(--ink)}.pilotage .ind-panel{display:grid;gap:24px;min-width:0}.pilotage .ind-figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}.pilotage .ind-figure{display:flex;flex-direction:column;gap:6px;padding:14px;border:1px solid var(--line);border-radius:var(--r-card);min-width:0}.pilotage .ind-figure strong{font-size:24px;font-variant-numeric:tabular-nums}.pilotage .ind-figure small{color:var(--muted)}.pilotage .ind-figure small.ind-missed{color:var(--red-text)}
 .pilotage .ind-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}.pilotage .ind-table th,.pilotage .ind-table td{padding:10px 6px;border-bottom:1px solid var(--line);text-align:left;overflow-wrap:anywhere;vertical-align:top}.pilotage .ind-table th{color:var(--muted)}.pilotage .ind-table .ind-num{text-align:right;font-variant-numeric:tabular-nums}.pilotage .ind-panel h2{font-size:16px}.pilotage .ind-panel .figures-how{padding:12px;border:1px solid var(--line);border-radius:var(--r-control)}
 @media(max-width:899px){.pilotage .ind-rack{display:none}}
@@ -2140,6 +2146,9 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 @media(max-width:720px){.pilotage .card-sheet{width:100vw;max-width:none;height:100dvh;max-height:none;border:0;border-radius:0}.pilotage .sheet-columns{display:block;overflow-y:auto}.pilotage .sheet-main,.pilotage .sheet-aside{width:auto;overflow:visible;padding:16px}.pilotage .sheet-aside{border-left:0;border-top:1px solid var(--line)}}
 .pilotage .queue-section{min-width:0}.pilotage .queue-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));grid-auto-rows:minmax(56px,auto);gap:6px;margin:12px 0}.pilotage .queue-slots .queue-slot{display:flex;align-items:center;justify-content:center;min-width:0;min-height:56px;padding:6px;border:1px dashed var(--line);border-radius:var(--r-chip);font-family:inherit;font-size:13px;font-weight:600;line-height:1.2;text-align:center;overflow-wrap:anywhere;color:inherit}.pilotage button.queue-slot{background:none;cursor:pointer}.pilotage .queue-slot.busy{border-style:solid;border-color:var(--ink);background:var(--ink);color:var(--bg)}.pilotage .queue-section h3{margin:18px 0 8px}.pilotage .queue-row{min-width:0;border-top:1px solid var(--line);padding:10px 0}.pilotage .queue-row-button{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;color:inherit;cursor:pointer}.pilotage .queue-row-button span{min-width:0}.pilotage .queue-row-button b,.pilotage .queue-row-button small{display:block;overflow-wrap:anywhere}.pilotage .queue-command{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0 0 28px}.pilotage .queue-command code{min-width:0;flex:1 1 100%;overflow-wrap:anywhere}.pilotage .queue-chip{display:inline-flex;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-chip)}.pilotage .queue-sheet{border-radius:var(--r-card);overflow-wrap:anywhere}.pilotage .queue-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pilotage .queue-status>*{margin:0}.pilotage .queue-pre{white-space:pre-wrap;overflow-wrap:anywhere}
 .pilotage .queue-slots{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}.pilotage .queue-slots .queue-slot{gap:4px;box-sizing:border-box;overflow:hidden}.pilotage .queue-slot-icon{flex:none}.pilotage .queue-slot-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:720px){.pilotage .queue-slots{grid-auto-columns:minmax(44px,1fr);overflow-x:auto}}
+.pilotage .overview .pulse-tiles{grid-template-columns:repeat(8,minmax(0,1fr));gap:0}.pilotage .overview .pulse-tile{min-height:0;padding:8px;gap:3px}.pilotage .overview .pulse-sub{display:none}.pilotage .overview .pulse-label{min-height:30px;font-size:12px}.pilotage .overview .pulse-value{font-size:18px}.pilotage .overview .pulse-curve{height:20px}.pilotage .overview .pulse-head{display:flex;align-items:center;gap:8px}.pilotage .overview .compact-autonomy{margin-left:auto}.pilotage .overview .pulse-head .ind-all{min-height:32px}.pilotage .overview .section{margin-top:12px}.pilotage .overview .queue-section{padding:10px 14px}.pilotage .queue-slots{grid-auto-columns:minmax(30px,1fr);overflow-x:auto;margin:6px 0}.pilotage .queue-slots .queue-slot{height:32px;min-height:32px;padding:2px}.pilotage .queue-legend{display:flex;flex-wrap:wrap;gap:2px 10px;max-height:54px;overflow:auto;color:var(--muted);font-size:12px}.pilotage .queue-legend button{border:0;background:transparent;color:inherit;cursor:pointer;font:inherit;padding:0}.pilotage .queue-legend b{color:var(--ink)}.pilotage .queue-details summary{cursor:pointer;color:var(--muted)}
+.pilotage .overview .deck{height:230px}.pilotage .overview .deck-body{padding:10px 16px 4px}.pilotage .overview .deck .q{font-size:20px;margin:4px 0}.pilotage .overview .deck-ask>.acts{padding:4px 16px}.pilotage .overview .deck-nav{padding:4px 16px}.pilotage .overview .pulse-label{white-space:normal;line-height:1.2}.pilotage .overview .pulse{margin-bottom:0}.pilotage .queue-slots{grid-auto-columns:32px;grid-auto-rows:32px}.pilotage .queue-slots .queue-slot.busy{background:var(--accent-soft);color:var(--ink);border-color:var(--amber)}
+@media(max-width:899px){.pilotage .overview .deck{height:390px}.pilotage .overview .pulse-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.pilotage .overview .pulse-tile{min-height:44px}.pilotage .overview .pulse-label{min-height:0}.pilotage .overview .compact-autonomy{display:none}.pilotage .queue-legend{max-height:none}.pilotage .queue-legend button{min-height:44px}.pilotage .queue-slots{grid-auto-columns:44px;grid-auto-rows:44px}.pilotage .queue-slots .queue-slot{height:44px;min-height:44px}}
 @media(max-width:720px){.pilotage .comms-overlay:has(.card-sheet){padding:0}.pilotage .comms-dialog.card-sheet{width:100%;height:100dvh;max-height:none;border:0;border-radius:0}}
 .pilotage .card-sheet .sheet-id{align-self:stretch;min-height:36px;height:auto;padding:0 10px;color:var(--ink)}.pilotage .sheet-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;min-height:36px;padding:0;border:0;border-radius:var(--r-control);background:none;color:var(--muted);cursor:pointer}.pilotage .sheet-icon:hover{background:var(--hover);color:var(--ink)}.pilotage .sheet-icon:disabled{opacity:.45;cursor:default}.pilotage .sheet-icon .ico{display:block;width:18px;height:18px;margin:0}.pilotage .sheet-part-title{display:flex;align-items:center;gap:4px}.pilotage .sheet-part-title .sheet-icon{margin:-8px 0}
 .pilotage .sheet-main{gap:0;padding-top:4px}.pilotage .sheet-main>*+*{margin-top:28px}.pilotage .sheet-part-head{margin-bottom:14px}
