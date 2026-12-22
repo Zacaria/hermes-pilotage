@@ -25,6 +25,8 @@ const metric={window:{},curve:[],projects:[],days:7};
 let tree=ctx.Pulse({metrics:metric,days:7,metricError:'offline',onMetricRetry:()=>{}});
 assert(find(tree,n=>n.props.className==='pulse-tiles'), 'existing figures removed');
 assert(find(tree,n=>n.type===ctx.MetricError), 'error absent from pace header');
+let ind=ctx.Pulse({metrics:metric,days:7,indicatorError:'offline',onIndicatorRetry:()=>{}});
+assert(find(ind,n=>n.props.className==='pulse-title compact-autonomy' && find(n,c=>c.type===ctx.MetricError)), 'indicator error absent from autonomy heading');
 slots=[]; index=0; let calls=0; tree=ctx.MetricError({error:'offline',retry:()=>calls++});
 let trigger=find(tree,n=>n.type==='button'); assert.equal(trigger.props['aria-expanded'],false); trigger.props.onClick();
 index=0; tree=ctx.MetricError({error:'offline',retry:()=>calls++});
@@ -45,7 +47,7 @@ const start=src.indexOf('    const metricsLatest = useRef(null)'), end=src.index
 assert(start>0 && end>start);
 let pending=[], value=null, error=null;
 const ctx={useRef:v=>({current:v}),useCallback:f=>f,useEffect:()=>{},configReady:true,metricDays:7,API:'/',
- setMetrics:v=>value=v,setMetricError:v=>error=v,readError:e=>e.message,
+ setMetrics:v=>value=v,setMetricError:v=>error=v,setMetricPending:()=>{},readError:e=>e.message,
  SDK:{fetchJSON:url=>new Promise((resolve,reject)=>pending.push({url,resolve,reject}))}};
 vm.runInNewContext(src.slice(start,end)+'\nthis.load=loadMetrics;',ctx);
 (async()=>{
