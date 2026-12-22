@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.22.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.22.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint'};
   function readAddress() {
@@ -1125,7 +1125,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         card && h('div',{className:'sheet-columns'},
           h('div',{className:'sheet-main'},
             ...(task.diagnostics || []).map((d,i)=>h('div',{key:i,className:'sheet-diagnostic'},h('b',null,text(d.title || d.message || d.kind)),d.detail && h('div',{className:'queue-pre'},rich(d.detail)),...(d.actions || []).filter(a=>a.kind === 'unblock').map(a=>button(a.label,()=>move('ready'),'btn',busy)))),
-            section('queueBody',editing ? h('div',{className:'sheet-edit'},h('textarea',{value:body,onChange:e=>setBody(e.target.value),rows:6}),h('div',null,button(t('sheetSave'),async()=>{if(await write('card/edit',{body})) {clearBody();setEditing(false);}},'btn primary',busy),button(t('cancel'),()=>{clearBody();setEditing(false);},'btn',busy))) : h('div',{className:'sheet-body rich-body'},richBody(card.body || '')),button(t('sheetEdit'),()=>{setBody(body || card.body || '');setEditing(true);},'btn',busy || editing)),
+            section('queueBody',editing ? h('div',{className:'sheet-edit'},h('textarea',{value:body,onChange:e=>setBody(e.target.value),rows:6}),h('div',null,button(t('sheetSave'),async()=>{if(await write('card/edit',{body})) {clearBody();setEditing(false);}},'btn primary',busy),button(t('cancel'),()=>{clearBody();setEditing(false);},'btn',busy))) : h('div',{className:'sheet-body rich-body'},richBody(card.body || '')),h('button',{type:'button',className:'sheet-icon','aria-label':t('sheetEdit'),title:t('sheetEdit'),disabled:busy || editing,onClick:()=>{setBody(body || card.body || '');setEditing(true);}},icon('edit')),true),
             task.result && section('sheetResult',h('div',{className:'rich-body'},richBody(task.result))),
             task.latest_summary && section('sheetSummary',h('div',{className:'rich-body'},richBody(task.latest_summary))),
             h('section',{className:'sheet-feed'},h('h3',{className:'sheet-feed-title'},t('sheetComments'),' (' + comments.length + ')'),
