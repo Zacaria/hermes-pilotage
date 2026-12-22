@@ -1,4 +1,5 @@
 from datetime import datetime
+import sqlite3
 from zoneinfo import ZoneInfo
 
 import time
@@ -173,6 +174,55 @@ def test_old_card_runs_do_not_expand_message_extraction(home, monkeypatch):
     assert data['window']['requests'] == 1
     assert data['cards'][0]['runs'] == 2
     assert data['cards'][0]['tokens'] == 100
+
+
+def test_extract_turns_separates_large_non_user_content_and_preserves_order(home):
+    load_api()
+    import pilotage_indicators as pi
+    db = sqlite3.connect(':memory:')
+    db.execute('CREATE TABLE messages(id INTEGER PRIMARY KEY, session_id TEXT, role TEXT, content TEXT, timestamp REAL, tool_name TEXT)')
+    db.executemany('INSERT INTO messages VALUES (?,?,?,?,?,?)', [
+        (1, 's', 'assistant', 'ignored', 1, None),
+        (2, 's', 'user', 'Build', 2, None),
+        (3, 's', 'tool', 'x' * 100000, 2, 'clarify'),
+        (4, 's', 'assistant', 'x' * 100000, 3, None),
+        (5, 's', 'user', 'No, wrong', 3, None),
+        (6, 's', 'tool', 'x' * 100000, 4, 'other'),
+        (7, 's', 'system', 'ignored', 5, None),
+        (8, 'other', 'user', 'ignored', 1, None),
+    ])
+    queries = []
+    db.set_trace_callback(queries.append)
+    turns = pi.extract_turns(db, 's')
+    assert turns == [
+        {'started_at': 2, 'ended_at': 3, 'follow_up': 'new', 'asked': True},
+        {'started_at': 3, 'ended_at': 4, 'follow_up': 'correction', 'asked': False},
+    ]
+    selects = [q.lower() for q in queries if q.lower().startswith('select')]
+    assert len(selects) == 2
+    assert any("role='user'" in q and 'content' in q for q in selects)
+    assert any("'assistant'" in q and 'content' not in q for q in selects)
+    assert db.in_transaction  # The extraction must not commit the caller's transaction.
+
+
+def test_turn_cache_reuses_and_invalidates_by_activity(home):
+    api = load_api()
+    import pilotage_indicators as pi
+    store(home, [{'id': 'chat', 'source': 'desktop', 'start': 1, 'end': 5}], [
+        ('chat', 'user', 'Build', 1, None), ('chat', 'assistant', 'done', 3, None),
+    ])
+    row = {'id': 'chat', 'source': 'desktop', 'started_at': 1, 'ended_at': 5,
+           'last_activity_at': 5, 'project': ''}
+    path = home / 'state.db'
+    with pi.turns_cache(home) as cache:
+        first = pi.session_units(api, cache, path, [row], [], 10)
+        with sqlite3.connect(path) as db:
+            db.execute("INSERT INTO messages(session_id, role, content, timestamp) VALUES ('chat','assistant','later',4)")
+        assert pi.session_units(api, cache, path, [row], [], 10) == first
+        row['last_activity_at'] = 6
+        updated = pi.session_units(api, cache, path, [row], [], 10)
+    assert first[0]['end'] == 3
+    assert updated[0]['end'] == 4
 
 
 def test_real_child_caches_independent_historical_ranges(home):

@@ -46,7 +46,7 @@ const src=fs.readFileSync(process.argv[1],'utf8');
 const start=src.indexOf('    const metricsLatest = useRef(null)'), end=src.indexOf('    const [indicators,setIndicators]',start);
 assert(start>0 && end>start);
 let pending=[], value=null, error=null;
-const ctx={useRef:v=>({current:v}),useCallback:f=>f,useEffect:()=>{},configReady:true,metricDays:7,API:'/',
+const ctx={useRef:v=>({current:v}),snapshot:{get:()=>null,set:()=>{}},useCallback:f=>f,useEffect:()=>{},configReady:true,metricDays:7,API:'/',
  setMetrics:v=>value=v,setMetricError:v=>error=v,setMetricPending:()=>{},readError:e=>e.message,
  SDK:{fetchJSON:url=>new Promise((resolve,reject)=>pending.push({url,resolve,reject}))}};
 vm.runInNewContext(src.slice(start,end)+'\nthis.load=loadMetrics;',ctx);
