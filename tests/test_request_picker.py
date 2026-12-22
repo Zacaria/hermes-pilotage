@@ -29,7 +29,7 @@ function nodes(x){return [x,...(x.kids||[]).flatMap(y=>typeof y==='object'?nodes
 const all=nodes(tree), toggle=all.find(x=>x.props.className==='picker-toggle');
 assert.equal(toggle.kids[0],'No project');
 const choices=all.filter(x=>x.props.className==='btn picker-choice');
-assert.equal(choices.length,2); assert.equal(choices[0].props['aria-pressed'],true);
+assert.equal(choices.length,2); assert.equal(choices[0].props['data-chosen'],true);
 choices[1].props.onClick(); assert.equal(value,'a'); assert.equal(open,false); assert(focused);
 focused=false;open=true;let stopped=false;tree.props.onKeyDown({key:'Escape',preventDefault(){},stopPropagation(){stopped=true}});
 assert(stopped && focused && open===false);

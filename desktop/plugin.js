@@ -874,16 +874,26 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     }));
   }
   function ProjectPicker({projects, selected, onChange, open, setOpen, single, disabled}) {
-    const [query,setQuery] = useState(''), root=useRef(null);
+    const [query,setQuery] = useState(''), [active,setActive] = useState(0), root=useRef(null);
+    useEffect(() => { if (!open && single) {setQuery('');setActive(0);} },[open,single]);
     useEffect(() => { if (!open) return; const outside=e => { if (root.current && !root.current.contains(e.target)) setOpen(false); }; document.addEventListener('pointerdown',outside); return () => document.removeEventListener('pointerdown',outside); },[open]);
     const fold = value => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
     const label = !selected.length ? t('historyProjects') : selected.length === 1 ? ((projects.find(p => p.slug === selected[0]) || {}).name || selected[0]) : t('historyMany',{count:selected.length});
-    return h('div',{className:'project-picker'+(single ? ' picker-single' : ''),ref:root,onKeyDown:e=>{if(single && open && e.key==='Escape'){e.preventDefault();e.stopPropagation();setOpen(false);root.current.querySelector('.picker-toggle').focus();}}},h('div',{className:'picker-field'},
+    const matches = projects.filter(p=>fold(p.name + ' ' + p.slug).includes(fold(query.trim())));
+    const choose = p => {onChange([p.slug]);setOpen(false);setQuery('');setActive(0);root.current.querySelector('.picker-toggle').focus();};
+    const searchKey = e => {
+      if (!single || (e.nativeEvent && e.nativeEvent.isComposing)) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault(); const next=Math.max(0,Math.min(matches.length-1,active+(e.key==='ArrowDown'?1:-1))); setActive(next);
+        const options=root.current.querySelectorAll('.picker-choice'); if(options[next]) options[next].scrollIntoView({block:'nearest'});
+      } else if (e.key === 'Enter') {e.preventDefault();e.stopPropagation();if(matches[active]) choose(matches[active]);}
+    };
+    return h('div',{className:'project-picker'+(single ? ' picker-single' : ''),ref:root,onKeyDown:e=>{if(single && open && e.key==='Escape'){e.preventDefault();e.stopPropagation();setOpen(false);setQuery('');setActive(0);root.current.querySelector('.picker-toggle').focus();}}},h('div',{className:'picker-field'},
       h('button',{type:'button',className:'picker-toggle','aria-label':single ? t('project') : undefined,'aria-expanded':open,'aria-haspopup':'dialog',disabled:!!disabled,onClick:()=>setOpen(!open)},text(label)),
       !single && selected.length > 0 && h('button',{type:'button',className:'picker-clear','aria-label':t('historyClear'),onClick:()=>onChange([])},'×')),
       open && h('div',{className:'picker-popover',role:'dialog','aria-label':t('project')},
-        h('input',{type:'search',value:query,'aria-label':t('historySearch'),placeholder:t('historySearch'),autoFocus:true,onChange:e=>setQuery(e.target.value)}),
-        h('div',{className:'picker-options'},...projects.filter(p=>fold(p.name + ' ' + p.slug).includes(fold(query.trim()))).map(p=>single ? h('button',{type:'button',key:p.slug,className:'btn picker-choice','aria-pressed':selected.includes(p.slug),onClick:()=>{onChange([p.slug]);setOpen(false);root.current.querySelector('.picker-toggle').focus();}},text(p.name)) : h('label',{key:p.slug},h('input',{type:'checkbox',checked:selected.includes(p.slug),onChange:e=>onChange(e.target.checked ? [...selected,p.slug] : selected.filter(s=>s!==p.slug))}),text(p.name))))));
+        h('input',{type:'search',value:query,'aria-label':t('historySearch'),placeholder:t('historySearch'),autoFocus:true,role:single?'combobox':undefined,'aria-expanded':single?true:undefined,'aria-controls':single?'request-project-options':undefined,'aria-activedescendant':single && matches[active]?'request-project-option-'+active:undefined,'aria-autocomplete':single?'list':undefined,onChange:e=>{setQuery(e.target.value);setActive(0);},onKeyDown:searchKey}),
+        h('div',{className:'picker-options',id:single?'request-project-options':undefined,role:single?'listbox':undefined},...matches.map((p,i)=>single ? h('button',{type:'button',key:p.slug,id:'request-project-option-'+i,role:'option',className:'btn picker-choice','aria-selected':i===active,'data-chosen':selected.includes(p.slug),onMouseMove:()=>setActive(i),onClick:()=>choose(p)},text(p.name)) : h('label',{key:p.slug},h('input',{type:'checkbox',checked:selected.includes(p.slug),onChange:e=>onChange(e.target.checked ? [...selected,p.slug] : selected.filter(s=>s!==p.slug))}),text(p.name))))));
   }
   function HistoryPanel({initialProject, projects, close, onPick}) {
     const [selected,setSelected] = useState(initialProject ? [initialProject] : []), [day,setDay] = useState(''), [pickerOpen,setPickerOpen] = useState(false);
@@ -1882,7 +1892,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 .pilotage .ask-tools .picker-single .picker-field{height:44px}
 .pilotage .ask-tools .picker-single .picker-popover{top:auto;bottom:calc(100% + 4px);width:100%;box-sizing:border-box}
 .pilotage .ask-tools .picker-choice{display:flex;width:100%;justify-content:flex-start;text-align:left;border:0}
-.pilotage .ask-tools .picker-choice[aria-pressed=true]{background:var(--accent-soft);color:var(--ink)}
+.pilotage .ask-tools .picker-choice[data-chosen=true]{font-weight:600}.pilotage .ask-tools .picker-choice[aria-selected=true]{background:var(--accent-soft);color:var(--ink)}
 .pilotage .ask-fab{bottom:calc(80px + env(safe-area-inset-bottom));text-align:right}
 .pilotage .ask-panel{text-align:left}
 .pilotage:has(.ask-fab) .pane{padding-bottom:76px}

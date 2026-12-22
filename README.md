@@ -64,7 +64,7 @@ Pilotage takes the Hermes app's theme, corners and icons, and meets AA contrast 
 
 <sub>All visuals use a fictional install (Recipe Box, Trail Log, Newsletter), not real boards.</sub>
 
-Also on the page: the queue of agents at work, pace figures with 14-day trends, what changed since your last visit, history by day, and optional modules (request form, product board, Buffer planner). See [all features](docs/features.md).
+Also on the page: the queue of agents at work, pace figures with 14-day trends, what changed since your last visit, history by day, and optional modules (request form, product board, Buffer planner). In the desktop request form, open the project picker, type a project name, use the arrow keys to navigate, and press Enter to select; Escape closes the list. See [all features](docs/features.md).
 
 ## Settings
 
