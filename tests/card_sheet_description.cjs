@@ -21,8 +21,14 @@ const getFold=tree=>find(tree,n=>n.type===ctx.SheetFold && n.props.id==='descrip
 const getButton=(tree,label)=>find(tree,n=>n.type==='button' && n.kids.includes(label));
 (async()=>{
  let tree=render(), fold=getFold(tree);
- assert.equal(fold.props.open,true); assert.equal(fold.kids[1].kids[0],'Original description');
- getButton(fold,'sheetEdit').props.onClick(); tree=render(); fold=getFold(tree);
+ assert.equal(fold.props.open,true); assert.equal(fold.kids[0].kids[0],'Original description');
+ let heading=ctx.SheetFold({...fold.props,children:fold.kids});
+ let pencil=find(heading,n=>n.type==='button' && n.props['aria-label']==='sheetEdit');
+ assert(pencil); assert.equal(pencil.props.title,'sheetEdit'); assert.equal(pencil.props.disabled,false);
+ assert.equal(find(heading,n=>n.props.className==='sheet-fold-heading').kids[1],pencil);
+ fold.props.onToggle(); fold=getFold(render()); assert.equal(fold.props.open,false);
+ fold.props.action.props.onClick(); tree=render(); fold=getFold(tree);
+ assert.equal(fold.props.open,true); assert.equal(fold.props.action.props.disabled,true);
  const area=find(fold,n=>n.type==='textarea'); assert.equal(area.props.value,'Original description');
  area.props.onChange({target:{value:'Changed description'}}); tree=render();
  await getButton(getFold(tree),'sheetSave').props.onClick();
