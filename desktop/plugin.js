@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.22.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.23.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint'};
   function readAddress() {
@@ -929,10 +929,10 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       ...values.map((v, i) => v != null && i !== lastKnown && values[i - 1] == null && values[i + 1] == null ? h('circle',{key:i,className:'lone',cx:x(i),cy:y(v),r:1.6}) : null),
       lastKnown != null && h('circle',{cx:x(lastKnown),cy:y(values[lastKnown]),r:2.4}));
   }
-  function Pulse({metrics, days, onDays, onPick}) {
+  function Pulse({metrics, pending, days, onDays, onPick}) {
     const [open, setOpen] = useState(null), box = useRef(null);
     useEffect(() => { const runs = enter(box.current ? box.current.querySelectorAll('.pulse-tile') : [], 0.06); return () => runs && runs.forEach(r => r.cancel()); }, [metrics != null]);
-    if (!metrics) return null;
+    if (!metrics) return pending ? h('section',{className:'pulse',role:'status','aria-busy':true},h('span',{className:'eyebrow'},t('metricPace')),h('p',null,t('sheetLoading'))) : null;
     const w = metrics.window, shown = METRICS.find(m => m.key === open);
     return h('section',{className:'pulse',ref:box,'aria-label':t('metricAria')},
       h('div',{className:'pulse-head'},h('span',{className:'eyebrow'},t('metricPace')),
@@ -1164,7 +1164,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       h('button',{type:'button',className:'queue-row-button',onClick:()=>cardOpener && cardOpener(i)},icon(kind==='ready'?'ready':kind==='stale'?'manque':'blocked','st st-' + (kind==='ready'?'ready':'blocked')),h('span',null,h('b',null,text(i.title)),h('small',null,text(kind==='ready'?i.reason:kind==='stale'?t('queueSeen',{hours:Math.max(1,Math.round(i.hours))}):[i.model,i.provider,i.project,i.since?t('queueSince',{time:when(i.since)}):''].filter(Boolean).join(' · '))))),
       kind==='quota' && h('div',{className:'queue-command'},i.alias && h('small',null,t('queueOther',{alias:i.alias})),h('code',null,i.command),h(CopyButton,{value:i.command,cls:'btn',label:t('copyCommand')}))));
     return h('section',{className:'section queue-section'},h('h2',null,t('queueTitle')),
-      error && h('p',{role:'alert'},error),data && h('div',null,
+      error && h('p',{role:'alert'},error), !data && !error && h('p',{role:'status','aria-busy':true},t('sheetLoading')),data && h('div',null,
         h('p',null,t(data.running.total >= data.limit.max?'queueFull':'queueHeadline',{agents:t('queueAgents' + plural(data.running.total),{running:data.running.total}),max:data.limit.max,queued:t('queueQueued' + (data.counts.ready === 0 ? 'Zero' : plural(data.counts.ready)),{ready:data.counts.ready})})),
 h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{key:'free'+n,className:'queue-slot'}) : p.slug && onPick ? h('button',{key:'busy'+n,type:'button',className:'queue-slot busy',onClick:()=>onPick(p.slug)},text(p.project)) : h('span',{key:'busy'+n,className:'queue-slot busy'},text(p.project)))),
         data.ready.length>0 && h('div',null,h('h3',null,t('queueReady')), ...rows(data.ready,'ready')),
@@ -1174,10 +1174,10 @@ h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{k
   }
   // `part`: a computer shows everything; a phone shows the question on the home screen ('deck')
   // and the board with the news on their own screen ('rest').
-  function Overview({data, products, loading, productError, onPick, onHistory, onRefresh, reload, part, onBack, metrics, metricError, onMetricRetry, metricDays, onMetricDays, holdReply, replyErrors, focusReply}) {
+  function Overview({data, products, loading, productError, onPick, onHistory, onRefresh, reload, part, onBack, metrics, metricPending, metricError, onMetricRetry, metricDays, onMetricDays, holdReply, replyErrors, focusReply}) {
     const [jump, setJump] = useState(null);
     const next = data.a_toi.slice(1, 5), parked = data.de_cote || [];
-    const pulse = metricError ? h(ReadFailed,{what:t('metricsReadFailed'),retry:onMetricRetry}) : h(Pulse,{metrics,days:metricDays,onDays:onMetricDays,onPick});
+    const pulse = metricError ? h(ReadFailed,{what:t('metricsReadFailed'),retry:onMetricRetry}) : h(Pulse,{metrics,pending:metricPending,days:metricDays,onDays:onMetricDays,onPick});
     const deck = h('div',{className:'deck-layout'},
       h(Deck,{items:data.a_toi,profiles:data.profiles,reload,jump,holdReply,replyErrors,focusReply}),
       next.length > 0 && h('aside',{className:'next-up'},h('h3',null,t('overviewNext')),
@@ -1249,7 +1249,7 @@ h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{k
       if (!projectId || !canOpenSessions()) return undefined;
       let live = true; setRows(null); setError('');
       host.request('projects.project_sessions', {project_id:projectId, limit:20})
-        .then(r => live && setRows(sessionRows(r && r.project).slice(0, 5)), e => { if (live && !/\b404\b/.test(String(e && e.message))) setError(readError(e)); });
+        .then(r => live && setRows(sessionRows(r && r.project).slice(0, 5)), e => { if (live) { if (/\b404\b/.test(String(e && e.message))) setRows(false); else setError(readError(e)); } });
       return () => { live = false; };
     }, [projectId,attempt]);
     if (!projectId || !canOpenSessions()) return null;
@@ -1257,7 +1257,7 @@ h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{k
     return h('section',{className:'section threads'},
       h('h2',null,icon('thread'),t('recentThreads')),
       error ? h(ReadFailed,{what:t('threadsFailed',{error}),retry:() => setAttempt(n => n+1)}) :
-      !rows ? null : rows.length === 0 ? h('p',{className:'none'},t('noThreads')) :
+      rows === null ? h('p',{role:'status','aria-busy':true},t('sheetLoading')) : rows === false ? null : rows.length === 0 ? h('p',{className:'none'},t('noThreads')) :
       h('ul',{className:'thread-list'},...rows.map(s => h('li',{key:s.id},
         h('button',{type:'button',className:'thread-row',onClick:() => open(s.id)},
           h('time',null,when(s.last_active || s.started_at)),
@@ -1529,7 +1529,7 @@ h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{k
     const [products, setProducts] = useState(null), [productError, setProductError] = useState(''), [loading, setLoading] = useState(false);
     const [doneDays, setDoneDays] = useState(() => DONE_DAYS.includes(Number(storage.get('doneDays', 7))) ? Number(storage.get('doneDays', 7)) : 7);
     const pickDoneDays = d => { setDoneDays(d); storage.set('doneDays', d); };
-    const [metrics, setMetrics] = useState(null), [metricError,setMetricError] = useState(false), [metricDays, setMetricDays] = useState(() => METRIC_DAYS.includes(Number(storage.get('metricDays', 7))) ? Number(storage.get('metricDays', 7)) : 7);
+    const [metrics, setMetrics] = useState(null), [metricPending,setMetricPending] = useState(true), [metricError,setMetricError] = useState(false), [metricDays, setMetricDays] = useState(() => METRIC_DAYS.includes(Number(storage.get('metricDays', 7))) ? Number(storage.get('metricDays', 7)) : 7);
     const pickMetricDays = d => { setMetricDays(d); storage.set('metricDays', d); };
     const home = useRef(0), pane = useRef(null), narrow = useNarrow();
     // The visit shown stays fixed for this session; the stored one moves on after VISIT_DWELL on the
@@ -1654,7 +1654,8 @@ h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{k
     }, []);
     // The four figures load on their own: an older API without /metrics simply shows no band.
     const loadMetrics = useCallback(async () => {
-      try { setMetrics(await SDK.fetchJSON(API + 'metrics?days=' + metricDays)); setMetricError(false); } catch (e) { setMetrics(null); setMetricError(!/\b404\b/.test(String(e && e.message))); }
+      setMetricPending(true); setMetricError(false);
+      try { setMetrics(await SDK.fetchJSON(API + 'metrics?days=' + metricDays)); setMetricError(false); } catch (e) { setMetrics(null); setMetricError(!/\b404\b/.test(String(e && e.message))); } finally { setMetricPending(false); }
     }, [metricDays]);
     useEffect(() => { if (!configReady) return; loadMetrics(); const timer = setInterval(loadMetrics, 300000); return () => clearInterval(timer); }, [configReady, loadMetrics]);
     const loadProducts = useCallback(async () => {
@@ -1689,7 +1690,7 @@ h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{k
     const asked = sel.startsWith('#projet/') ? sel.slice(8) : '';
     const slug = asked && (data.projets.some(p => p.slug === asked) || (data.de_cote || []).some(p => p.slug === asked) || (data.projects || []).some(p => p.slug === asked)) ? asked : '';
     const list = sel.startsWith('#liste/') && (sel !== '#liste/communications' || settings.modules.communications) ? sel.slice(7) : '', open = slug || list || (narrow && sel === '#ensemble' ? 'ensemble' : '');
-    const common = {data,products,generatedAt,loading,productError,onPick:s => select('#projet/' + s),onHistory:openHistory,onRefresh:loadProducts,reload,metrics,metricError,onMetricRetry:loadMetrics,metricDays,onMetricDays:pickMetricDays,point,onPoint:choosePoint,holdReply,replyErrors,focusReply};
+    const common = {data,products,generatedAt,loading,productError,onPick:s => select('#projet/' + s),onHistory:openHistory,onRefresh:loadProducts,reload,metrics,metricPending,metricError,onMetricRetry:loadMetrics,metricDays,onMetricDays:pickMetricDays,point,onPoint:choosePoint,holdReply,replyErrors,focusReply};
     return h('div',{className:'pilotage' + (open ? ' has-selection' : '')},
       h(VersionBanner,{deployed:data.version}),
       configError && h(ReadFailed,{what:t('configReadFailed'),retry:() => setConfigAttempt(n => n+1)}),
