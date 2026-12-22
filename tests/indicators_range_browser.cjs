@@ -7,7 +7,7 @@ if(!harness) throw Error('Set HARNESS');
 const source=fs.readFileSync(path.join(__dirname,'../desktop/plugin.js'),'utf8')+'\nexport {Body, config};\n';
 const entry=`import React from 'react'; import {createRoot} from 'react-dom/client'; import plugin,{Body} from './plugin.js';
 const now=new Date(), iso=d=>d.toISOString().slice(0,10), daily=Array.from({length:14},(_,i)=>{let d=new Date(now);d.setUTCDate(d.getUTCDate()-13+i);return {day:iso(d),deliveries:i===3?null:i,without_owner_pct:90,tokens_per_card:10,cost_per_card_usd:1,autonomy_pct:90,approvals:1,correction_pct:5,parallelism:2,blocked_s:120,relaunch_s:60}});
-const indicators={window:{without_owner_pct:90,autonomy_pct:90,parallelism:2,tokens_per_card:10,completed:10,deliveries:10},daily,goals:{autonomy:97,parallelism:3},missed:[],projects:[],cards:[],approvals:{rules:[]},warming:false};
+const indicators={window:{without_owner_pct:90,autonomy_pct:90,parallelism:2,tokens_per_card:10,completed:10,deliveries:10},daily,goals:{autonomy:97,parallelism:3},missed:['autonomy','parallelism'],projects:[],cards:[],approvals:{rules:[]},warming:false};
 window.days=daily.map(x=>x.day);window.calls=[];
 const overview={a_toi:[],projets:[],projects:[],de_cote:[],a_trier:[],hors_projet:[],profiles:[],generated_at:0};
 const store={get:(k,d)=>d,set:()=>{}};
@@ -17,7 +17,11 @@ const html=`<!doctype html><meta name="viewport" content="width=device-width,ini
 (async()=>{if(out)fs.mkdirSync(out,{recursive:true});const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium',args:['--no-sandbox']});try{for(const width of [1280,390]){
 const ctx=await browser.newContext({viewport:{width,height:900},hasTouch:true,timezoneId:'UTC',reducedMotion:'reduce',...(out&&width===390?{recordVideo:{dir:out,size:{width,height:900}}}:{})});const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
 await page.route('http://pilotage.test/**',async route=>{let name=new URL(route.request().url()).pathname.slice(1),map={'':html,'entry.js':entry,'plugin.js':source};let body=map[name];if(body===undefined&&['react.js','react-dom.js','sdk.js','jsx-runtime.js'].includes(name))body=fs.readFileSync(path.join(harness,name),'utf8');await route.fulfill({status:body===undefined?404:200,contentType:name.endsWith('.js')?'text/javascript':'text/html',body:body||''});});
-await page.goto('http://pilotage.test/#/pilotage?view=indicators&checkpoint=delivery');await page.locator('.ind-trend-plot').first().waitFor();const days=await page.evaluate(()=>window.days), inputs=page.locator('.ind-header input[type=date]');
+await page.goto('http://pilotage.test/#/pilotage');const nav=page.locator('.ind-rack');await nav.waitFor({state:'visible'});
+assert.equal(await nav.locator('.ind-rack-label svg[aria-hidden=true]').count(),1);
+const badge=nav.locator('.ind-badge');assert.equal(await badge.getAttribute('aria-label'),'2 goals missed');assert.equal(await badge.getAttribute('title'),'2 goals missed');assert.equal(await nav.getByRole('img',{name:'2 goals missed'}).count(),1);assert.equal((await badge.innerText()).trim(),'');assert.equal(await page.locator('.ind-all').count(),0);
+const bounds=await nav.boundingBox();assert(bounds.x>=0 && bounds.x+bounds.width<=width+1 && bounds.height>=32);
+await nav.focus();assert(await nav.evaluate(e=>document.activeElement===e));await page.keyboard.press('Enter');await page.waitForFunction(()=>location.hash.includes('view=indicators'));await page.locator('.ind-trend-plot').first().waitFor();const days=await page.evaluate(()=>window.days), inputs=page.locator('.ind-header input[type=date]');
 await inputs.nth(1).fill('2099-01-01');assert.equal(await inputs.nth(1).evaluate(e=>e.validity.rangeOverflow),true);await inputs.nth(1).fill('');
 await inputs.nth(0).fill(days[1]);await inputs.nth(1).fill(days[8]);await page.getByRole('button',{name:'Apply',exact:true}).click();await page.waitForFunction(()=>location.hash.includes('start_date='));assert(page.url().includes('start_date='+days[1]));
 assert((await page.evaluate(()=>window.calls)).some(x=>x.includes('start_date='+days[1])&&x.includes('end_date='+days[8])));

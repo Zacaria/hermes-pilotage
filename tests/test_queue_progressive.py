@@ -19,12 +19,12 @@ const ctx={h:(type,props,...children)=>({type,props:props||{},children:children.
  useState:x=>{let i=index++; if(!(i in states))states[i]=typeof x==='function'?x():x;return [states[i],v=>states[i]=v]},
  useRef:x=>{let i=index++;return refs[i]||(refs[i]={current:x})},
  useEffect:(fn,deps)=>{let i=index++;if(!effects[i]||deps.some((v,n)=>v!==effects[i].deps[n])){if(effects[i]?.cleanup)effects[i].cleanup();effects[i]={deps,cleanup:fn()}}},
- SDK:{fetchJSON:()=>{requests++;return new Promise(()=>{})}},API:'/',t:x=>x,sk:()=>({type:'skeleton'}),
+ SDK:{fetchJSON:()=>{requests++;return new Promise(()=>{})}},API:'/',t:x=>x,snapshot:{get:()=>null,set:()=>{}},
  setInterval:()=>1,clearInterval:()=>{},Date:{now:()=>now},icon:()=>null};
 vm.runInNewContext(code+'\nthis.Queue=Queue',ctx);
 const render=refresh=>{index=0;return ctx.Queue({refresh})};
 const tree=render(null); assert.equal(requests,1);
-assert(tree.children.some(x=>x&&x.type==='skeleton'),'loading placeholder');
+assert(tree.children.some(x=>x&&x.props&&x.props.role==='status'),'loading placeholder');
 now+=1000;render(123);assert.equal(requests,1,'fresh overview must not duplicate queue request');
 now+=10000;render(124);assert.equal(requests,2,'later refresh requests fresh queue');
 """

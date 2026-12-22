@@ -17,7 +17,8 @@ const src=fs.readFileSync(process.argv[1],'utf8');
 let slots=[],idx=0,effect,resolve,reject;
 const ctx={Promise, Math, API:'/', t:k=>k, text:x=>x, plural:n=>n===1?'One':'Other', icon:()=>null,
   h:(type,props,...kids)=>({type,props:props||{},kids}),
-  useState:init=>{const i=idx++; if(!(i in slots)) slots[i]=init; return [slots[i],v=>{slots[i]=v}];},
+  useState:init=>{const i=idx++; if(!(i in slots)) slots[i]=typeof init==='function'?init():init; return [slots[i],v=>{slots[i]=v}];},
+  useRef:v=>{const i=idx++; return slots[i]||(slots[i]={current:v});}, snapshot:{get:()=>null,set:()=>{}},
   useEffect:fn=>{effect=fn}, SDK:{fetchJSON:()=>new Promise((a,b)=>{resolve=a;reject=b})},
   setInterval:()=>1,clearInterval:()=>{},cardOpener:null};
 vm.runInNewContext(src.slice(src.indexOf('  function slotsOf('),src.indexOf('  // `part`:'))+'\nthis.Queue=Queue;',ctx);
