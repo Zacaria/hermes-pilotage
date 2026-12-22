@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.22.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.22.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint'};
   function readAddress() {
@@ -443,6 +443,22 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const [open,setOpen] = useState(() => !!value.trim()), [pending,setPending] = useState(false), [message,setMessage] = useState(''), [sent,setSent] = useState(null);
     // Images go with the request and land on its card as attachments (owner, 20/12). Not kept as a draft.
     const pick = useImages(pending);
+    const [projectOpen,setProjectOpen] = useState(false), [projectQuery,setProjectQuery] = useState(''), [projectIndex,setProjectIndex] = useState(0);
+    const foldProject = value => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    const matches = projects.filter(p=>foldProject(p.name).includes(foldProject(projectQuery)));
+    const chooseProject = slug => {setProject(slug); setProjectOpen(false); setProjectQuery(''); setProjectIndex(0);};
+    const selectedProject = projects.find(p=>p.slug===project);
+    const projectKey = e => {
+      if (e.nativeEvent && e.nativeEvent.isComposing) return;
+      if (e.key === 'Escape' && projectOpen) {e.preventDefault(); e.stopPropagation(); setProjectOpen(false); setProjectQuery(''); return;}
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!projectOpen) {setProjectOpen(true); setProjectIndex(0);}
+        else if (matches.length) { const next = Math.max(0,Math.min(matches.length-1,projectIndex+(e.key==='ArrowDown' ? 1 : -1))); setProjectIndex(next); const options=e.currentTarget.parentElement.querySelectorAll('[role=option]'); if(options[next]) options[next].scrollIntoView({block:'nearest'}); }
+      } else if (e.key === 'Enter' && projectOpen) {
+        e.preventDefault(); e.stopPropagation(); if (matches[projectIndex]) chooseProject(matches[projectIndex].slug);
+      }
+    };
     useEffect(()=>{ const show=()=>setOpen(true); window.addEventListener('pilotage-open-request',show); return ()=>window.removeEventListener('pilotage-open-request',show); },[]);
     useEffect(()=>{ if (!open) return; const esc=e=>{if (e.key === 'Escape') setOpen(false);}; window.addEventListener('keydown',esc); return ()=>window.removeEventListener('keydown',esc); },[open]);
     async function send() {
@@ -464,7 +480,10 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
           h('textarea',{value,autoFocus:true,disabled:pending,placeholder:t('requestPlaceholder'),onChange:e=>setValue(e.target.value),onKeyDown:e=>{if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && value.trim() && !pick.reading) send();}}),
           pick.thumbs,
           h('div',{className:'ask-tools'},pick.input,pick.button,
-            h('select',{value:project,disabled:pending,onChange:e=>setProject(e.target.value),'aria-label':t('project')},h('option',{value:''},t('noProject')),...projects.map(p=>h('option',{key:p.slug,value:p.slug},text(p.name))))),
+            h('div',{className:'request-picker',onBlur:e=>{if(!e.currentTarget.contains(e.relatedTarget)){setProjectOpen(false);setProjectQuery('');}}},
+              h('input',{role:'combobox','aria-label':t('project'),'aria-expanded':projectOpen,'aria-controls':'request-project-options','aria-autocomplete':'list','aria-activedescendant':projectOpen && matches[projectIndex] ? 'request-project-option-'+projectIndex : undefined,disabled:pending,value:projectOpen ? projectQuery : (selectedProject ? selectedProject.name : ''),placeholder:t('noProject'),onFocus:()=>{setProjectOpen(true);setProjectQuery('');setProjectIndex(0);},onClick:()=>setProjectOpen(true),onChange:e=>{setProjectQuery(e.target.value);setProjectOpen(true);setProjectIndex(0);},onKeyDown:projectKey}),
+              project && h('button',{type:'button',className:'request-project-clear','aria-label':t('noProject'),disabled:pending,onClick:()=>chooseProject('')},'×'),
+              projectOpen && h('div',{id:'request-project-options',role:'listbox',className:'request-project-options'},...matches.map((p,i)=>h('div',{id:'request-project-option-'+i,role:'option','aria-selected':i===projectIndex,key:p.slug,onMouseDown:e=>e.preventDefault(),onClick:()=>chooseProject(p.slug)},text(p.name)))))),
           pick.error && h('p',{className:'ask-err',role:'alert'},pick.error),
           message && h('p',{className:'ask-err',role:'alert'},text(message)),
           button(pending ? t('sending') : t('send'),send,'btn primary',pending || pick.reading || !value.trim()))),
@@ -1889,6 +1908,7 @@ export default {
     const style = document.createElement('style');
     style.dataset.plugin = 'pilotage';
     style.textContent = CSS + CSS_COMMS + CSS_HISTORY + CSS_FOOT + CSS_VISIT + CSS_SEARCH + CSS_UNDO + `
+.pilotage .request-picker{position:relative;display:flex;flex:1;min-width:0}.pilotage .request-picker>input{width:100%;min-width:0;min-height:44px;padding:8px;background:var(--bg);color:var(--ink);border:1px solid var(--line-strong);font:inherit}.pilotage .request-project-clear{border:0;background:transparent;color:var(--ink);font:inherit}.pilotage .request-project-options{position:absolute;bottom:calc(100% + 4px);left:0;right:0;z-index:6;max-height:200px;overflow:auto;background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--r-floating);box-shadow:var(--shadow)}.pilotage .request-project-options [role=option]{padding:10px;cursor:pointer}.pilotage .request-project-options [role=option]:hover,.pilotage .request-project-options [aria-selected=true]{background:var(--accent-soft)}
 .pilotage-scroll,.pilotage-scroll *{-webkit-user-select:text;user-select:text}
 .pilotage-scroll :is(button,[role=button],summary,select,svg){-webkit-user-select:none;user-select:none}
 html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-select:none}
