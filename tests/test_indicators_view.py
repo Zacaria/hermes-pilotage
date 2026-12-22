@@ -85,7 +85,7 @@ assert(nodes(page({indicators:charts,point:'flow'})).some(x=>x.props.className==
 assert(!nodes(page({indicators:{...charts,goals:{}},point:'flow'})).some(x=>x.props.className==='ind-trend-goal'));
 assert(flat(page({indicators:{...charts,daily:daily.map(x=>({...x,without_owner_pct:null}))}})).includes('Not enough measured days yet'));
 // Exercise the actual event handlers with a stateful hook double.
-let selection=null; ctx.useState=()=>[selection,v=>{selection=v;}];
+let selection=null, hook=0; ctx.useState=()=> (++hook % 2 ? [selection,v=>{selection=v;}] : [null,()=>{}]);
 const renderChart=()=>ctx.probe.TrendChart({label:'Cards',values:[1,null,0],dates:['2026-03-01','2026-03-02','2026-03-03'],bars:true});
 let slider=nodes(renderChart()).find(x=>x.props.role==='slider');
 assert.equal(slider.props['aria-valuenow'],2); assert(!slider.props['aria-valuetext'].includes('today, so far'));
@@ -95,6 +95,7 @@ slider.props.onKeyDown({key:'Home',preventDefault(){}}); assert.equal(selection,
 assert.deepEqual(nodes(ctx.probe.TrendChart({label:'Cards',values:[74,3,20],dates:['2026-03-01','2026-03-02','2026-03-03'],bars:true})).filter(x=>x.type==='span' && x.props.style && x.props.style.top).map(flat),['80','40','0']);
 slider.props.onPointerDown({clientX:50,currentTarget:{getBoundingClientRect:()=>({left:0,width:100})},pointerType:'touch'}); assert.equal(selection,1);
 slider.props.onPointerLeave({pointerType:'touch'}); assert.equal(selection,1);
+slider.props.onPointerUp({});
 slider.props.onPointerLeave({pointerType:'mouse'}); assert.equal(selection,null);
 setLang('en');
 assert.equal(readAddress().point,'flow'); writeAddress({vue:'indicators',point:'goals'}); assert(location.hash.includes('view=indicators')); assert(location.hash.includes('checkpoint=goals'));
