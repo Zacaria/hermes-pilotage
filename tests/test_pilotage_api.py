@@ -250,6 +250,8 @@ def test_queue_capacity_dependencies_stale_and_quota(env, monkeypatch):
     assert reasons[child] == 'parent_open'
     assert parent in next(x for x in data['ready'] if x['task_id'] == child)['detail']
     assert reasons[no_assignee] == 'no_assignee'
+    assert next(x for x in data['ready'] if x['task_id'] == no_assignee)['assignee'] is None
+    assert next(x for x in data['ready'] if x['task_id'] == child)['assignee'] == 'builder'
     assert reasons[full] == 'host_full'
     assert reasons[quota] == 'quota'
     item = next(x for x in data['quota'] if x['task_id'] == quota)
