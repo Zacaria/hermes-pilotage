@@ -25,6 +25,9 @@ def test_direct_usage_and_missing_cards(env, tmp_path):
             ('session-a', 'model-a[1m]', 'direct', 2, ''), ('session-a', 'model-a', 'direct', 1, ''),
             ('session-a', 'model-b', 'direct', 5, ''), ('session-a', 'aux', 'direct', 7, 'vision'),
             ('session-b', 'model-a[1M]', 'direct', 4, ''), ('session-b', 'zero', 'direct', 0, '')])
+    with kbc.connect_closing(board='default') as db:  # a resumed run keeps its session: count it once
+        db.execute("INSERT INTO task_runs(task_id,profile,status,started_at,metadata) VALUES(?,?,?,?,?)",
+                   (task, None, 'done', 40, json.dumps({'worker_session_id': 'session-b'})))
     key = 'default:' + task
     response = client.get('/card-models', params={'cards': key + ',bad,default:t_deadbeef'})
     assert response.status_code == 200
@@ -73,4 +76,3 @@ def test_router_receipts_and_running_admission(env, tmp_path, monkeypatch):
     result = client.get('/card-models', params={'cards':'default:' + task}).json()['cards']['default:' + task]
     assert result == {'models': [], 'unmeasured': 27}
     assert 'route/economy' not in json.dumps(result)
-

@@ -164,9 +164,13 @@ def read(cards, ro, root, settings):
         except (sqlite3.Error, OSError, ValueError, TypeError):
             continue
     for result in results.values():
-        counts = collections.Counter()
+        counts, seen = collections.Counter(), set()
         for run in result['runs']:
-            run.pop('_session', None)
+            session = run.pop('_session', None)
+            if session in seen:  # a resumed run shares its session, whose turns are already counted
+                continue
+            if session:
+                seen.add(session)
             result['unmeasured'] += run['unmeasured']
             for model in run['models']:
                 counts[model['model']] += model['turns']
