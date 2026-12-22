@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.22.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.25.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint'};
   function readAddress() {
@@ -156,9 +156,11 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   const I18N = {
     en: {
       queueUnassignedWarning:'No profile assigned to this ready card',
+      indTitle:'Indicators', indEyebrow:'AUTONOMY', indAll:'All indicators', indMissedOne:'{count} goal missed', indMissedOther:'{count} goals missed', indMissed:'missed', indFirst:'First calculation, a minute or two', indDelivery:'Delivery', indAutonomy:'Autonomy', indFlow:'Flow', indGoals:'Goals', indWithout:'Delivered without you', indRequests:'Requests without intervention', indParallel:'Average parallelism', indTokens:'Tokens per delivered card', indDelivered:'Cards delivered', indApprovals:'Approvals by hand', indCorrection:'Correction rate', indBlocked:'Blocked with nothing else running', indRelaunch:'Median relaunch delay', indCost:'Cost per completed card', indOf:'{n} of {total} cards', indCompleted:'{completed} completed, questions included · {abandoned} abandoned', indTasks:'chats and scheduled tasks included', indPrice:'API price equivalent', indRequestCount:'Requests', indRequestOne:'{count} request', indRequestOther:'{count} requests', indFollowOne:'{count} follow-up message', indFollowOther:'{count} follow-up messages', indWaitOne:'{count} wait on you', indWaitOther:'{count} waits on you', indRelaunchOne:'{count} relaunch', indRelaunchOther:'{count} relaunches', indUnanswered:'{count} unanswered', indDenied:'{count} denied', indSince:'measured since {date}', indComputed:'computed at {time}', indUpdating:'updating', indBefore:'before: {value}', indGoal:'goal {op} {value}', indProject:'Project', indCards:'Cards', indCard:'Card', indResult:'Result', indWhen:'When', indRuns:'Runs', indAgentTime:'Agent time', indTokenLabel:'Tokens', indCostLabel:'Cost', indDeliveredResult:'Delivered', indQuestion:'Question', indAbandoned:'Abandoned', indShowAll:'Show all ({count})', indShowLatest:'Show the {count} latest', indRepeated:'Approvals you repeat', indNoRepeated:'No repeated approvals.', indRule:'Rule', indChoice:'Choice', indTimes:'Times', indLast:'Last', indIndicator:'Indicator', indPeriod:'Period', indPrevious:'Previous', indGoalLabel:'Goal', indStatus:'Status', indReached:'Reached', indImprove:'To improve', indNotMeasured:'Not measured', indGoalConfig:'Goals are set in pilotage.yaml, section goals.', indErrors:'Part of the data could not be read: {errors}.', indHowDelivery:'A delivered card is a finished card that is not a question to you.|Without you: the card never waited on you and carries no comment of yours.|Tokens per card: every token of the period, chats and scheduled tasks included, divided by the delivered cards.|Cost: what the card’s runs would cost at the API price, subscriptions included, averaged over every completed card, questions included.', indHowAutonomy:'A request counts as handled without intervention when the agent asked you no question and no approval.|An approval left unanswered until it expires is not counted as an approval.|Correction rate: the share of your follow-up messages that correct the agent (« no », « wrong », « revert »…).|Only the date, the rule and your choice are recorded, never the command.', indHowFlow:'Parallelism: the mean number of agents at work, over the time when at least one works.|Blocked: a question or an approval is open while no agent works.|Relaunch delay: the time between the end of an agent’s answer and your next message on the same subject, up to four hours.', indHowGoals:'A goal is reached or missed over the chosen period; the previous one has the same length.', indRequestsShort:'Without intervention', indFailed:'The indicators could not be calculated.', indErrorSessions:'sessions', indErrorBoards:'boards', indErrorEvents:'questions and approvals', indErrorPricing:'prices',
       undoReply:'Reply “{label}” sent', undoAction:'Undo',
       readTitle:'Could not read', readRetry:'Retry', goalReading:'Reading the objective…', goalReadFailed:'This project’s objective could not be read.', networkReadFailed:'Could not read. Check the connection.', metricsReadFailed:'The figures could not be read.', configReadFailed:'The settings could not be read.', communicationsReadFailed:'The communications count could not be read.',
-      sheetSave:'Save', sheetLoading:'Loading…', sheetEdit:'Edit description', sheetResult:'Result', sheetSummary:'Latest summary',     sheetComment:'Comment', sheetCommentPlaceholder:'Add a comment…', sheetRequeue:'Note & requeue', sheetLocked:'This status is managed by the dispatcher.', sheetCopyId:'Copy id', sheetCopyTitle:'Copy title', sheetArchive:'Archive', sheetProfileDefault:'Profile default', sheetUnassigned:'Unassigned', sheetPriority:'Priority', sheetBlockReason:'Block reason', sheetRecurrences:'Block recurrences', sheetFailures:'Consecutive failures', sheetWorkspace:'Workspace', sheetBlockedBy:'Blocked by', sheetBlocks:'Blocks', sheetCreatedBy:'Created by', sheetWorker:'Worker pid', sheetAttach:'Attach a file',
+      sheetLatest:'Latest update', sheetNoNews:'No news from the agent yet.', sheetWaiting:'Waiting for your answer', sheetAnswered:'You replied', sheetWorking:'An agent is on it', sheetDone:'Done', sheetReplied:'Your reply, {date}: {body}',
+      sheetSave:'Save', sheetLoading:'Loading…', sheetEdit:'Edit description', sheetResult:'Result', sheetComment:'Comment', sheetCommentPlaceholder:'Add a comment…', sheetRequeue:'Note & requeue', sheetLocked:'This status is managed by the dispatcher.', sheetCopyId:'Copy id', sheetCopyTitle:'Copy title', sheetArchive:'Archive', sheetProfileDefault:'Profile default', sheetUnassigned:'Unassigned', sheetPriority:'Priority', sheetBlockReason:'Block reason', sheetRecurrences:'Block recurrences', sheetFailures:'Consecutive failures', sheetWorkspace:'Workspace', sheetBlockedBy:'Blocked by', sheetBlocks:'Blocks', sheetCreatedBy:'Created by', sheetWorker:'Worker pid', sheetAttach:'Attach a file',
       attachImage:'Attach an image', removeImage:'Remove image', moreActions:'More actions', imageType:'Choose a PNG, JPEG, GIF or WebP image.', imageSize:'Images must be at most 10 MB.', imageCount:'You can attach up to 4 images.', imageRead:'Could not read the image.',
       searchButton:'Search', searchLabel:'Quick search', searchPlaceholder:'Project or card title', searchEmpty:'Nothing found.',
       searchHint:'A few letters of a project or a card', searchProject:'Project', searchAction:'Action', searchNewThread:'New thread · {project}',
@@ -168,7 +170,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       offSite:"No site connected", offAdmin:"No admin page specified", offAnalytics:"No analytics connected", offLogs:"No logs specified", offDatabase:"No database specified", offUsers:"No users page specified", offRepo:"No remote repository", linkDatabase:"Database", linkUsers:"Users", linkRepo:"Repository", statusWaiting:"Waiting on you", statusProgress:"Moving", statusNone:"Nothing planned", projectNothing:"Nothing.", newThread:"New thread", newThreadTitle:"New Hermes session in {folder}", newThreadFailed:"Could not open a session: {error}", goal:"Objective", goalUndefined:"Objective to be defined", recentThreads:"Recent threads", noThreads:"No thread in this project yet.", threadsFailed:"Threads unavailable: {error}", threadUntitled:"Untitled thread", newCard:"New card", cardTitle:"Title", cardText:"Text (optional)", cardCreate:"Create the card", cardCreating:"Creating…", cardCreated:"Card created:", projectCardCreated:"Card created in triage on {board}. Nothing is assigned or started.", cancel2:"Cancel", comTodoOne:"1 post to approve", comTodoOther:"{count} posts to approve", projectWaitingHere:"Waiting on you ", projectNoWaiting:"Nothing is waiting on you on this project.", projectWork:"Work", projectOthers:"Waiting on someone else", projectCheckpoints:"Checkpoints", projectCheckpointsAria:"Checkpoints", figuresHow:"How it is calculated", figuresEmpty:"Nothing measured yet.", figuresEmptyMany:"Nothing measured across {count} products.", projectRetry:"Retry", projectTimeline:"Timeline", projectPark:"Set this project aside", projectParkHelp:"It leaves Latest news; its questions remain in Waiting on you.", projectUnavailable:"{label} unavailable: {reason}", projectMissingSentinel:"Not yet specified",
       overviewNext:"Next up", overviewNews:"Latest news", overviewHistory:"See history",
       metricDaysValue:"{value} d", metricDeliveries:"Deliveries", metricPerDay:"{value} / day", metricPerDayShort:"{value} / d", metricDeliveredIn:"{count} in {days} days", metricDeliveredOne:"card delivered", metricDeliveredOther:"cards delivered", metricCardOne:"card", metricCardOther:"cards", metricLeadTime:"Idea to delivery", metricLeadTimeSub:"median, from card creation to delivery", metricWaiting:"Waiting on you", metricWaitingSubOne:"median, across {count} answered", metricWaitingSubOther:"median, across {count} answered", metricQuestionOne:"question", metricQuestionOther:"questions", metricRetry:"Retry rate", metricRetriesOne:"{reprises} attempt out of {essais} to retry", metricRetriesOther:"{reprises} attempts out of {essais} to retry", metricNoRetries:"no answered attempts", metricOutOf:"{reprises} out of {essais}", metricAria:"Deliveries, lead times, waiting and retries", metricPace:"PACE", metricOver:"over ", metricPeriod:"Period for the four figures", metricCurves:"14-day trends", metricByProject:"{label} by project", metricEmpty:"Nothing in this period.",
-      historyWidth:"Panel width", historyBack:"Back", history:"History", historyProjects:"All projects", historyEmpty:"No deliveries in this period.", historyPrevious:"Previous day", historyNext:"Next day", historySearch:"Search projects", historyClear:"Clear projects", historyMany:"{count} projects", definitionMissing:"No definition in the product’s pilotage.json", figureSource:"Source: {source} · last 7 days compared with the previous 7 · read at {time}",
+      historyWidth:"Panel width", historyBack:"Back", history:"History", historyProjects:"All projects", historyEmpty:"No deliveries in this period.", historyPrevious:"Previous day", historyNext:"Next day", historySearch:"Search projects", historyClear:"Clear projects", historyMany:"{count} projects", definitionMissing:"No definition in the product’s pilotage.json", figureSource:"Source: {source} · last 7 days compared with the previous 7 · read at {time}", usageSource:"Source: {source}",
       timelineEmpty:"Nothing delivered yesterday or today.", deliveriesOne:"{count} delivery", deliveriesOther:"{count} deliveries",
       comPlanned:"Planned communications", comSynchronize:"Sync", comNotSynced:"Not yet checked in Buffer", comSyncFailed:"Sync failed.", comEmpty:"No planned communications.", comFirst:"Already first", comLast:"Already last", comApprovedShort:"Approved · scheduled 7 days before", comNoDate:"no date", comRemove:"Remove", comSyncContinues:"Sync continues in the background.", comSyncAt:"Sync completed at {time}", comCheckedAt:"Checked in Buffer at {time}", comTodoOne:"{count} to review", comTodoOther:"{count} to review", comReviewCount:"To review ({count})", comMoveBefore:"Move before “{hook}”", comMoveAfter:"Move after “{hook}”", comRead:"Read “{hook}”", comRemoveConfirm:"Remove this post from {channel}? It becomes a draft in Buffer; nothing is deleted.",
       comScheduled:"Scheduled", comApprovedFull:"Approved · scheduled 7 days before its date", comReview:"To review", comImage:"Post image", comText:"Post text", comSync:"Syncing with Buffer…", comEdited:"Updated in Buffer. ", comValidated:"Approved: Buffer will schedule it 7 days before its date.", comSave:"Save to Buffer", comSaveApprove:"Save and approve", comApprove:"Approve", comCharactersOne:"{count} character", comCharactersOther:"{count} characters", comDiscard:"Set aside", comDiscardAsk:"Set this post aside?", comRestore:"Put back", comDiscardedCount:"Set aside ({count})", comDiscardedShort:"Set aside", comDiscardHelp:"Leaves the review list; the draft stays in Buffer.",
@@ -180,15 +182,18 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       doneMessage:'Done.', parkMenu:'Set aside ▾', month1:'1 month', month3:'3 months', never:'Never', undated:'No date', resume:'Resume', abandon:'Abandon', restart:'Restart', reassign:'Reassign', park:'Set aside', since:'since {time}',
       replyPlaceholder:'Your reply goes back with the card', abandonPlaceholder:'Why abandon?', sendUnblock:'Send and unblock', replyOk:'Reply OK and unblock', confirmAbandon:'Confirm abandonment', chooseProfile:'Choose a profile',
       request:'A request', requestQuestion:'A request?', requestOpen:'A request?', close:'Close', cancel:'Cancel', requestSent:'Request sent.', requestFollowup:'If more detail is needed, the question will appear in Waiting on you.', cardPrefix:'Card ', another:'Another', requestPlaceholder:'What would you like to change, in your own words', project:'Project', noProject:'No project', sending:'Sending…', send:'Send',
+      searchProjects:'Search projects',
       visits:'Visits', actions:'Usage', signups:'Sign-ups', prospects:'Prospects', feedback:'Feedback', aspectDone:'Done', aspectProgress:'In progress', missing:'Missing', notApplicable:'Not applicable', previousWeek:'last week: {value}', check:'To check', yes:'Yes', no:'No', next:'Next up', createCard:'Create card: {title}', cardCreated:'Card created · ',
       replySent:'Reply sent, the card is moving again.', waitingReply:'Waiting on you', cancel:'Cancel', restartRequired:'This section will appear after Hermes restarts.', readFailed:'Could not load.', oneAtATime:'ONE AT A TIME', waitingOnYou:'Waiting on you ', seeOne:'One at a time', seeAll:'See all', noneWaiting:'Nothing is waiting on you.', previous:'← Previous', nextCard:'Next →',
       versionAvailable:'Version {deployed} available (this page: {current}).', macTerminal:'In a Mac terminal:', commandCopied:'Command copied', copyCommand:'Copy command', thenReload:'then Cmd+R.', reloadPage:'Reload the page.', unmeasured:'not measured', figures:'Its figures', departures:'Departure board', lastSeven:'Last 7 days · compared with the previous 7', legend:' · – – : not measured', refresh:'Refresh', product:'Product', setAside:'set aside', nothingMeasured:'nothing measured', beforeUnmeasured:'before: not measured', before:' before'
     },
     fr: {
       queueUnassignedWarning:'Aucun profil assigné à cette carte prête',
+      indTitle:'Indicateurs', indEyebrow:'L’AUTONOMIE', indAll:'Tous les indicateurs', indMissedOne:'{count} objectif manqué', indMissedOther:'{count} objectifs manqués', indMissed:'manqué', indFirst:'Premier calcul, une à deux minutes', indDelivery:'Livraison', indAutonomy:'Autonomie', indFlow:'Flux', indGoals:'Objectifs', indWithout:'Livrées sans toi', indRequests:'Demandes sans intervention', indParallel:'Parallélisme moyen', indTokens:'Tokens par carte livrée', indDelivered:'Cartes livrées', indApprovals:'Validations manuelles', indCorrection:'Taux de correction', indBlocked:'Bloqué sans autre travail', indRelaunch:'Délai de relance médian', indCost:'Coût par carte terminée', indOf:'{n} sur {total} cartes', indCompleted:'{completed} terminées, questions comprises · {abandoned} abandonnées', indTasks:'chats et tâches planifiées compris', indPrice:'équivalent au tarif API', indRequestCount:'Demandes', indRequestOne:'{count} demande', indRequestOther:'{count} demandes', indFollowOne:'{count} message de suivi', indFollowOther:'{count} messages de suivi', indWaitOne:'{count} attente de toi', indWaitOther:'{count} attentes de toi', indRelaunchOne:'{count} relance', indRelaunchOther:'{count} relances', indUnanswered:'{count} sans réponse', indDenied:'{count} de refus', indSince:'mesuré depuis le {date}', indComputed:'calculé à {time}', indUpdating:'mise à jour en cours', indBefore:'avant : {value}', indGoal:'objectif {op} {value}', indProject:'Projet', indCards:'Cartes', indCard:'Carte', indResult:'Résultat', indWhen:'Quand', indRuns:'Essais', indAgentTime:'Temps agent', indTokenLabel:'Tokens', indCostLabel:'Coût', indDeliveredResult:'Livrée', indQuestion:'Question', indAbandoned:'Abandonnée', indShowAll:'Tout voir ({count})', indShowLatest:'Voir les {count} dernières', indRepeated:'Validations que tu répètes', indNoRepeated:'Aucune validation répétée.', indRule:'Règle', indChoice:'Choix', indTimes:'Fois', indLast:'Dernière', indIndicator:'Indicateur', indPeriod:'Période', indPrevious:'Avant', indGoalLabel:'Objectif', indStatus:'État', indReached:'Atteint', indImprove:'À améliorer', indNotMeasured:'Non mesuré', indGoalConfig:'Les objectifs sont définis dans pilotage.yaml, section goals.', indErrors:'Une partie des données n’a pas pu être lue : {errors}.', indHowDelivery:'Une carte livrée est une carte terminée qui n’est pas une question pour toi.|Sans toi : la carte ne t’a jamais attendu et ne porte aucun commentaire de toi.|Tokens par carte : tous les tokens de la période, chats et tâches planifiées compris, divisés par les cartes livrées.|Coût : ce que les essais de la carte coûteraient au tarif API, abonnements compris, en moyenne sur toutes les cartes terminées, questions comprises.', indHowAutonomy:'Une demande est sans intervention quand l’agent ne t’a posé aucune question ni demandé de validation.|Une validation restée sans réponse jusqu’à son expiration ne compte pas comme une validation.|Taux de correction : la part de tes messages de suivi qui corrigent l’agent (« non », « il manque », « erreur »…).|Seuls la date, la règle et ton choix sont enregistrés, jamais la commande.', indHowFlow:'Parallélisme : le nombre moyen d’agents au travail, sur le temps où au moins un travaille.|Bloqué : une question ou une validation est ouverte alors qu’aucun agent ne travaille.|Délai de relance : le temps entre la fin d’une réponse et ton message suivant sur le même sujet, jusqu’à quatre heures.', indHowGoals:'Un objectif est atteint ou manqué sur la période choisie ; la période d’avant a la même durée.', indRequestsShort:'Sans intervention', indFailed:'Les indicateurs n’ont pas pu être calculés.', indErrorSessions:'sessions', indErrorBoards:'tableaux', indErrorEvents:'questions et validations', indErrorPricing:'tarifs',
       undoReply:'Réponse « {label} » envoyée', undoAction:'Annuler',
       readTitle:'Lecture impossible', readRetry:'Réessayer', goalReading:'Lecture de l’objectif…', goalReadFailed:'L’objectif de ce projet n’a pas pu être lu.', networkReadFailed:'Lecture impossible. Vérifie la connexion.', metricsReadFailed:'Les chiffres n’ont pas pu être lus.', configReadFailed:'Les réglages n’ont pas pu être lus.', communicationsReadFailed:'Le nombre de communications n’a pas pu être lu.',
-      sheetSave:'Enregistrer', sheetLoading:'Chargement…', sheetEdit:'Modifier la description', sheetResult:'Résultat', sheetSummary:'Dernier résumé',     sheetComment:'Commenter', sheetCommentPlaceholder:'Ajouter un commentaire…', sheetRequeue:'Note et relance', sheetLocked:'Ce statut est géré par le répartiteur.', sheetCopyId:'Copier l’identifiant', sheetCopyTitle:'Copier le titre', sheetArchive:'Archiver', sheetProfileDefault:'Par défaut du profil', sheetUnassigned:'Non affectée', sheetPriority:'Priorité', sheetBlockReason:'Motif du blocage', sheetRecurrences:'Blocages répétés', sheetFailures:'Échecs consécutifs', sheetWorkspace:'Espace de travail', sheetBlockedBy:'Bloquée par', sheetBlocks:'Bloque', sheetCreatedBy:'Créée par', sheetWorker:'PID de l’agent', sheetAttach:'Joindre un fichier',
+      sheetLatest:'Dernier point', sheetNoNews:"Pas encore de nouvelles de l'agent.", sheetWaiting:'En attente de ta réponse', sheetAnswered:'Tu as répondu', sheetWorking:'Un agent y travaille', sheetDone:'Terminé', sheetReplied:'Ta réponse, {date} : {body}',
+      sheetSave:'Enregistrer', sheetLoading:'Chargement…', sheetEdit:'Modifier la description', sheetResult:'Résultat', sheetComment:'Commenter', sheetCommentPlaceholder:'Ajouter un commentaire…', sheetRequeue:'Note et relance', sheetLocked:'Ce statut est géré par le répartiteur.', sheetCopyId:'Copier l’identifiant', sheetCopyTitle:'Copier le titre', sheetArchive:'Archiver', sheetProfileDefault:'Par défaut du profil', sheetUnassigned:'Non affectée', sheetPriority:'Priorité', sheetBlockReason:'Motif du blocage', sheetRecurrences:'Blocages répétés', sheetFailures:'Échecs consécutifs', sheetWorkspace:'Espace de travail', sheetBlockedBy:'Bloquée par', sheetBlocks:'Bloque', sheetCreatedBy:'Créée par', sheetWorker:'PID de l’agent', sheetAttach:'Joindre un fichier',
       attachImage:'Joindre une image', removeImage:'Retirer l’image', moreActions:'Plus d’actions', imageType:'Choisis une image PNG, JPEG, GIF ou WebP.', imageSize:'Une image ne peut pas dépasser 10 Mo.', imageCount:'4 images maximum.', imageRead:'Impossible de lire l’image.',
       searchButton:'Rechercher', searchLabel:'Recherche rapide', searchPlaceholder:'Projet ou titre de carte', searchEmpty:'Rien trouvé.',
       searchHint:'Quelques lettres d’un projet ou d’une carte', searchProject:'Projet', searchAction:'Action', searchNewThread:'Nouveau thread · {project}',
@@ -198,7 +203,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       offSite:"Pas de site branché", offAdmin:"Pas d’admin déclarée", offAnalytics:"Pas d’analytics branché", offLogs:"Pas de logs déclarés", offDatabase:"Pas de base déclarée", offUsers:"Pas de page utilisateurs déclarée", offRepo:"Pas de dépôt distant", linkDatabase:"Base de données", linkUsers:"Utilisateurs", linkRepo:"Dépôt", statusWaiting:"À toi", statusProgress:"Avance", statusNone:"Rien de prévu", projectNothing:"Rien.", newThread:"Nouveau thread", newThreadTitle:"Nouvelle session Hermes dans {folder}", newThreadFailed:"Impossible d'ouvrir une session : {error}", goal:"Objectif", goalUndefined:"Objectif à définir", recentThreads:"Threads récents", noThreads:"Aucun thread dans ce projet pour l’instant.", threadsFailed:"Threads indisponibles : {error}", threadUntitled:"Thread sans titre", newCard:"Nouvelle carte", cardTitle:"Titre", cardText:"Texte (facultatif)", cardCreate:"Créer la carte", cardCreating:"Création…", cardCreated:"Carte créée :", projectCardCreated:"Carte créée en triage sur {board}. Rien n’est assigné ni lancé.", cancel2:"Annuler", comTodoOne:"1 post à valider", comTodoOther:"{count} posts à valider", projectWaitingHere:"À toi sur ce projet ", projectNoWaiting:"Rien n’attend de toi sur ce projet.", projectWork:"Le travail", projectOthers:"Attend quelqu’un d’autre", projectCheckpoints:"Les points de contrôle", projectCheckpointsAria:"Points de contrôle", figuresHow:"Comment c’est calculé", figuresEmpty:"Rien de mesuré pour l’instant.", figuresEmptyMany:"Rien de mesuré sur {count} produits.", projectRetry:"Réessayer", projectTimeline:"La frise", projectPark:"Mettre ce projet de côté", projectParkHelp:"Il quitte les Dernières nouvelles ; ses questions restent dans « À toi ».", projectUnavailable:"{label} indisponible : {reason}", projectMissingSentinel:"Pas encore renseigné",
       overviewNext:"Juste après", overviewNews:"Dernières nouvelles", overviewHistory:"Voir l’historique",
       metricDaysValue:"{value} j", metricDeliveries:"Livraisons", metricPerDay:"{value} / jour", metricPerDayShort:"{value} / j", metricDeliveredIn:"{count} en {days} j", metricDeliveredOne:"carte livrée", metricDeliveredOther:"cartes livrées", metricCardOne:"carte", metricCardOther:"cartes", metricLeadTime:"De l’idée à la livraison", metricLeadTimeSub:"médiane, de la carte créée à la carte livrée", metricWaiting:"Attente de toi", metricWaitingSubOne:"médiane, sur {count} répondue", metricWaitingSubOther:"médiane, sur {count} répondues", metricQuestionOne:"question", metricQuestionOther:"questions", metricRetry:"Taux de reprise", metricRetriesOne:"{reprises} essai sur {essais} à reprendre", metricRetriesOther:"{reprises} essais sur {essais} à reprendre", metricNoRetries:"aucun essai répondu", metricOutOf:"{reprises} sur {essais}", metricAria:"Livraisons, délais, attente et reprises", metricPace:"LE RYTHME", metricOver:"sur ", metricPeriod:"Période des quatre chiffres", metricCurves:"courbes sur 14 j", metricByProject:"{label} par projet", metricEmpty:"Rien sur cette période.",
-      historyWidth:"Largeur du panneau", historyBack:"Retour", history:"Historique", historyProjects:"Tous les projets", historyEmpty:"Aucune livraison sur cette période.", historyPrevious:"Jour précédent", historyNext:"Jour suivant", historySearch:"Rechercher un projet", historyClear:"Effacer les projets", historyMany:"{count} projets", definitionMissing:"Définition absente du pilotage.json du produit", figureSource:"Source : {source} · 7 derniers jours comparés aux 7 précédents · lu à {time}",
+      historyWidth:"Largeur du panneau", historyBack:"Retour", history:"Historique", historyProjects:"Tous les projets", historyEmpty:"Aucune livraison sur cette période.", historyPrevious:"Jour précédent", historyNext:"Jour suivant", historySearch:"Rechercher un projet", historyClear:"Effacer les projets", historyMany:"{count} projets", definitionMissing:"Définition absente du pilotage.json du produit", figureSource:"Source : {source} · 7 derniers jours comparés aux 7 précédents · lu à {time}", usageSource:"Source : {source}",
       timelineEmpty:"Rien de livré hier ni aujourd’hui.", deliveriesOne:"{count} livraison", deliveriesOther:"{count} livraisons",
       comPlanned:"Communications prévues", comSynchronize:"Synchroniser", comNotSynced:"Pas encore relu dans Buffer", comSyncFailed:"Synchronisation impossible.", comEmpty:"Aucune communication prévue.", comFirst:"Déjà en premier", comLast:"Déjà en dernier", comApprovedShort:"Validé · part 7 j avant", comNoDate:"sans date", comRemove:"Retirer", comSyncContinues:"La synchro continue en arrière-plan.", comSyncAt:"Synchro terminée à {time}", comCheckedAt:"Relu dans Buffer à {time}", comTodoOne:"{count} à valider", comTodoOther:"{count} à valider", comReviewCount:"À valider ({count})", comMoveBefore:"Passer avant « {hook} »", comMoveAfter:"Passer après « {hook} »", comRead:"Lire « {hook} »", comRemoveConfirm:"Retirer ce post de {channel} ? Il redevient un brouillon dans Buffer, rien n’est supprimé.",
       comScheduled:"Programmé", comApprovedFull:"Validé · part 7 j avant sa date", comReview:"À valider", comImage:"Visuel du post", comText:"Texte du post", comSync:"Synchro Buffer…", comEdited:"Corrigé dans Buffer. ", comValidated:"Validé : Buffer le programmera 7 jours avant sa date.", comSave:"Enregistrer dans Buffer", comSaveApprove:"Enregistrer et valider", comApprove:"Valider", comCharactersOne:"{count} caractère", comCharactersOther:"{count} caractères", comDiscard:"Écarter", comDiscardAsk:"Écarter ce post ?", comRestore:"Remettre", comDiscardedCount:"Écartés ({count})", comDiscardedShort:"Écarté", comDiscardHelp:"Sort de « À valider » ; le brouillon reste dans Buffer.",
@@ -210,6 +215,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       doneMessage:'C’est fait.', parkMenu:'Mettre de côté ▾', month1:'1 mois', month3:'3 mois', never:'Jamais', undated:'Sans date', resume:'Reprendre', abandon:'Abandonner', restart:'Relancer', reassign:'Réaffecter', park:'Mettre de côté', since:'depuis {time}',
       replyPlaceholder:'Ta réponse, elle repart avec la carte', abandonPlaceholder:'Pourquoi abandonner ?', sendUnblock:'Envoyer et débloquer', replyOk:'Répondre OK et débloquer', confirmAbandon:'Confirmer l’abandon', chooseProfile:'Choisir un profil',
       request:'Une demande', requestQuestion:'Une demande\u00a0?', requestOpen:'Une demande ?', close:'Fermer', cancel:'Annuler', requestSent:'Demande envoyée.', requestFollowup:'Si une précision est nécessaire, la question arrivera dans « À toi ».', cardPrefix:'Carte ', another:'Une autre', requestPlaceholder:'Ce que tu veux voir changer, avec tes mots', project:'Projet', noProject:'Sans projet', sending:'Envoi…', send:'Envoyer',
+      searchProjects:'Rechercher un projet',
       visits:'Visites', actions:'Usages', signups:'Inscrits', prospects:'Prospects', feedback:'Retours', aspectDone:'Fait', aspectProgress:'En cours', missing:'Manque', notApplicable:'Sans objet', previousWeek:'sem. passée : {value}', check:'À vérifier', yes:'Oui', no:'Non', next:'Ensuite', createCard:'Créer la carte : {title}', cardCreated:'Carte créée · ',
       replySent:'Réponse envoyée, la carte repart.', waitingReply:'À toi', cancel:'Annuler', restartRequired:'Cette partie s’affichera au prochain redémarrage de Hermes.', readFailed:'Lecture impossible.', oneAtATime:'UNE CHOSE À LA FOIS', waitingOnYou:'À toi ', seeOne:'Une à la fois', seeAll:'Tout voir', noneWaiting:'Rien n’attend de toi.', previous:'← Précédente', nextCard:'Suivante →',
       versionAvailable:'Version {deployed} disponible (cette page : {current}).', macTerminal:'Dans un terminal du Mac :', commandCopied:'Commande copiée', copyCommand:'Copier la commande', thenReload:'puis Cmd+R.', reloadPage:'Recharge la page.', unmeasured:'non mesuré', figures:'Ses chiffres', departures:'Tableau des départs', lastSeven:'7 derniers jours · comparés aux 7 précédents', legend:' · – – : non mesuré', refresh:'Actualiser', product:'Produit', setAside:'de côté', nothingMeasured:'rien de mesuré', beforeUnmeasured:'avant : non mesuré', before:' avant'
@@ -442,21 +448,21 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   function Ask({projects, reload}) {
     // A request being written survives a reload: its panel reopens with the text and the project.
     const [value,setValue,clearValue] = useDraft('request'), [project,setProject,clearProject] = useDraft('request-project');
-    const [open,setOpen] = useState(() => !!value.trim()), [pending,setPending] = useState(false), [message,setMessage] = useState(''), [sent,setSent] = useState(null);
+    const [open,setOpen] = useState(() => !!value.trim()), [pending,setPending] = useState(false), [message,setMessage] = useState(''), [sent,setSent] = useState(null), [pickerOpen,setPickerOpen] = useState(false);
     // Images go with the request and land on its card as attachments (owner, 20/12). Not kept as a draft.
     const pick = useImages(pending);
     useEffect(()=>{ const show=()=>setOpen(true); window.addEventListener('pilotage-open-request',show); return ()=>window.removeEventListener('pilotage-open-request',show); },[]);
-    useEffect(()=>{ if (!open) return; const esc=e=>{if (e.key === 'Escape') setOpen(false);}; window.addEventListener('keydown',esc); return ()=>window.removeEventListener('keydown',esc); },[open]);
+    useEffect(()=>{ if (!open) return; const esc=e=>{if (e.key === 'Escape') { setOpen(false); setPickerOpen(false); }}; window.addEventListener('keydown',esc); return ()=>window.removeEventListener('keydown',esc); },[open]);
     async function send() {
       setPending(true); setMessage('');
       try {
         const r = await SDK.fetchJSON(API + 'feedback', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:value,project:project || null,images:pick.payload()})});
-        setSent(r); clearValue(); clearProject(); pick.clear();
+        setSent(r); clearValue(); clearProject(); setProjectSearch(''); pick.clear();
         await reload();
       } catch (e) { setMessage(readError(e)); }
       finally { setPending(false); }
     }
-    const close = () => { setOpen(false); setSent(null); setMessage(''); };
+    const close = () => { setOpen(false); setPickerOpen(false); setSent(null); setMessage(''); };
     return h('div',{className:'ask-fab'},
       open && h('div',{className:'ask-panel',role:'dialog','aria-label':t('request')},
         h('div',{className:'ask-head'},h('h3',null,t('requestQuestion')),h('button',{type:'button',className:'ask-x','aria-label':t('close'),onClick:close},'×')),
@@ -466,7 +472,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
           h('textarea',{value,autoFocus:true,disabled:pending,placeholder:t('requestPlaceholder'),onChange:e=>setValue(e.target.value),onKeyDown:e=>{if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && value.trim() && !pick.reading) send();}}),
           pick.thumbs,
           h('div',{className:'ask-tools'},pick.input,pick.button,
-            h('select',{value:project,disabled:pending,onChange:e=>setProject(e.target.value),'aria-label':t('project')},h('option',{value:''},t('noProject')),...projects.map(p=>h('option',{key:p.slug,value:p.slug},text(p.name))))),
+            h(ProjectPicker,{projects:[{slug:'',name:t('noProject')},...projects],selected:[project],onChange:values=>setProject(values[0]),open:pickerOpen,setOpen:setPickerOpen,single:true,disabled:pending})),
           pick.error && h('p',{className:'ask-err',role:'alert'},pick.error),
           message && h('p',{className:'ask-err',role:'alert'},text(message)),
           button(pending ? t('sending') : t('send'),send,'btn primary',pending || pick.reading || !value.trim()))),
@@ -482,6 +488,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     }
     const states={ok:t('aspectDone'),encours:t('aspectProgress'),manque:t('missing'),na:t('notApplicable')};
     return h('article',{className:'op-aspect',id:'aspect-'+item.key,role:'tabpanel','aria-labelledby':'tab-'+item.key,tabIndex:0},h('div',{className:'op-aspect-head'},h('span',{className:'op-ico'},icon(item.key)),h('h3',null,text(item.label)),h('span',{className:'op-state op-'+item.state},stateIcon(item.state),states[item.state])),h('p',null,...linked(item.summary)),
+      item.key === 'usage' && h('p',{className:'usage-definition'},text((item.about && item.about.counts) || t('definitionMissing')), ' ', text(t('usageSource',{source:(item.about && item.about.source) || '—'}))),
       item.numbers.length>0 && h('div',{className:'op-numbers'},...item.numbers.map((n,i)=>h('div',{key:i,className:'op-number'},h('span',null,text(n.label)),h('strong',null,text(n.value)),n.before != null && h('small',null,text(t('previousWeek',{value:n.before})))))),
       item.checks.length>0 && h('ul',{className:'op-checks'},...item.checks.map((c,i)=>h('li',{key:i},h('span',{'aria-label':c.ok === null ? t('check') : c.ok ? t('yes') : t('no')},c.ok === null ? '…' : c.ok ? '✓' : '✗'),' ',text(c.label),c.detail && h('small',null,' — ',...linked(c.detail))))),
       item.cards.length>0 && h('div',{className:'op-next'},h('strong',null,t('next')),h('ul',null,...item.cards.map(c=>h(NextCard,{key:c.board+c.task_id,card:c,label:CARD_STATUS[c.status] || CARD_STATUS.running,reload})))),
@@ -583,7 +590,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         button(t('refresh'),onRefresh,'btn',loading)),
       error && h('p',{role:'alert'},text(error)),
       allEmpty && h('p',{className:'figures-empty'},only ? t('figuresEmpty') : t('figuresEmptyMany',{count:list.length}),!only && h('small',null,text(list.map(p => p.name).join(' · ')))),
-      !allEmpty && h('div',{className:'board-head','aria-hidden':true},h('span',null,t('product')),...metrics.map(([key, label]) => h('span',{key,title:(list.map(p => (p.kpis || {})[key]).find(k => k && k.about && k.about.counts) || {}).about?.counts || (t(label) + ' · ' + (((list[0] || {}).kpis || {})[key]?.about?.source || ''))},t(label)))),
+      !allEmpty && h('div',{className:'board-head','aria-hidden':true},h('span',null,t('product')),...metrics.map(([key, label]) => h('span',{key,title:key === 'actions' ? undefined : (list.map(p => (p.kpis || {})[key]).find(k => k && k.about && k.about.counts) || {}).about?.counts || (t(label) + ' · ' + (((list[0] || {}).kpis || {})[key]?.about?.source || ''))},t(label)))),
       !allEmpty && (!products ? (error ? null : h('div',{className:'board-loading','aria-busy':true},...[0,1,2].map(i => h('div',{key:i,className:'board-row'},sk('70%','sk-title')))))
         : list.map(p => {
           const kpis = p.kpis || {}, none = !metrics.some(([key]) => measured(kpis[key]));
@@ -598,7 +605,8 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
                 h('span',{className:'board-label' + (k && k.label ? ' board-custom' : '')},text((k && k.label) || t(label)), k && k.label && k.about && h('small',{className:'board-source'},text(k.about.source))),
                 h(Flap,{value:ok ? k.week : null}),
                 h('small',{className:'board-prev'},!ok ? t('unmeasured') : k.before == null ? t('beforeUnmeasured')
-                  : [k.week > k.before ? '▲' : k.week < k.before ? '▼' : '=',h('span',{key:'w',className:'board-avant'},t('before')),' ' + k.before]));
+                  : [k.week > k.before ? '▲' : k.week < k.before ? '▼' : '=',h('span',{key:'w',className:'board-avant'},t('before')),' ' + k.before]),
+                key === 'actions' && h('small',{className:'usage-definition'},text((k && k.about && k.about.counts) || t('definitionMissing')), ' · ', text(t('usageSource',{source:(k && k.about && k.about.source) || '—'}))));
             }));
         })),
       h('details',{className:'figures-how'},h('summary',null,t('figuresHow')),
@@ -661,7 +669,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     }, [enabled, stamp, attempt]);
     return [count,error,() => setAttempt(n => n+1)];
   }
-  function Rack({data, selected, onSelect, counts, narrow, doneDays, onDoneDays, visit, onSeen, onlyChanged, onOnlyChanged}) {
+  function Rack({data, selected, onSelect, counts, narrow, doneDays, onDoneDays, visit, onSeen, onlyChanged, onOnlyChanged, indicators}) {
     const box = useRef(null);
     useEffect(() => { const runs = enter(box.current ? box.current.querySelectorAll('.strip') : [], 0.03); return () => runs && runs.forEach(r => r.cancel()); }, []);
     const parked = data.de_cote || [], filtering = !!visit && onlyChanged;
@@ -684,6 +692,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         h('strong',null,t('rackOverview')),
         h('span',{className:'rack-counts'},...counts.map(([n, label]) => h('span',{key:label},h('b',null,n),h('small',null,label)))),
         h('span',{className:'strip-more'},t('rackNews'))),
+      indicators && h('button',{type:'button',className:'strip strip-list ind-rack','aria-current':selected === '#indicateurs' ? 'page' : undefined,onClick:() => onSelect('#indicateurs')},t('indTitle'),indBadge(indicators)),
       data.done_days && h('div',{className:'rack-legend'},
         ...STATE_COUNTS.slice(0, 3).map(([k, label]) => h('span',{key:k,className:'sc sc-' + k},icon(k),t(label + 'Other'))),
         h('label',{className:'sc sc-done'},icon('done'),t('rackDeliveredIn'),
@@ -868,17 +877,27 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
           cardId(i.board, i.task_id))));
     }));
   }
-  function ProjectPicker({projects, selected, onChange, open, setOpen}) {
-    const [query,setQuery] = useState(''), root=useRef(null);
+  function ProjectPicker({projects, selected, onChange, open, setOpen, single, disabled}) {
+    const [query,setQuery] = useState(''), [active,setActive] = useState(0), root=useRef(null);
+    useEffect(() => { if (!open && single) {setQuery('');setActive(0);} },[open,single]);
     useEffect(() => { if (!open) return; const outside=e => { if (root.current && !root.current.contains(e.target)) setOpen(false); }; document.addEventListener('pointerdown',outside); return () => document.removeEventListener('pointerdown',outside); },[open]);
     const fold = value => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
     const label = !selected.length ? t('historyProjects') : selected.length === 1 ? ((projects.find(p => p.slug === selected[0]) || {}).name || selected[0]) : t('historyMany',{count:selected.length});
-    return h('div',{className:'project-picker',ref:root},h('div',{className:'picker-field'},
-      h('button',{type:'button',className:'picker-toggle','aria-expanded':open,'aria-haspopup':'dialog',onClick:()=>setOpen(!open)},text(label)),
-      selected.length > 0 && h('button',{type:'button',className:'picker-clear','aria-label':t('historyClear'),onClick:()=>onChange([])},'×')),
+    const matches = projects.filter(p=>fold(p.name + ' ' + p.slug).includes(fold(query.trim())));
+    const choose = p => {onChange([p.slug]);setOpen(false);setQuery('');setActive(0);root.current.querySelector('.picker-toggle').focus();};
+    const searchKey = e => {
+      if (!single || (e.nativeEvent && e.nativeEvent.isComposing)) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault(); const next=Math.max(0,Math.min(matches.length-1,active+(e.key==='ArrowDown'?1:-1))); setActive(next);
+        const options=root.current.querySelectorAll('.picker-choice'); if(options[next]) options[next].scrollIntoView({block:'nearest'});
+      } else if (e.key === 'Enter') {e.preventDefault();e.stopPropagation();if(matches[active]) choose(matches[active]);}
+    };
+    return h('div',{className:'project-picker'+(single ? ' picker-single' : ''),ref:root,onKeyDown:e=>{if(single && open && e.key==='Escape'){e.preventDefault();e.stopPropagation();setOpen(false);setQuery('');setActive(0);root.current.querySelector('.picker-toggle').focus();}}},h('div',{className:'picker-field'},
+      h('button',{type:'button',className:'picker-toggle','aria-label':single ? t('project') : undefined,'aria-expanded':open,'aria-haspopup':'dialog',disabled:!!disabled,onClick:()=>setOpen(!open)},text(label)),
+      !single && selected.length > 0 && h('button',{type:'button',className:'picker-clear','aria-label':t('historyClear'),onClick:()=>onChange([])},'×')),
       open && h('div',{className:'picker-popover',role:'dialog','aria-label':t('project')},
-        h('input',{type:'search',value:query,'aria-label':t('historySearch'),placeholder:t('historySearch'),autoFocus:true,onChange:e=>setQuery(e.target.value)}),
-        h('div',{className:'picker-options'},...projects.filter(p=>fold(p.name).includes(fold(query))).map(p=>h('label',{key:p.slug},h('input',{type:'checkbox',checked:selected.includes(p.slug),onChange:e=>onChange(e.target.checked ? [...selected,p.slug] : selected.filter(s=>s!==p.slug))}),text(p.name))))));
+        h('input',{type:'search',value:query,'aria-label':t('historySearch'),placeholder:t('historySearch'),autoFocus:true,role:single?'combobox':undefined,'aria-expanded':single?true:undefined,'aria-controls':single?'request-project-options':undefined,'aria-activedescendant':single && matches[active]?'request-project-option-'+active:undefined,'aria-autocomplete':single?'list':undefined,onChange:e=>{setQuery(e.target.value);setActive(0);},onKeyDown:searchKey}),
+        h('div',{className:'picker-options',id:single?'request-project-options':undefined,role:single?'listbox':undefined},...matches.map((p,i)=>single ? h('button',{type:'button',key:p.slug,id:'request-project-option-'+i,role:'option',className:'btn picker-choice','aria-selected':i===active,'data-chosen':selected.includes(p.slug),onMouseMove:()=>setActive(i),onClick:()=>choose(p)},text(p.name)) : h('label',{key:p.slug},h('input',{type:'checkbox',checked:selected.includes(p.slug),onChange:e=>onChange(e.target.checked ? [...selected,p.slug] : selected.filter(s=>s!==p.slug))}),text(p.name))))));
   }
   function HistoryPanel({initialProject, projects, close, onPick}) {
     const [selected,setSelected] = useState(initialProject ? [initialProject] : []), [day,setDay] = useState(''), [pickerOpen,setPickerOpen] = useState(false);
@@ -952,6 +971,78 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
           p.slug && onPick ? h('button',{type:'button',className:'news-project',onClick:() => onPick(p.slug)},text(p.name)) : h('span',{className:'news-project'},text(p.name)),
           ...shown.row(p, metrics.days).map((v, i) => h(i ? 'small' : 'b',{key:i},text(v))))),
         !metrics.projects.some(shown.has) && h('p',{className:'none'},t('metricEmpty'))));
+  }
+  const IND_TABS = ['delivery','autonomy','flow','goals'];
+  const IND_FIELDS = {
+    deliveries:{label:'indDelivered',tab:'delivery'}, without_owner:{label:'indWithout',field:'without_owner_pct',tab:'delivery',kind:'pct',min:true},
+    tokens_per_card:{label:'indTokens',tab:'delivery',kind:'compact'}, cost_per_card_usd:{label:'indCost',tab:'delivery',kind:'money'},
+    autonomy:{label:'indRequests',short:'indRequestsShort',field:'autonomy_pct',tab:'autonomy',kind:'pct',min:true}, approvals:{label:'indApprovals',tab:'autonomy'},
+    correction:{label:'indCorrection',field:'correction_pct',tab:'autonomy',kind:'pct'}, parallelism:{label:'indParallel',tab:'flow',kind:'times',min:true},
+    blocked_s:{label:'indBlocked',tab:'flow',kind:'seconds'}, relaunch_minutes:{label:'indRelaunch',field:'relaunch_s',tab:'flow',kind:'seconds'}
+  };
+  const indValue = (v, kind) => {
+    if (v == null || !Number.isFinite(Number(v))) return t('unmeasured');
+    if (kind === 'pct') return num(v) + ' %';
+    if (kind === 'times') return num(v) + ' ×';
+    if (kind === 'money') return new Intl.NumberFormat(config.language === 'fr' ? 'fr-FR' : 'en-US',{style:'currency',currency:'USD',currencyDisplay:'narrowSymbol',maximumFractionDigits:2}).format(v);
+    if (kind === 'compact') return new Intl.NumberFormat(config.language === 'fr' ? 'fr-FR' : 'en-US',{notation:'compact',maximumFractionDigits:1}).format(v);
+    if (kind === 'seconds') return v < 60 ? num(v,0) + ' s' : duration(v / 3600);
+    return num(v,0);
+  };
+  const indRead = (w, key) => w && w[IND_FIELDS[key].field || key];
+  const indMissed = d => (d && Array.isArray(d.missed) ? d.missed : []);
+  const indBadge = d => { const n = indMissed(d).length; return n ? h('span',{className:'ind-badge'},t('indMissed' + plural(n),{count:n})) : null; };
+  const indGoal = (d, key) => {
+    const goal = d && d.goals && d.goals[key], f = IND_FIELDS[key];
+    if (goal == null || !f) return null;
+    return t('indGoal',{op:f.min ? '≥' : '≤',value:indValue(key === 'relaunch_minutes' ? goal * 60 : goal,f.kind)});
+  };
+  function IndicatorsBand({indicators, onOpen, retry}) {
+    if (!indicators) return null;
+    if (indicators.failed) return h(ReadFailed,{what:t('indFailed'),retry});
+    const d = indicators, w = d.window, first = !w && d.warming;
+    return h('section',{className:'pulse ind-band','aria-label':t('indTitle')},
+      h('div',{className:'pulse-head'},h('span',{className:'eyebrow'},t('indEyebrow')),
+        h('button',{type:'button',className:'btn ind-all',onClick:() => onOpen('delivery')},t('indAll'),indBadge(d))),
+      h('div',{className:'pulse-tiles ind-band-tiles'},...['without_owner','autonomy','parallelism','tokens_per_card'].map(key => {
+        const f = IND_FIELDS[key], goal = indGoal(d,key), missed = indMissed(d).includes(key);
+        const sub = key === 'without_owner' && w && w.without_owner != null && w.deliveries != null ? t('indOf',{n:num(w.without_owner,0),total:num(w.deliveries,0)}) : key === 'autonomy' && w && w.requests ? t('indRequest' + plural(w.requests),{count:num(w.requests,0)}) : '';
+        return h('button',{key,type:'button',className:'pulse-tile',onClick:() => onOpen(f.tab)},h('span',{className:'pulse-label'},text(t(f.short || f.label))),
+          h('b',{className:'pulse-value'},first ? sk('60%','sk-title') : text(indValue(indRead(w,key),f.kind))),
+          sub && h('small',{className:'pulse-sub'},text(sub)), goal && h('small',{className:'pulse-sub' + (missed ? ' ind-missed' : '')},text(goal + (missed ? ' · ' + t('indMissed') : ''))));
+      })),first && h('p',{className:'ind-first',role:'status'},t('indFirst')));
+  }
+  function IndicatorsTable({columns, rows}) {
+    return h('table',{className:'ind-table'},h('thead',null,h('tr',null,...columns.map((c,i) => h('th',{key:i,scope:'col',className:i ? 'ind-num' : ''},text(t(c)))))),
+      h('tbody',null,...rows.map((row,i) => h('tr',{key:i},...row.map((cell,j) => h('td',{key:j,'data-label':t(columns[j]),className:j ? 'ind-num' : ''},cell))))));
+  }
+  function IndicatorsView({indicators:d, error, retry, days, onDays, point, onPoint, onBack, onPick}) {
+    const [showAll,setShowAll] = useState(false), [showProjects,setShowProjects] = useState(false), tab = IND_TABS.includes(point) ? point : 'delivery';
+    const labels = {delivery:'indDelivery',autonomy:'indAutonomy',flow:'indFlow',goals:'indGoals'};
+    const w = d && d.window, prev = d && d.previous, approvals = (d && d.approvals) || {};
+    const choose = key => { onPoint(key); setShowAll(false); setShowProjects(false); };
+    const keyDown = (e,i) => { let n; if (e.key === 'ArrowRight') n=(i+1)%IND_TABS.length; else if (e.key === 'ArrowLeft') n=(i+IND_TABS.length-1)%IND_TABS.length; else if (e.key === 'Home') n=0; else if (e.key === 'End') n=IND_TABS.length-1; else return; e.preventDefault(); choose(IND_TABS[n]); e.currentTarget.parentElement.querySelectorAll('[role=tab]')[n].focus(); };
+    const since = d && d.recorded_since != null && d.start != null && d.recorded_since > d.start && d.recorded_since < d.end ? t('indSince',{date:fmt(new Date(d.recorded_since*1000),{day:'numeric',month:'short'})}) : '';
+    const sub = key => !w ? '' : key === 'deliveries' ? t('indCompleted',{completed:indValue(w.completed),abandoned:indValue(w.abandoned)}) : key === 'without_owner' ? t('indOf',{n:indValue(w.without_owner),total:indValue(w.deliveries)}) : key === 'tokens_per_card' ? t('indTasks') : key === 'cost_per_card_usd' ? t('indPrice') : key === 'autonomy' ? [t('indRequest'+plural(w.requests),{count:indValue(w.requests)}),since].filter(Boolean).join(' · ') : key === 'approvals' ? [approvals.unanswered ? t('indUnanswered',{count:num(approvals.unanswered,0)}) : '',approvals.denied ? t('indDenied',{count:num(approvals.denied,0)}) : '',since].filter(Boolean).join(' · ') : key === 'correction' ? t('indFollow'+plural(w.follow_ups),{count:indValue(w.follow_ups)}) : key === 'blocked_s' ? [w.waits == null ? '' : t('indWait'+plural(w.waits),{count:num(w.waits,0)}),since].filter(Boolean).join(' · ') : key === 'relaunch_minutes' ? t('indRelaunch'+plural(w.relaunches),{count:indValue(w.relaunches)}) : '';
+    const figures = {delivery:['deliveries','without_owner','tokens_per_card','cost_per_card_usd'],autonomy:['autonomy','approvals','correction','without_owner'],flow:['parallelism','blocked_s','relaunch_minutes']}[tab] || [];
+    const projectRows = (d && d.projects || []).map(p => [p.slug ? h('button',{type:'button',className:'news-project',onClick:() => onPick(p.slug)},text(p.name)) : text(p.name || t('noProject')),...(tab === 'delivery' ? ['deliveries','without_owner','cost_per_card_usd'] : tab === 'autonomy' ? ['autonomy','correction','requests'] : ['parallelism','relaunch_minutes']).map(k => k === 'requests' ? indValue(p.requests) : indValue(indRead(p,k),IND_FIELDS[k].kind))]);
+    const projectCols = tab === 'delivery' ? ['indProject','indDelivered','indWithout','indCost'] : tab === 'autonomy' ? ['indProject','indRequests','indCorrection','indRequestCount'] : ['indProject','indParallel','indRelaunch'];
+    const cards = d && d.cards || [], allGoals = Object.keys(IND_FIELDS).filter(k => d && d.goals && d.goals[k] != null);
+    return h('div',{className:'ind-view'},h('header',{className:'pane-bar ind-header'},h('button',{type:'button',className:'pane-back','aria-label':t('historyBack'),onClick:onBack},'←'),h('h1',null,t('indTitle')),
+      h('label',null,t('metricOver'),h('select',{value:String(days),onChange:e=>onDays(Number(e.target.value)),title:t('metricPeriod')},...METRIC_DAYS.map(n=>h('option',{key:n,value:String(n)},t('rackDays',{days:n}))))),
+      d && d.generated_at && h('small',null,t('indComputed',{time:formatTime(new Date(d.generated_at*1000))})),d && d.warming && h('small',{role:'status'},t('indUpdating'))),
+      error || (d && d.failed) ? h(ReadFailed,{what:t(error ? 'metricsReadFailed' : 'indFailed'),retry}) : null,
+      d && d.errors && d.errors.length ? h('p',{className:'caption'},text(t('indErrors',{errors:d.errors.map(e => t('indError' + e[0].toUpperCase() + e.slice(1))).join(', ')}))) : null,
+      h('div',{role:'tablist',className:'op-index ind-tabs','aria-label':t('indTitle')},...IND_TABS.map((key,i)=>h('button',{type:'button',key,id:'ind-tab-'+key,role:'tab','aria-selected':tab===key,'aria-controls':'ind-panel-'+key,tabIndex:tab===key?0:-1,className:'op-chip',onClick:()=>choose(key),onKeyDown:e=>keyDown(e,i)},t(labels[key]),key==='goals' && indBadge(d)))),
+      h('div',{role:'tabpanel',id:'ind-panel-'+tab,'aria-labelledby':'ind-tab-'+tab,className:'ind-panel'},
+        !w && d && d.warming ? h('p',{role:'status'},t('indFirst')) : null,
+        w && figures.length > 0 && h('div',{className:'ind-figures'},...figures.map(key=>{const f=IND_FIELDS[key], v=indRead(w,key), before=indRead(prev,key), goal=indGoal(d,key), missed=indMissed(d).includes(key); return h('div',{key,className:'ind-figure'},h('span',null,t(f.label)),h('strong',null,indValue(v,f.kind)),sub(key) && h('small',null,text(sub(key))),before != null && h('small',null,text(t('indBefore',{value:indValue(before,f.kind)}))),goal && h('small',{className:missed?'ind-missed':''},text(goal+(missed?' · '+t('indMissed'):''))));})),
+        w && tab !== 'goals' && projectRows.length > 0 && h('section',null,h(IndicatorsTable,{columns:projectCols,rows:projectRows.slice(0,showProjects ? projectRows.length : 6)}),
+          !showProjects && projectRows.length > 6 && h('button',{type:'button',className:'btn ind-more',onClick:() => setShowProjects(true)},t('indShowAll',{count:projectRows.length}))),
+        w && tab === 'delivery' && cards.length > 0 && h('section',null,h('h2',null,t('indCards')),h(IndicatorsTable,{columns:['indCard','indResult','indWhen','indRuns','indAgentTime','indTokenLabel','indCostLabel'],rows:cards.slice(0,showAll?cards.length:10).map(c=>[cardLink(c,c.title),t(c.question?'indQuestion':c.outcome==='abandoned'?'indAbandoned':'indDeliveredResult'),c.at?when(c.at):t('unmeasured'),indValue(c.runs),indValue(c.active_s,'seconds'),indValue(c.tokens,'compact'),indValue(c.cost_usd,'money')])}),!showAll && cards.length>10 && h('button',{type:'button',className:'btn ind-more',onClick:()=>setShowAll(true)},t(d.cards_total > cards.length ? 'indShowLatest' : 'indShowAll',{count:cards.length}))),
+        w && tab === 'autonomy' && h('section',null,h('h2',null,t('indRepeated')),(approvals.rules || []).length ? h(IndicatorsTable,{columns:['indRule','indChoice','indTimes','indLast'],rows:approvals.rules.map(r=>[text(r.label),text(r.choice),indValue(r.count),r.last?when(r.last):t('unmeasured')])}) : h('p',{className:'caption'},t('indNoRepeated'))),
+        tab === 'goals' && h('section',null,h(IndicatorsTable,{columns:['indIndicator','indPeriod','indPrevious','indGoalLabel','indStatus'],rows:allGoals.map(key=>{const f=IND_FIELDS[key], value=indRead(w,key), missed=indMissed(d).includes(key); return [h('button',{type:'button',className:'news-project',onClick:()=>choose(f.tab)},t(f.label)),indValue(value,f.kind),indValue(indRead(prev,key),f.kind),indValue(key==='relaunch_minutes'?d.goals[key]*60:d.goals[key],f.kind),h('span',{className:missed?'ind-missed':''},t(value==null?'indNotMeasured':missed?'indImprove':'indReached'))];})}),h('p',{className:'caption'},t('indGoalConfig'))),
+        h('details',{className:'figures-how'},h('summary',null,t('figuresHow')),h('ul',null,...t({delivery:'indHowDelivery',autonomy:'indHowAutonomy',flow:'indHowFlow',goals:'indHowGoals'}[tab]).split('|').map(line => h('li',{key:line},text(line)))))));
   }
   // The card's sheet, laid out like the Kanban's task dialog: body, comments, attachments (image thumbnails,
   // click to enlarge) and history on the left, properties on the right. Full screen under 500 px. A card that
@@ -1053,18 +1144,39 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         tool(t('sheetZoomIn'),'plus',() => center(view.s * 1.5))),
       h('button',{type:'button',className:'sheet-icon sheet-close','aria-label':t('sheetZoomClose'),onClick:close},icon('xmark')));
   }
+  const isMine = c => typeof c.mine === 'boolean' ? c.mine : String(c.author || '').trim().toLowerCase() === String(config.owner || '').trim().toLowerCase();
+  // The question stays first while waiting; otherwise show the newest agent update (owner, 22/12).
+  function latestUpdate(card) {
+    const task = card.task || card, history = card.history || [], comments = card.comments || [];
+    const at = Math.max(0, ...history.filter(x => ['blocked','completed','review_requested'].includes(x.kind)).map(x => Number(x.created_at) || 0)) || task.completed_at || card.completed_at || 0;
+    const summary = task.latest_summary ? {kind:'summary',author:task.assignee,body:task.latest_summary,at} : null;
+    const agent = comments.filter(c => !isMine(c)).reverse().sort((a,b)=>(Number(b.created_at)||0)-(Number(a.created_at)||0))[0];
+    const comment = agent ? {kind:'comment',author:agent.author,body:agent.body,at:agent.created_at} : null;
+    const ask = card.status === 'blocked' && !summary && String(card.body || '').match(/\*\*(?:Next action|Prochaine action)\s*:\*\*\s*([\s\S]*?)(?=\n\s*\*\*[^*\n]+:\*\*|$)/i);
+    if (ask) return {kind:'ask',author:task.created_by,body:ask[1].trim(),at:task.created_at || card.created_at || 0};
+    return ((card.status === 'blocked' || card.status === 'triage' && task.block_kind === 'needs_input') && summary) || (!summary ? comment : !comment || Number(summary.at) >= Number(comment.at) ? summary : comment);
+  }
+  function sheetPreview(body) {
+    const source = String(body || ''), outcome = source.match(/\*\*Outcome:\*\*\s*([^\n]+)/i);
+    return (outcome ? outcome[1].split(/(?<=[.!?])\s/)[0] : source.split('\n')[0]).replace(/\*\*/g,'');
+  }
+  function SheetFold({id,title,preview,open,onToggle,children}) {
+    const target = 'sheet-fold-' + id;
+    return h('section',{className:'sheet-fold'},h('h3',null,h('button',{type:'button',className:'sheet-fold-button','aria-expanded':open,'aria-controls':target,onClick:onToggle},h('span',{className:'sheet-fold-chevron' + (open ? '' : ' closed'),'aria-hidden':'true'},icon('down')),h('span',{className:'sheet-fold-text'},h('strong',null,title),!open && preview && h('span',{className:'sheet-fold-preview'},preview)))),h('div',{id:target,hidden:!open,className:'sheet-fold-content'},open && children));
+  }
   function CardSheet({item, close, onChanged, onMissing, onOpen, profiles = []}) {
     const [card,setCard] = useState(null), [error,setError] = useState(''), [zoom,setZoom] = useState(null);
     const [busy,setBusy] = useState(false), [message,setMessage] = useState(''), [zipBusy,setZipBusy] = useState(false);
     const [editing,setEditing] = useState(false), [models,setModels] = useState(null);
     const panel = useRef(null), file = useRef(null), active = useRef(true);
+    const [folds,setFolds] = useState({comments:true,description:false,result:false});
     const [body,setBody,clearBody] = useDraft(cardDraft('body',item), card && card.body || '');
     const [comment,setComment,clearComment] = useDraft(cardDraft('comment',item));
     const query = 'board=' + encodeURIComponent(item.board) + '&task_id=' + encodeURIComponent(item.task_id);
     const read = () => SDK.fetchJSON(API + 'card?' + query);
     const reload = async () => { try { const value = await read(); if (active.current) { setCard(value); setError(''); } } catch (e) { if (active.current) { if (onMissing && /\b404\b/.test(String(e && e.message))) onMissing(); else setError(readError(e)); } } };
     useEffect(() => {
-      active.current = true; setCard(null); setError(''); setMessage(''); setEditing(false);
+      active.current = true; setCard(null); setError(''); setMessage(''); setEditing(false); setFolds({comments:true,description:false,result:false});
       reload(); const timer = setInterval(reload, 30000); const previous = document.activeElement;
       if (panel.current) panel.current.focus();
       return () => { active.current = false; clearInterval(timer); if (previous && previous.focus) previous.focus(); };
@@ -1108,6 +1220,11 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const section = (label, content, action, beside) => h('section',{className:'sheet-part'},h('div',{className:'sheet-part-head'},beside ? h('div',{className:'sheet-part-title'},h('h3',null,t(label)),action) : h('h3',null,t(label)),!beside && action),content);
     const meta = (label,value) => value != null && value !== '' ? h('div',{className:'sheet-meta'},h('div',{className:'sheet-meta-label'},t(label)),h('div',{className:'sheet-meta-value'},value)) : null;
     const task = card && (card.task || card), comments = card && card.comments || [];
+    const update = card && latestUpdate(card), ordered = [...comments].reverse().sort((a,b)=>(Number(b.created_at)||0)-(Number(a.created_at)||0));
+    const ownerReply = update && ordered.find(c => isMine(c) && Number(c.created_at) > Number(update.at));
+    const waiting = card && (card.status === 'blocked' || card.status === 'triage' && task.block_kind === 'needs_input');
+    const updateState = waiting ? (ownerReply ? 'sheetAnswered' : 'sheetWaiting') : card && card.status === 'done' ? 'sheetDone' : card && card.status === 'running' ? 'sheetWorking' : null;
+    const foldProps = id => ({id,open:folds[id],onToggle:()=>setFolds(f=>({...f,[id]:!f[id]}))});
     const links = card && card.links || {parents:[],children:[]}, linkedTasks = card && card.link_tasks || [];
     const chips = ids => h('div',{className:'sheet-links'},...(ids || []).map(id => { const found = linkedTasks.find(x => x.id === id) || {}; const label = found.title || String(id).replace(/^t_/, '').slice(0,6); return h('button',{key:id,type:'button',className:'btn sheet-link',title:label,onClick:() => onOpen && onOpen({board:item.board,task_id:id,title:label})},stateIcon(found.status),h('span',null,text(label))); }));
     const modelItems = models && models.providers || [];
@@ -1127,12 +1244,16 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         card && h('div',{className:'sheet-columns'},
           h('div',{className:'sheet-main'},
             ...(task.diagnostics || []).map((d,i)=>h('div',{key:i,className:'sheet-diagnostic'},h('b',null,text(d.title || d.message || d.kind)),d.detail && h('div',{className:'queue-pre'},rich(d.detail)),...(d.actions || []).filter(a=>a.kind === 'unblock').map(a=>button(a.label,()=>move('ready'),'btn',busy)))),
-            section('queueBody',editing ? h('div',{className:'sheet-edit'},h('textarea',{value:body,onChange:e=>setBody(e.target.value),rows:6}),h('div',null,button(t('sheetSave'),async()=>{if(await write('card/edit',{body})) {clearBody();setEditing(false);}},'btn primary',busy),button(t('cancel'),()=>{clearBody();setEditing(false);},'btn',busy))) : h('div',{className:'sheet-body rich-body'},richBody(card.body || '')),button(t('sheetEdit'),()=>{setBody(body || card.body || '');setEditing(true);},'btn',busy || editing)),
-            task.result && section('sheetResult',h('div',{className:'rich-body'},richBody(task.result))),
-            task.latest_summary && section('sheetSummary',h('div',{className:'rich-body'},richBody(task.latest_summary))),
-            h('section',{className:'sheet-feed'},h('h3',{className:'sheet-feed-title'},t('sheetComments'),' (' + comments.length + ')'),
-              h('div',null,h('ol',{className:'sheet-comments'},...comments.map((c,i)=>h('li',{key:c.id || i},h('div',{className:'sheet-who'},h('b',null,text(c.author || '—')),h('small',null,when(c.created_at))),h('div',{className:'rich-body'},richBody(c.body))))),
-                card.status === 'blocked' ? h('div',{className:'sheet-reply'},h(Composer,{onSend:reply,busy,draft:cardDraft('reply',card),placeholder:t('replyPlaceholder')})) : h('div',{className:'sheet-edit sheet-reply'},h('textarea',{value:comment,onChange:e=>setComment(e.target.value),onKeyDown:e=>{if(e.key==='Enter' && (e.ctrlKey || e.metaKey)){e.preventDefault();sendComment(false);}},placeholder:t('sheetCommentPlaceholder'),rows:3}),h('div',null,button(t('sheetComment'),()=>sendComment(false),'btn primary',busy || !comment.trim()),card.status === 'running' && button(t('sheetRequeue'),()=>sendComment(true),'btn',busy || !comment.trim())))))),
+            h('section',{className:'sheet-update'},
+              h('div',{className:'sheet-update-head'},h('div',null,h('strong',null,t('sheetLatest')),update && h('span',{className:'sheet-update-byline'},text(update.author || '—'),update.at ? ' · ' + when(update.at) : '')),updateState && h('span',{className:'sheet-update-state'},t(updateState))),
+              h('div',{className:'rich-body sheet-update-body'},update ? richBody(update.body) : t('sheetNoNews')),
+              ownerReply && h('div',{className:'sheet-update-reply'},t('sheetReplied',{date:when(ownerReply.created_at),body:String(ownerReply.body || '').split('\n')[0]})),
+              card.status === 'blocked' ? h('div',{className:'sheet-reply'},h(Composer,{onSend:reply,busy,draft:cardDraft('reply',card),placeholder:t('replyPlaceholder')})) : h('div',{className:'sheet-edit sheet-reply'},h('textarea',{value:comment,onChange:e=>setComment(e.target.value),onKeyDown:e=>{if(e.key==='Enter' && (e.ctrlKey || e.metaKey)){e.preventDefault();sendComment(false);}},placeholder:t('sheetCommentPlaceholder'),rows:3}),h('div',null,button(t('sheetComment'),()=>sendComment(false),'btn primary',busy || !comment.trim()),card.status === 'running' && button(t('sheetRequeue'),()=>sendComment(true),'btn',busy || !comment.trim())))),
+            h(SheetFold,{...foldProps('comments'),id:'comments',title:t('sheetComments') + ' (' + comments.length + ')'},comments.length ? h('ol',{className:'sheet-comments'},...ordered.map((c,i)=>h('li',{key:c.id || i},h('div',{className:'sheet-who'},h('b',null,text(c.author || '—')),h('small',null,when(c.created_at))),h('div',{className:'rich-body'},richBody(c.body))))) : h('p',null,t('sheetNoComments'))),
+            h(SheetFold,{...foldProps('description'),id:'description',title:t('queueBody'),preview:sheetPreview(card.body)},
+              h('div',{className:'sheet-fold-edit'},button(t('sheetEdit'),()=>{setBody(body || card.body || '');setEditing(true);},'btn',busy || editing)),
+              editing ? h('div',{className:'sheet-edit'},h('textarea',{value:body,onChange:e=>setBody(e.target.value),rows:6}),h('div',null,button(t('sheetSave'),async()=>{if(await write('card/edit',{body})) {clearBody();setEditing(false);}},'btn primary',busy),button(t('cancel'),()=>{clearBody();setEditing(false);},'btn',busy))) : h('div',{className:'sheet-body rich-body'},richBody(card.body || ''))),
+            task.result && h(SheetFold,{...foldProps('result'),id:'result',title:t('sheetResult')},h('div',{className:'rich-body'},richBody(task.result)))),
           h('aside',{className:'sheet-aside'},
             meta('queueAssignee',h(Menu,{label:(task.assignee || t('sheetUnassigned')) + ' ▾',disabled:busy},...profiles.map(p=>button(p,()=>write('reassign',{assignee:p}),'btn',busy)))),
             meta('sheetPriority',task.priority),task.status === 'blocked' && meta('sheetBlockReason',task.block_kind),task.block_recurrences > 0 && meta('sheetRecurrences','×' + task.block_recurrences),task.consecutive_failures > 0 && meta('sheetFailures',task.consecutive_failures),
@@ -1154,6 +1275,15 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     while (slots.length < data.limit.max) slots.push(null);
     return slots;
   }
+  function queueSlot(p, n, onPick) {
+    if (!p) return h('span',{key:'free'+n,className:'queue-slot','aria-hidden':true});
+    const name = text(p.project), clickable = p.slug && onPick;
+    const props = {key:'busy'+n,className:'queue-slot busy',title:name,'aria-label':name};
+    if (clickable) { props.type='button'; props.onClick=()=>onPick(p.slug); }
+    return h(clickable ? 'button' : 'span',props,
+      p.icon && typeof sdk.Codicon === 'function' && /^[a-z0-9-]+$/.test(p.icon) && h(sdk.Codicon,{name:p.icon,className:'queue-slot-icon','aria-hidden':true}),
+      h('span',{className:'queue-slot-name'},name));
+  }
   function Queue({onPick, refresh}) {
     const [data,setData] = useState(null), [error,setError] = useState('');
     useEffect(() => {
@@ -1168,7 +1298,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     return h('section',{className:'section queue-section'},h('h2',null,t('queueTitle')),
       error && h('p',{role:'alert'},error),data && h('div',null,
         h('p',null,t(data.running.total >= data.limit.max?'queueFull':'queueHeadline',{agents:t('queueAgents' + plural(data.running.total),{running:data.running.total}),max:data.limit.max,queued:t('queueQueued' + (data.counts.ready === 0 ? 'Zero' : plural(data.counts.ready)),{ready:data.counts.ready})})),
-h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{key:'free'+n,className:'queue-slot'}) : p.slug && onPick ? h('button',{key:'busy'+n,type:'button',className:'queue-slot busy',onClick:()=>onPick(p.slug)},text(p.project)) : h('span',{key:'busy'+n,className:'queue-slot busy'},text(p.project)))),
+        h('div',{className:'queue-slots'},...slotsOf(data).map((p,n)=>queueSlot(p,n,onPick))),
         data.ready.length>0 && h('div',null,h('h3',null,t('queueReady')), ...rows(data.ready,'ready')),
         data.stale.length>0 && h('div',null,h('h3',null,t('queueStale',{hours:data.stale_hours})), ...rows(data.stale,'stale')),
         data.quota.length>0 && h('div',null,h('h3',null,t('queueQuota')), ...rows(data.quota,'quota')),
@@ -1176,7 +1306,7 @@ h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{k
   }
   // `part`: a computer shows everything; a phone shows the question on the home screen ('deck')
   // and the board with the news on their own screen ('rest').
-  function Overview({data, products, loading, productError, onPick, onHistory, onRefresh, reload, part, onBack, metrics, metricError, onMetricRetry, metricDays, onMetricDays, holdReply, replyErrors, focusReply}) {
+  function Overview({data, products, loading, productError, onPick, onHistory, onRefresh, reload, part, onBack, metrics, metricError, onMetricRetry, metricDays, onMetricDays, holdReply, replyErrors, focusReply, indicators, indicatorError, onIndicatorRetry, onIndicators}) {
     const [jump, setJump] = useState(null);
     const next = data.a_toi.slice(1, 5), parked = data.de_cote || [];
     const pulse = metricError ? h(ReadFailed,{what:t('metricsReadFailed'),retry:onMetricRetry}) : h(Pulse,{metrics,days:metricDays,onDays:onMetricDays,onPick});
@@ -1185,10 +1315,12 @@ h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{k
       next.length > 0 && h('aside',{className:'next-up'},h('h3',null,t('overviewNext')),
         ...next.map((i, n) => h('button',{key:i.board + i.task_id,type:'button',onClick:() => setJump({index:n + 1})},
           h('small',null,text(i.project)),h('span',null,text(i.title || i.question)),i.title && i.question !== i.title && h('em',null,...linked(i.question))))));
-    if (part === 'deck') return h('div',{className:'overview'},pulse,deck);
+    const band = indicatorError ? h(ReadFailed,{what:t('metricsReadFailed'),retry:onIndicatorRetry}) : h(IndicatorsBand,{indicators,onOpen:onIndicators,retry:onIndicatorRetry});
+    if (part === 'deck') return h('div',{className:'overview'},pulse,band,deck);
     return h('div',{className:'overview'},
       part === 'rest' ? h('header',{className:'pane-bar'},
         h('button',{type:'button',className:'pane-back','aria-label':t('historyProjects'),onClick:onBack},'←'),h('h1',null,t('rackOverview'))) : pulse,
+      part === 'rest' ? null : band,
       part === 'rest' ? null : deck,
       h(Queue,{onPick,refresh:data.generated_at}),
       config.modules.products && h(Board,{products,loading,error:productError,onPick,onRefresh,parked}),
@@ -1509,7 +1641,7 @@ h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{k
     }, [configAttempt]);
     const initialAddress = useRef(readAddress());
     const initialHasKeys = initialAddress.current && ADDRESS_KEYS.some(key => initialAddress.current[key]);
-    const addressSelection = address => address.projet ? '#projet/' + address.projet : address.vue === 'ensemble' ? '#ensemble' : address.vue ? '#liste/' + address.vue : '';
+    const addressSelection = address => address.projet ? '#projet/' + address.projet : ['indicators','indicateurs'].includes(address.vue) ? '#indicateurs' : address.vue === 'ensemble' ? '#ensemble' : address.vue ? '#liste/' + address.vue : '';
     const addressCard = address => {
       const parts = (address.carte || '').split('~');
       return parts.length === 2 && parts.every(Boolean) ? {board:parts[0],task_id:parts[1],title:''} : null;
@@ -1556,7 +1688,7 @@ h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{k
       setSel(next); storage.set('page', next);
       if (!fromAddress) {
         const address = readAddress();
-        if (address) writeAddress({...address,projet:next.startsWith('#projet/') ? next.slice(8) : '',vue:next === '#ensemble' ? 'ensemble' : next.startsWith('#liste/') ? next.slice(7) : '',carte:'',point:''});
+        if (address) writeAddress({...address,projet:next.startsWith('#projet/') ? next.slice(8) : '',vue:next === '#indicateurs' ? 'indicators' : next === '#ensemble' ? 'ensemble' : next.startsWith('#liste/') ? next.slice(7) : '',carte:'',point:''});
         setPoint(''); setSheet(null);
       }
       requestAnimationFrame(() => { const y = next ? 0 : home.current; if (root) root.scrollTop = y; else window.scrollTo(0, y); });
@@ -1566,7 +1698,7 @@ h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{k
         const address = readAddress();
         if (!address) return;
         const validProject = !address.projet || !data || data.projets.some(p => p.slug === address.projet) || (data.de_cote || []).some(p => p.slug === address.projet) || (data.projects || []).some(p => p.slug === address.projet);
-        const validList = !address.vue || ['ensemble','trier','hors','cote'].includes(address.vue) || (address.vue === 'communications' && settings.modules.communications);
+        const validList = !address.vue || ['ensemble','trier','hors','cote','indicators','indicateurs'].includes(address.vue) || (address.vue === 'communications' && settings.modules.communications);
         if (!validProject || !validList || (address.carte && !addressCard(address))) {
           if (sel) select('', true);
           setPoint(''); setSheet(null); setHistory(null);
@@ -1590,7 +1722,7 @@ h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{k
     useEffect(() => {
       if (initialAddress.current && !initialHasKeys) {
         const next = storage.get('page','') || '';
-        writeAddress({projet:next.startsWith('#projet/') ? next.slice(8) : '',vue:next === '#ensemble' ? 'ensemble' : next.startsWith('#liste/') ? next.slice(7) : ''}, {replace:true});
+        writeAddress({projet:next.startsWith('#projet/') ? next.slice(8) : '',vue:next === '#indicateurs' ? 'indicators' : next === '#ensemble' ? 'ensemble' : next.startsWith('#liste/') ? next.slice(7) : ''}, {replace:true});
       }
     }, []);
     const closeSheet = () => { setSheet(null); const address = readAddress(); if (address) writeAddress({...address,carte:''}); };
@@ -1659,6 +1791,27 @@ h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{k
       try { setMetrics(await SDK.fetchJSON(API + 'metrics?days=' + metricDays)); setMetricError(false); } catch (e) { setMetrics(null); setMetricError(!/\b404\b/.test(String(e && e.message))); }
     }, [metricDays]);
     useEffect(() => { if (!configReady) return; loadMetrics(); const timer = setInterval(loadMetrics, 300000); return () => clearInterval(timer); }, [configReady, loadMetrics]);
+    const [indicators,setIndicators] = useState(null), [indicatorError,setIndicatorError] = useState(false), [indicatorAttempt,setIndicatorAttempt] = useState(0);
+    useEffect(() => {
+      if (!configReady) return undefined;
+      let live = true, timer;
+      setIndicators(null); setIndicatorError(false);
+      const load = async () => {
+        try {
+          const result = await SDK.fetchJSON(API + 'indicators?days=' + metricDays);
+          if (!live) return;
+          setIndicators(result); setIndicatorError(false);
+          timer = setTimeout(load, result.warming ? (result.window == null ? 4000 : 15000) : 300000);
+        } catch (e) {
+          if (!live) return;
+          const missing = /\b404\b/.test(String(e && e.message));  // an older API: no indicators, no message
+          setIndicators(null); setIndicatorError(!missing);
+          if (!missing) timer = setTimeout(load, 300000);
+        }
+      };
+      load(); return () => { live = false; clearTimeout(timer); };
+    }, [configReady, metricDays, indicatorAttempt]);
+    const retryIndicators = () => setIndicatorAttempt(n => n+1);
     const loadProducts = useCallback(async () => {
       if (!settings.modules.products) return;
       setLoading(true);
@@ -1677,7 +1830,7 @@ h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{k
       const address = readAddress();
       if (!address) return;
       const projectKnown = !address.projet || data.projets.some(p => p.slug === address.projet) || (data.de_cote || []).some(p => p.slug === address.projet) || (data.projects || []).some(p => p.slug === address.projet);
-      const listKnown = !address.vue || ['ensemble','trier','hors','cote'].includes(address.vue) || (address.vue === 'communications' && settings.modules.communications);
+      const listKnown = !address.vue || ['ensemble','trier','hors','cote','indicators','indicateurs'].includes(address.vue) || (address.vue === 'communications' && settings.modules.communications);
       if (!projectKnown || !listKnown || (address.carte && !addressCard(address))) {
         select('', true); setSheet(null); setHistory(null); setPoint(''); writeAddress({}, {replace:true});
       }
@@ -1690,16 +1843,18 @@ h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{k
     const counts = [[data.a_toi.length,t('countWaiting')],[data.projets.reduce((n, p) => n + p.en_cours.length, 0),t('rackRunningOther')],[delivered,t('countDelivered' + plural(delivered))],[data.a_trier.length,t('countSort')]];
     const asked = sel.startsWith('#projet/') ? sel.slice(8) : '';
     const slug = asked && (data.projets.some(p => p.slug === asked) || (data.de_cote || []).some(p => p.slug === asked) || (data.projects || []).some(p => p.slug === asked)) ? asked : '';
-    const list = sel.startsWith('#liste/') && (sel !== '#liste/communications' || settings.modules.communications) ? sel.slice(7) : '', open = slug || list || (narrow && sel === '#ensemble' ? 'ensemble' : '');
-    const common = {data,products,generatedAt,loading,productError,onPick:s => select('#projet/' + s),onHistory:openHistory,onRefresh:loadProducts,reload,metrics,metricError,onMetricRetry:loadMetrics,metricDays,onMetricDays:pickMetricDays,point,onPoint:choosePoint,holdReply,replyErrors,focusReply};
+    const list = sel.startsWith('#liste/') && (sel !== '#liste/communications' || settings.modules.communications) ? sel.slice(7) : '', indOpen = sel === '#indicateurs', open = slug || list || (indOpen ? 'indicateurs' : '') || (narrow && sel === '#ensemble' ? 'ensemble' : '');
+    const onIndicators = key => { select('#indicateurs'); setPoint(key); const address = readAddress(); if (address) writeAddress({...address,projet:'',vue:'indicators',carte:'',point:key},{replace:true}); };
+    const common = {data,products,generatedAt,loading,productError,onPick:s => select('#projet/' + s),onHistory:openHistory,onRefresh:loadProducts,reload,metrics,metricError,onMetricRetry:loadMetrics,metricDays,onMetricDays:pickMetricDays,point,onPoint:choosePoint,holdReply,replyErrors,focusReply,indicators,indicatorError,onIndicatorRetry:retryIndicators,onIndicators};
     return h('div',{className:'pilotage' + (open ? ' has-selection' : '')},
       h(VersionBanner,{deployed:data.version}),
       configError && h(ReadFailed,{what:t('configReadFailed'),retry:() => setConfigAttempt(n => n+1)}),
       error && h('p',{className:'stale',role:'alert'},text(error)),
       h('div',{className:'shell'},
-        h(Rack,{data,selected:open ? sel : '',onSelect:select,counts,narrow,doneDays,onDoneDays:pickDoneDays,visit,onSeen:markSeen,onlyChanged,onOnlyChanged:pickOnlyChanged}),
+        h(Rack,{data,selected:open ? sel : '',onSelect:select,counts,narrow,doneDays,onDoneDays:pickDoneDays,visit,onSeen:markSeen,onlyChanged,onOnlyChanged:pickOnlyChanged,indicators}),
         h('main',{className:'pane',ref:pane},
           slug ? h(ProjectPane,Object.assign({key:slug,slug,onBack:() => select('')}, common))
+            : indOpen ? h(IndicatorsView,{indicators,error:indicatorError,retry:retryIndicators,days:metricDays,onDays:pickMetricDays,point,onPoint:choosePoint,onBack:() => select(''),onPick:common.onPick})
             : list ? h(ListPane,{key:list,kind:list,data,reload,onPick:common.onPick,onBack:() => select('')})
               : h(Overview,Object.assign({part:!narrow ? 'all' : open ? 'rest' : 'deck',onBack:() => select('')}, common)))),
       toast && h('div',{key:toast.key,className:'undo-toast',role:'status','aria-live':'polite',onKeyDown:e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();undoReply();}}},
@@ -1767,6 +1922,13 @@ h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{k
 .pilotage .comms-moves{display:flex;gap:2px}.pilotage .comms-sync{color:var(--amber);font-size:12px;flex:none}
 /* The request button floats in the corner on every page (3.10.1): the pane keeps room under its last block,
    and on a phone it sits above the pinned Communications footer. */
+.pilotage .ask-tools .picker-single{position:relative;flex:1 1 0;min-width:0;max-width:none}
+.pilotage .ask-tools .picker-single .picker-field{height:44px}
+.pilotage .ask-tools .picker-single .picker-popover{top:auto;bottom:calc(100% + 4px);width:100%;box-sizing:border-box}
+.pilotage .ask-tools .picker-choice{display:flex;width:100%;justify-content:flex-start;text-align:left;border:0}
+.pilotage .ask-tools .picker-choice[data-chosen=true]{font-weight:600}.pilotage .ask-tools .picker-choice[aria-selected=true]{background:var(--accent-soft);color:var(--ink)}
+.pilotage .ask-fab{bottom:calc(80px + env(safe-area-inset-bottom));text-align:right}
+.pilotage .ask-panel{text-align:left}
 .pilotage:has(.ask-fab) .pane{padding-bottom:76px}
 @media(max-width:899px){.pilotage:not(.has-selection):has(.rack-foot) .ask-fab{bottom:calc(84px + env(safe-area-inset-bottom))}.pilotage:not(.has-selection):has(.rack-foot) .shell{padding-bottom:148px}}
 @media(max-width:899px){.pilotage .comms-row{flex-wrap:wrap}.pilotage .comms-hook{order:1;flex:0 0 100%;white-space:normal;overflow-wrap:anywhere}.pilotage .comms-status,.pilotage .comms-pair,.pilotage .comms-row>.btn,.pilotage .comms-moves,.pilotage .comms-sync{order:2}}
@@ -1776,6 +1938,11 @@ h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{k
   const CSS_FOOT = `
 .pilotage .queue-row-button .queue-unassigned-warning{display:inline-flex;vertical-align:middle;color:var(--amber-text);margin-inline-start:4px}
 .pilotage .queue-unassigned-warning .ico{width:16px;height:16px}
+.pilotage .ask-project{display:grid;gap:6px;flex:1;min-width:0}
+.pilotage .ask-project input,.pilotage .ask-project select{width:100%;min-width:0}
+.pilotage .ask-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px}
+.pilotage .ask-card .card-id:not(.sheet-number-copy){justify-content:flex-start;gap:6px}
+.pilotage .ask-card .card-id:not(.sheet-number-copy)>span{position:static;width:auto;height:auto;min-width:0;overflow:visible;clip-path:none}
 .pilotage .op-index{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--line);margin:14px 0 0}
 .pilotage .op-index .op-chip{display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:48px;padding:6px 14px;border:0;border-bottom:2px solid transparent;border-radius:var(--r-control);background:transparent;color:var(--muted);text-align:left;white-space:normal}
 .pilotage .op-index .op-chip[aria-selected=true]{border-bottom-color:var(--primary);color:var(--ink);background:var(--accent-soft)}
@@ -1789,7 +1956,7 @@ h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{k
 .pilotage .triage-group>summary::-webkit-details-marker{display:none}.pilotage .triage-group>summary:after{content:'›';margin-left:auto;font-size:20px;color:var(--muted)}
 .pilotage .triage-count{font:600 12px var(--mono);padding:2px 8px;border-radius:var(--r-chip);border:1px solid var(--line);color:var(--muted)}
 .pilotage .triage-toggle{width:100%;min-height:48px;display:flex;align-items:center;gap:12px;padding:8px 14px;border:0;border-bottom:1px solid var(--line-soft);background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
-.pilotage .triage-project{color:var(--muted);flex:0 0 170px}.pilotage .triage-title{flex:1;min-width:0}.pilotage .triage-entry .ask{margin:0;border-radius:var(--r-card)}
+.pilotage .triage-project{color:var(--muted);flex:0 0 170px}.pilotage .triage-title{flex:1;min-width:0}.pilotage .triage-entry .ask{margin:0;padding:12px 14px;border-radius:var(--r-card)}
 @media(max-width:600px){.pilotage .triage-toggle{flex-wrap:wrap;gap:2px 10px}.pilotage .triage-project{flex-basis:100%}}
 .pilotage .figures-how{margin-top:10px;border-top:1px solid var(--line-soft)}.pilotage .figures-how>summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--muted)}.pilotage .figures-empty{margin:10px 0 0;color:var(--ink)}.pilotage .figures-empty small{display:block;color:var(--muted);font-size:12px;margin-top:4px}
 .pilotage .card-id:not(.sheet-number-copy)>span{position:absolute;width:1px;height:1px;min-width:0;overflow:hidden;clip-path:inset(50%)}
@@ -1831,6 +1998,7 @@ h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{k
 `;
   const CSS_HISTORY = `
 .pilotage .history-header .history-close{height:36px;min-height:36px;max-height:36px;padding:0 12px}.pilotage .news-section .history-open{margin-top:12px}
+.pilotage .usage-definition{display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.4;margin-top:6px;color:var(--muted)}
 .pilotage .figures-list{margin:18px 0 0}.pilotage .figures-list>div{padding:9px 0;border-top:1px solid var(--line)}.pilotage .figures-list dt{font-weight:700}.pilotage .figures-list dd{margin:2px 0 0}.pilotage .figure-muted,.pilotage .board-source{color:var(--muted)}.pilotage .figures-list small,.pilotage .board-source{display:block;font-size:12px}.pilotage .board-source{overflow-wrap:anywhere;color:var(--ink)}
 .pilotage .history-header{flex-wrap:wrap}.pilotage .history-header h2{flex:1 1 auto}.pilotage .history-close,.pilotage .picker-field{height:36px;min-height:36px}.pilotage .picker-field{box-sizing:border-box;align-items:stretch}.pilotage .history-header .picker-field button{min-height:0;height:auto}.pilotage .history-close{display:block}.pilotage .project-picker{position:relative;max-width:48%;flex:0 1 210px}.pilotage .picker-field{display:flex;border:1px solid var(--line-strong);background:var(--bg)}.pilotage .picker-toggle,.pilotage .picker-clear{border:0;background:transparent;color:var(--ink)}.pilotage .picker-toggle{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;padding:0 8px}.pilotage .picker-clear{width:32px;font-size:20px}.pilotage .picker-popover{position:absolute;right:0;top:calc(100% + 4px);width:min(280px,85vw);padding:10px;background:var(--raised);border:1px solid var(--line-strong);box-shadow:var(--shadow);z-index:5}.pilotage .picker-popover input[type=search]{width:100%;padding:6px;color:var(--ink);background:var(--bg);border:1px solid var(--line-strong)}.pilotage .picker-options{max-height:240px;overflow:auto}.pilotage .picker-options label{display:flex;align-items:center;gap:8px;padding:7px}.pilotage .history-date{flex:1 0 100%;display:flex;justify-content:center;align-items:center;gap:12px}.pilotage .history-date .btn{min-height:36px;height:36px}.pilotage .history-date span{text-align:center}
 
@@ -1873,6 +2041,14 @@ h('div',{className:'queue-slots'},...slotsOf(data).map((p,n) => !p ? h('span',{k
 @keyframes undo-countdown{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 @media(max-width:760px){.pilotage .undo-toast{left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));width:auto;max-width:none;transform:none}}
 `;
+  const CSS_INDICATORS = `
+.pilotage .ind-band .pulse-tile{min-height:104px}.pilotage .ind-band .pulse-sub{min-height:0}.pilotage .ind-table th:first-child{width:32%}.pilotage .ind-panel .figures-how ul{margin:8px 0 0;padding-left:18px;display:grid;gap:6px}.pilotage .ind-all{display:inline-flex;align-items:center;gap:8px;min-height:44px}.pilotage .ind-badge{display:inline-block;padding:3px 7px;border-radius:var(--r-chip);background:var(--raised);color:var(--red-text);font-size:12px}.pilotage .ind-missed{color:var(--red-text)}.pilotage .ind-first{color:var(--muted);margin:8px 0}.pilotage .ind-rack{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pilotage .ind-view{min-width:0;padding:24px}.pilotage .ind-header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.pilotage .ind-header label{display:flex;align-items:center;gap:6px}.pilotage .ind-header small{color:var(--muted)}.pilotage .ind-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:20px 0}.pilotage .ind-tabs [aria-selected=true]{border-color:var(--amber);color:var(--ink)}.pilotage .ind-panel{display:grid;gap:24px;min-width:0}.pilotage .ind-figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}.pilotage .ind-figure{display:flex;flex-direction:column;gap:6px;padding:14px;border:1px solid var(--line);border-radius:var(--r-card);min-width:0}.pilotage .ind-figure strong{font-size:24px;font-variant-numeric:tabular-nums}.pilotage .ind-figure small{color:var(--muted)}.pilotage .ind-figure small.ind-missed{color:var(--red-text)}
+.pilotage .ind-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}.pilotage .ind-table th,.pilotage .ind-table td{padding:10px 6px;border-bottom:1px solid var(--line);text-align:left;overflow-wrap:anywhere;vertical-align:top}.pilotage .ind-table th{color:var(--muted)}.pilotage .ind-table .ind-num{text-align:right;font-variant-numeric:tabular-nums}.pilotage .ind-panel h2{font-size:16px}.pilotage .ind-panel .figures-how{padding:12px;border:1px solid var(--line);border-radius:var(--r-control)}
+@media(max-width:899px){.pilotage .ind-rack{display:none}}
+.pilotage .ind-table .news-project{white-space:normal;text-align:inherit}.pilotage .ind-more{margin-top:12px}
+@media(max-width:599px){.pilotage .ind-band .ind-band-tiles,.pilotage .ind-band .eyebrow,.pilotage .ind-band .ind-first{display:none}.pilotage .ind-band .pulse-head{display:block}.pilotage .ind-all{width:100%;justify-content:space-between}.pilotage .ind-view{padding:0}.pilotage .ind-figures{grid-template-columns:repeat(2,minmax(0,1fr))}.pilotage .ind-table,.pilotage .ind-table tbody,.pilotage .ind-table tr,.pilotage .ind-table td{display:block;width:100%;box-sizing:border-box}.pilotage .ind-table thead{display:none}.pilotage .ind-table tr{border:1px solid var(--line);border-radius:var(--r-card);margin-bottom:10px;padding:8px}.pilotage .ind-table td,.pilotage .ind-table td.ind-num{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:right;border:0}.pilotage .ind-table td:before{content:attr(data-label);color:var(--muted);text-align:left}.pilotage .ind-table td>*{min-width:0}}
+`;
   const CSS_TOUCH = `
 @media (pointer:coarse),(max-width:760px){
 .pilotage :is(button,a[href],select,input,textarea,[role=button],summary,[tabindex="0"]){min-height:44px !important;min-width:44px !important}
@@ -1892,7 +2068,7 @@ export default {
     draftSweep();
     const style = document.createElement('style');
     style.dataset.plugin = 'pilotage';
-    style.textContent = CSS + CSS_COMMS + CSS_HISTORY + CSS_FOOT + CSS_VISIT + CSS_SEARCH + CSS_UNDO + `
+    style.textContent = CSS + CSS_COMMS + CSS_HISTORY + CSS_FOOT + CSS_VISIT + CSS_SEARCH + CSS_UNDO + CSS_INDICATORS + `
 .pilotage-scroll,.pilotage-scroll *{-webkit-user-select:text;user-select:text}
 .pilotage-scroll :is(button,[role=button],summary,select,svg){-webkit-user-select:none;user-select:none}
 html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-select:none}
@@ -1909,15 +2085,18 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 .pilotage .sheet-error{margin:0;padding:8px 20px;color:var(--red-text)}.pilotage .sheet-loading{padding:20px}
 .pilotage .sheet-columns{display:flex;min-height:0;flex:1;overflow:hidden}.pilotage .sheet-main{min-width:0;flex:1;overflow-y:auto;padding:8px 20px 20px;display:flex;flex-direction:column;gap:20px}.pilotage .sheet-aside{width:16rem;flex:none;min-width:0;overflow-y:auto;border-left:1px solid var(--line);padding:8px 16px 20px;display:flex;flex-direction:column;gap:16px}
 .pilotage .sheet-meta-label,.pilotage .sheet-part h3{margin:0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}.pilotage .sheet-meta-value{margin-top:4px;overflow-wrap:anywhere}.pilotage .sheet-part-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.pilotage .sheet-body{line-height:1.55}.pilotage .sheet-edit{display:grid;gap:8px}.pilotage .sheet-edit textarea{width:100%;resize:vertical}.pilotage .sheet-edit>div{display:flex;gap:8px}
-.pilotage .sheet-diagnostic{padding:10px 12px;border:1px solid var(--line-strong);border-radius:var(--r-control)}.pilotage .sheet-comments{list-style:none;margin:0;padding:0;display:grid;gap:12px}.pilotage .sheet-who{display:flex;gap:8px;align-items:baseline}.pilotage .sheet-who small{color:var(--muted)}.pilotage .sheet-feed{display:grid;gap:12px}.pilotage .sheet-badge{padding:1px 6px;font-size:12px}.pilotage .sheet-feed-title{margin:0;font-size:13px;font-weight:600;color:var(--muted)}.pilotage .sheet-links{display:grid;gap:4px}.pilotage .card-sheet .sheet-link{display:flex;align-items:flex-start;justify-content:flex-start;gap:6px;width:100%;margin:0;text-align:left;white-space:normal;line-height:1.35}.pilotage .card-sheet .sheet-link .ico.st{margin:2px 0 0;display:inline-block}.pilotage .card-sheet .sheet-link>span{min-width:0;overflow-wrap:anywhere}.pilotage .card-sheet .sheet-head-row .menu>button>span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;-webkit-user-select:none;user-select:none}.pilotage .card-sheet .sheet-head-row .menu>button .ico.st{display:inline-block;margin:0}.pilotage .card-sheet .sheet-head-row .menu-list{left:0;right:auto;display:grid;gap:2px}.pilotage .card-sheet .sheet-head-row .menu:last-of-type .menu-list{left:auto;right:0}.pilotage .card-sheet .menu-list .btn{display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;text-align:left;-webkit-user-select:none;user-select:none}.pilotage .card-sheet .menu-list .btn .ico.st{display:inline-block;margin:0}.pilotage .card-sheet .menu-list .btn.on{background:var(--accent-soft);color:var(--ink);border-color:transparent}.pilotage .card-sheet .sheet-head-row .sheet-close{border:0;background:none;color:var(--muted);border-radius:var(--r-control)}.pilotage .card-sheet .sheet-head-row .sheet-close:hover{background:var(--hover);color:var(--ink)}.pilotage .card-sheet .sheet-head-row .menu>button.composer-btn .ico circle{fill:currentColor}.pilotage .card-sheet .sheet-head-row .menu>button.composer-btn .ico,.pilotage .card-sheet .sheet-head-row .sheet-close .ico{display:block;width:20px;height:20px;margin:0}
+.pilotage .sheet-diagnostic{padding:10px 12px;border:1px solid var(--line-strong);border-radius:var(--r-control)}.pilotage .sheet-comments{list-style:none;margin:0;padding:0;display:grid;gap:12px}.pilotage .sheet-who{display:flex;gap:8px;align-items:baseline}.pilotage .sheet-who small{color:var(--muted)}.pilotage .sheet-badge{padding:1px 6px;font-size:12px}.pilotage .sheet-links{display:grid;gap:4px}.pilotage .card-sheet .sheet-link{display:flex;align-items:flex-start;justify-content:flex-start;gap:6px;width:100%;margin:0;text-align:left;white-space:normal;line-height:1.35}.pilotage .card-sheet .sheet-link .ico.st{margin:2px 0 0;display:inline-block}.pilotage .card-sheet .sheet-link>span{min-width:0;overflow-wrap:anywhere}.pilotage .card-sheet .sheet-head-row .menu>button>span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;-webkit-user-select:none;user-select:none}.pilotage .card-sheet .sheet-head-row .menu>button .ico.st{display:inline-block;margin:0}.pilotage .card-sheet .sheet-head-row .menu-list{left:0;right:auto;display:grid;gap:2px}.pilotage .card-sheet .sheet-head-row .menu:last-of-type .menu-list{left:auto;right:0}.pilotage .card-sheet .menu-list .btn{display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;text-align:left;-webkit-user-select:none;user-select:none}.pilotage .card-sheet .menu-list .btn .ico.st{display:inline-block;margin:0}.pilotage .card-sheet .menu-list .btn.on{background:var(--accent-soft);color:var(--ink);border-color:transparent}.pilotage .card-sheet .sheet-head-row .sheet-close{border:0;background:none;color:var(--muted);border-radius:var(--r-control)}.pilotage .card-sheet .sheet-head-row .sheet-close:hover{background:var(--hover);color:var(--ink)}.pilotage .card-sheet .sheet-head-row .menu>button.composer-btn .ico circle{fill:currentColor}.pilotage .card-sheet .sheet-head-row .menu>button.composer-btn .ico,.pilotage .card-sheet .sheet-head-row .sheet-close .ico{display:block;width:20px;height:20px;margin:0}
 .pilotage .sheet-atts{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:12px}.pilotage .sheet-att{min-width:0;display:grid;gap:4px}.pilotage .sheet-att small{color:var(--muted)}.pilotage .sheet-thumb{display:block;width:100%;aspect-ratio:4/3;min-height:0;padding:0;border:1px solid var(--line);border-radius:var(--r-control);overflow:hidden;background:var(--panel);cursor:zoom-in}.pilotage button.sheet-thumb{min-height:0}.pilotage .sheet-thumb img{display:block;width:100%;height:100%;object-fit:cover}.pilotage .sheet-att-meta{display:flex;align-items:center;gap:6px;min-width:0}.pilotage .sheet-att-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.pilotage button.sheet-att-get{flex:none;height:32px;min-height:32px;width:32px;padding:0;display:inline-flex;align-items:center;justify-content:center}
 .pilotage .sheet-zoom{position:fixed;inset:0;z-index:1100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:56px 16px 16px;cursor:zoom-out}.pilotage .sheet-zoom img{max-width:100%;max-height:100%;object-fit:contain}.pilotage .sheet-zoom .sheet-close{position:absolute;top:12px;right:12px}
 @media(max-width:720px){.pilotage .card-sheet{width:100vw;max-width:none;height:100dvh;max-height:none;border:0;border-radius:0}.pilotage .sheet-columns{display:block;overflow-y:auto}.pilotage .sheet-main,.pilotage .sheet-aside{width:auto;overflow:visible;padding:16px}.pilotage .sheet-aside{border-left:0;border-top:1px solid var(--line)}}
 .pilotage .queue-section{min-width:0}.pilotage .queue-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));grid-auto-rows:minmax(56px,auto);gap:6px;margin:12px 0}.pilotage .queue-slots .queue-slot{display:flex;align-items:center;justify-content:center;min-width:0;min-height:56px;padding:6px;border:1px dashed var(--line);border-radius:var(--r-chip);font-family:inherit;font-size:13px;font-weight:600;line-height:1.2;text-align:center;overflow-wrap:anywhere;color:inherit}.pilotage button.queue-slot{background:none;cursor:pointer}.pilotage .queue-slot.busy{border-style:solid;border-color:var(--ink);background:var(--ink);color:var(--bg)}.pilotage .queue-section h3{margin:18px 0 8px}.pilotage .queue-row{min-width:0;border-top:1px solid var(--line);padding:10px 0}.pilotage .queue-row-button{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;color:inherit;cursor:pointer}.pilotage .queue-row-button span{min-width:0}.pilotage .queue-row-button b,.pilotage .queue-row-button small{display:block;overflow-wrap:anywhere}.pilotage .queue-command{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0 0 28px}.pilotage .queue-command code{min-width:0;flex:1 1 100%;overflow-wrap:anywhere}.pilotage .queue-chip{display:inline-flex;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-chip)}.pilotage .queue-sheet{border-radius:var(--r-card);overflow-wrap:anywhere}.pilotage .queue-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pilotage .queue-status>*{margin:0}.pilotage .queue-pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.pilotage .queue-slots{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}.pilotage .queue-slots .queue-slot{gap:4px;box-sizing:border-box;overflow:hidden}.pilotage .queue-slot-icon{flex:none}.pilotage .queue-slot-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:720px){.pilotage .queue-slots{grid-auto-columns:minmax(44px,1fr);overflow-x:auto}}
 @media(max-width:720px){.pilotage .comms-overlay:has(.card-sheet){padding:0}.pilotage .comms-dialog.card-sheet{width:100%;height:100dvh;max-height:none;border:0;border-radius:0}}
 .pilotage .card-sheet .sheet-id{align-self:stretch;min-height:36px;height:auto;padding:0 10px;color:var(--ink)}.pilotage .sheet-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;min-height:36px;padding:0;border:0;border-radius:var(--r-control);background:none;color:var(--muted);cursor:pointer}.pilotage .sheet-icon:hover{background:var(--hover);color:var(--ink)}.pilotage .sheet-icon:disabled{opacity:.45;cursor:default}.pilotage .sheet-icon .ico{display:block;width:18px;height:18px;margin:0}.pilotage .sheet-part-title{display:flex;align-items:center;gap:4px}.pilotage .sheet-part-title .sheet-icon{margin:-8px 0}
-.pilotage .sheet-main{gap:0;padding-top:4px}.pilotage .sheet-main>*+*{margin-top:28px}.pilotage .sheet-main>.sheet-part+.sheet-part,.pilotage .sheet-main>.sheet-feed{padding-top:24px;border-top:1px solid var(--line)}.pilotage .sheet-main .sheet-part h3,.pilotage .sheet-feed-title{font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink)}.pilotage .sheet-part-head{margin-bottom:14px}
+.pilotage .sheet-main{gap:0;padding-top:4px}.pilotage .sheet-main>*+*{margin-top:28px}.pilotage .sheet-part-head{margin-bottom:14px}
 .pilotage .rich-body{display:grid;gap:14px;font-size:14px;line-height:1.6;color:var(--ink);overflow-wrap:anywhere}.pilotage .rich-field{display:grid;gap:8px}.pilotage .rich-field+.rich-field{padding-top:14px;border-top:1px solid var(--line-soft)}.pilotage .rich-label{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--amber-text)}.pilotage .rich-body p,.pilotage .rich-body h4,.pilotage .rich-body blockquote,.pilotage .rich-body ol,.pilotage .rich-body ul{margin:0}.pilotage .rich-body h4{font-size:14px;font-weight:600}.pilotage .rich-body ol,.pilotage .rich-body ul{display:grid;gap:6px;padding-left:22px}.pilotage .rich-body li::marker{color:var(--muted)}.pilotage .rich-body blockquote{padding:2px 0 2px 12px;border-left:2px solid var(--line-strong)}.pilotage .rich-body code{font-family:var(--mono);font-size:12px;padding:1px 4px;border-radius:var(--r-chip);background:var(--panel)}.pilotage .sheet-comments{gap:20px}.pilotage .sheet-comments>li{display:grid;gap:6px}.pilotage .sheet-comments .rich-body{font-size:13px}.pilotage .sheet-reply{margin-top:28px}
+.pilotage .sheet-update{padding:18px;border:1px solid var(--line-strong);border-radius:var(--r-card);background:var(--panel)}.pilotage .sheet-update-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}.pilotage .sheet-update-head strong{font-size:16px}.pilotage .sheet-update-byline{display:inline-block;margin-left:10px;font-size:12px;color:var(--muted)}.pilotage .sheet-update-state{font-size:12px;font-weight:600;color:var(--ink);background:var(--accent-soft);border:1px solid var(--line);border-radius:var(--r-chip);padding:4px 8px}.pilotage .sheet-update .sheet-update-body{font-size:15px}.pilotage .sheet-update-reply{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:12px}.pilotage .sheet-update .sheet-reply{margin-top:18px}
+.pilotage .sheet-main>.sheet-update+.sheet-fold{margin-top:12px}.pilotage .sheet-main>.sheet-fold+.sheet-fold{margin-top:0}.pilotage .sheet-main>.sheet-fold{border-bottom:1px solid var(--line)}.pilotage .sheet-fold h3{margin:0}.pilotage .sheet-fold h3 .sheet-fold-button{width:100%;display:flex;align-items:center;gap:12px;text-align:left;min-height:52px;padding:12px 4px;background:none;border:0;color:var(--ink);font:inherit;cursor:pointer}.pilotage .sheet-fold-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.pilotage .sheet-fold-chevron{display:flex;color:var(--muted)}.pilotage .sheet-fold-chevron.closed{transform:rotate(-90deg)}.pilotage .sheet-fold-text{min-width:0;display:grid;gap:4px}.pilotage .sheet-fold-text strong{font-size:14px}.pilotage .sheet-fold-preview{font-size:12px;font-weight:400;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pilotage .sheet-fold-content{padding:8px 0 18px}.pilotage .sheet-fold-content[hidden]{display:none}.pilotage .sheet-fold-edit{display:flex;justify-content:flex-end;margin-bottom:8px}.pilotage .sheet-fold .sheet-comments{gap:0}.pilotage .sheet-fold .sheet-comments>li{padding:16px 0}.pilotage .sheet-fold .sheet-comments>li:first-child{padding-top:0}.pilotage .sheet-fold .sheet-comments>li+li{border-top:1px solid var(--line-soft)}
 .pilotage .sheet-zoom{cursor:default;padding:0;flex-direction:column}.pilotage .sheet-zoom-stage{flex:1;width:100%;min-height:0;display:flex;align-items:center;justify-content:center;padding:56px 16px 72px;overflow:hidden;touch-action:none}.pilotage .sheet-zoom-stage img{max-width:100%;max-height:100%;object-fit:contain;transform-origin:center;cursor:zoom-in;user-select:none;-webkit-user-select:none}.pilotage .sheet-zoom-stage.zoomed img{cursor:grab}.pilotage .sheet-zoom-tools{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--line-strong);border-radius:var(--r-floating);background:var(--raised);box-shadow:var(--shadow)}.pilotage .sheet-zoom-tools .sheet-icon{width:44px;height:44px;min-height:44px;color:var(--ink)}.pilotage .sheet-zoom-tools .sheet-icon:nth-child(2){width:auto;min-width:64px;padding:0 8px;font:600 12px var(--mono)}.pilotage .sheet-zoom>.sheet-close{position:absolute;top:12px;right:12px;width:44px;height:44px;color:var(--ink)}
 @media(pointer:coarse),(max-width:899px){.pilotage .sheet-icon,.pilotage .card-sheet .sheet-id{min-height:44px}.pilotage .sheet-icon{height:44px}.pilotage .sheet-icon{width:44px}.pilotage .sheet-part-title .sheet-icon{margin:-12px 0}}
 ` + CSS_TOUCH;

@@ -7,6 +7,22 @@ from pathlib import Path
 PKG = Path(__file__).resolve().parent.parent
 
 
+def test_queue_slot_rendering():
+    import shutil, subprocess
+    import pytest
+    if not shutil.which('node'):
+        pytest.skip('node unavailable')
+    subprocess.run(['node', str(PKG / 'tests/test_queue_slots.js'), str(PKG / 'desktop/plugin.js')], check=True)
+
+
+def test_queue_slot_browser_layout():
+    import os, shutil, subprocess
+    import pytest
+    if not os.environ.get('PW_MODULE') or not shutil.which('node'):
+        pytest.skip('set PW_MODULE to a Playwright module to run the browser layout test')
+    subprocess.run(['node', str(PKG / 'tests/test_queue_layout.cjs'), str(PKG / 'desktop/plugin.js')], check=True)
+
+
 def test_card_sheet_native_drawer_wiring():
     js = (PKG / 'desktop' / 'plugin.js').read_text()
     sheet = js.split('function CardSheet(', 1)[1].split('\n  function Queue(', 1)[0]
@@ -48,6 +64,7 @@ def test_sheet_head_attachments_zoom_and_reply_spacing():
         assert needle in viewer
     assert 'h(ZoomViewer,{zoom' in sheet
     assert sheet.count("sheet-reply") == 2 and '.pilotage .sheet-reply{margin-top:28px}' in js
+    assert sheet.index("className:'sheet-update'") < sheet.index("className:'sheet-reply'") < sheet.index("id:'comments'") < sheet.index("id:'description'")
 
 
 def test_pilotage_address_navigation_and_cold_start():
@@ -67,7 +84,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.22.1'
+    assert version == '3.25.1'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -390,6 +407,8 @@ def test_no_shipped_python_reads_credential_files():
     # Catalog review of 3.14.0 (rule 11): every Python file the install ships, not only the API,
     # gets secrets through Hermes. The KPI script that read ~/.hermes/.env and every profile's
     # state.db left the package in 3.17.1 (it is operator tooling, not plugin runtime).
+    # The indicators read the sessions where Hermes says they are (persistence_assembly.store_location),
+    # read-only and for no credential; README and docs/features.md say so.
     shipped = sorted(p for p in PKG.rglob("*.py") if not ({"tests", ".git", "__pycache__"} & set(p.relative_to(PKG).parts)))
     assert PKG / "dashboard" / "plugin_api.py" in shipped and PKG / "buffer_sync.py" in shipped
     for name in ("pr_" + "sync.py", "ago" + "ra_bridge.py"):
@@ -766,6 +785,14 @@ def test_checkpoint_tabs_keyboard_pattern():
     js = (PKG / 'desktop' / 'plugin.js').read_text()
     for token in ("role:'tablist'", "role:'tab'", "role:'tabpanel'", "'aria-selected'", "'aria-controls'", "'aria-labelledby'", "'ArrowRight'", "'ArrowLeft'", "'Home'", "'End'"):
         assert token in js
+
+
+def test_expanded_triage_detail_has_row_aligned_padding():
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    triage = js.split('function TriageList(', 1)[1].split('\n  function ', 1)[0]
+    assert "className:'triage-entry'" in triage
+    assert "h(Row,{item:i,triage:true" in triage
+    assert '.pilotage .triage-entry .ask{margin:0;padding:12px 14px;border-radius:var(--r-card)}' in js
 
 
 def test_triage_prefix_grouping():

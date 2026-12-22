@@ -33,8 +33,14 @@ from hermes_cli import kanban_db as kb, kanban_db_connect as kbc, projects_db
 from hermes_cli.profiles import list_profile_names
 from hermes_cli.sqlite_util import write_txn
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+# After an update Hermes remounts this file but keeps its helpers in memory: drop ours, so both are the same version.
+_here = Path(__file__).resolve().parent
+for _name, _module in list(sys.modules.items()):
+    if _name.startswith('pilotage_') and _name != __name__ and Path(getattr(_module, '__file__', None) or '/').parent == _here:
+        del sys.modules[_name]
+sys.path.insert(0, str(_here))
 from pilotage_config import load_config, timezone_name, home as config_home
+import pilotage_indicators
 import pilotage_queue
 from pilotage_urls import fetch, legal_url, web_url
 from agent.secret_scope import get_secret
@@ -240,9 +246,14 @@ def native_kanban():
         return module
 
 
+def owner_authors():
+    owner = config()['owner']
+    return {a.strip().lower() for a in owner['authors'] + [owner['name']]}
+
+
 @router.get('/card')
 def card_endpoint(board: str, task_id: str):
-    result = pilotage_queue.card(board, task_id, ro, mapping, readable, _tr)
+    result = pilotage_queue.card(board, task_id, ro, mapping, readable, _tr, owner_authors())
     if result is None:
         raise HTTPException(404, _tr('card_missing'))
     detail = native_kanban().get_task(task_id, board=board, run_state_type=None, run_state_name=None)
@@ -458,7 +469,7 @@ def human_waits(conn):
     return spans + [(tid, start, None) for tid, start in open_.items()]
 
 
-def metric_facts(now):
+def metric_facts(now, since=None):
     """One fact per delivery, wait and try, with its time, project and board."""
     path = projects_db.projects_db_path()
     projects = []
@@ -466,28 +477,29 @@ def metric_facts(now):
         with closing(ro(path)) as conn:
             projects = projects_db.list_projects(conn, include_archived=False)
     facts = {'deliveries': [], 'waits': [], 'tries': []}
-    owner = config()['owner']
-    owner_authors = {a.strip().lower() for a in owner['authors'] + [owner['name']]}
-    since = now - (CURVE_DAYS + max(METRIC_DAYS)) * 86400
+    authors = owner_authors()
+    if since is None:
+        since = now - (CURVE_DAYS + max(METRIC_DAYS)) * 86400
     for board in kb.list_boards(include_archived=False):
         slug = board['slug']
         path = kb.kanban_home() / 'kanban.db' if slug == 'default' else kb.board_dir(slug) / 'kanban.db'
         if not path.exists():
             continue
         with closing(ro(path)) as conn:
-            tasks = {t.id: t for t in kb.list_tasks(conn, include_archived=False)}
+            # A finished card stays a delivery once archived; one archived unfinished is not.
+            tasks = {t.id: t for t in kb.list_tasks(conn, include_archived=True) if t.status != 'archived' or t.completed_at}
             created_blocked = {r['task_id'] for r in conn.execute("SELECT task_id FROM task_events WHERE kind='blocked' AND payload LIKE '%\"initial_status\"%'")}
             waits = human_waits(conn)
             waited = {tid for tid, _, _ in waits}
             children = {r['parent_id'] for r in conn.execute('SELECT parent_id FROM task_links')}
             answers, commented = {}, set()
             for r in conn.execute('SELECT task_id, author, body, created_at FROM task_comments'):
-                if r['author'].lower() in owner_authors:
+                if r['author'].strip().lower() in authors:
                     commented.add(r['task_id'])
                     if r['created_at'] >= since - 30 * 86400:
                         answers.setdefault(r['task_id'], []).append(r['body'])
         for t in tasks.values():
-            if t.status != 'done' or not t.completed_at or t.completed_at < since:
+            if t.status not in ('done', 'archived') or not t.completed_at or t.completed_at < since:
                 continue
             p = mapping(t, slug, projects)
             base = {'at': t.completed_at, 'project': p, 'board': slug, 'task_id': t.id}
@@ -550,6 +562,11 @@ def metrics(days: Annotated[int, Query(ge=1, le=30)] = 7):
     return {'generated_at': now, 'days': days, 'window': dict(window, par_jour=round(window['livraisons'] / days, 1)),
             'curve': curve, 'projects': projects,
             'boards': {b: summarize(g, now - days * 86400, now + 1) for b, g in sorted(boards.items())}}
+
+
+@router.get('/indicators')
+def indicators(days: Annotated[int, Query(ge=1, le=30)] = 7):
+    return pilotage_indicators.read(sys.modules[__name__], days)
 
 
 def history_items(projects, selected=None):
@@ -729,7 +746,7 @@ class CardAttachment(TaskBody):
 
 
 def require_card(body):
-    if pilotage_queue.card(body.board, body.task_id, ro, mapping, readable, _tr) is None:
+    if pilotage_queue.card(body.board, body.task_id, ro, mapping, readable, _tr, owner_authors()) is None:
         raise HTTPException(404, _tr('card_missing'))
 
 
@@ -1604,7 +1621,10 @@ def aspects(entry, cards, endpoints, home, paths, extra, urls, crm):
             revenue=entry.get('revenus');
             if revenue: metric(_tr('aspect_text_56'),revenue)
             state='ok' if revenue and (revenue.get('total') or 0)>0 else 'encours' if opened else 'na' if not revenue and not matches else 'manque'; summary=_tr('aspect_text_57') if state == 'na' else _tr('aspect_text_58') if state == 'ok' else _tr('aspect_text_59'); addlink(_tr('aspect_text_60'),(m.get('links') or {}).get('payments'))
-        out.append(dict(key=key,label=label,state=state,summary=summary,numbers=numbers,checks=checks,cards=[dict(board=b,task_id=t.id,title=readable(t.title),status=t.status) for b,t in display],links=links,create={'title':title,'assignee':assignee} if not opened and state != 'ok' and entry['native'] else None))
+        item = dict(key=key,label=label,state=state,summary=summary,numbers=numbers,checks=checks,cards=[dict(board=b,task_id=t.id,title=readable(t.title),status=t.status) for b,t in display],links=links,create={'title':title,'assignee':assignee} if not opened and state != 'ok' and entry['native'] else None)
+        if key == 'usage':
+            item['about'] = k['actions'].get('about', {})
+        out.append(item)
     return out
 
 

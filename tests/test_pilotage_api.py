@@ -88,6 +88,16 @@ def test_queue_and_card_are_read_only(env):
     assert (path.read_bytes(), path.stat().st_mtime_ns) == before
 
 
+def test_card_comments_mark_configured_owner(env):
+    client, _ = env
+    tid = create()
+    with kbc.connect_closing(board='default') as conn:
+        kb.add_comment(conn, tid, ' Desktop ', 'Owner reply')
+        kb.add_comment(conn, tid, 'robin', 'Agent update')
+    comments = client.get('/card', params={'board': 'default', 'task_id': tid}).json()['comments']
+    assert [(c['body'], c['mine']) for c in comments] == [('Owner reply', True), ('Agent update', False)]
+
+
 def test_card_native_detail(env):
     client, _ = env
     tid = create(title='Native detail', body='Description')
@@ -217,6 +227,21 @@ def test_card_sheet_shows_what_the_kanban_dialog_shows(env, tmp_path):
     # An attachment is only served through its own card.
     assert client.get('/card/attachment', params={'board': 'default', 'task_id': tid, 'attachment_id': foreign}).status_code == 404
     assert client.get('/card/attachment', params={'board': 'unknown', 'task_id': tid, 'attachment_id': att}).status_code == 404
+
+
+def test_queue_projects_include_native_icon_with_name_fallback(env):
+    client, pid = env
+    with projects_db.connect_closing() as conn:
+        projects_db.update_project(conn, pid, icon='rocket')
+        other = projects_db.create_project(conn, name='Garden', slug='garden')
+    ids = [create(project_id=pid), create(project_id=other), create(title='Unassigned')]
+    with kbc.connect_closing(board='default') as conn:
+        for tid in ids:
+            conn.execute("UPDATE tasks SET status='running' WHERE id=?", (tid,))
+    projects = client.get('/queue').json()['running']['by_project']
+    assert next(p for p in projects if p['slug'] == 'recipe-box')['icon'] == 'rocket'
+    assert next(p for p in projects if p['slug'] == 'garden')['icon'] is None
+    assert next(p for p in projects if p['slug'] is None)['icon'] is None
 
 
 def test_queue_capacity_dependencies_stale_and_quota(env, monkeypatch):
@@ -695,6 +720,19 @@ def test_every_figure_says_what_it_counts(env, monkeypatch):
     actions = env[0].get('/products').json()['products'][0]['kpis']['actions']
     assert actions['label'] == 'cours terminés'
     assert actions['about'] == {'counts': 'Cours dont completedAt tombe dans la période.', 'source': 'lumen'}
+    detail = env[0].get('/products/recipe-box').json()
+    usage = next(a for a in detail['aspects'] if a['key'] == 'usage')
+    assert usage['about'] == actions['about']
+    assert usage['numbers'][0]['value'] == 7
+    # A missing custom definition must not claim the default event semantics.
+    del manifest['kpis']['actions']['description']
+    detail = env[0].get('/products/recipe-box').json()
+    usage = next(a for a in detail['aspects'] if a['key'] == 'usage')
+    assert usage['about'] == {'counts': None, 'source': 'lumen'}
+    # Projects with the default counter keep the actual feedback-event definition.
+    default_detail = env[0].get('/products/seul').json()
+    default_usage = next(a for a in default_detail['aspects'] if a['key'] == 'usage')
+    assert default_usage['about'] == alone['kpis']['actions']['about']
 
 
 def test_product_checks_cards_and_real_site_results(env, monkeypatch):
@@ -954,6 +992,13 @@ def test_metrics_four_figures(env):
     assert len(data['curve']) == 14 and sum(day['livraisons'] for day in data['curve'][-2:]) >= 2
     assert data['projects'][0]['slug'] == 'recipe-box'
     assert client.get('/metrics?days=31').status_code == 422
+    # Archiving a finished card later does not undo its delivery; an unfinished archived card never counts.
+    dropped = create(title='Abandonner', project_id=pid, assignee='builder', initial_status='ready')
+    with kbc.connect_closing(board='default') as conn:
+        kb.archive_task(conn, conn.execute("SELECT id FROM tasks WHERE title='Livrer A'").fetchone()[0])
+        kb.archive_task(conn, dropped)
+    assert client.get('/metrics?days=7').json()['window']['livraisons'] == 3
+
 
 def test_metrics_delivered_without_owner(env):
     # « Tickets livrés sans toi »: deliveries never blocked on the owner and never commented by him.

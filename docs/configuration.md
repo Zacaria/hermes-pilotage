@@ -14,6 +14,20 @@ owner:
 
 Unknown keys are silently ignored; invalid values are ignored and produce a warning at the top of the page.
 
+## Indicator goals
+
+```yaml
+goals:
+  without_owner: null      # % of deliveries made without you, at least
+  autonomy: 97             # % of requests handled without a question or an approval, at least
+  correction: 10           # % of follow-up messages that correct the agent, at most
+  parallelism: 1.5         # agents at work at the same time on average, at least
+  relaunch_minutes: 2      # median minutes before you relaunch an agent, at most
+  tokens_per_card: null    # tokens per delivered card, at most
+```
+
+`null` removes a goal. A change applies at the next read of the page, without a new calculation.
+
 ## Project objective
 
 In the project's main folder, add an `## Objective` (or `## Objectif`) section to `README.md`. The project page shows the first paragraph or list item containing a digit as the measurable target; when the section starts with a separate vision paragraph, that is shown too. If the section is absent or contains no digit, the page shows « Objective to be defined » for the target.
@@ -54,7 +68,7 @@ products:
 
 Tokens are never read from this file. Pilotage asks Hermes for the secret named in `token_env` (the active profile's `.env`, or the environment).
 
-Each figure covers the last 7 days against the 7 before. Hover a figure to see what it counts; a project's page lists each figure with its definition, source and last read time. By default:
+Each figure covers the last 7 days against the 7 before. Each project's usage cell and usage checkpoint show what its own figure counts and its source; the figure definitions section also shows the last read time. By default:
 
 | Figure | Counts | Source |
 | --- | --- | --- |
@@ -63,7 +77,7 @@ Each figure covers the last 7 days against the 7 before. Hover a figure to see w
 | Sign-ups | addresses confirmed on the interest list | feedback database |
 | Feedback | feedback received through the widget, spam excluded | feedback database |
 
-A product can replace a figure with its own query in a `pilotage.json` at the root of its repository. Give each one a `description`: one sentence saying what is counted. Without it, the project page shows the label and source and says the definition is missing.
+A product can replace a figure with its own query in a `pilotage.json` at the root of its repository. Give each one a `description`: one sentence saying what is counted. Without it, the project page shows the label and source and says the definition is missing. For the default usage counter, Pilotage can show the event names observed in the feedback database during the last 7 days; it cannot infer what those names mean. For a custom `actions` query, those event names still come from the feedback database and are not necessarily a breakdown of the custom figure.
 
 ```json
 {
