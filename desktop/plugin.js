@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.25.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.25.2'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint'};
   function readAddress() {
@@ -450,14 +450,14 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const [value,setValue,clearValue] = useDraft('request'), [project,setProject,clearProject] = useDraft('request-project');
     const [open,setOpen] = useState(() => !!value.trim()), [pending,setPending] = useState(false), [message,setMessage] = useState(''), [sent,setSent] = useState(null), [pickerOpen,setPickerOpen] = useState(false);
     // Images go with the request and land on its card as attachments (owner, 20/12). Not kept as a draft.
-    const pick = useImages(pending);
+    const area = useRef(null), pick = useImages(pending);
     useEffect(()=>{ const show=()=>setOpen(true); window.addEventListener('pilotage-open-request',show); return ()=>window.removeEventListener('pilotage-open-request',show); },[]);
     useEffect(()=>{ if (!open) return; const esc=e=>{if (e.key === 'Escape') { setOpen(false); setPickerOpen(false); }}; window.addEventListener('keydown',esc); return ()=>window.removeEventListener('keydown',esc); },[open]);
     async function send() {
       setPending(true); setMessage('');
       try {
         const r = await SDK.fetchJSON(API + 'feedback', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:value,project:project || null,images:pick.payload()})});
-        setSent(r); clearValue(); clearProject(); setProjectSearch(''); pick.clear();
+        setSent(r); clearValue(); clearProject(); pick.clear();
         await reload();
       } catch (e) { setMessage(readError(e)); }
       finally { setPending(false); }
@@ -469,10 +469,10 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         sent ? h('div',{className:'ask-sent',role:'status'},h('p',{className:'ok'},t('requestSent')),h('p',null,text(t('requestFollowup'))),
             h('div',{className:'ask-row'},h('span',{className:'ask-card'},t('cardPrefix'),cardId(sent.board,sent.task_id)),button(t('another'),()=>setSent(null),'btn'))) :
         h('div',{className:'ask-form',...pick.zone},
-          h('textarea',{value,autoFocus:true,disabled:pending,placeholder:t('requestPlaceholder'),onChange:e=>setValue(e.target.value),onKeyDown:e=>{if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && value.trim() && !pick.reading) send();}}),
+          h('textarea',{ref:area,value,autoFocus:true,disabled:pending,placeholder:t('requestPlaceholder'),onChange:e=>setValue(e.target.value),onKeyDown:e=>{if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && value.trim() && !pick.reading) send();}}),
           pick.thumbs,
           h('div',{className:'ask-tools'},pick.input,pick.button,
-            h(ProjectPicker,{projects:[{slug:'',name:t('noProject')},...projects],selected:[project],onChange:values=>setProject(values[0]),open:pickerOpen,setOpen:setPickerOpen,single:true,disabled:pending})),
+            h(ProjectPicker,{projects:[{slug:'',name:t('noProject')},...projects],selected:[project],onChange:values=>setProject(values[0]),open:pickerOpen,setOpen:setPickerOpen,single:true,disabled:pending,onKeyboardSelect:()=>area.current && area.current.focus()})),
           pick.error && h('p',{className:'ask-err',role:'alert'},pick.error),
           message && h('p',{className:'ask-err',role:'alert'},text(message)),
           button(pending ? t('sending') : t('send'),send,'btn primary',pending || pick.reading || !value.trim()))),
@@ -877,7 +877,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
           cardId(i.board, i.task_id))));
     }));
   }
-  function ProjectPicker({projects, selected, onChange, open, setOpen, single, disabled}) {
+  function ProjectPicker({projects, selected, onChange, open, setOpen, single, disabled, onKeyboardSelect}) {
     const [query,setQuery] = useState(''), [active,setActive] = useState(0), root=useRef(null);
     useEffect(() => { if (!open && single) {setQuery('');setActive(0);} },[open,single]);
     useEffect(() => { if (!open) return; const outside=e => { if (root.current && !root.current.contains(e.target)) setOpen(false); }; document.addEventListener('pointerdown',outside); return () => document.removeEventListener('pointerdown',outside); },[open]);
@@ -890,7 +890,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault(); const next=Math.max(0,Math.min(matches.length-1,active+(e.key==='ArrowDown'?1:-1))); setActive(next);
         const options=root.current.querySelectorAll('.picker-choice'); if(options[next]) options[next].scrollIntoView({block:'nearest'});
-      } else if (e.key === 'Enter') {e.preventDefault();e.stopPropagation();if(matches[active]) choose(matches[active]);}
+      } else if (e.key === 'Enter') {e.preventDefault();e.stopPropagation();if(matches[active]) {choose(matches[active]); if(onKeyboardSelect) onKeyboardSelect();}}
     };
     return h('div',{className:'project-picker'+(single ? ' picker-single' : ''),ref:root,onKeyDown:e=>{if(single && open && e.key==='Escape'){e.preventDefault();e.stopPropagation();setOpen(false);setQuery('');setActive(0);root.current.querySelector('.picker-toggle').focus();}}},h('div',{className:'picker-field'},
       h('button',{type:'button',className:'picker-toggle','aria-label':single ? t('project') : undefined,'aria-expanded':open,'aria-haspopup':'dialog',disabled:!!disabled,onClick:()=>setOpen(!open)},text(label)),
@@ -1929,6 +1929,9 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 .pilotage .ask-tools .picker-choice[data-chosen=true]{font-weight:600}.pilotage .ask-tools .picker-choice[aria-selected=true]{background:var(--accent-soft);color:var(--ink)}
 .pilotage .ask-fab{bottom:calc(80px + env(safe-area-inset-bottom));text-align:right}
 .pilotage .ask-panel{text-align:left}
+.pilotage .ask-head{gap:8px;margin-bottom:8px}
+.pilotage .ask-x{width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:var(--r-control);color:var(--muted);flex:none}
+.pilotage .ask-x:hover{background:var(--hover);color:var(--ink)}
 .pilotage:has(.ask-fab) .pane{padding-bottom:76px}
 @media(max-width:899px){.pilotage:not(.has-selection):has(.rack-foot) .ask-fab{bottom:calc(84px + env(safe-area-inset-bottom))}.pilotage:not(.has-selection):has(.rack-foot) .shell{padding-bottom:148px}}
 @media(max-width:899px){.pilotage .comms-row{flex-wrap:wrap}.pilotage .comms-hook{order:1;flex:0 0 100%;white-space:normal;overflow-wrap:anywhere}.pilotage .comms-status,.pilotage .comms-pair,.pilotage .comms-row>.btn,.pilotage .comms-moves,.pilotage .comms-sync{order:2}}
