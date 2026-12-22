@@ -64,7 +64,7 @@ def test_sheet_head_attachments_zoom_and_reply_spacing():
         assert needle in viewer
     assert 'h(ZoomViewer,{zoom' in sheet
     assert sheet.count("sheet-reply") == 2 and '.pilotage .sheet-reply{margin-top:28px}' in js
-    assert sheet.index("className:'sheet-update'") < sheet.index("className:'sheet-reply'") < sheet.index("id:'comments'") < sheet.index("id:'description'")
+    assert sheet.index("id:'description'") < sheet.index("className:'sheet-update'") < sheet.index("className:'sheet-reply'") < sheet.index("id:'comments'")
 
 
 def test_pilotage_address_navigation_and_cold_start():
