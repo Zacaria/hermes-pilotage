@@ -246,12 +246,12 @@ def session_units(api, cache, path, rows, waits, now):
                 last = i + 1 == len(turns)
                 until = (s['ended_at'] or now) if last else turns[i + 1]['started_at']
                 stop = turns[i - 1]['ended_at'] if i else None
-                delay = round(turn['started_at'] - stop) if stop is not None and turn['follow_up'] != 'new' else 0
+                delay = turn['started_at'] - stop if stop is not None and turn['follow_up'] != 'new' else 0
                 end = turn['ended_at']
                 if end is None:  # no answer yet: at work while the session is open
                     end = now if last and not s['ended_at'] else turn['started_at']
                 units.append({'kind': 'request', 'start': turn['started_at'], 'end': end, 'project': s['project'],
-                              'follow_up': turn['follow_up'] if i else None, 'relaunch_s': delay if 0 < delay <= RELAUNCH_MAX_S else None,
+                              'follow_up': turn['follow_up'] if i else None, 'relaunch_s': round(delay) if 0 < delay <= RELAUNCH_MAX_S else None,
                               'asked': turn['asked'] or any(a < until and b >= turn['started_at'] for a, b in by_session[s['id']])})
     return units
 

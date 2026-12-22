@@ -16,7 +16,17 @@ Unknown keys are silently ignored; invalid values are ignored and produce a warn
 
 ## Indicator goals
 
-`goals` accepts non-negative numbers or `null` to disable each target. The defaults are `without_owner: null`, `autonomy: 97`, `correction: 10`, `parallelism: 1.5`, `relaunch_minutes: 2` and `tokens_per_card: null`. The percentage goals use a 0–100 scale; relaunch is in minutes.
+```yaml
+goals:
+  without_owner: null      # % of deliveries made without you, at least
+  autonomy: 97             # % of requests handled without a question or an approval, at least
+  correction: 10           # % of follow-up messages that correct the agent, at most
+  parallelism: 1.5         # agents at work at the same time on average, at least
+  relaunch_minutes: 2      # median minutes before you relaunch an agent, at most
+  tokens_per_card: null    # tokens per delivered card, at most
+```
+
+`null` removes a goal. A change applies at the next read of the page, without a new calculation.
 
 ## Project objective
 

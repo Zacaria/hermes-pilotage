@@ -477,7 +477,8 @@ def metric_facts(now, since=None):
         if not path.exists():
             continue
         with closing(ro(path)) as conn:
-            tasks = {t.id: t for t in kb.list_tasks(conn, include_archived=False)}
+            # A finished card stays a delivery once archived; one archived unfinished is not.
+            tasks = {t.id: t for t in kb.list_tasks(conn, include_archived=True) if t.status != 'archived' or t.completed_at}
             created_blocked = {r['task_id'] for r in conn.execute("SELECT task_id FROM task_events WHERE kind='blocked' AND payload LIKE '%\"initial_status\"%'")}
             waits = human_waits(conn)
             waited = {tid for tid, _, _ in waits}
@@ -489,7 +490,7 @@ def metric_facts(now, since=None):
                     if r['created_at'] >= since - 30 * 86400:
                         answers.setdefault(r['task_id'], []).append(r['body'])
         for t in tasks.values():
-            if t.status != 'done' or not t.completed_at or t.completed_at < since:
+            if t.status not in ('done', 'archived') or not t.completed_at or t.completed_at < since:
                 continue
             p = mapping(t, slug, projects)
             base = {'at': t.completed_at, 'project': p, 'board': slug, 'task_id': t.id}

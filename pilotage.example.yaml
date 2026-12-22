@@ -1,13 +1,13 @@
 # All settings are optional; the values below are the defaults.
 language: en                 # en | fr
 timezone: null               # IANA zone; null uses the server's local zone
-goals:
-  without_owner: null
-  autonomy: 97
-  correction: 10
-  parallelism: 1.5
-  relaunch_minutes: 2
-  tokens_per_card: null
+goals:                       # targets of the indicators; null removes one
+  without_owner: null        # % of deliveries made without you, at least
+  autonomy: 97               # % of requests without a question or an approval, at least
+  correction: 10             # % of follow-up messages that correct the agent, at most
+  parallelism: 1.5           # agents at work at the same time, at least
+  relaunch_minutes: 2        # median minutes before a relaunch, at most
+  tokens_per_card: null      # tokens per delivered card, at most
 queue:
   stale_hours: 2             # hours without heartbeat before a running worker is silent
 owner:

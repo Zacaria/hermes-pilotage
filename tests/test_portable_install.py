@@ -64,6 +64,7 @@ def test_fresh_home_copied_plugin(tmp_path, monkeypatch):
     for name in ('HERMES_KANBAN_DB', 'HERMES_KANBAN_HOME', 'HERMES_KANBAN_BOARD'):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(Path, 'home', lambda: tmp_path)
+    monkeypatch.setenv('HOME', str(tmp_path))  # the calculation runs in a child process
     from agent import delegation_context
     original = delegation_context.kanban_path_is_fenced
     monkeypatch.setattr(delegation_context, 'kanban_path_is_fenced',

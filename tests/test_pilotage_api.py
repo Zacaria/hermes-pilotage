@@ -980,6 +980,13 @@ def test_metrics_four_figures(env):
     assert len(data['curve']) == 14 and sum(day['livraisons'] for day in data['curve'][-2:]) >= 2
     assert data['projects'][0]['slug'] == 'recipe-box'
     assert client.get('/metrics?days=31').status_code == 422
+    # Archiving a finished card later does not undo its delivery; an unfinished archived card never counts.
+    dropped = create(title='Abandonner', project_id=pid, assignee='builder', initial_status='ready')
+    with kbc.connect_closing(board='default') as conn:
+        kb.archive_task(conn, conn.execute("SELECT id FROM tasks WHERE title='Livrer A'").fetchone()[0])
+        kb.archive_task(conn, dropped)
+    assert client.get('/metrics?days=7').json()['window']['livraisons'] == 3
+
 
 def test_metrics_delivered_without_owner(env):
     # « Tickets livrés sans toi »: deliveries never blocked on the owner and never commented by him.

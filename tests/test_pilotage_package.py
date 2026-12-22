@@ -406,6 +406,8 @@ def test_no_shipped_python_reads_credential_files():
     # Catalog review of 3.14.0 (rule 11): every Python file the install ships, not only the API,
     # gets secrets through Hermes. The KPI script that read ~/.hermes/.env and every profile's
     # state.db left the package in 3.17.1 (it is operator tooling, not plugin runtime).
+    # The indicators read the sessions where Hermes says they are (persistence_assembly.store_location),
+    # read-only and for no credential; README and docs/features.md say so.
     shipped = sorted(p for p in PKG.rglob("*.py") if not ({"tests", ".git", "__pycache__"} & set(p.relative_to(PKG).parts)))
     assert PKG / "dashboard" / "plugin_api.py" in shipped and PKG / "buffer_sync.py" in shipped
     for name in ("pr_" + "sync.py", "ago" + "ra_bridge.py"):
