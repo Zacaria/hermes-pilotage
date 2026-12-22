@@ -7,7 +7,7 @@
 **Your agents work. You answer.**
 A control page for the [Hermes Agent](https://hermes-agent.nousresearch.com/docs) Kanban: what waits on you, what is moving, what shipped. It reads your boards and native projects and keeps no tracker of its own.
 
-![version](https://img.shields.io/badge/version-3.23.5-a6a6ff?labelColor=121212)
+![version](https://img.shields.io/badge/version-3.24.1-a6a6ff?labelColor=121212)
 ![Hermes](https://img.shields.io/badge/Hermes-%E2%89%A51.0.4-a6a6ff?labelColor=121212)
 ![platforms](https://img.shields.io/badge/Linux%20%C2%B7%20macOS-a6a6ff?labelColor=121212)
 ![licence](https://img.shields.io/badge/licence-MIT-a6a6ff?labelColor=121212)
@@ -37,6 +37,12 @@ Blocked cards that need you come one at a time, with reply, park and abandon. An
 The objective from the project's README, its figures against the previous week, its threads and cards, and **New card** to file a request on the right board.
 
 <img src="docs/img/feature-project.png" alt="Project page with objective, links, the waiting question and its figures" width="100%">
+
+### See how much runs without you
+
+Deliveries made without you, requests handled without a question, agents at work at the same time, tokens and cost per card, each against the previous period and your own goals.
+
+<img src="docs/img/feature-indicators.png" alt="Indicators page: cards delivered, delivered without you, tokens and cost per card, by project" width="100%">
 
 ### Open any card without leaving the page
 
@@ -75,11 +81,11 @@ Project objectives, the request form, the product board and Communications are d
 
 ## What Pilotage reads, writes and calls
 
-- **Reads**: every Kanban board and the native project list of your Hermes install, each assignee profile's `config.yaml` (its worker limit), each project folder's `README.md` and `origin` remote (through `git`), and its own settings file `pilotage.yaml`.
+- **Reads**: every Kanban board and the native project list of your Hermes install, each assignee profile's `config.yaml` (its worker limit), each project folder's `README.md` and `origin` remote (through `git`), and its own settings file `pilotage.yaml`. For the [indicators](docs/features.md#indicators), it also reads each profile's Hermes session store, read-only: times, token counts and your messages, classified in memory as new request, follow-up or correction.
 - **Writes to the Kanban only when you click**: Reply, Park, Abandon, Resume, Reassign, New card, Set aside / Take back a project, and the optional request form. Each is one Hermes Kanban action on that card; nothing runs on its own.
-- **Its own data**: the Communications queue, set-aside drafts and logs go in the plugin's data folder. The « last visit » time stays in the page's local storage.
+- **Its own data**: the Communications queue, set-aside drafts and logs go in the plugin's data folder, with the indicators' results and, through three hooks, the date, kind, rule and choice of each question or approval an agent asks you (never the question, the command or your answer). The « last visit » time stays in the page's local storage.
 - **Network, only for the modules you turn on**: the Cloudflare API (Web Analytics, D1 feedback) with the token you name in `token_env`, your Gatus instance, and each product site's home and legal pages (security headers). Only `http`/`https` addresses without a login part are fetched or shown as links; a product's site, its legal pages (paths on the site, like `/legal`) and every redirect must reach a public address, while Gatus may sit on your local network. Buffer is reached through the Buffer MCP server you set up in Hermes, to reorder, edit and validate the posts you act on (never to publish or delete one), and post adaptation calls the model alias you choose through Hermes.
-- **Background process**: with Communications on, a sync click starts `buffer_sync.py` once in the background; the cron job above runs it every 15 minutes if you create it.
+- **Background process**: while the page is open, the indicators are recalculated at most every ten minutes in one low-priority process. With Communications on, a sync click starts `buffer_sync.py` once in the background; the cron job above runs it every 15 minutes if you create it.
 - No telemetry, no tracking, no shell commands besides `git`.
 
 ## Development

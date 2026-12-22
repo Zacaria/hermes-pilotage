@@ -35,6 +35,7 @@ from hermes_cli.sqlite_util import write_txn
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pilotage_config import load_config, timezone_name, home as config_home
+import pilotage_indicators
 import pilotage_queue
 from pilotage_urls import fetch, legal_url, web_url
 from agent.secret_scope import get_secret
@@ -458,7 +459,7 @@ def human_waits(conn):
     return spans + [(tid, start, None) for tid, start in open_.items()]
 
 
-def metric_facts(now):
+def metric_facts(now, since=None):
     """One fact per delivery, wait and try, with its time, project and board."""
     path = projects_db.projects_db_path()
     projects = []
@@ -468,14 +469,16 @@ def metric_facts(now):
     facts = {'deliveries': [], 'waits': [], 'tries': []}
     owner = config()['owner']
     owner_authors = {a.strip().lower() for a in owner['authors'] + [owner['name']]}
-    since = now - (CURVE_DAYS + max(METRIC_DAYS)) * 86400
+    if since is None:
+        since = now - (CURVE_DAYS + max(METRIC_DAYS)) * 86400
     for board in kb.list_boards(include_archived=False):
         slug = board['slug']
         path = kb.kanban_home() / 'kanban.db' if slug == 'default' else kb.board_dir(slug) / 'kanban.db'
         if not path.exists():
             continue
         with closing(ro(path)) as conn:
-            tasks = {t.id: t for t in kb.list_tasks(conn, include_archived=False)}
+            # A finished card stays a delivery once archived; one archived unfinished is not.
+            tasks = {t.id: t for t in kb.list_tasks(conn, include_archived=True) if t.status != 'archived' or t.completed_at}
             created_blocked = {r['task_id'] for r in conn.execute("SELECT task_id FROM task_events WHERE kind='blocked' AND payload LIKE '%\"initial_status\"%'")}
             waits = human_waits(conn)
             waited = {tid for tid, _, _ in waits}
@@ -487,7 +490,7 @@ def metric_facts(now):
                     if r['created_at'] >= since - 30 * 86400:
                         answers.setdefault(r['task_id'], []).append(r['body'])
         for t in tasks.values():
-            if t.status != 'done' or not t.completed_at or t.completed_at < since:
+            if t.status not in ('done', 'archived') or not t.completed_at or t.completed_at < since:
                 continue
             p = mapping(t, slug, projects)
             base = {'at': t.completed_at, 'project': p, 'board': slug, 'task_id': t.id}
@@ -550,6 +553,11 @@ def metrics(days: Annotated[int, Query(ge=1, le=30)] = 7):
     return {'generated_at': now, 'days': days, 'window': dict(window, par_jour=round(window['livraisons'] / days, 1)),
             'curve': curve, 'projects': projects,
             'boards': {b: summarize(g, now - days * 86400, now + 1) for b, g in sorted(boards.items())}}
+
+
+@router.get('/indicators')
+def indicators(days: Annotated[int, Query(ge=1, le=30)] = 7):
+    return pilotage_indicators.read(sys.modules[__name__], days)
 
 
 def history_items(projects, selected=None):

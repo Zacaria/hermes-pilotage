@@ -14,6 +14,20 @@ owner:
 
 Unknown keys are silently ignored; invalid values are ignored and produce a warning at the top of the page.
 
+## Indicator goals
+
+```yaml
+goals:
+  without_owner: null      # % of deliveries made without you, at least
+  autonomy: 97             # % of requests handled without a question or an approval, at least
+  correction: 10           # % of follow-up messages that correct the agent, at most
+  parallelism: 1.5         # agents at work at the same time on average, at least
+  relaunch_minutes: 2      # median minutes before you relaunch an agent, at most
+  tokens_per_card: null    # tokens per delivered card, at most
+```
+
+`null` removes a goal. A change applies at the next read of the page, without a new calculation.
+
 ## Project objective
 
 In the project's main folder, add an `## Objective` (or `## Objectif`) section to `README.md`. The project page shows the first paragraph or list item containing a digit as the measurable target; when the section starts with a separate vision paragraph, that is shown too. If the section is absent or contains no digit, the page shows « Objective to be defined » for the target.

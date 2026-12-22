@@ -83,7 +83,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.23.6'
+    assert version == '3.24.1'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -406,6 +406,8 @@ def test_no_shipped_python_reads_credential_files():
     # Catalog review of 3.14.0 (rule 11): every Python file the install ships, not only the API,
     # gets secrets through Hermes. The KPI script that read ~/.hermes/.env and every profile's
     # state.db left the package in 3.17.1 (it is operator tooling, not plugin runtime).
+    # The indicators read the sessions where Hermes says they are (persistence_assembly.store_location),
+    # read-only and for no credential; README and docs/features.md say so.
     shipped = sorted(p for p in PKG.rglob("*.py") if not ({"tests", ".git", "__pycache__"} & set(p.relative_to(PKG).parts)))
     assert PKG / "dashboard" / "plugin_api.py" in shipped and PKG / "buffer_sync.py" in shipped
     for name in ("pr_" + "sync.py", "ago" + "ra_bridge.py"):

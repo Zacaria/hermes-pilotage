@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.23.6'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.24.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint'};
   function readAddress() {
@@ -155,6 +155,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   const UNDO_MS = 5000;
   const I18N = {
     en: {
+      indTitle:'Indicators', indEyebrow:'AUTONOMY', indAll:'All indicators', indMissedOne:'{count} goal missed', indMissedOther:'{count} goals missed', indMissed:'missed', indFirst:'First calculation, a minute or two', indDelivery:'Delivery', indAutonomy:'Autonomy', indFlow:'Flow', indGoals:'Goals', indWithout:'Delivered without you', indRequests:'Requests without intervention', indParallel:'Average parallelism', indTokens:'Tokens per delivered card', indDelivered:'Cards delivered', indApprovals:'Approvals by hand', indCorrection:'Correction rate', indBlocked:'Blocked with nothing else running', indRelaunch:'Median relaunch delay', indCost:'Cost per completed card', indOf:'{n} of {total} cards', indCompleted:'{completed} completed, questions included · {abandoned} abandoned', indTasks:'chats and scheduled tasks included', indPrice:'API price equivalent', indRequestCount:'Requests', indRequestOne:'{count} request', indRequestOther:'{count} requests', indFollowOne:'{count} follow-up message', indFollowOther:'{count} follow-up messages', indWaitOne:'{count} wait on you', indWaitOther:'{count} waits on you', indRelaunchOne:'{count} relaunch', indRelaunchOther:'{count} relaunches', indUnanswered:'{count} unanswered', indDenied:'{count} denied', indSince:'measured since {date}', indComputed:'computed at {time}', indUpdating:'updating', indBefore:'before: {value}', indGoal:'goal {op} {value}', indProject:'Project', indCards:'Cards', indCard:'Card', indResult:'Result', indWhen:'When', indRuns:'Runs', indAgentTime:'Agent time', indTokenLabel:'Tokens', indCostLabel:'Cost', indDeliveredResult:'Delivered', indQuestion:'Question', indAbandoned:'Abandoned', indShowAll:'Show all ({count})', indShowLatest:'Show the {count} latest', indRepeated:'Approvals you repeat', indNoRepeated:'No repeated approvals.', indRule:'Rule', indChoice:'Choice', indTimes:'Times', indLast:'Last', indIndicator:'Indicator', indPeriod:'Period', indPrevious:'Previous', indGoalLabel:'Goal', indStatus:'Status', indReached:'Reached', indImprove:'To improve', indNotMeasured:'Not measured', indGoalConfig:'Goals are set in pilotage.yaml, section goals.', indErrors:'Part of the data could not be read: {errors}.', indHowDelivery:'A delivered card is a finished card that is not a question to you.|Without you: the card never waited on you and carries no comment of yours.|Tokens per card: every token of the period, chats and scheduled tasks included, divided by the delivered cards.|Cost: what the card’s runs would cost at the API price, subscriptions included, averaged over every completed card, questions included.', indHowAutonomy:'A request counts as handled without intervention when the agent asked you no question and no approval.|An approval left unanswered until it expires is not counted as an approval.|Correction rate: the share of your follow-up messages that correct the agent (« no », « wrong », « revert »…).|Only the date, the rule and your choice are recorded, never the command.', indHowFlow:'Parallelism: the mean number of agents at work, over the time when at least one works.|Blocked: a question or an approval is open while no agent works.|Relaunch delay: the time between the end of an agent’s answer and your next message on the same subject, up to four hours.', indHowGoals:'A goal is reached or missed over the chosen period; the previous one has the same length.', indRequestsShort:'Without intervention', indFailed:'The indicators could not be calculated.', indErrorSessions:'sessions', indErrorBoards:'boards', indErrorEvents:'questions and approvals', indErrorPricing:'prices',
       undoReply:'Reply “{label}” sent', undoAction:'Undo',
       readTitle:'Could not read', readRetry:'Retry', goalReading:'Reading the objective…', goalReadFailed:'This project’s objective could not be read.', networkReadFailed:'Could not read. Check the connection.', metricsReadFailed:'The figures could not be read.', configReadFailed:'The settings could not be read.', communicationsReadFailed:'The communications count could not be read.',
       sheetSave:'Save', sheetLoading:'Loading…', sheetEdit:'Edit description', sheetResult:'Result', sheetSummary:'Latest summary',     sheetComment:'Comment', sheetCommentPlaceholder:'Add a comment…', sheetRequeue:'Note & requeue', sheetLocked:'This status is managed by the dispatcher.', sheetCopyId:'Copy id', sheetCopyTitle:'Copy title', sheetArchive:'Archive', sheetProfileDefault:'Profile default', sheetUnassigned:'Unassigned', sheetPriority:'Priority', sheetBlockReason:'Block reason', sheetRecurrences:'Block recurrences', sheetFailures:'Consecutive failures', sheetWorkspace:'Workspace', sheetBlockedBy:'Blocked by', sheetBlocks:'Blocks', sheetCreatedBy:'Created by', sheetWorker:'Worker pid', sheetAttach:'Attach a file',
@@ -185,6 +186,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       versionAvailable:'Version {deployed} available (this page: {current}).', macTerminal:'In a Mac terminal:', commandCopied:'Command copied', copyCommand:'Copy command', thenReload:'then Cmd+R.', reloadPage:'Reload the page.', unmeasured:'not measured', figures:'Its figures', departures:'Departure board', lastSeven:'Last 7 days · compared with the previous 7', legend:' · – – : not measured', refresh:'Refresh', product:'Product', setAside:'set aside', nothingMeasured:'nothing measured', beforeUnmeasured:'before: not measured', before:' before'
     },
     fr: {
+      indTitle:'Indicateurs', indEyebrow:'L’AUTONOMIE', indAll:'Tous les indicateurs', indMissedOne:'{count} objectif manqué', indMissedOther:'{count} objectifs manqués', indMissed:'manqué', indFirst:'Premier calcul, une à deux minutes', indDelivery:'Livraison', indAutonomy:'Autonomie', indFlow:'Flux', indGoals:'Objectifs', indWithout:'Livrées sans toi', indRequests:'Demandes sans intervention', indParallel:'Parallélisme moyen', indTokens:'Tokens par carte livrée', indDelivered:'Cartes livrées', indApprovals:'Validations manuelles', indCorrection:'Taux de correction', indBlocked:'Bloqué sans autre travail', indRelaunch:'Délai de relance médian', indCost:'Coût par carte terminée', indOf:'{n} sur {total} cartes', indCompleted:'{completed} terminées, questions comprises · {abandoned} abandonnées', indTasks:'chats et tâches planifiées compris', indPrice:'équivalent au tarif API', indRequestCount:'Demandes', indRequestOne:'{count} demande', indRequestOther:'{count} demandes', indFollowOne:'{count} message de suivi', indFollowOther:'{count} messages de suivi', indWaitOne:'{count} attente de toi', indWaitOther:'{count} attentes de toi', indRelaunchOne:'{count} relance', indRelaunchOther:'{count} relances', indUnanswered:'{count} sans réponse', indDenied:'{count} de refus', indSince:'mesuré depuis le {date}', indComputed:'calculé à {time}', indUpdating:'mise à jour en cours', indBefore:'avant : {value}', indGoal:'objectif {op} {value}', indProject:'Projet', indCards:'Cartes', indCard:'Carte', indResult:'Résultat', indWhen:'Quand', indRuns:'Essais', indAgentTime:'Temps agent', indTokenLabel:'Tokens', indCostLabel:'Coût', indDeliveredResult:'Livrée', indQuestion:'Question', indAbandoned:'Abandonnée', indShowAll:'Tout voir ({count})', indShowLatest:'Voir les {count} dernières', indRepeated:'Validations que tu répètes', indNoRepeated:'Aucune validation répétée.', indRule:'Règle', indChoice:'Choix', indTimes:'Fois', indLast:'Dernière', indIndicator:'Indicateur', indPeriod:'Période', indPrevious:'Avant', indGoalLabel:'Objectif', indStatus:'État', indReached:'Atteint', indImprove:'À améliorer', indNotMeasured:'Non mesuré', indGoalConfig:'Les objectifs sont définis dans pilotage.yaml, section goals.', indErrors:'Une partie des données n’a pas pu être lue : {errors}.', indHowDelivery:'Une carte livrée est une carte terminée qui n’est pas une question pour toi.|Sans toi : la carte ne t’a jamais attendu et ne porte aucun commentaire de toi.|Tokens par carte : tous les tokens de la période, chats et tâches planifiées compris, divisés par les cartes livrées.|Coût : ce que les essais de la carte coûteraient au tarif API, abonnements compris, en moyenne sur toutes les cartes terminées, questions comprises.', indHowAutonomy:'Une demande est sans intervention quand l’agent ne t’a posé aucune question ni demandé de validation.|Une validation restée sans réponse jusqu’à son expiration ne compte pas comme une validation.|Taux de correction : la part de tes messages de suivi qui corrigent l’agent (« non », « il manque », « erreur »…).|Seuls la date, la règle et ton choix sont enregistrés, jamais la commande.', indHowFlow:'Parallélisme : le nombre moyen d’agents au travail, sur le temps où au moins un travaille.|Bloqué : une question ou une validation est ouverte alors qu’aucun agent ne travaille.|Délai de relance : le temps entre la fin d’une réponse et ton message suivant sur le même sujet, jusqu’à quatre heures.', indHowGoals:'Un objectif est atteint ou manqué sur la période choisie ; la période d’avant a la même durée.', indRequestsShort:'Sans intervention', indFailed:'Les indicateurs n’ont pas pu être calculés.', indErrorSessions:'sessions', indErrorBoards:'tableaux', indErrorEvents:'questions et validations', indErrorPricing:'tarifs',
       undoReply:'Réponse « {label} » envoyée', undoAction:'Annuler',
       readTitle:'Lecture impossible', readRetry:'Réessayer', goalReading:'Lecture de l’objectif…', goalReadFailed:'L’objectif de ce projet n’a pas pu être lu.', networkReadFailed:'Lecture impossible. Vérifie la connexion.', metricsReadFailed:'Les chiffres n’ont pas pu être lus.', configReadFailed:'Les réglages n’ont pas pu être lus.', communicationsReadFailed:'Le nombre de communications n’a pas pu être lu.',
       sheetSave:'Enregistrer', sheetLoading:'Chargement…', sheetEdit:'Modifier la description', sheetResult:'Résultat', sheetSummary:'Dernier résumé',     sheetComment:'Commenter', sheetCommentPlaceholder:'Ajouter un commentaire…', sheetRequeue:'Note et relance', sheetLocked:'Ce statut est géré par le répartiteur.', sheetCopyId:'Copier l’identifiant', sheetCopyTitle:'Copier le titre', sheetArchive:'Archiver', sheetProfileDefault:'Par défaut du profil', sheetUnassigned:'Non affectée', sheetPriority:'Priorité', sheetBlockReason:'Motif du blocage', sheetRecurrences:'Blocages répétés', sheetFailures:'Échecs consécutifs', sheetWorkspace:'Espace de travail', sheetBlockedBy:'Bloquée par', sheetBlocks:'Bloque', sheetCreatedBy:'Créée par', sheetWorker:'PID de l’agent', sheetAttach:'Joindre un fichier',
@@ -663,7 +665,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     }, [enabled, stamp, attempt]);
     return [count,error,() => setAttempt(n => n+1)];
   }
-  function Rack({data, selected, onSelect, counts, narrow, doneDays, onDoneDays, visit, onSeen, onlyChanged, onOnlyChanged}) {
+  function Rack({data, selected, onSelect, counts, narrow, doneDays, onDoneDays, visit, onSeen, onlyChanged, onOnlyChanged, indicators}) {
     const box = useRef(null);
     useEffect(() => { const runs = enter(box.current ? box.current.querySelectorAll('.strip') : [], 0.03); return () => runs && runs.forEach(r => r.cancel()); }, []);
     const parked = data.de_cote || [], filtering = !!visit && onlyChanged;
@@ -686,6 +688,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         h('strong',null,t('rackOverview')),
         h('span',{className:'rack-counts'},...counts.map(([n, label]) => h('span',{key:label},h('b',null,n),h('small',null,label)))),
         h('span',{className:'strip-more'},t('rackNews'))),
+      indicators && h('button',{type:'button',className:'strip strip-list ind-rack','aria-current':selected === '#indicateurs' ? 'page' : undefined,onClick:() => onSelect('#indicateurs')},t('indTitle'),indBadge(indicators)),
       data.done_days && h('div',{className:'rack-legend'},
         ...STATE_COUNTS.slice(0, 3).map(([k, label]) => h('span',{key:k,className:'sc sc-' + k},icon(k),t(label + 'Other'))),
         h('label',{className:'sc sc-done'},icon('done'),t('rackDeliveredIn'),
@@ -965,6 +968,78 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
           ...shown.row(p, metrics.days).map((v, i) => h(i ? 'small' : 'b',{key:i},text(v))))),
         !metrics.projects.some(shown.has) && h('p',{className:'none'},t('metricEmpty'))));
   }
+  const IND_TABS = ['delivery','autonomy','flow','goals'];
+  const IND_FIELDS = {
+    deliveries:{label:'indDelivered',tab:'delivery'}, without_owner:{label:'indWithout',field:'without_owner_pct',tab:'delivery',kind:'pct',min:true},
+    tokens_per_card:{label:'indTokens',tab:'delivery',kind:'compact'}, cost_per_card_usd:{label:'indCost',tab:'delivery',kind:'money'},
+    autonomy:{label:'indRequests',short:'indRequestsShort',field:'autonomy_pct',tab:'autonomy',kind:'pct',min:true}, approvals:{label:'indApprovals',tab:'autonomy'},
+    correction:{label:'indCorrection',field:'correction_pct',tab:'autonomy',kind:'pct'}, parallelism:{label:'indParallel',tab:'flow',kind:'times',min:true},
+    blocked_s:{label:'indBlocked',tab:'flow',kind:'seconds'}, relaunch_minutes:{label:'indRelaunch',field:'relaunch_s',tab:'flow',kind:'seconds'}
+  };
+  const indValue = (v, kind) => {
+    if (v == null || !Number.isFinite(Number(v))) return t('unmeasured');
+    if (kind === 'pct') return num(v) + ' %';
+    if (kind === 'times') return num(v) + ' ×';
+    if (kind === 'money') return new Intl.NumberFormat(config.language === 'fr' ? 'fr-FR' : 'en-US',{style:'currency',currency:'USD',currencyDisplay:'narrowSymbol',maximumFractionDigits:2}).format(v);
+    if (kind === 'compact') return new Intl.NumberFormat(config.language === 'fr' ? 'fr-FR' : 'en-US',{notation:'compact',maximumFractionDigits:1}).format(v);
+    if (kind === 'seconds') return v < 60 ? num(v,0) + ' s' : duration(v / 3600);
+    return num(v,0);
+  };
+  const indRead = (w, key) => w && w[IND_FIELDS[key].field || key];
+  const indMissed = d => (d && Array.isArray(d.missed) ? d.missed : []);
+  const indBadge = d => { const n = indMissed(d).length; return n ? h('span',{className:'ind-badge'},t('indMissed' + plural(n),{count:n})) : null; };
+  const indGoal = (d, key) => {
+    const goal = d && d.goals && d.goals[key], f = IND_FIELDS[key];
+    if (goal == null || !f) return null;
+    return t('indGoal',{op:f.min ? '≥' : '≤',value:indValue(key === 'relaunch_minutes' ? goal * 60 : goal,f.kind)});
+  };
+  function IndicatorsBand({indicators, onOpen, retry}) {
+    if (!indicators) return null;
+    if (indicators.failed) return h(ReadFailed,{what:t('indFailed'),retry});
+    const d = indicators, w = d.window, first = !w && d.warming;
+    return h('section',{className:'pulse ind-band','aria-label':t('indTitle')},
+      h('div',{className:'pulse-head'},h('span',{className:'eyebrow'},t('indEyebrow')),
+        h('button',{type:'button',className:'btn ind-all',onClick:() => onOpen('delivery')},t('indAll'),indBadge(d))),
+      h('div',{className:'pulse-tiles ind-band-tiles'},...['without_owner','autonomy','parallelism','tokens_per_card'].map(key => {
+        const f = IND_FIELDS[key], goal = indGoal(d,key), missed = indMissed(d).includes(key);
+        const sub = key === 'without_owner' && w && w.without_owner != null && w.deliveries != null ? t('indOf',{n:num(w.without_owner,0),total:num(w.deliveries,0)}) : key === 'autonomy' && w && w.requests ? t('indRequest' + plural(w.requests),{count:num(w.requests,0)}) : '';
+        return h('button',{key,type:'button',className:'pulse-tile',onClick:() => onOpen(f.tab)},h('span',{className:'pulse-label'},text(t(f.short || f.label))),
+          h('b',{className:'pulse-value'},first ? sk('60%','sk-title') : text(indValue(indRead(w,key),f.kind))),
+          sub && h('small',{className:'pulse-sub'},text(sub)), goal && h('small',{className:'pulse-sub' + (missed ? ' ind-missed' : '')},text(goal + (missed ? ' · ' + t('indMissed') : ''))));
+      })),first && h('p',{className:'ind-first',role:'status'},t('indFirst')));
+  }
+  function IndicatorsTable({columns, rows}) {
+    return h('table',{className:'ind-table'},h('thead',null,h('tr',null,...columns.map((c,i) => h('th',{key:i,scope:'col',className:i ? 'ind-num' : ''},text(t(c)))))),
+      h('tbody',null,...rows.map((row,i) => h('tr',{key:i},...row.map((cell,j) => h('td',{key:j,'data-label':t(columns[j]),className:j ? 'ind-num' : ''},cell))))));
+  }
+  function IndicatorsView({indicators:d, error, retry, days, onDays, point, onPoint, onBack, onPick}) {
+    const [showAll,setShowAll] = useState(false), [showProjects,setShowProjects] = useState(false), tab = IND_TABS.includes(point) ? point : 'delivery';
+    const labels = {delivery:'indDelivery',autonomy:'indAutonomy',flow:'indFlow',goals:'indGoals'};
+    const w = d && d.window, prev = d && d.previous, approvals = (d && d.approvals) || {};
+    const choose = key => { onPoint(key); setShowAll(false); setShowProjects(false); };
+    const keyDown = (e,i) => { let n; if (e.key === 'ArrowRight') n=(i+1)%IND_TABS.length; else if (e.key === 'ArrowLeft') n=(i+IND_TABS.length-1)%IND_TABS.length; else if (e.key === 'Home') n=0; else if (e.key === 'End') n=IND_TABS.length-1; else return; e.preventDefault(); choose(IND_TABS[n]); e.currentTarget.parentElement.querySelectorAll('[role=tab]')[n].focus(); };
+    const since = d && d.recorded_since != null && d.start != null && d.recorded_since > d.start && d.recorded_since < d.end ? t('indSince',{date:fmt(new Date(d.recorded_since*1000),{day:'numeric',month:'short'})}) : '';
+    const sub = key => !w ? '' : key === 'deliveries' ? t('indCompleted',{completed:indValue(w.completed),abandoned:indValue(w.abandoned)}) : key === 'without_owner' ? t('indOf',{n:indValue(w.without_owner),total:indValue(w.deliveries)}) : key === 'tokens_per_card' ? t('indTasks') : key === 'cost_per_card_usd' ? t('indPrice') : key === 'autonomy' ? [t('indRequest'+plural(w.requests),{count:indValue(w.requests)}),since].filter(Boolean).join(' · ') : key === 'approvals' ? [approvals.unanswered ? t('indUnanswered',{count:num(approvals.unanswered,0)}) : '',approvals.denied ? t('indDenied',{count:num(approvals.denied,0)}) : '',since].filter(Boolean).join(' · ') : key === 'correction' ? t('indFollow'+plural(w.follow_ups),{count:indValue(w.follow_ups)}) : key === 'blocked_s' ? [w.waits == null ? '' : t('indWait'+plural(w.waits),{count:num(w.waits,0)}),since].filter(Boolean).join(' · ') : key === 'relaunch_minutes' ? t('indRelaunch'+plural(w.relaunches),{count:indValue(w.relaunches)}) : '';
+    const figures = {delivery:['deliveries','without_owner','tokens_per_card','cost_per_card_usd'],autonomy:['autonomy','approvals','correction','without_owner'],flow:['parallelism','blocked_s','relaunch_minutes']}[tab] || [];
+    const projectRows = (d && d.projects || []).map(p => [p.slug ? h('button',{type:'button',className:'news-project',onClick:() => onPick(p.slug)},text(p.name)) : text(p.name || t('noProject')),...(tab === 'delivery' ? ['deliveries','without_owner','cost_per_card_usd'] : tab === 'autonomy' ? ['autonomy','correction','requests'] : ['parallelism','relaunch_minutes']).map(k => k === 'requests' ? indValue(p.requests) : indValue(indRead(p,k),IND_FIELDS[k].kind))]);
+    const projectCols = tab === 'delivery' ? ['indProject','indDelivered','indWithout','indCost'] : tab === 'autonomy' ? ['indProject','indRequests','indCorrection','indRequestCount'] : ['indProject','indParallel','indRelaunch'];
+    const cards = d && d.cards || [], allGoals = Object.keys(IND_FIELDS).filter(k => d && d.goals && d.goals[k] != null);
+    return h('div',{className:'ind-view'},h('header',{className:'pane-bar ind-header'},h('button',{type:'button',className:'pane-back','aria-label':t('historyBack'),onClick:onBack},'←'),h('h1',null,t('indTitle')),
+      h('label',null,t('metricOver'),h('select',{value:String(days),onChange:e=>onDays(Number(e.target.value)),title:t('metricPeriod')},...METRIC_DAYS.map(n=>h('option',{key:n,value:String(n)},t('rackDays',{days:n}))))),
+      d && d.generated_at && h('small',null,t('indComputed',{time:formatTime(new Date(d.generated_at*1000))})),d && d.warming && h('small',{role:'status'},t('indUpdating'))),
+      error || (d && d.failed) ? h(ReadFailed,{what:t(error ? 'metricsReadFailed' : 'indFailed'),retry}) : null,
+      d && d.errors && d.errors.length ? h('p',{className:'caption'},text(t('indErrors',{errors:d.errors.map(e => t('indError' + e[0].toUpperCase() + e.slice(1))).join(', ')}))) : null,
+      h('div',{role:'tablist',className:'op-index ind-tabs','aria-label':t('indTitle')},...IND_TABS.map((key,i)=>h('button',{type:'button',key,id:'ind-tab-'+key,role:'tab','aria-selected':tab===key,'aria-controls':'ind-panel-'+key,tabIndex:tab===key?0:-1,className:'op-chip',onClick:()=>choose(key),onKeyDown:e=>keyDown(e,i)},t(labels[key]),key==='goals' && indBadge(d)))),
+      h('div',{role:'tabpanel',id:'ind-panel-'+tab,'aria-labelledby':'ind-tab-'+tab,className:'ind-panel'},
+        !w && d && d.warming ? h('p',{role:'status'},t('indFirst')) : null,
+        w && figures.length > 0 && h('div',{className:'ind-figures'},...figures.map(key=>{const f=IND_FIELDS[key], v=indRead(w,key), before=indRead(prev,key), goal=indGoal(d,key), missed=indMissed(d).includes(key); return h('div',{key,className:'ind-figure'},h('span',null,t(f.label)),h('strong',null,indValue(v,f.kind)),sub(key) && h('small',null,text(sub(key))),before != null && h('small',null,text(t('indBefore',{value:indValue(before,f.kind)}))),goal && h('small',{className:missed?'ind-missed':''},text(goal+(missed?' · '+t('indMissed'):''))));})),
+        w && tab !== 'goals' && projectRows.length > 0 && h('section',null,h(IndicatorsTable,{columns:projectCols,rows:projectRows.slice(0,showProjects ? projectRows.length : 6)}),
+          !showProjects && projectRows.length > 6 && h('button',{type:'button',className:'btn ind-more',onClick:() => setShowProjects(true)},t('indShowAll',{count:projectRows.length}))),
+        w && tab === 'delivery' && cards.length > 0 && h('section',null,h('h2',null,t('indCards')),h(IndicatorsTable,{columns:['indCard','indResult','indWhen','indRuns','indAgentTime','indTokenLabel','indCostLabel'],rows:cards.slice(0,showAll?cards.length:10).map(c=>[cardLink(c,c.title),t(c.question?'indQuestion':c.outcome==='abandoned'?'indAbandoned':'indDeliveredResult'),c.at?when(c.at):t('unmeasured'),indValue(c.runs),indValue(c.active_s,'seconds'),indValue(c.tokens,'compact'),indValue(c.cost_usd,'money')])}),!showAll && cards.length>10 && h('button',{type:'button',className:'btn ind-more',onClick:()=>setShowAll(true)},t(d.cards_total > cards.length ? 'indShowLatest' : 'indShowAll',{count:cards.length}))),
+        w && tab === 'autonomy' && h('section',null,h('h2',null,t('indRepeated')),(approvals.rules || []).length ? h(IndicatorsTable,{columns:['indRule','indChoice','indTimes','indLast'],rows:approvals.rules.map(r=>[text(r.label),text(r.choice),indValue(r.count),r.last?when(r.last):t('unmeasured')])}) : h('p',{className:'caption'},t('indNoRepeated'))),
+        tab === 'goals' && h('section',null,h(IndicatorsTable,{columns:['indIndicator','indPeriod','indPrevious','indGoalLabel','indStatus'],rows:allGoals.map(key=>{const f=IND_FIELDS[key], value=indRead(w,key), missed=indMissed(d).includes(key); return [h('button',{type:'button',className:'news-project',onClick:()=>choose(f.tab)},t(f.label)),indValue(value,f.kind),indValue(indRead(prev,key),f.kind),indValue(key==='relaunch_minutes'?d.goals[key]*60:d.goals[key],f.kind),h('span',{className:missed?'ind-missed':''},t(value==null?'indNotMeasured':missed?'indImprove':'indReached'))];})}),h('p',{className:'caption'},t('indGoalConfig'))),
+        h('details',{className:'figures-how'},h('summary',null,t('figuresHow')),h('ul',null,...t({delivery:'indHowDelivery',autonomy:'indHowAutonomy',flow:'indHowFlow',goals:'indHowGoals'}[tab]).split('|').map(line => h('li',{key:line},text(line)))))));
+  }
   // The card's sheet, laid out like the Kanban's task dialog: body, comments, attachments (image thumbnails,
   // click to enlarge) and history on the left, properties on the right. Full screen under 500 px. A card that
   // waits on the owner gets the card row's reply field under its comments (owner, 19/12).
@@ -1197,7 +1272,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   }
   // `part`: a computer shows everything; a phone shows the question on the home screen ('deck')
   // and the board with the news on their own screen ('rest').
-  function Overview({data, products, loading, productError, onPick, onHistory, onRefresh, reload, part, onBack, metrics, metricError, onMetricRetry, metricDays, onMetricDays, holdReply, replyErrors, focusReply}) {
+  function Overview({data, products, loading, productError, onPick, onHistory, onRefresh, reload, part, onBack, metrics, metricError, onMetricRetry, metricDays, onMetricDays, holdReply, replyErrors, focusReply, indicators, indicatorError, onIndicatorRetry, onIndicators}) {
     const [jump, setJump] = useState(null);
     const next = data.a_toi.slice(1, 5), parked = data.de_cote || [];
     const pulse = metricError ? h(ReadFailed,{what:t('metricsReadFailed'),retry:onMetricRetry}) : h(Pulse,{metrics,days:metricDays,onDays:onMetricDays,onPick});
@@ -1206,10 +1281,12 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       next.length > 0 && h('aside',{className:'next-up'},h('h3',null,t('overviewNext')),
         ...next.map((i, n) => h('button',{key:i.board + i.task_id,type:'button',onClick:() => setJump({index:n + 1})},
           h('small',null,text(i.project)),h('span',null,text(i.title || i.question)),i.title && i.question !== i.title && h('em',null,...linked(i.question))))));
-    if (part === 'deck') return h('div',{className:'overview'},pulse,deck);
+    const band = indicatorError ? h(ReadFailed,{what:t('metricsReadFailed'),retry:onIndicatorRetry}) : h(IndicatorsBand,{indicators,onOpen:onIndicators,retry:onIndicatorRetry});
+    if (part === 'deck') return h('div',{className:'overview'},pulse,band,deck);
     return h('div',{className:'overview'},
       part === 'rest' ? h('header',{className:'pane-bar'},
         h('button',{type:'button',className:'pane-back','aria-label':t('historyProjects'),onClick:onBack},'←'),h('h1',null,t('rackOverview'))) : pulse,
+      part === 'rest' ? null : band,
       part === 'rest' ? null : deck,
       h(Queue,{onPick,refresh:data.generated_at}),
       config.modules.products && h(Board,{products,loading,error:productError,onPick,onRefresh,parked}),
@@ -1530,7 +1607,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     }, [configAttempt]);
     const initialAddress = useRef(readAddress());
     const initialHasKeys = initialAddress.current && ADDRESS_KEYS.some(key => initialAddress.current[key]);
-    const addressSelection = address => address.projet ? '#projet/' + address.projet : address.vue === 'ensemble' ? '#ensemble' : address.vue ? '#liste/' + address.vue : '';
+    const addressSelection = address => address.projet ? '#projet/' + address.projet : ['indicators','indicateurs'].includes(address.vue) ? '#indicateurs' : address.vue === 'ensemble' ? '#ensemble' : address.vue ? '#liste/' + address.vue : '';
     const addressCard = address => {
       const parts = (address.carte || '').split('~');
       return parts.length === 2 && parts.every(Boolean) ? {board:parts[0],task_id:parts[1],title:''} : null;
@@ -1577,7 +1654,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       setSel(next); storage.set('page', next);
       if (!fromAddress) {
         const address = readAddress();
-        if (address) writeAddress({...address,projet:next.startsWith('#projet/') ? next.slice(8) : '',vue:next === '#ensemble' ? 'ensemble' : next.startsWith('#liste/') ? next.slice(7) : '',carte:'',point:''});
+        if (address) writeAddress({...address,projet:next.startsWith('#projet/') ? next.slice(8) : '',vue:next === '#indicateurs' ? 'indicators' : next === '#ensemble' ? 'ensemble' : next.startsWith('#liste/') ? next.slice(7) : '',carte:'',point:''});
         setPoint(''); setSheet(null);
       }
       requestAnimationFrame(() => { const y = next ? 0 : home.current; if (root) root.scrollTop = y; else window.scrollTo(0, y); });
@@ -1587,7 +1664,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         const address = readAddress();
         if (!address) return;
         const validProject = !address.projet || !data || data.projets.some(p => p.slug === address.projet) || (data.de_cote || []).some(p => p.slug === address.projet) || (data.projects || []).some(p => p.slug === address.projet);
-        const validList = !address.vue || ['ensemble','trier','hors','cote'].includes(address.vue) || (address.vue === 'communications' && settings.modules.communications);
+        const validList = !address.vue || ['ensemble','trier','hors','cote','indicators','indicateurs'].includes(address.vue) || (address.vue === 'communications' && settings.modules.communications);
         if (!validProject || !validList || (address.carte && !addressCard(address))) {
           if (sel) select('', true);
           setPoint(''); setSheet(null); setHistory(null);
@@ -1611,7 +1688,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     useEffect(() => {
       if (initialAddress.current && !initialHasKeys) {
         const next = storage.get('page','') || '';
-        writeAddress({projet:next.startsWith('#projet/') ? next.slice(8) : '',vue:next === '#ensemble' ? 'ensemble' : next.startsWith('#liste/') ? next.slice(7) : ''}, {replace:true});
+        writeAddress({projet:next.startsWith('#projet/') ? next.slice(8) : '',vue:next === '#indicateurs' ? 'indicators' : next === '#ensemble' ? 'ensemble' : next.startsWith('#liste/') ? next.slice(7) : ''}, {replace:true});
       }
     }, []);
     const closeSheet = () => { setSheet(null); const address = readAddress(); if (address) writeAddress({...address,carte:''}); };
@@ -1680,6 +1757,27 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       try { setMetrics(await SDK.fetchJSON(API + 'metrics?days=' + metricDays)); setMetricError(false); } catch (e) { setMetrics(null); setMetricError(!/\b404\b/.test(String(e && e.message))); }
     }, [metricDays]);
     useEffect(() => { if (!configReady) return; loadMetrics(); const timer = setInterval(loadMetrics, 300000); return () => clearInterval(timer); }, [configReady, loadMetrics]);
+    const [indicators,setIndicators] = useState(null), [indicatorError,setIndicatorError] = useState(false), [indicatorAttempt,setIndicatorAttempt] = useState(0);
+    useEffect(() => {
+      if (!configReady) return undefined;
+      let live = true, timer;
+      setIndicators(null); setIndicatorError(false);
+      const load = async () => {
+        try {
+          const result = await SDK.fetchJSON(API + 'indicators?days=' + metricDays);
+          if (!live) return;
+          setIndicators(result); setIndicatorError(false);
+          timer = setTimeout(load, result.warming ? (result.window == null ? 4000 : 15000) : 300000);
+        } catch (e) {
+          if (!live) return;
+          const missing = /\b404\b/.test(String(e && e.message));  // an older API: no indicators, no message
+          setIndicators(null); setIndicatorError(!missing);
+          if (!missing) timer = setTimeout(load, 300000);
+        }
+      };
+      load(); return () => { live = false; clearTimeout(timer); };
+    }, [configReady, metricDays, indicatorAttempt]);
+    const retryIndicators = () => setIndicatorAttempt(n => n+1);
     const loadProducts = useCallback(async () => {
       if (!settings.modules.products) return;
       setLoading(true);
@@ -1698,7 +1796,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       const address = readAddress();
       if (!address) return;
       const projectKnown = !address.projet || data.projets.some(p => p.slug === address.projet) || (data.de_cote || []).some(p => p.slug === address.projet) || (data.projects || []).some(p => p.slug === address.projet);
-      const listKnown = !address.vue || ['ensemble','trier','hors','cote'].includes(address.vue) || (address.vue === 'communications' && settings.modules.communications);
+      const listKnown = !address.vue || ['ensemble','trier','hors','cote','indicators','indicateurs'].includes(address.vue) || (address.vue === 'communications' && settings.modules.communications);
       if (!projectKnown || !listKnown || (address.carte && !addressCard(address))) {
         select('', true); setSheet(null); setHistory(null); setPoint(''); writeAddress({}, {replace:true});
       }
@@ -1711,16 +1809,18 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const counts = [[data.a_toi.length,t('countWaiting')],[data.projets.reduce((n, p) => n + p.en_cours.length, 0),t('rackRunningOther')],[delivered,t('countDelivered' + plural(delivered))],[data.a_trier.length,t('countSort')]];
     const asked = sel.startsWith('#projet/') ? sel.slice(8) : '';
     const slug = asked && (data.projets.some(p => p.slug === asked) || (data.de_cote || []).some(p => p.slug === asked) || (data.projects || []).some(p => p.slug === asked)) ? asked : '';
-    const list = sel.startsWith('#liste/') && (sel !== '#liste/communications' || settings.modules.communications) ? sel.slice(7) : '', open = slug || list || (narrow && sel === '#ensemble' ? 'ensemble' : '');
-    const common = {data,products,generatedAt,loading,productError,onPick:s => select('#projet/' + s),onHistory:openHistory,onRefresh:loadProducts,reload,metrics,metricError,onMetricRetry:loadMetrics,metricDays,onMetricDays:pickMetricDays,point,onPoint:choosePoint,holdReply,replyErrors,focusReply};
+    const list = sel.startsWith('#liste/') && (sel !== '#liste/communications' || settings.modules.communications) ? sel.slice(7) : '', indOpen = sel === '#indicateurs', open = slug || list || (indOpen ? 'indicateurs' : '') || (narrow && sel === '#ensemble' ? 'ensemble' : '');
+    const onIndicators = key => { select('#indicateurs'); setPoint(key); const address = readAddress(); if (address) writeAddress({...address,projet:'',vue:'indicators',carte:'',point:key},{replace:true}); };
+    const common = {data,products,generatedAt,loading,productError,onPick:s => select('#projet/' + s),onHistory:openHistory,onRefresh:loadProducts,reload,metrics,metricError,onMetricRetry:loadMetrics,metricDays,onMetricDays:pickMetricDays,point,onPoint:choosePoint,holdReply,replyErrors,focusReply,indicators,indicatorError,onIndicatorRetry:retryIndicators,onIndicators};
     return h('div',{className:'pilotage' + (open ? ' has-selection' : '')},
       h(VersionBanner,{deployed:data.version}),
       configError && h(ReadFailed,{what:t('configReadFailed'),retry:() => setConfigAttempt(n => n+1)}),
       error && h('p',{className:'stale',role:'alert'},text(error)),
       h('div',{className:'shell'},
-        h(Rack,{data,selected:open ? sel : '',onSelect:select,counts,narrow,doneDays,onDoneDays:pickDoneDays,visit,onSeen:markSeen,onlyChanged,onOnlyChanged:pickOnlyChanged}),
+        h(Rack,{data,selected:open ? sel : '',onSelect:select,counts,narrow,doneDays,onDoneDays:pickDoneDays,visit,onSeen:markSeen,onlyChanged,onOnlyChanged:pickOnlyChanged,indicators}),
         h('main',{className:'pane',ref:pane},
           slug ? h(ProjectPane,Object.assign({key:slug,slug,onBack:() => select('')}, common))
+            : indOpen ? h(IndicatorsView,{indicators,error:indicatorError,retry:retryIndicators,days:metricDays,onDays:pickMetricDays,point,onPoint:choosePoint,onBack:() => select(''),onPick:common.onPick})
             : list ? h(ListPane,{key:list,kind:list,data,reload,onPick:common.onPick,onBack:() => select('')})
               : h(Overview,Object.assign({part:!narrow ? 'all' : open ? 'rest' : 'deck',onBack:() => select('')}, common)))),
       toast && h('div',{key:toast.key,className:'undo-toast',role:'status','aria-live':'polite',onKeyDown:e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();undoReply();}}},
@@ -1905,6 +2005,14 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 @keyframes undo-countdown{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 @media(max-width:760px){.pilotage .undo-toast{left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));width:auto;max-width:none;transform:none}}
 `;
+  const CSS_INDICATORS = `
+.pilotage .ind-band .pulse-tile{min-height:104px}.pilotage .ind-band .pulse-sub{min-height:0}.pilotage .ind-table th:first-child{width:32%}.pilotage .ind-panel .figures-how ul{margin:8px 0 0;padding-left:18px;display:grid;gap:6px}.pilotage .ind-all{display:inline-flex;align-items:center;gap:8px;min-height:44px}.pilotage .ind-badge{display:inline-block;padding:3px 7px;border-radius:var(--r-chip);background:var(--raised);color:var(--red-text);font-size:12px}.pilotage .ind-missed{color:var(--red-text)}.pilotage .ind-first{color:var(--muted);margin:8px 0}.pilotage .ind-rack{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pilotage .ind-view{min-width:0;padding:24px}.pilotage .ind-header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.pilotage .ind-header label{display:flex;align-items:center;gap:6px}.pilotage .ind-header small{color:var(--muted)}.pilotage .ind-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:20px 0}.pilotage .ind-tabs [aria-selected=true]{border-color:var(--amber);color:var(--ink)}.pilotage .ind-panel{display:grid;gap:24px;min-width:0}.pilotage .ind-figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}.pilotage .ind-figure{display:flex;flex-direction:column;gap:6px;padding:14px;border:1px solid var(--line);border-radius:var(--r-card);min-width:0}.pilotage .ind-figure strong{font-size:24px;font-variant-numeric:tabular-nums}.pilotage .ind-figure small{color:var(--muted)}.pilotage .ind-figure small.ind-missed{color:var(--red-text)}
+.pilotage .ind-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}.pilotage .ind-table th,.pilotage .ind-table td{padding:10px 6px;border-bottom:1px solid var(--line);text-align:left;overflow-wrap:anywhere;vertical-align:top}.pilotage .ind-table th{color:var(--muted)}.pilotage .ind-table .ind-num{text-align:right;font-variant-numeric:tabular-nums}.pilotage .ind-panel h2{font-size:16px}.pilotage .ind-panel .figures-how{padding:12px;border:1px solid var(--line);border-radius:var(--r-control)}
+@media(max-width:899px){.pilotage .ind-rack{display:none}}
+.pilotage .ind-table .news-project{white-space:normal;text-align:inherit}.pilotage .ind-more{margin-top:12px}
+@media(max-width:599px){.pilotage .ind-band .ind-band-tiles,.pilotage .ind-band .eyebrow,.pilotage .ind-band .ind-first{display:none}.pilotage .ind-band .pulse-head{display:block}.pilotage .ind-all{width:100%;justify-content:space-between}.pilotage .ind-view{padding:0}.pilotage .ind-figures{grid-template-columns:repeat(2,minmax(0,1fr))}.pilotage .ind-table,.pilotage .ind-table tbody,.pilotage .ind-table tr,.pilotage .ind-table td{display:block;width:100%;box-sizing:border-box}.pilotage .ind-table thead{display:none}.pilotage .ind-table tr{border:1px solid var(--line);border-radius:var(--r-card);margin-bottom:10px;padding:8px}.pilotage .ind-table td,.pilotage .ind-table td.ind-num{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:right;border:0}.pilotage .ind-table td:before{content:attr(data-label);color:var(--muted);text-align:left}.pilotage .ind-table td>*{min-width:0}}
+`;
   const CSS_TOUCH = `
 @media (pointer:coarse),(max-width:760px){
 .pilotage :is(button,a[href],select,input,textarea,[role=button],summary,[tabindex="0"]){min-height:44px !important;min-width:44px !important}
@@ -1924,7 +2032,7 @@ export default {
     draftSweep();
     const style = document.createElement('style');
     style.dataset.plugin = 'pilotage';
-    style.textContent = CSS + CSS_COMMS + CSS_HISTORY + CSS_FOOT + CSS_VISIT + CSS_SEARCH + CSS_UNDO + `
+    style.textContent = CSS + CSS_COMMS + CSS_HISTORY + CSS_FOOT + CSS_VISIT + CSS_SEARCH + CSS_UNDO + CSS_INDICATORS + `
 .pilotage-scroll,.pilotage-scroll *{-webkit-user-select:text;user-select:text}
 .pilotage-scroll :is(button,[role=button],summary,select,svg){-webkit-user-select:none;user-select:none}
 html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-select:none}
