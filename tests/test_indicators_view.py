@@ -30,6 +30,19 @@ setLang('en'); assert(flat(IndicatorsBand({indicators:d,onOpen(){}})).includes('
 let view=IndicatorsView({indicators:d,days:7,point:'flow',onPoint(){},onBack(){},onDays(){},onPick(){}});
 assert.equal(nodes(view).filter(x=>x.props.role==='tab').length,4); assert.equal(nodes(view).filter(x=>x.props.role==='tab' && x.props['aria-selected'])[0].props.id,'ind-tab-flow');
 assert.deepEqual(Array.from(IND_TABS),['delivery','autonomy','flow','goals']);
+// Failure offers a retry, on the band and on the page; the first calculation shows no figure.
+const failed={...d,window:null,warming:false,failed:true};
+assert(flat(IndicatorsBand({indicators:failed,onOpen(){},retry(){}})).includes('could not be calculated'));
+const page=x=>IndicatorsView({days:7,onPoint(){},onBack(){},onDays(){},onPick(){},retry(){},point:'delivery',...x});
+assert(flat(page({indicators:failed})).includes('could not be calculated'));
+assert(!flat(page({indicators:{...d,window:null,warming:true}})).includes('not measured'));
+// Long project lists unfold; amounts and unread sources are written in words.
+setLang('fr');
+const many=Array.from({length:9},(_,i)=>({slug:'p'+i,name:'Projet '+i,deliveries:9-i,without_owner_pct:50,cost_per_card_usd:1.5}));
+const long=page({indicators:{...d,warming:false,projects:many,errors:['events'],window:{...d.window,completed:3,abandoned:1,deliveries:2,without_owner:1,cost_per_card_usd:3.43}}});
+assert(flat(long).includes('Projet 5') && !flat(long).includes('Projet 6') && flat(long).includes('Tout voir (9)'));
+assert(/3,43\s\$/.test(flat(long)) && !flat(long).includes('$US')); assert(flat(long).includes('questions et validations'));
+setLang('en');
 assert.equal(readAddress().point,'flow'); writeAddress({vue:'indicators',point:'goals'}); assert(location.hash.includes('view=indicators')); assert(location.hash.includes('checkpoint=goals'));
 """
     subprocess.run(['node', '-e', script, str(ROOT / 'desktop/plugin.js')], check=True)
