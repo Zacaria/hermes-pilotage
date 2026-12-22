@@ -451,6 +451,22 @@ def test_frise_groups_and_cleans_summary(env):
     assert day['who'] == ['builder', 'reviewer']
 
 
+def test_overview_recent_frise_preserves_full_history(env):
+    client, pid = env
+    now = datetime.now(PARIS)
+    with kbc.connect_closing(board='default') as conn:
+        for days in (0, 1, 3):
+            at = (now - timedelta(days=days)).replace(hour=12, minute=0, second=0, microsecond=0)
+            if days == 0:
+                at = now
+            tid = kb.create_task(conn, title=f'Delivery {days}', project_id=pid)
+            conn.execute("UPDATE tasks SET status='done', completed_at=? WHERE id=?", (int(at.timestamp()), tid))
+    days = client.get('/overview').json()['projets'][0]['frise']
+    assert {i['text'] for d in days for i in d['items']} == {'Delivery 0', 'Delivery 1'}
+    old = (now - timedelta(days=3)).date().isoformat()
+    assert [i['text'] for i in client.get('/history?day=' + old).json()['items']] == ['Delivery 3']
+
+
 def test_frise_keeps_every_delivery_of_a_day(env):
     # « Dernières nouvelles » unfolds a day on the page: the API sends all its deliveries.
     client, pid = env

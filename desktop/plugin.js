@@ -1352,17 +1352,15 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   }
   function Queue({onPick, refresh}) {
     const [data,setData] = useState(null), [error,setError] = useState('');
-    useEffect(() => {
-      let live = true;
-      const load = () => SDK.fetchJSON(API + 'queue').then(value=>{if(live){setData(value);setError('');}}).catch(()=>{if(live)setError(t('readFailed'));});
-      load(); const timer = setInterval(load,60000);
-      return () => {live=false;clearInterval(timer);};
-    }, [refresh]);
+    const lastLoad = useRef(0), alive = useRef(false);
+    const load = () => { lastLoad.current = Date.now(); SDK.fetchJSON(API + 'queue').then(value=>{if(alive.current){setData(value);setError('');}}).catch(()=>{if(alive.current)setError(t('readFailed'));}); };
+    useEffect(() => { alive.current = true; load(); const timer = setInterval(load,60000); return () => {alive.current=false;clearInterval(timer);}; }, []);
+    useEffect(() => { if (Date.now() - lastLoad.current >= 10000) load(); }, [refresh]);
     const rows = (items,kind) => items.map(i=>h('div',{className:'queue-row',key:kind+i.board+i.task_id},
       h('button',{type:'button',className:'queue-row-button',onClick:()=>cardOpener && cardOpener(i)},icon(kind==='ready'?'ready':kind==='stale'?'manque':'blocked','st st-' + (kind==='ready'?'ready':'blocked')),h('span',null,h('b',null,text(i.title),' ',kind==='ready' && !i.assignee && h('span',{className:'queue-unassigned-warning',role:'img','aria-label':t('queueUnassignedWarning'),title:t('queueUnassignedWarning')},icon('manque'))),h('small',null,text(kind==='ready'?i.reason:kind==='stale'?t('queueSeen',{hours:Math.max(1,Math.round(i.hours))}):[i.model,i.provider,i.project,i.since?t('queueSince',{time:when(i.since)}):''].filter(Boolean).join(' · '))))),
       kind==='quota' && h('div',{className:'queue-command'},i.alias && h('small',null,t('queueOther',{alias:i.alias})),h('code',null,i.command),h(CopyButton,{value:i.command,cls:'btn',label:t('copyCommand')}))));
     return h('section',{className:'section queue-section'},h('h2',null,t('queueTitle')),
-      error && h('p',{role:'alert'},error),data && h('div',null,
+      error && h('p',{role:'alert'},error), !data && !error && h('p',{role:'status','aria-busy':true},t('sheetLoading')),data && h('div',null,
         h('p',null,t(data.limit.max == null ? 'queueUnknownLimit' : data.running.total >= data.limit.max?'queueFull':'queueHeadline',{agents:t('queueAgents' + plural(data.running.total),{running:data.running.total}),max:data.limit.max,queued:t('queueQueued' + (data.counts.ready === 0 ? 'Zero' : plural(data.counts.ready)),{ready:data.counts.ready})})),
         h('div',{className:'queue-slots'},...slotsOf(data).map((p,n)=>queueSlot(p,n,onPick))),
         h('div',{className:'queue-legend'},...data.running.by_project.map((p,i)=>h(p.slug && onPick ? 'button' : 'span',{key:i,type:p.slug && onPick?'button':undefined,onClick:p.slug && onPick?()=>onPick(p.slug):undefined,title:text(p.project)},h('b',null,queueInitials(p.project)), ' ',text(p.project),' ',h('b',null,p.count))), data.limit.max != null && h('span',null,'□ ',t('queueFree',{count:Math.max(0,data.limit.max-data.running.total)}))),

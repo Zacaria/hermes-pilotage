@@ -77,7 +77,8 @@ def load_config():
     if _cache.get('key') != key:
         _cache.update(key=key, value=_read(path))
     config, warnings = _cache['value']
-    return deepcopy(config), list(warnings)
+    # The cached configuration is shared and read-only; warnings belong to the caller.
+    return config, list(warnings)
 
 
 def _read(path):

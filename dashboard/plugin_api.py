@@ -91,6 +91,7 @@ def readable(text):
     return text
 
 
+@lru_cache(maxsize=8192)
 def norm(s):
     s = ''.join(c for c in unicodedata.normalize('NFKD', (s or '').lower()) if not unicodedata.combining(c))
     return ' '.join(re.sub(r'[^a-z0-9]+', ' ', s).split())
@@ -173,11 +174,12 @@ def delivery(i):
 def frise(items, since=0):
     """Deliveries by day, newest first, each with every delivery and the profiles involved."""
     days = {}
+    zone = local_zone()
     for i in sorted((i for i in items if i['task'].status == 'done' and i['task'].completed_at), key=lambda i: i['task'].completed_at, reverse=True):
         t = i['task']
         if t.completed_at < since:
             continue
-        day = datetime.fromtimestamp(t.completed_at, local_zone()).date().isoformat()
+        day = datetime.fromtimestamp(t.completed_at, zone).date().isoformat()
         group = days.setdefault(day, {'day': day, 'items': [], 'who': set()})
         item = {k: v for k, v in delivery(i).items() if k != 'at'}
         if 'project' in i:
@@ -337,7 +339,9 @@ def search(q: Annotated[str, Query(max_length=120)] = ''):
 def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7, since: Annotated[int, Query(ge=0)] = 0):
     now = int(time.time())
     last_visit = since  # `since` is reused below for each card's own date
-    today = datetime.now(local_zone()).date()
+    zone = local_zone()
+    today = datetime.now(zone).date()
+    yesterday_start = datetime.combine(today - timedelta(days=1), datetime.min.time(), tzinfo=zone).timestamp()
     path = projects_db.projects_db_path()
     if path.exists():
         with closing(ro(path)) as conn:
@@ -404,7 +408,7 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7, since: Annotate
             big.append((last_activity, {'id':p.id, 'slug':p.slug, 'name':p.name, 'objective':p.description or '', 'status':status, 'last_delivery':latest,
                 'en_cours':[card(i) for i in items if i['task'].status in ('running','review')],
                 'ensuite':[card(i) for i in ordered if i['task'].status in ('todo','ready')][:3],
-                'attend':[{**card(i), 'me':is_me(i['task'])} for i in items if i['task'].status == 'blocked'], 'frise':frise(completed, now - 14*86400),
+                'attend':[{**card(i), 'me':is_me(i['task'])} for i in items if i['task'].status == 'blocked'], 'frise':frise(completed, yesterday_start),
                 'counts':state_counts(items, now - done_days*86400)}))
         elif last_activity >= now - 30*86400:
             others.append((last_activity, {'id':p.id, 'slug':p.slug, 'name':p.name, 'text':latest['text'] if latest else '', 'at':latest['at'] if latest else last_activity, 'status':status}))

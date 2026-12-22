@@ -4,7 +4,7 @@ const fragment = src.slice(src.indexOf('  function slotsOf('), src.indexOf('  //
 let data, picked;
 const h = (type, props, ...children) => ({type, props:props || {}, children});
 const sdk = {Codicon:function Codicon(){}};
-const ctx = {h, sdk, useState:() => [data,()=>{}], useEffect:()=>{}, text:x=>x,
+const ctx = {h, sdk, useState:() => [data,()=>{}], useEffect:()=>{}, useRef:v=>({current:v}), text:x=>x,
   t:(key)=>key, plural:()=> 'Other', icon:()=>null};
 vm.runInNewContext(fragment + '\nthis.Queue=Queue;', ctx);
 function render(projects,max) {
