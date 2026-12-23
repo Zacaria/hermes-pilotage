@@ -10,7 +10,7 @@ import { createElement as h, Fragment, useCallback, useEffect, useRef, useState 
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.39.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.40.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -193,7 +193,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       timelineEmpty:"Nothing delivered yesterday or today.", deliveriesOne:"{count} delivery", deliveriesOther:"{count} deliveries",
       comPlanned:"Planned communications", comSynchronize:"Sync", comNotSynced:"Not yet checked in Buffer", comSyncFailed:"Sync failed.", comEmpty:"No planned communications.", comFirst:"Already first", comLast:"Already last", comApprovedShort:"Approved · scheduled 7 days before", comNoDate:"no date", comRemove:"Remove", comSyncLater:"The sync could not start now. Queued changes will be applied at the next hourly check.", comSyncContinues:"Sync continues in the background.", comSyncAt:"Sync completed at {time}", comCheckedAt:"Checked in Buffer at {time}", comTodoOne:"{count} to review", comTodoOther:"{count} to review", comReviewCount:"To review ({count})", comMoveBefore:"Move before “{hook}”", comMoveAfter:"Move after “{hook}”", comRead:"Read “{hook}”", comRemoveConfirm:"Remove this post from {channel}? It becomes a draft in Buffer; nothing is deleted.",
       comScheduled:"Scheduled", comApprovedFull:"Approved · scheduled 7 days before its date", comReview:"To review", comImage:"Post image", comText:"Post text", comSync:"Syncing with Buffer…", comEdited:"Updated in Buffer. ", comValidated:"Approved: Buffer will schedule it 7 days before its date.", comSave:"Save to Buffer", comSaveApprove:"Save and approve", comApprove:"Approve", comCharactersOne:"{count} character", comCharactersOther:"{count} characters", comDiscard:"Set aside", comDiscardAsk:"Set this post aside?", comRestore:"Put back", comDiscardedCount:"Set aside ({count})", comDiscardedShort:"Set aside", comDiscardHelp:"Leaves the review list; the draft stays in Buffer.",
-      rackRunningOne:'in progress', rackRunningOther:'in progress', rackReadyOne:'ready', rackReadyOther:'ready', rackBlockedOne:'blocked', rackBlockedOther:'blocked', rackDoneOne:'delivered', rackDoneOther:'delivered', rackInDays:' in {days} days', rackDelivered:'delivered {time}', rackNoDelivery:'no deliveries', rackQuestionOne:'1 question for you', rackQuestionOther:'{count} questions for you', rackSort:'To sort', rackUnassigned:'No project', rackParked:'Set aside', rackProjects:'Projects', rackAsOf:'status at {time}', configWarnings:'pilotage.yaml ignored:', rackOverview:'Overview', rackNews:'Departure board · Latest news →', rackDeliveredIn:'delivered in', rackPeriod:'Period counted for delivered cards', rackDays:'{days} d', rackWaiting:'Waiting on you', rackInProgress:'In progress', rackRecent:'Recently delivered', rackGrounded:'On the ground',
+      rackRunningOne:'in progress', rackRunningOther:'in progress', rackReadyOne:'ready', rackReadyOther:'ready', rackBlockedOne:'blocked', rackBlockedOther:'blocked', rackDoneOne:'delivered', rackDoneOther:'delivered', rackInDays:' in {days} days', rackDelivered:'delivered {time}', rackNoDelivery:'no deliveries', rackQuestionOne:'1 question for you', rackQuestionOther:'{count} questions for you', rackSort:'To sort', rackUnassigned:'No project', rackParked:'Set aside', rackProjects:'Projects', forgeAll:'Show every project', rackAsOf:'status at {time}', configWarnings:'pilotage.yaml ignored:', rackOverview:'Overview', rackNews:'Departure board · Latest news →', rackDeliveredIn:'delivered in', rackPeriod:'Period counted for delivered cards', rackDays:'{days} d', rackWaiting:'Waiting on you', rackInProgress:'In progress', rackRecent:'Recently delivered', rackGrounded:'On the ground',
       visitToday:'Since your visit today {time}', visitYesterday:'Since your visit yesterday {time}', visitDay:'Since your visit on {date}, {time}', visitDoneOne:'{count} delivered', visitDoneOther:'{count} delivered', visitMeOne:'{count} waiting on you', visitMeOther:'{count} waiting on you', visitBlockedOne:'{count} blocked', visitBlockedOther:'{count} blocked', visitNewOne:'{count} new', visitNewOther:'{count} new', visitSeen:'Mark all as seen', visitPill:'{parts} since your visit', visitOnly:'Only what changed', visitNothing:'Nothing changed since your visit.',
       todayAt:'today, {time}', yesterday:'yesterday', today:'Today', Yesterday:'Yesterday', timeSeparator:':',
       copy:'Copy "{value}"', copied:'Copied', copyFailed:'Could not copy', copyCard:'Copy {ref} (paste into Kanban)',
@@ -234,7 +234,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       timelineEmpty:"Rien de livré hier ni aujourd’hui.", deliveriesOne:"{count} livraison", deliveriesOther:"{count} livraisons",
       comPlanned:"Communications prévues", comSynchronize:"Synchroniser", comNotSynced:"Pas encore relu dans Buffer", comSyncFailed:"Synchronisation impossible.", comEmpty:"Aucune communication prévue.", comFirst:"Déjà en premier", comLast:"Déjà en dernier", comApprovedShort:"Validé · part 7 j avant", comNoDate:"sans date", comRemove:"Retirer", comSyncLater:"Synchronisation impossible à lancer maintenant. Les changements en attente seront appliqués à la prochaine vérification horaire.", comSyncContinues:"La synchro continue en arrière-plan.", comSyncAt:"Synchro terminée à {time}", comCheckedAt:"Relu dans Buffer à {time}", comTodoOne:"{count} à valider", comTodoOther:"{count} à valider", comReviewCount:"À valider ({count})", comMoveBefore:"Passer avant « {hook} »", comMoveAfter:"Passer après « {hook} »", comRead:"Lire « {hook} »", comRemoveConfirm:"Retirer ce post de {channel} ? Il redevient un brouillon dans Buffer, rien n’est supprimé.",
       comScheduled:"Programmé", comApprovedFull:"Validé · part 7 j avant sa date", comReview:"À valider", comImage:"Visuel du post", comText:"Texte du post", comSync:"Synchro Buffer…", comEdited:"Corrigé dans Buffer. ", comValidated:"Validé : Buffer le programmera 7 jours avant sa date.", comSave:"Enregistrer dans Buffer", comSaveApprove:"Enregistrer et valider", comApprove:"Valider", comCharactersOne:"{count} caractère", comCharactersOther:"{count} caractères", comDiscard:"Écarter", comDiscardAsk:"Écarter ce post ?", comRestore:"Remettre", comDiscardedCount:"Écartés ({count})", comDiscardedShort:"Écarté", comDiscardHelp:"Sort de « À valider » ; le brouillon reste dans Buffer.",
-      rackRunningOne:'en cours', rackRunningOther:'en cours', rackReadyOne:'prête', rackReadyOther:'prêtes', rackBlockedOne:'bloquée', rackBlockedOther:'bloquées', rackDoneOne:'livrée', rackDoneOther:'livrées', rackInDays:' en {days} j', rackDelivered:'livré {time}', rackNoDelivery:'aucune livraison', rackQuestionOne:'1 question pour toi', rackQuestionOther:'{count} questions pour toi', rackSort:'À trier', rackUnassigned:'Hors projet', rackParked:'De côté', rackProjects:'Projets', rackAsOf:'situation à {time}', configWarnings:'pilotage.yaml ignoré :', rackOverview:'Vue d’ensemble', rackNews:'Tableau des départs · Dernières nouvelles →', rackDeliveredIn:'livrées en', rackPeriod:'Période comptée pour les cartes livrées', rackDays:'{days} j', rackWaiting:'À toi', rackInProgress:'En cours', rackRecent:'Livré récemment', rackGrounded:'Au sol',
+      rackRunningOne:'en cours', rackRunningOther:'en cours', rackReadyOne:'prête', rackReadyOther:'prêtes', rackBlockedOne:'bloquée', rackBlockedOther:'bloquées', rackDoneOne:'livrée', rackDoneOther:'livrées', rackInDays:' en {days} j', rackDelivered:'livré {time}', rackNoDelivery:'aucune livraison', rackQuestionOne:'1 question pour toi', rackQuestionOther:'{count} questions pour toi', rackSort:'À trier', rackUnassigned:'Hors projet', rackParked:'De côté', rackProjects:'Projets', forgeAll:'Montrer tous les projets', rackAsOf:'situation à {time}', configWarnings:'pilotage.yaml ignoré :', rackOverview:'Vue d’ensemble', rackNews:'Tableau des départs · Dernières nouvelles →', rackDeliveredIn:'livrées en', rackPeriod:'Période comptée pour les cartes livrées', rackDays:'{days} j', rackWaiting:'À toi', rackInProgress:'En cours', rackRecent:'Livré récemment', rackGrounded:'Au sol',
       visitToday:'Depuis ta visite d’aujourd’hui {time}', visitYesterday:'Depuis ta visite d’hier {time}', visitDay:'Depuis ta visite du {date}, {time}', visitDoneOne:'{count} livrée', visitDoneOther:'{count} livrées', visitMeOne:'{count} en attente de toi', visitMeOther:'{count} en attente de toi', visitBlockedOne:'{count} bloquée', visitBlockedOther:'{count} bloquées', visitNewOne:'{count} nouvelle', visitNewOther:'{count} nouvelles', visitSeen:'Tout marquer comme vu', visitPill:'{parts} depuis ta visite', visitOnly:'Seulement ce qui a changé', visitNothing:'Rien n’a changé depuis ta visite.',
       todayAt:'aujourd’hui, {time}', yesterday:'hier', today:'Aujourd’hui', Yesterday:'Hier', timeSeparator:' h ',
       copy:'Copier « {value} »', copied:'Copié', copyFailed:'Copie impossible', copyCard:'Copier {ref} (à coller dans le Kanban)',
@@ -1969,12 +1969,15 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         h('button',{type:'button',className:'btn primary',onClick:() => onConfirm({target,resume})},t(target === 'vm' ? 'slotsRestartVm' : 'slotsRestartHermes')))));
   }
   // The optional « forge » view of the same queue: a pixel-art workshop on one
-  // 640 × 400 canvas, one android per card. Nothing is written in the drawing: the counts, the project buttons
-  // and the button over each android are HTML around it. forgeLayout is pure; forgeStage draws and moves.
+  // 640 × 400 canvas, one android per card. Counts, logos and card buttons are HTML.
+  // forgeLayout is pure; forgeStage draws and moves.
   // Where each kind waits, in art pixels (x, y are the feet). `cap` androids at most, else the last place is « +N ».
   const FORGE_ROWS = {ready:{x:196,step:-34,y:372,cap:6}, mine:{x:250,step:36,y:372,cap:4}, blocked:{x:412,step:36,y:372,cap:3}};
-  // The sixteen work stations: two rows of eight, the first eight taken in a checkerboard so a small team spreads out.
-  const FORGE_SEATS = Array.from({length:16},(_,i) => { const col = i % 8, row = (col + (i >> 3)) % 2; return {col,row,x:28 + col * 56,y:row ? 262 : 180}; });
+  // On a phone, further apart: the logos keep a readable size without touching.
+  const FORGE_NARROW = {ready:{x:196,step:-52,y:372,cap:4}, mine:{x:248,step:52,y:372,cap:3}, blocked:{x:422,step:52,y:372,cap:2}};
+  // The sixteen work stations: two rows of eight, the first eight taken in a checkerboard so a small team spreads out;
+  // far enough apart that a logo at someone's feet hides neither the head in front nor a « ! ».
+  const FORGE_SEATS = Array.from({length:16},(_,i) => { const col = i % 8, row = (col + (i >> 3)) % 2; return {col,row,x:28 + col * 56,y:row ? 260 : 170}; });
   const FORGE_CAST = ['smith','hologram','courier','welder','grinder','drafter','painter'];
   // Per character: the machine it works at and where that stands, left of or beyond its feet; the work row's speed.
   const FORGE_POST = [[0,-20],[2,0],null,[1,-20],[4,-18],[5,-20],[6,-14]], FORGE_FPS = [10,6,11,6,8,5,6];
@@ -1995,7 +1998,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   }
   // A card keeps its station between readings; a freed one goes to a card still without.
   const forgeSeats = new Map();
-  function forgeLayout(house) {
+  function forgeLayout(house, narrow) {
     const placed = new Map(), chips = [], here = new Set(house.work.map(houseKey));
     forgeSeats.forEach((_,key) => { if (!here.has(key)) forgeSeats.delete(key); });
     const used = new Set(forgeSeats.values()), rest = [];
@@ -2005,9 +2008,9 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       if (seat == null) { seat = 0; while (used.has(seat)) seat++; if (seat >= FORGE_SEATS.length) return rest.push(item); used.add(seat); forgeSeats.set(key,seat); }
       placed.set(key,{key,item,kind:'work',seat,x:FORGE_SEATS[seat].x,y:FORGE_SEATS[seat].y});
     });
-    if (rest.length) chips.push({kind:'work',x:456,y:92,items:rest});
+    if (rest.length) chips.push({kind:'work',x:456,y:80,items:rest});
     for (const kind of ['ready','mine','blocked']) {
-      const row = FORGE_ROWS[kind], list = house[kind], shown = list.length > row.cap ? row.cap - 1 : list.length;
+      const row = (narrow ? FORGE_NARROW : FORGE_ROWS)[kind], list = house[kind], shown = list.length > row.cap ? row.cap - 1 : list.length;
       list.slice(0,shown).forEach((item,i) => placed.set(houseKey(item),{key:houseKey(item),item,kind,x:row.x + row.step * i,y:row.y}));
       // Above the heads, where a phone's wider-than-a-slot chip covers no android.
       if (shown < list.length) chips.push({kind,x:Math.min(458,Math.max(32,row.x + row.step * shown)),y:row.y - 88,items:list.slice(shown)});
@@ -2208,7 +2211,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         const move = moves.get(key), to = move && move.to;
         // Still waiting, only past the last place: to the « +N ».
         const hidden = chips.find(chip => chip.items.some(item => houseKey(item) === key));
-        if (hidden) { a.kind = hidden.kind; send(a,way(a,{x:hidden.x,y:hidden.kind === 'work' ? 180 : FORGE_ROWS[hidden.kind].y}),90); }
+        if (hidden) { a.kind = hidden.kind; send(a,way(a,{x:hidden.x,y:hidden.kind === 'work' ? FORGE_SEATS[0].y : FORGE_ROWS[hidden.kind].y}),90); }
         else if (to === 'away' || to === 'scheduled') send(a,way(a,{x:-40,y:a.y}),90);
         // Out over the bridge; a delivery runs, its crate in its arms.
         else send(a,[{x:a.x,y:282},{x:462,y:282},{x:492,y:318},{x:680,y:318}],to === 'delivered' ? 150 : 90,to === 'delivered');
@@ -2228,18 +2231,18 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         // The courier works on foot: to and fro in front of its station, shorter when the next one is taken.
         if (a.cast === 2 && busy(a)) {
           const seat = FORGE_SEATS[a.seat], next = Array.from(actors.values()).some(o => o !== a && o.kind === 'work' && FORGE_SEATS[o.seat] && FORGE_SEATS[o.seat].row === seat.row && FORGE_SEATS[o.seat].col === seat.col + 1);
-          const reach = next ? 20 : 40;
+          const reach = next ? (canvas.clientWidth < 560 ? 4 : 20) : 40;
           a.pace = Math.max(0,a.pace + (a.back ? -1 : 1) * 30 * dt);
           if (a.pace >= reach) { a.back = true; a.pace = Math.max(reach,a.pace - 60 * dt); } else if (a.pace <= 0) a.back = false;
           a.x = a.home.x + a.pace;
         } else if (Math.abs(a.x - a.home.x) > .5) send(a,[{x:a.home.x,y:a.home.y}],40);
       });
     }
-    // The button over each android goes where the android is.
+    // Buttons and logos follow their android's feet.
     function follow() {
       let leaving = 0, walking = 0;
       actors.forEach(a => { if (a.vanish) leaving++; else if (a.path.length) walking++; });
-      root.querySelectorAll('.forge-bot').forEach(el => {
+      root.querySelectorAll('.forge-bot, .forge-logo').forEach(el => {
         const a = actors.get(el.dataset.key); if (!a) return;
         const left = (a.x / 6.4).toFixed(2) + '%', top = (a.y / 4).toFixed(2) + '%';
         if (el.style.left !== left) el.style.left = left;
@@ -2271,8 +2274,9 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   const FORGE_KEY = {work:'#8fd92a',ready:'#c2455a',mine:'#ffd45a',blocked:'#6c5aa8'};
   const forgeSwatch = colour => h('i',{className:'forge-swatch',style:{background:colour},'aria-hidden':true});
   function Forge(props) {
-    const {data,onPick,big,onEnlarge} = props, house = houseOf(data), layout = forgeLayout(house);
-    const stage = useRef(null), canvas = useRef(null), engine = useRef(null), [picked,setPicked] = useState(null), [failed,setFailed] = useState(false);
+    const {data,onPick,big,onEnlarge} = props, house = houseOf(data);
+    const stage = useRef(null), canvas = useRef(null), engine = useRef(null), [picked,setPicked] = useState(null), [failed,setFailed] = useState(false), [narrow,setNarrow] = useState(() => window.innerWidth < 600);
+    const layout = forgeLayout(house,!big && narrow);
     const projects = new Map();
     ['work','ready','mine','blocked'].forEach(kind => house[kind].forEach(item => {
       const key = forgeProject(item);
@@ -2286,6 +2290,11 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       loadForgeArt().then(images => { if (alive) scene.art(images); }, () => { if (alive) setFailed(true); });
       return () => { alive = false; engine.current = null; scene.stop(); };
     },[failed]);
+    useEffect(() => {
+      if (failed || !stage.current) return;
+      const observer = new ResizeObserver(entries => setNarrow(entries[0].contentRect.width < 560));
+      observer.observe(stage.current); return () => observer.disconnect();
+    },[failed]);
     useEffect(() => { if (engine.current) engine.current.update(house,layout,pick,colours); });
     // Without its sprites the forge shows nobody: the house says the same things.
     if (failed) return h(Fragment,null,h('p',{className:'house-note',role:'alert'},t('forgeFailed'),' ',h('button',{type:'button',className:'slots-undo',onClick:() => setFailed(false)},t('readRetry'))),h(Rooms,props));
@@ -2296,26 +2305,30 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const total = kind => kind === 'work' ? workLabel(house.work.length,desks)
       : t({ready:'houseLabelReady',mine:'houseLabelMine',blocked:'houseLabelBlocked',scheduled:'houseLabelScheduled'}[kind],{count:house[kind].length});
     const counts = p => [['work',t('houseLabelWorkOpen',{count:p.work})],['ready',t('houseLabelReady',{count:p.ready})],['mine',t('houseLabelMine',{count:p.mine})]];
-    const hidden = big ? layout.chips : [];
+    const hidden = big ? layout.chips : [], seenProjects = new Set(), selected = projects.get(pick);
+    const projectLabel = p => [text(p.name),...counts(p).map(c => c[1])].join(', ');
+    const clear = () => { const first = Array.from(stage.current.querySelectorAll('.forge-logo')).find(el => el.tabIndex === 0 && el.getAttribute('aria-pressed') === 'true'); setPicked(null); if (first) first.focus(); };
     return h('div',{className:'forge' + (big ? ' big' : '')},
       h('ul',{className:'forge-legend'},...['work','ready','mine','blocked','scheduled'].map(kind => h('li',{key:kind,className:'forge-total-' + kind},FORGE_KEY[kind] && forgeSwatch(FORGE_KEY[kind]),total(kind),
         kind === 'scheduled' && house.more > 0 && h('b',{title:t('houseLater',{count:house.more})},' +' + house.more)))),
-      h('div',{className:'forge-view'},h('div',{className:'forge-stage',ref:stage},
+      h('div',{className:'forge-view'},h('div',{className:'forge-stage' + (!big && narrow ? ' narrow' : ''),ref:stage},
         h('canvas',{ref:canvas,width:640,height:400,'aria-hidden':true}),
+        selected && h('div',{className:'forge-status',role:'status'},h('span',{className:'forge-status-text'},projectLabel(selected)),h('button',{type:'button',className:'forge-picked',title:t('forgeAll'),'aria-label':t('forgeAll'),onClick:clear},
+          h('b',null,text(selected.name)),...counts(selected).map(([kind,label]) => h('span',{key:kind,title:label},forgeSwatch(FORGE_KEY[kind]),selected[kind])),icon('xmark'))),
         ...shut.map(({i,x,y}) => h('i',{key:'off' + i,className:'forge-off','aria-hidden':true,style:{left:(x / 6.4) + '%',top:(y / 4) + '%'}})),
         ...Array.from(layout.placed.values(),({key,item,kind}) => h('button',{key,type:'button',className:'forge-bot is-' + kind + (closing.has(key) ? ' closes' : ''),'data-key':key,title:label(item,kind),'aria-label':label(item,kind),onClick:open(item)})),
+        h('div',{className:'forge-logos',role:'group','aria-label':t('rackProjects')},...Array.from(layout.placed.values(),({key,item}) => {
+          const project = forgeProject(item), p = projects.get(project), first = !seenProjects.has(project); seenProjects.add(project);
+          return h('button',{key,type:'button',className:'forge-logo' + (pick != null && pick !== project ? ' off' : ''),'data-key':key,style:{borderColor:colours.get(project)},tabIndex:first ? 0 : -1,'aria-pressed':pick === project,title:projectLabel(p),'aria-label':projectLabel(p),onClick:() => setPicked(pick === project ? null : project)},h(ProjectLogo,{slug:item.project_slug,name:item.project,size:'100%'}));
+        })),
         ...layout.chips.map(chip => { const count = chip.items.length, at = {left:(chip.x / 6.4) + '%',top:(chip.y / 4) + '%'};
           // Enlarged, the cards past the last place are listed under the drawing.
           return big ? h('span',{key:'m' + chip.kind,className:'forge-more more-' + chip.kind,style:at},'+' + count)
             : h('button',{key:'m' + chip.kind,type:'button',className:'forge-more more-' + chip.kind,style:at,title:t('houseMore',{count}),'aria-label':t('houseMore',{count}),onClick:onEnlarge},'+' + count); }))),
-      projects.size > 0 && h('div',{className:'forge-projects',role:'group','aria-label':t('rackProjects')},...Array.from(projects.values()).sort((a,b) => String(a.name).localeCompare(String(b.name))).map(p =>
-        h('button',{key:p.key,type:'button',className:'forge-project','aria-pressed':pick === p.key,'aria-label':[text(p.name),...counts(p).map(c => c[1])].join(', '),title:counts(p).map(c => c[1]).join(' · '),onClick:() => setPicked(pick === p.key ? null : p.key)},
-          h('i',{className:'forge-dot',style:{background:colours.get(p.key)},'aria-hidden':true}),h('span',{className:'forge-name'},text(p.name)),
-          h('span',{className:'forge-counts'},...counts(p).map(([kind]) => h('span',{key:kind,className:'forge-count'},forgeSwatch(FORGE_KEY[kind]),p[kind])))))),
       hidden.length > 0 && h('div',{className:'forge-rest'},...hidden.map(chip => h('section',{key:chip.kind},
         h('h3',null,total(chip.kind)),
         h('ul',null,...chip.items.map(item => h('li',{key:houseKey(item)},h('button',{type:'button',title:label(item,chip.kind),'aria-label':label(item,chip.kind),onClick:open(item)},
-          h('i',{className:'forge-dot',style:{background:colours.get(forgeProject(item))},'aria-hidden':true}),h('span',null,text(item.title))))))))));
+          h(ProjectLogo,{slug:item.project_slug,name:item.project,size:26}),h('span',null,text(item.title))))))))));
   }
   // The drawing chosen in the plugin's settings (plugin.yaml, config_schema).
   const House = props => h(config.queue_view === 'Forge' ? Forge : Rooms,props);
@@ -3337,9 +3350,10 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 .pilotage .forge{margin:10px 0 8px;min-width:0}.pilotage .forge.big{margin:0}.pilotage .forge-legend{display:flex;flex-wrap:wrap;gap:2px 16px;margin:0 0 8px;padding:0;list-style:none;font-size:13px;color:var(--ink)}.pilotage .forge-legend li{display:flex;align-items:center;gap:6px;margin:0}.pilotage .forge-swatch{flex:none;display:inline-block;width:9px;height:9px;border:1px solid var(--line-strong)}.pilotage .forge-view{overflow-x:auto;overflow-y:hidden}.pilotage .forge-stage{position:relative;width:100%}.pilotage .forge.big .forge-stage{width:max(832px,min(100%,calc((100vh - 270px) * 1.6)));margin:0 auto}.pilotage .forge-stage canvas{display:block;width:100%;height:auto;aspect-ratio:8/5;image-rendering:pixelated;border-radius:var(--r-control)}
 .pilotage .forge-stage button.forge-bot{position:absolute;z-index:2;box-sizing:border-box;width:5.3125%;height:17.5%;min-width:0 !important;min-height:0 !important;margin:0;padding:0;border:0;border-radius:var(--r-chip);background:transparent;box-shadow:none;transform:translate(-50%,-97%);cursor:pointer}.pilotage .forge-stage button.forge-bot:not([style]){visibility:hidden}.pilotage .forge-stage button.forge-bot:hover,.pilotage .forge-stage button.forge-bot:focus-visible{z-index:4;background:color-mix(in srgb,white 14%,transparent)}.pilotage .forge-stage button.forge-bot:focus-visible{outline:2px solid white;outline-offset:0}
 .pilotage .forge-stage .forge-more{position:absolute;z-index:3;transform:translate(-50%,-50%);min-width:0 !important;min-height:0 !important;margin:0;padding:1px 5px;border:1px dashed color-mix(in srgb,white 70%,transparent);border-radius:var(--r-chip);background:color-mix(in srgb,black 72%,transparent);color:white;font:700 12px/16px var(--mono);white-space:nowrap}.pilotage .forge-stage button.forge-more{cursor:pointer}.pilotage .forge.big .forge-stage .forge-more{font-size:14px;padding:4px 8px}
-.pilotage .forge-projects{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.pilotage .forge-project{display:flex;align-items:center;gap:8px;max-width:100%;padding:5px 10px;border:1px solid var(--line-strong);border-radius:var(--r-control);background:none;color:var(--ink);font-size:13px;cursor:pointer}.pilotage .forge-project:hover{background:var(--hover)}.pilotage .forge-project[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:color-mix(in srgb,var(--ink) 12%,transparent)}.pilotage .forge-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pilotage .forge-counts{display:inline-flex;gap:8px}.pilotage .forge-count{display:inline-flex;align-items:center;gap:3px;font:600 12px var(--mono)}.pilotage .forge-dot{flex:none;display:inline-block;width:11px;height:11px;border:1px solid var(--line-strong);border-radius:50%}
+.pilotage .forge-logos{display:contents}.pilotage .forge-stage button.forge-logo{position:absolute;z-index:3;box-sizing:border-box;width:max(3.6%,min(26px,8%));aspect-ratio:1;min-width:0 !important;min-height:0 !important;margin:2.8125% 0 0;padding:0;border:2px solid;border-radius:var(--r-chip);overflow:visible;background:var(--bg);transform:translate(-50%,-100%);cursor:pointer}.pilotage .forge-logo:not([style*=left]){visibility:hidden}.pilotage .forge-stage button.forge-logo:hover,.pilotage .forge-stage button.forge-logo:focus-visible{z-index:5}.pilotage .forge-logo:focus-visible{outline:2px solid white}.pilotage .forge-logo.off{filter:grayscale(1) brightness(.5)}.pilotage .forge.big .forge-logo::after{content:'';position:absolute;inset:-7px}.pilotage .forge .logo-initials{font-size:15px}.pilotage .forge-stage.narrow button.forge-bot{width:8%}.pilotage .forge-stage.narrow button.forge-picked{font-size:12px}
+.pilotage .forge-status{position:absolute;top:2px;left:2px;z-index:6;max-width:96%}.pilotage .forge-status-text{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.pilotage .forge-stage button.forge-picked{display:flex;align-items:center;gap:6px;max-width:100%;min-height:44px;padding:2px 6px;border:1px solid color-mix(in srgb,white 40%,transparent);border-radius:var(--r-chip);background:color-mix(in srgb,black 90%,transparent);color:white;font-size:14px;cursor:pointer}.pilotage .forge-picked b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pilotage .forge-picked span{display:inline-flex;align-items:center;gap:3px;flex:none}.pilotage .forge-picked svg{flex:none}
 .pilotage .forge-rest h3{margin:12px 0 6px;font-size:13px}.pilotage .forge-rest ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:4px;margin:0;padding:0;list-style:none}.pilotage .forge-rest li{min-width:0;margin:0}.pilotage .forge-rest button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:4px 10px;border:1px solid var(--line);border-radius:var(--r-control);background:none;color:var(--ink);text-align:left;cursor:pointer}.pilotage .forge-rest button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media (max-width:599px){.pilotage .forge .forge-stage .forge-more{padding:0 2px;line-height:14px}.pilotage .forge-projects{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.pilotage .forge-project{flex-wrap:wrap;gap:2px 7px;min-width:0;padding:4px 8px;text-align:left}.pilotage .forge-name{flex:1}.pilotage .forge-counts{flex:0 0 100%;padding-left:18px}}
+@media (max-width:599px){.pilotage .forge .forge-stage .forge-more{padding:0 2px;line-height:14px}}
 @media (prefers-reduced-motion:reduce){.pilotage .house *{animation-duration:var(--house-dur)!important;animation-iteration-count:var(--house-loop,infinite)!important}}
 @keyframes bot-breathe{50%{transform:translateY(5%)}}@keyframes bot-look{0%,60%{transform:none}66%{transform:translateX(-14%)}80%{transform:translateX(14%)}94%{transform:none}97%{transform:scaleY(.2)}}@keyframes bot-type{from{transform:translateY(-22%)}to{transform:none}}@keyframes bot-scan{0%,100%{transform:translateX(-9%)}50%{transform:translateX(9%)}}@keyframes bot-mouse{0%,100%{transform:none}30%{transform:translate(35%,-10%)}65%{transform:translate(-15%,6%)}}@keyframes bot-tilt{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}@keyframes bot-raise{0%,100%{transform:translateY(-62%)}50%{transform:translateY(-84%)}}@keyframes bot-call{0%,70%,100%{transform:none}82%{transform:translateY(-3px)}}@keyframes bot-z{0%,100%{transform:none;opacity:0}50%{transform:translate(2px,-4px);opacity:1}}@keyframes bot-wave{from{transform:scale(.4);opacity:1}to{transform:scale(1.7);opacity:0}}@keyframes bot-roll{50%{transform:translateY(-3%)}}@keyframes bot-spin{to{transform:rotate(360deg)}}
 @keyframes s-grow{from{transform:scaleX(.1)}60%,to{transform:none}}@keyframes s-scroll{to{transform:translateY(-15px)}}@keyframes s-read{to{transform:translateY(8px)}}@keyframes s-globe{from{transform:scaleX(1)}to{transform:scaleX(.15)}}@keyframes s-blink{50%{opacity:0}}@keyframes house-pop{0%{opacity:1;transform:none}70%{opacity:1}to{opacity:0;transform:translate(var(--x),var(--y))}}
