@@ -69,8 +69,7 @@ def post(client, action, task, **kwargs):
     return client.post('/' + action, json={'board': 'default', 'task_id': task, **kwargs})
 
 
-def test_house_lists_and_limit_write_restore(env):
-    import yaml
+def test_house_lists(env):
     client, pid = env
     home = Path(os.environ['HERMES_HOME'])
     cfg = home / 'config.yaml'
@@ -101,32 +100,6 @@ def test_house_lists_and_limit_write_restore(env):
     assert [x['task_id'] for x in house['scheduled']['next']] == scheduled[:6]
     assert house['scheduled']['more'] == 2
     assert [x['task_id'] for x in house['done']] == [done]
-    result = client.post('/queue/limit', json={'max': 20})
-    assert result.status_code == 200, result.text
-    assert result.json()['previous'] == {'max_in_progress': 12, 'max_spawn': 4}
-    assert yaml.safe_load(cfg.read_text()) == {'other': 'keep', 'kanban': {'max_in_progress': 20, 'max_spawn': 20}}
-    assert client.post('/queue/limit', json={'restore': result.json()['previous']}).status_code == 200
-    assert yaml.safe_load(cfg.read_text()) == {'other': 'keep', 'kanban': {'max_in_progress': 12, 'max_spawn': 4}}
-    for value in (0, 65, True):
-        assert client.post('/queue/limit', json={'max': value}).status_code == 422
-
-
-@pytest.mark.parametrize('spawn', [None, 0, 3])
-def test_limit_spawn_policy(env, spawn):
-    import yaml
-    client, _ = env
-    path = Path(os.environ['HERMES_HOME']) / 'config.yaml'
-    data = {'unrelated': {'value': 1}, 'kanban': {'max_in_progress': 12}}
-    if spawn is not None:
-        data['kanban']['max_spawn'] = spawn
-    path.write_text(yaml.safe_dump(data))
-    result = client.post('/queue/limit', json={'max': 20})
-    assert result.status_code == 200, result.text
-    written = yaml.safe_load(path.read_text())
-    assert written['unrelated'] == data['unrelated']
-    assert written['kanban'].get('max_spawn') == (20 if spawn == 3 else spawn)
-    assert client.post('/queue/limit', json={'restore': result.json()['previous']}).status_code == 200
-    assert yaml.safe_load(path.read_text()) == data
 
 
 def test_house_activity_from_state_db(env):
@@ -149,57 +122,6 @@ def test_house_activity_from_state_db(env):
                          (tid, json.dumps({'db': str(path), 'session_id': session}), int(now)))
     activities = {x['task_id']: x['activity'] for x in client.get('/queue').json()['house']['work']}
     assert [activities[x] for x in ids] == ['write', 'idle', 'think']
-
-
-def test_limit_live_dispatch_refresh_and_writer_effects(env):
-    import stat
-    from hermes_cli.config import load_config
-    from gateway.kanban_watchers_dispatcher import _KanbanDispatcher, _resolve_dispatcher_settings
-    client, _ = env
-    path = Path(os.environ['HERMES_HOME']) / 'config.yaml'
-    path.write_text('# example comment\nkanban:\n  max_in_progress: 12\n')
-    path.chmod(0o600)
-    settings = _resolve_dispatcher_settings({'max_in_progress': 12}, kb)
-    dispatcher = _KanbanDispatcher(kb, settings)
-    result = client.post('/queue/limit', json={'max': 20})
-    assert result.status_code == 200, result.text
-    dispatcher.refresh_caps(load_config)
-    assert settings.max_in_progress == 20
-    assert stat.S_IMODE(path.stat().st_mode) == 0o600
-    assert '# example comment' in path.read_text()
-    path.chmod(0o640)
-    assert client.post('/queue/limit', json={'max': 21}).status_code == 200
-    assert stat.S_IMODE(path.stat().st_mode) == 0o640
-
-
-def test_limit_refuses_managed_and_locked(env, monkeypatch):
-    import hermes_cli.config as config_module
-    import hermes_cli.config_store as store
-    from hermes_cli.config_backend import ConfigLockedError
-    client, _ = env
-    path = Path(os.environ['HERMES_HOME']) / 'config.yaml'
-    path.write_text('kanban:\n  max_in_progress: 12\n')
-    before = path.read_bytes()
-    monkeypatch.setattr(config_module, 'is_managed', lambda: True)
-    assert client.get('/queue').json()['limit']['editable'] is False
-    assert client.post('/queue/limit', json={'max': 20}).status_code == 409
-    monkeypatch.setattr(config_module, 'is_managed', lambda: False)
-    def locked(*args, **kwargs):
-        raise ConfigLockedError('kanban.max_in_progress', 'managed', 'Locked')
-    monkeypatch.setattr(store, 'check_key_write_locks', locked)
-    assert client.get('/queue').json()['limit']['editable'] is False
-    assert client.post('/queue/limit', json={'max': 20}).status_code == 409
-    assert path.read_bytes() == before
-
-
-def test_limit_rejects_non_mapping_kanban(env):
-    client, _ = env
-    path = Path(os.environ['HERMES_HOME']) / 'config.yaml'
-    path.write_text('kanban: broken\n')
-    before = path.read_bytes()
-    assert client.get('/queue').json()['limit']['editable'] is False
-    assert client.post('/queue/limit', json={'max': 20}).status_code == 409
-    assert path.read_bytes() == before
 
 
 def test_queue_and_card_are_read_only(env):
@@ -507,7 +429,7 @@ def test_queue_paused_and_unknown_global_cap(env, monkeypatch):
     monkeypatch.setattr(queue, 'load_config_readonly', lambda: {'kanban': {'max_spawn': 0}})
     data = client.get('/queue').json()
     assert data['limit']['max'] is None
-    assert next(x for x in data['ready'] if x['task_id'] == waiting)['reason_key'] == 'board_full'
+    assert next(x for x in data['ready'] if x['task_id'] == waiting)['reason_key'] == 'slots_blocked'
     monkeypatch.setattr(queue, 'load_config_readonly', lambda: {})
     item = next(x for x in client.get('/queue').json()['ready'] if x['task_id'] == waiting)
     assert item['reason_key'] == 'unknown'
@@ -1179,7 +1101,7 @@ def test_overview_reports_the_deployed_version(env):
 
 
 def test_overview_counts_cards_by_state_per_project(env):
-    # Each project strip shows running (+review), ready (+todo), blocked and done within N days.
+    # Each project strip shows running, review, ready (+todo), blocked and done within N days.
     client, pid = env
     now = int(time.time())
     with kbc.connect_closing(board='default') as conn:
@@ -1193,7 +1115,11 @@ def test_overview_counts_cards_by_state_per_project(env):
         conn.execute("UPDATE tasks SET status='done', completed_at=? WHERE id=?", (now - 10 * 86400, ids['old']))
     data = client.get('/overview').json()
     assert data['done_days'] == 7
-    assert data['projets'][0]['counts'] == {'running': 2, 'ready': 2, 'blocked': 2, 'done': 1}
+    assert data['projets'][0]['counts'] == {'running': 1, 'review': 1, 'ready': 2, 'blocked': 2, 'done': 1}
+    # The page's « in progress »: agents at work, the same number as the queue's; reviews apart.
+    assert data['counts'] == {'running': 1, 'review': 1}
+    assert client.get('/queue').json()['running']['total'] == 1
+    assert [c['text'] for c in data['projets'][0]['en_cours']] == ['run'] and [c['text'] for c in data['projets'][0]['review']] == ['rev']
     wide = client.get('/overview?done_days=30').json()
     assert wide['done_days'] == 30
     assert wide['projets'][0]['counts']['done'] == 2

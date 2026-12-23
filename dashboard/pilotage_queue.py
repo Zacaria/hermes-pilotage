@@ -15,6 +15,8 @@ from pathlib import Path
 import yaml
 from hermes_cli import kanban_db as kb, projects_db
 
+import pilotage_slots
+
 try:
     from hermes_cli import kanban_db_dispatch as dispatch
 except ImportError:
@@ -44,32 +46,6 @@ def editable(kanban):
         return True
     except Exception:
         return False
-
-
-def change_limit(maximum, restore):
-    from hermes_cli.config import atomic_config_replace, get_config_path, is_managed, user_config_edit
-    from hermes_cli.config_store import check_key_write_locks
-    path = get_config_path()
-    if is_managed():
-        raise ValueError('Hermes configuration is managed and cannot be edited.')
-    with user_config_edit(path) as doc:
-        kanban = doc.get('kanban', {})
-        if not isinstance(kanban, dict):
-            raise ValueError('Hermes kanban configuration is not a mapping.')
-        previous = {key: kanban.get(key) for key in ('max_in_progress', 'max_spawn')}
-        values = restore if restore is not None else {'max_in_progress': maximum}
-        if restore is None and type(kanban.get('max_spawn')) is int and kanban['max_spawn'] > 0:
-            values['max_spawn'] = maximum
-        check_key_write_locks(path.parent, sets=[f'kanban.{k}' for k, v in values.items() if v is not None],
-                              unsets=[f'kanban.{k}' for k, v in values.items() if v is None])
-        for key, value in values.items():
-            if value is None:
-                kanban.pop(key, None)
-            else:
-                kanban[key] = value
-        doc['kanban'] = kanban
-        atomic_config_replace(path, doc)
-    return previous
 
 
 def settings():
@@ -102,7 +78,7 @@ def settings():
     if type(interval) not in (int, float) or interval <= 0:
         interval = 60
     return {'max': maximum, 'source': source, 'per_profile': cap, 'max_spawn': spawn,
-            'paused': spawn == 0, 'advised': advised, 'interval': interval, 'editable': can_edit}, cfg
+            'advised': advised, 'interval': interval, 'editable': can_edit}, cfg
 
 
 def epoch(value):
@@ -299,6 +275,8 @@ def build(ro, mapping, readable, tr, config, is_me):
                 key = {'rate_limit_cooldown':'quota', 'blocker_auth':'quota', 'infrastructure_cooldown':'host_refused', 'recent_success':'recent_success', 'active_pr':'active_pr'}.get(guard, 'next_tick')
             elif is_quota:
                 key = 'quota'  # cooldown over: the next try will likely hit the same quota
+            elif limit.get('max_spawn') == 0:
+                key = 'slots_blocked'
             elif limit.get('max_spawn') is not None and board_running[base['board']] >= limit['max_spawn']:
                 key = 'board_full'
             elif limit['max'] is not None and len(running) >= limit['max']:
@@ -333,7 +311,19 @@ def build(ro, mapping, readable, tr, config, is_me):
     done.sort(key=lambda x: x['completed_at'] or 0, reverse=True)
     house = {'work': work, 'ready': ready, 'mine': mine, 'blocked': blocked,
              'scheduled': {'next': scheduled[:6], 'more': max(0, len(scheduled)-6)}, 'done': done[:30]}
-    return {'house':house, 'generated_at':now, 'limit':limit, 'running':{'total':len(running), 'by_project':[{'project':name, 'slug':slug, 'count':n, 'icon':project_icons.get(slug)} for (name, slug), n in by_project.items()], 'by_profile':dict(by_profile)}, 'ready':ready, 'stale':stale, 'quota':quota, 'stale_hours':hours, 'counts':{'running':len(running), 'ready':sum(t.status == 'ready' for t, *_ in entries)}, 'boards':boards}
+    return {'house':house, 'generated_at':now, 'limit':limit, 'slots':pilotage_slots.status(limit, len(running)), 'running':{'total':len(running), 'by_project':[{'project':name, 'slug':slug, 'count':n, 'icon':project_icons.get(slug)} for (name, slug), n in by_project.items()], 'by_profile':dict(by_profile)}, 'ready':ready, 'stale':stale, 'quota':quota, 'stale_hours':hours, 'counts':{'running':len(running), 'ready':sum(t.status == 'ready' for t, *_ in entries)}, 'boards':boards}
+
+
+def change_slots(params, ro):
+    def running():
+        total = 0
+        for board in kb.list_boards(include_archived=False):
+            path = board_path(board['slug'])
+            if path.exists():
+                with closing(ro(path)) as conn:
+                    total += conn.execute("SELECT COUNT(*) FROM tasks WHERE status='running'").fetchone()[0]
+        return total
+    return pilotage_slots.change(params, lambda: settings()[0], running)
 
 
 # The card sheet (desktop/plugin.js CardSheet) shows what the Kanban's task dialog shows, read-only:

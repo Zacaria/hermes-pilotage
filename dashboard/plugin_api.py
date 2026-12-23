@@ -28,7 +28,7 @@ from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field, conint
+from pydantic import BaseModel, Field
 from hermes_cli import kanban_db as kb, kanban_db_connect as kbc, projects_db
 from hermes_cli.profiles import list_profile_names
 
@@ -70,7 +70,7 @@ def config_endpoint():
     settings, warnings = load_config()
     return {'version': deployed_version(), 'language': settings['language'],
             'timezone': timezone_name(settings), 'owner': settings['owner']['name'],
-            'queue_view': settings['queue']['view'],
+            'queue_view': settings['queue']['view'], 'slots_controller': settings['queue']['controller'],
             'modules': {name: settings[name]['enabled'] for name in ('requests', 'products', 'communications')},
             'steward': settings['products']['strategy_assignee'] if settings['products']['enabled'] else None,
             'warnings': warnings}
@@ -205,10 +205,10 @@ def frise(items, since=0):
 
 
 def state_counts(items, since):
-    """Cards of a project by state, as its strip shows them: running (+review), ready (+todo),
-    blocked (any kind) and done since `since`."""
+    """Cards of a project by state, as its strip shows them: running (an agent is at work), review (none is),
+    ready (+todo), blocked (any kind) and done since `since`."""
     statuses = [i['task'].status for i in items]
-    return {'running': sum(s in ('running', 'review') for s in statuses),
+    return {'running': statuses.count('running'), 'review': statuses.count('review'),
             'ready': sum(s in ('ready', 'todo') for s in statuses),
             'blocked': statuses.count('blocked'),
             'done': sum(i['task'].status == 'done' and (i['task'].completed_at or 0) >= since for i in items)}
@@ -236,30 +236,9 @@ def queue_endpoint():
     return pilotage_queue.build(ro, mapping, readable, _tr, config(), is_me)
 
 
-class LimitMax(BaseModel):
-    max: conint(strict=True, ge=1, le=64)
-    model_config = ConfigDict(extra='forbid')
-
-
-class LimitPrevious(BaseModel):
-    max_in_progress: conint(strict=True, ge=0, le=1000) | None
-    max_spawn: conint(strict=True, ge=0, le=1000) | None
-    model_config = ConfigDict(extra='forbid')
-
-
-class LimitRestore(BaseModel):
-    restore: LimitPrevious
-    model_config = ConfigDict(extra='forbid')
-
-
-@router.post('/queue/limit')
-def queue_limit_endpoint(body: LimitMax | LimitRestore):
-    try:
-        restore = body.restore.model_dump() if isinstance(body, LimitRestore) else None
-        previous = pilotage_queue.change_limit(body.max if isinstance(body, LimitMax) else None, restore)
-    except Exception as exc:
-        raise HTTPException(409, f'Cannot edit Hermes queue limit: {exc}') from exc
-    return {'previous': previous, 'limit': pilotage_queue.settings()[0]}
+@router.post('/queue/slots')
+def queue_slots_endpoint(body: dict):
+    return pilotage_queue.change_slots(body, ro)
 
 
 _kanban_load_lock = RLock()
@@ -406,6 +385,7 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7, since: Annotate
     groups = {p.id: [] for p in projects}
     aside_waiting = {}
     asks, triage, unassigned, boards = [], [], [], {}
+    counts = {'running': 0, 'review': 0}  # every board, as the queue counts them: agents at work, and cards in review apart
     for board in kb.list_boards(include_archived=False):
         slug = board['slug']
         boards[slug] = board.get('name') or slug
@@ -414,6 +394,8 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7, since: Annotate
             continue
         with closing(ro(path)) as conn:
             tasks = kb.list_tasks(conn, include_archived=False)
+            for key in counts:
+                counts[key] += sum(t.status == key for t in tasks)
             blocked, scheduled = event_map(conn, 'blocked'), event_map(conn, 'scheduled')
             done = [t.id for t in tasks if t.status == 'done']
             summaries = kb.latest_summaries(conn, done)
@@ -460,7 +442,8 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7, since: Annotate
             ordered = sorted(items, key=lambda i: i['task'].priority or 0, reverse=True)
             card = lambda i: {'text':readable(i['task'].title), 'board':i['board'], 'task_id':i['task'].id}
             big.append((last_activity, {'id':p.id, 'slug':p.slug, 'name':p.name, 'objective':p.description or '', 'status':status, 'last_delivery':latest,
-                'en_cours':[card(i) for i in items if i['task'].status in ('running','review')],
+                'en_cours':[card(i) for i in items if i['task'].status == 'running'],
+                'review':[card(i) for i in items if i['task'].status == 'review'],
                 'ensuite':[card(i) for i in ordered if i['task'].status in ('todo','ready')][:3],
                 'attend':[{**card(i), 'me':is_me(i['task'])} for i in items if i['task'].status == 'blocked'], 'frise':frise(completed, yesterday_start),
                 'counts':state_counts(items, now - done_days*86400)}))
@@ -472,7 +455,7 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7, since: Annotate
             (big if big and big[-1][1]['id'] == p.id else others)[-1][1]['changes'] = changes(items, last_visit)
     big.sort(key=lambda pair: ({'toi':0,'avance':1,'rien':2}[pair[1]['status']], -pair[0]))
     others.sort(key=lambda pair: -pair[0])
-    return {'generated_at':now, 'version':deployed_version(), 'done_days':done_days, 'a_toi':asks, 'a_trier':triage, 'projets':[p for _,p in big], 'autres':[p for _,p in others], 'hors_projet':unassigned, 'boards':boards, 'profiles':list_profile_names(),
+    return {'generated_at':now, 'version':deployed_version(), 'done_days':done_days, 'counts':counts, 'a_toi':asks, 'a_trier':triage, 'projets':[p for _,p in big], 'autres':[p for _,p in others], 'hors_projet':unassigned, 'boards':boards, 'profiles':list_profile_names(),
             'projects':sorted(({'id':p.id, 'slug':p.slug, 'name':p.name, 'path':primary_folder(p), 'logo':logos.get(p.id, {}).get('v')} for p in projects), key=lambda p: norm(p['name'])),
             'de_cote':sorted(({'slug':p.slug, 'name':p.name, 'until':aside[p.id]['until'], 'since':aside[p.id]['since'], 'attend':aside_waiting.get(p.id, 0)}
                               for p in projects if p.id in aside), key=lambda p: norm(p['name']))}

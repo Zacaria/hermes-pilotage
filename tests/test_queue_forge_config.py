@@ -20,6 +20,25 @@ def test_queue_view_config(env, monkeypatch, tmp_path, value, expected, warning)
         assert warning in result.json()['warnings']
 
 
+@pytest.mark.parametrize('value,expected,warning', [
+    ('', None, False),
+    ('queue:\n  controller: null\n', None, False),
+    ('queue:\n  controller: my-controller_2\n', 'my-controller_2', False),
+    ('queue:\n  controller: Invalid\n', None, True),
+    ('queue:\n  controller: ""\n', None, True),
+    ('queue:\n  controller: ' + 'a' * 65 + '\n', None, True),
+    ('queue:\n  controller: true\n', None, True),
+])
+def test_slots_controller_config(env, monkeypatch, tmp_path, value, expected, warning):
+    path = tmp_path / 'settings.yaml'
+    path.write_text(value, encoding='utf-8')
+    monkeypatch.setenv('PILOTAGE_CONFIG', str(path))
+    response = env[0].get('/config')
+    assert response.status_code == 200
+    assert response.json()['slots_controller'] == expected
+    assert any('queue.controller:' in w for w in response.json()['warnings']) is warning
+
+
 @pytest.mark.parametrize('name', ['smith', 'hologram', 'courier', 'welder', 'grinder', 'drafter', 'painter'])
 def test_queue_art(env, name):
     response = env[0].get('/art/' + name)

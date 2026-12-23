@@ -10,7 +10,8 @@ const card = (i,x) => ({board:'default',task_id:'t_'+i,title:'Card '+i,project:'
 window.list = (from,n,x) => Array.from({length:n},(_,i) => card(from+i,x)); window.reads = [];
 const n = (name,fallback) => Number(params.get(name) ?? fallback);
 window.house = {work:list(0,n('work',7),{activity:'write',started_at:now}),ready:list(100,n('ready',2),{reason:'Waiting',reason_key:'next_tick'}),mine:list(200,n('mine',2),{since:now}),blocked:list(300,n('blocked',1),{since:now}),scheduled:{next:list(400,6,{until:now+86400}),more:3},done:[]};
-const queue = () => ({house:structuredClone(window.house),limit:{max:n('max',12),max_spawn:12,per_profile:null,paused:false,advised:null,interval:60,editable:true},running:{total:window.house.work.length,by_project:[]},counts:{running:window.house.work.length,ready:window.house.ready.length},ready:window.house.ready,stale:[],quota:[]});
+const desks = () => params.has('desks') ? {slots:{mode:params.has('held') ? 'blocked' : 'fixed',limit:n('desks'),running:window.house.work.length,auto:{max:16},reading:null,targets:[],revision:'r',block:params.has('held') ? {since:now,phase:'held',restart:null,error:null,restarted_at:null,before:{mode:'fixed',limit:n('desks')}} : null}} : {};
+const queue = () => ({...desks(),house:structuredClone(window.house),limit:{max:n('max',12),max_spawn:12,per_profile:null,advised:null,interval:60,editable:true},running:{total:window.house.work.length,by_project:[]},counts:{running:window.house.work.length,ready:window.house.ready.length},ready:window.house.ready,stale:[],quota:[]});
 plugin.register({onDispose(){},registerMany(){},storage:{get:(k,d)=>d,set(){}},rest:async p=>{const key=p.split('?')[0]; reads.push(key);
 if(key==='/config')return {language:'en',timezone:'UTC',modules:{products:false,requests:false},...(params.get('view')?{queue_view:params.get('view')}:{})};
 if(key==='/overview')return {generated_at:now,projets:[],a_toi:[],a_trier:[],hors_projet:[],de_cote:[],projects:[],boards:{},profiles:[]};
@@ -148,6 +149,12 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
     // Sprites that cannot be read: the house says the same things.
     const bare = await open(1280, 'view=forge&noart=1');
     await bare.locator('button.house-bot').first().waitFor(); assert.equal(await bare.locator('canvas').count(), 0); assert.deepEqual(bare.errors, []); await bare.close();
+    // Closed desks are dark; a card past the open ones says its desk closes behind it.
+    for (const [query, open_, off, closes] of [['desks=5', 5, 9, 2], ['desks=12&held=1', 0, 9, 7]]) {
+      const f = await open(1280, 'view=forge&' + query); assert.equal(await f.locator('.forge-off').count(), off); assert.equal(await f.locator('.forge-bot.closes[aria-label*="closes after this card"]').count(), closes);
+      if (process.env.SHOTS) { await f.waitForTimeout(1500); await f.locator('.queue-section').screenshot({path:path.join(process.env.SHOTS, 'forge-' + open_ + '.png')}); await f.goto('http://pilotage.test/?view=slots&' + query + '#/pilotage'); await f.locator('.house-size').click(); await f.locator('.house-dialog .bot-closes').first().waitFor(); await f.screenshot({path:path.join(process.env.SHOTS, 'big-' + open_ + '.png')}); }
+      assert.deepEqual(f.errors, []); await f.close();
+    }
     console.log('forge in the browser: ok');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

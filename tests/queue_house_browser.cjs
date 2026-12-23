@@ -6,12 +6,12 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width,i
 const entry = `import React from 'react'; import {createRoot} from 'react-dom/client'; import plugin,{Body} from './plugin.js';
 const now = Math.floor(Date.now()/1000), card = (i,x) => ({board:'default',task_id:'t_'+i,title:'Card '+i,project:'Example '+(i%4),project_slug:'example-'+(i%4),assignee:'coder',...x});
 const list = (from,n,x) => Array.from({length:n},(_,i) => card(from+i,x));
-window.posts = []; window.refuse = false; window.old = new URLSearchParams(location.search).has('old');
-window.limit = {max:Number(new URLSearchParams(location.search).get('max')||12),max_spawn:12,per_profile:null,paused:false,advised:null,interval:60,editable:true};
+window.posts = []; window.old = new URLSearchParams(location.search).has('old');
+window.limit = {max:Number(new URLSearchParams(location.search).get('max')||12),max_spawn:12,per_profile:null,advised:null,interval:60,editable:true};
 window.house = {work:list(0,7,{activity:'write',started_at:now}),ready:list(20,2,{reason:'Waiting',reason_key:'next_tick'}),mine:list(30,2,{since:now}),blocked:list(40,1,{since:now}),scheduled:{next:list(50,6,{until:now+86400}),more:3},done:[]};
 const queue = () => ({...(window.old ? {} : {house:structuredClone(window.house)}),limit:{...window.limit},running:{total:window.house.work.length,by_project:[{project:'Example 0',slug:'example-0',count:3}]},counts:{running:7,ready:2},ready:window.house.ready,stale:[],quota:[]});
 plugin.register({onDispose(){},registerMany(){},storage:{get:(k,d)=>d,set(){}},rest:async(p,opt)=>{const key=p.split('?')[0];
-if(opt?.method==='POST'){const body=typeof opt.body==='string'?JSON.parse(opt.body):opt.body;posts.push({key,body});if(refuse)throw Error('409');const previous={max_in_progress:limit.max,max_spawn:limit.max_spawn};limit.max=body.max||body.restore.max_in_progress;return {previous,limit:{...limit}};}
+if(opt?.method==='POST'){const body=typeof opt.body==='string'?JSON.parse(opt.body):opt.body;posts.push({key,body});return {};}
 if(key==='/config')return {language:'en',timezone:'UTC',modules:{products:false,requests:false}};
 if(key==='/overview')return {generated_at:now,projets:[],a_toi:[],a_trier:[],hors_projet:[],de_cote:[],projects:[],boards:{},profiles:[]};
 if(key==='/queue')return queue();
@@ -46,12 +46,6 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
     await poll(p); await p.locator('.house-leaver.delivered').waitFor(); assert.equal(await p.locator('button.house-bot.is-work.moving').count(), 1);
     const x = () => p.locator('.house-leaver').evaluate(e => e.getBoundingClientRect().x), start = await x(); await p.waitForTimeout(1500); assert(await x() > start + 100, 'the delivered robot moves');
     await p.locator('.house-leaver').waitFor({state:'detached', timeout:8000}); assert.equal(await p.locator('button.house-bot.moving').count(), 0); assert.equal(await p.locator('button.house-bot.is-mine').count(), 1);
-    // Desks: presses are grouped in one write, « Undo » restores, a refusal keeps the old number.
-    const more = p.locator('.slots-step button').last(), value = () => p.locator('.slots-value').innerText();
-    for (let i = 0; i < 4; i++) await more.click(); await p.locator('.slots-undo').waitFor(); assert.equal(await value(), '16'); assert.equal(await p.locator('.house .plan-desk').count(), 16);
-    assert.deepEqual(await p.evaluate(() => posts.map(x => x.body)), [{max:16}]);
-    await p.locator('.slots-undo').click(); await p.waitForFunction(() => posts.length === 2); assert.deepEqual(await p.evaluate(() => posts[1].body), {restore:{max_in_progress:12, max_spawn:12}}); await p.waitForFunction(() => document.querySelector('.slots-value').innerText === '12');
-    await p.evaluate(() => { window.refuse = true; }); await p.locator('.slots-value').click(); await p.keyboard.type('30'); await p.keyboard.press('Enter'); await p.locator('.slots-note[role=alert]').waitFor(); assert.equal(await value(), '12');
     assert.deepEqual(p.errors, []); await p.close();
     // An API that has not restarted yet: the desks still fill from the old answer.
     const old = await open(1280, 'old=1'); assert.equal(await old.locator('button.house-bot.is-work').count(), 3); assert.deepEqual(old.errors, []); await old.close();

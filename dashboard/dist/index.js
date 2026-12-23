@@ -324,7 +324,7 @@
       p.objective && h('p',{className:'goal'},text(p.objective)),
       h('div',{className:'fields'},
         field(t('webLastDelivery'),p.last_delivery ? h('p',null,text(p.last_delivery.text),h('span',{className:'when'},when(p.last_delivery.at))) : h('p',{className:'none'},t('webNoDelivery'))),
-        field(t('running'),lines(p.en_cours,t('webNothingCurrent'))),field(t('next'),lines(p.ensuite,t('statusNone'))),field(t('webWaiting'),lines(p.attend,t('webNothing')))),
+        field(t('running'),lines(p.en_cours,t('webNothingCurrent'))),(p.review || []).length > 0 && field(t('review'),lines(p.review)),field(t('next'),lines(p.ensuite,t('statusNone'))),field(t('webWaiting'),lines(p.attend,t('webNothing')))),
       toggle('mobile'),h('div',{className:'frise'},...p.frise.map(d=>{const [label,date]=dayLabel(d.day); return h('div',{className:'day',key:d.day},h('div',{className:'day-label'},label,h('small',null,date)),h('div',null,h('ul',null,...d.items.map((i,n)=>h('li',{key:n},text(i.text),' ',link(i.board,i.task_id))),d.more > 0 && h('li',null,t(plural(d.more) === 'One' ? 'webMoreOne' : 'webMoreOther',{count:d.more}))),h('div',{className:'who'},...d.who.map(w=>h('span',{className:'chip',key:w},text(w))))));}),h('div',{className:'frise-foot'},t('webOlder'))));
   }
   function Ask({projects, reload}) {

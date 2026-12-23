@@ -2,6 +2,7 @@
 from copy import deepcopy
 import math
 import os
+import re
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -11,7 +12,7 @@ DEFAULTS = {
     'language': 'en', 'timezone': None,
     'goals': {'without_owner': None, 'autonomy': 97, 'correction': 10,
               'parallelism': 1.5, 'relaunch_minutes': 2, 'tokens_per_card': None},
-    'queue': {'stale_hours': 2, 'view': 'slots'},
+    'queue': {'stale_hours': 2, 'view': 'slots', 'controller': None},
     'router': {'provider': None, 'receipts': None, 'session_prefix': ''},
     'owner': {'name': 'user', 'authors': ['user', 'desktop']},
     'requests': {'enabled': False, 'board': 'default', 'assignee': None,
@@ -122,6 +123,10 @@ def _read(path):
         raw = {}
         warnings.append('Unable to read configuration')
     config = _merge(DEFAULTS, raw if raw is not None else {}, warnings)
+    controller = config['queue']['controller']
+    if controller is not None and not re.fullmatch(r'[a-z0-9_-]{1,64}', controller):
+        config['queue']['controller'] = None
+        warnings.append('queue.controller: expected a lowercase plugin name')
     if config['queue']['view'] not in ('slots', 'forge'):
         config['queue']['view'] = 'slots'
         warnings.append('queue.view: expected slots or forge')

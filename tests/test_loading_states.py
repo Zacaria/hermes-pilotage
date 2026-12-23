@@ -16,12 +16,12 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const src=fs.readFileSync(process.argv[1],'utf8');
 let slots=[],idx=0,effects=[],resolve,reject; const effect=()=>effects.forEach(fn=>fn());
 const loadingBox=(label,cls,...kids)=>({type:'div',props:{className:cls,role:'status','aria-busy':true,'aria-label':label},kids}); const sk=(width,cls)=>({type:'i',props:{className:'sk '+(cls||''),width},kids:[]});
-const ctx={loadingBox,sk,Promise, Math, API:'/', t:k=>k, text:x=>x, plural:n=>n===1?'One':'Other', icon:()=>null,
+const ctx={config:{},host:null,desksOf:()=>({}),queueHeadline:()=>'queueHeadline',DeskNote:'DeskNote',houseOf:()=>({work:[]}),loadingBox,sk,Promise, Math, API:'/', t:k=>k, text:x=>x, plural:n=>n===1?'One':'Other', icon:()=>null,
   h:(type,props,...kids)=>({type,props:props||{},kids}),
   useState:init=>{const i=idx++; if(!(i in slots)) slots[i]=typeof init==='function'?init():init; return [slots[i],v=>{slots[i]=v}];},
   useRef:v=>{const i=idx++; return slots[i]||(slots[i]={current:v});}, snapshot:{get:()=>null,set:()=>{}},
   useEffect:fn=>{effects.push(fn)}, SDK:{fetchJSON:()=>new Promise((a,b)=>{resolve=a;reject=b})},
-  setInterval:()=>1,clearInterval:()=>{},cardOpener:null,House:'House',HouseSlots:'HouseSlots',HouseDialog:'HouseDialog',document:{addEventListener(){},removeEventListener(){}}};
+  setInterval:()=>1,clearInterval:()=>{},cardOpener:null,House:'House',HouseDialog:'HouseDialog',document:{addEventListener(){},removeEventListener(){}}};
 vm.runInNewContext(src.slice(src.indexOf('  function Queue('),src.indexOf('  // `part`:'))+'\nthis.Queue=Queue;',ctx);
 const render=()=>{idx=0; effects=[]; return ctx.Queue({});};
 const find=(n,p)=>!n||typeof n!=='object'?null:p(n)?n:(n.kids||[]).reduce((a,c)=>a||find(c,p),null);

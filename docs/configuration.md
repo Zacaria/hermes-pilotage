@@ -8,12 +8,41 @@ timezone: Europe/Paris
 queue:
   stale_hours: 2             # running cards without a heartbeat for this long
   view: slots                # slots (the animated house, default) or forge (pixel-art workshop)
+  controller: null           # plugin that offers automatic desks and restarts (see « Slots controller »)
 owner:
   name: alex                 # your name in card comments
   authors: [alex, desktop]   # comment authors that count as you
 ```
 
 Unknown keys are silently ignored; invalid values are ignored and produce a warning at the top of the page.
+
+## Slots controller
+
+Optional. Alone, Pilotage sets a fixed number of desks or blocks them. `queue.controller` names another Hermes plugin that also adapts the number to the machine and restarts Hermes. When that plugin does not answer, the page falls back to its own setting and says so.
+
+The controller registers three methods with `ctx.register_rpc` ; the page calls them as `plugin.<controller>.slots.<method>`:
+
+| Method | Parameters | Effect |
+|---|---|---|
+| `slots.status` | none | reads the setting |
+| `slots.set` | `revision`, `mode: fixed`, `count` (1 to 64) | a fixed number |
+| | `revision`, `mode: auto`, `auto` | automatic, with `min`, `max`, `drop`, `high`, `swap`, `rise`, `calm`, `low` |
+| | `revision`, `mode: blocked`, `restart` | nothing new starts; `restart` is `null` (wait) or `{"target": "hermes" or "vm", "resume": true or false}` |
+| `slots.resume` | `revision` | gives the setting of before back |
+
+`slots.status` returns:
+
+```json
+{"mode": "auto", "limit": 12, "running": 3, "revision": "opaque", "targets": ["hermes", "vm"],
+ "auto": {"min": 4, "max": 16, "drop": 2, "high": 1.5, "swap": 85, "rise": 1, "calm": 10, "low": 1},
+ "reading": {"reason": "Why the number is what it is", "at": 1700000000, "load": 0.57, "swap": 23.1, "changed": null},
+ "block": null}
+```
+
+- `auto` and `reading` are `null` when there is no automatic mode. `reason` is shown as the controller writes it. `targets` lists the restarts it can do.
+- While blocked, `block` is `{"since", "phase", "restart", "error", "restarted_at", "before"}`: `phase` is `held`, `waiting`, `restarting` or `restoring`, `error` is `launch_failed`, `timeout` or `null`, `before` is the `{"mode", "limit"}` that resume gives back.
+- `slots.set` and `slots.resume` return `{"ok": true, "status": …}`, or `{"ok": false, "error": …, "status": …}` with `changed` (stale `revision`), `restarting`, `invalid` or `failed`. A refused request changes nothing.
+- A block is `kanban.max_spawn: 0`, never `max_in_progress: 0`, which Hermes reads as « not set ».
 
 ## Model router
 
