@@ -1,6 +1,6 @@
-# Queue and Forge: change their version
+# Queue, Forge and Workshop: change their version
 
-For contributors. These two views come from [`havesome-factories`](https://github.com/Zacaria/havesome-factories). Its file sits in `desktop/plugin.js` between two `havesome-factories` marker comments; `scripts/factories.json` holds its version and fingerprint. Line is Pilotage's own view.
+For contributors. These three views come from [`havesome-factories`](https://github.com/Zacaria/havesome-factories). Its file sits in `desktop/plugin.js` between two `havesome-factories` marker comments; `scripts/factories.json` holds its version and fingerprint. Line is Pilotage's own view.
 
 1. Run `python scripts/embed_factories.py <version>`. It checks the fingerprint, then updates the block, the pin and the choices in `plugin.yaml`.
 2. Read that version's release notes and the « Contract » section of its README. If the contract changed, adapt `Scene` in `desktop/plugin.js`.

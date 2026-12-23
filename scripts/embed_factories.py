@@ -1,4 +1,4 @@
-"""Put the pinned version of havesome-factories (the Queue and Forge scenes) into desktop/plugin.js.
+"""Put the pinned version of havesome-factories (the Queue, Forge and Workshop scenes) into desktop/plugin.js.
 
     python scripts/embed_factories.py            the version and fingerprint of scripts/factories.json
     python scripts/embed_factories.py 0.3.0      another version: checks it, then changes the pin

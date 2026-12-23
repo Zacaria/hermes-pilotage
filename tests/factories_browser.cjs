@@ -7,6 +7,7 @@ const entry = `import React from 'react'; import {createRoot} from 'react-dom/cl
 const params = new URLSearchParams(location.search), now = Math.floor(Date.now()/1000);
 if (params.has('noImages')) { window.RealImage = Image; window.Image = class { set src(_) { setTimeout(() => this.onerror(new Error('no image'))); } }; }
 if (params.has('broken')) { window.realContext = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = () => { throw new Error('no canvas'); }; }
+if (params.has('noSize')) { const seen = ResizeObserver.prototype.observe; ResizeObserver.prototype.observe = function (el) { if (!window.repaired && el.matches('.shop')) throw new Error('no size'); return seen.call(this,el); }; }
 const card = (i,x) => ({board:'default',task_id:'t_'+i,title:'Card '+i,project:'Example '+(i%4),project_slug:'example-'+(i%4),assignee:'coder',planned_model:'claude-haiku-4',...x});
 const list = (from,n,x) => Array.from({length:n},(_,i) => card(from+i,x)); window.reads = [];
 const house = {work:list(0,6,{activity:'write',started_at:now}),ready:list(20,2,{reason:'Waiting',reason_key:'next_tick'}),mine:list(30,2,{since:now}),blocked:list(40,1,{since:now,reason:'Tool unavailable'}),scheduled:{next:list(50,2,{until:now+86400}),more:3},done:[]};
@@ -49,6 +50,22 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
         await f.evaluate(repair); await f.getByRole('button', {name:'Retry', exact:true}).click(); await f.locator('.queue-section canvas').waitFor(); await f.waitForTimeout(500);
         assert.equal(await f.locator('.queue-slot').count(), 0, cause); assert.equal(await f.locator('[role=alert]').count(), 0, cause); await f.close();
       }
+    }
+    for (const width of [1280, 390]) {
+      const p = await open(width, 'view=Workshop'); await p.locator('.shop-bot').first().waitFor(); assert(await fits(p));
+      await p.waitForFunction(() => document.querySelector('.shop-bot.is-work[data-robot=opus]')); // the models are read after the first drawing
+      assert.deepEqual(await p.locator('.shop-bot.is-work').evaluateAll(l => l.map(e => e.dataset.robot)), ['opus', 'gpt', 'sonnet', 'other', 'haiku', 'haiku']);
+      assert.deepEqual((await p.locator('.plan-desk.on').evaluateAll(l => l.map(e => e.dataset.screens + (e.classList.contains('hot') ? ' hot' : '')))).sort(), ['1', '1', '1', '2', '3', '3 hot'], 'screens follow the turns');
+      const scene = await p.locator('.queue-section .hsf').evaluate(e => e.outerHTML); assert(!/claude|gpt-6|some-local|\d+ turns?/.test(scene), 'the scene writes neither model nor turns');
+      await p.locator('.shop-bot.is-work').first().click(); await p.locator('.card-sheet').waitFor();
+      const line = p.locator('.card-sheet .sheet-head .card-models'); await line.getByText('claude-opus-5 · 70 turns, claude-haiku-4 · 50 turns').waitFor();
+      const box = await line.boundingBox(); assert(box.y + box.height < 300 && box.x + box.width <= width, 'model and turns are seen without scrolling');
+      await p.keyboard.press('Escape'); await p.locator('.card-sheet').waitFor({state:'detached'});
+      await p.locator('.house-size').click(); await p.locator('.house-dialog .shop-name.free').first().waitFor(); await p.keyboard.press('Escape');
+      assert.deepEqual(p.errors, []); await p.close();
+      const f = await open(width, 'view=Workshop&noSize'); await f.getByText('This view could not load: Line is shown instead.').waitFor();
+      assert.equal(await f.locator('.queue-slot.busy').count(), 6); assert.equal(await f.locator('.queue-section .hsf').count(), 0);
+      await f.evaluate(() => { window.repaired = true; }); await f.getByRole('button', {name:'Retry', exact:true}).click(); await f.locator('.shop-bot').first().waitFor(); await f.close();
     }
     const queue = await open(1280, 'view=Queue'); await queue.locator('.house-bot').first().waitFor(); await queue.waitForTimeout(300);
     assert(!(await queue.evaluate(() => reads)).includes('/card-models'), 'Queue shows no model and asks for none'); assert.deepEqual(queue.errors, []); await queue.close();

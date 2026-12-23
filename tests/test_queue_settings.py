@@ -10,10 +10,10 @@ PKG = Path(__file__).resolve().parents[1]
 def test_queue_view_is_chosen_in_the_plugin_settings(env):
     from hermes_cli.plugins_settings import plugin_settings_fields, save_plugin_settings
     field, = plugin_settings_fields('pilotage', PKG)
-    assert (field['key'], field['type'], field['choices'], field['value']) == ('queue_view', 'enum', ['Line', 'Queue', 'Forge'], 'Line')
+    assert (field['key'], field['type'], field['choices'], field['value']) == ('queue_view', 'enum', ['Line', 'Queue', 'Forge', 'Workshop'], 'Line')
     assert field['label'] != field['key'] and field['description']
     assert env[0].get('/config').json()['queue_view'] == 'Line'
-    for choice in ('Line', 'Queue', 'Forge'):
+    for choice in ('Line', 'Queue', 'Forge', 'Workshop'):
         save_plugin_settings('pilotage', PKG, {'queue_view': choice})
         assert env[0].get('/config').json()['queue_view'] == choice
     with pytest.raises(ValueError):
@@ -26,7 +26,7 @@ def test_old_setting_remains_usable(env):
     save_plugin_setting('pilotage', ['queue_view'], 'Future')
     assert env[0].get('/config').json()['queue_view'] == 'Future'
     field, = plugin_settings_fields('pilotage', PKG)
-    assert field['value'] == 'Future' and field['choices'] == ['Line', 'Queue', 'Forge']
+    assert field['value'] == 'Future' and field['choices'] == ['Line', 'Queue', 'Forge', 'Workshop']
     assert save_plugin_settings('pilotage', PKG, {'queue_view': 'Queue'}) == ['queue_view']
     assert env[0].get('/config').json()['queue_view'] == 'Queue'
     assert plugin_settings_fields('pilotage', PKG)[0]['value'] == 'Queue'

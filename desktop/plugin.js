@@ -1,7 +1,7 @@
 // motion/mini 12.43.0, MIT — https://github.com/motiondivision/motion
 var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDescriptor;var re=Object.getOwnPropertyNames;var ie=Object.prototype.hasOwnProperty;var ne=(t,e)=>{for(var o in e)M(t,o,{get:e[o],enumerable:!0})},ae=(t,e,o,r)=>{if(e&&typeof e=="object"||typeof e=="function")for(let i of re(e))!ie.call(t,i)&&i!==o&&M(t,i,{get:()=>e[i],enumerable:!(r=oe(e,i))||r.enumerable});return t};var se=t=>ae(M({},"__esModule",{value:!0}),t);var le={};ne(le,{animate:()=>L});var h=()=>{};function B(t){let e;return()=>(e===void 0&&(e=t()),e)}var D=t=>t;var d=t=>t*1e3,g=t=>t/1e3;var P=t=>Array.isArray(t)&&typeof t[0]=="number";var z=(t,e,o=10)=>{let r="",i=Math.max(Math.round(e/o),2);for(let m=0;m<i;m++)r+=Math.round(t(m/(i-1))*1e4)/1e4+", ";return`linear(${r.substring(0,r.length-2)})`};var me=t=>t!==null;function j(t,{repeat:e,repeatType:o="loop"},r,i=1){let m=t.filter(me),c=i<0||e&&o!=="loop"&&e%2===1?0:m.length-1;return!c||r===void 0?m[c]:r}var V=class{constructor(){this.updateFinished()}get finished(){return this._finished}updateFinished(){this._finished=new Promise(e=>{this.resolve=e})}notifyFinished(){this.resolve()}then(e,o){return this.finished.then(e,o)}};function w(t){for(let e=1;e<t.length;e++)t[e]??(t[e]=t[e-1])}var S=t=>t.startsWith("--");function q(t,e,o){S(e)?t.style.setProperty(e,o):t.style[e]=o}var H={};function A(t,e){let o=B(t);return()=>H[e]??o()}var $=A(()=>window.ScrollTimeline!==void 0,"scrollTimeline");var E=A(()=>{try{document.createElement("div").animate({opacity:0},{easing:"linear(0, 1)"})}catch{return!1}return!0},"linearEasing");var x=([t,e,o,r])=>`cubic-bezier(${t}, ${e}, ${o}, ${r})`;var C={linear:"linear",ease:"ease",easeIn:"ease-in",easeOut:"ease-out",easeInOut:"ease-in-out",circIn:x([0,.65,.55,1]),circOut:x([.55,0,1,.45]),backIn:x([.31,.01,.66,-.59]),backOut:x([.33,1.53,.69,.99])};function F(t,e){if(t)return typeof t=="function"?E()?z(t,e):"ease-out":P(t)?x(t):Array.isArray(t)?t.map(o=>F(o,e)||C.easeOut):C[t]}function _(t,e,o,{delay:r=0,duration:i=300,repeat:m=0,repeatType:u="loop",ease:c="easeOut",times:s}={},n=void 0){let a={[e]:o};s&&(a.offset=s);let l=F(c,i);Array.isArray(l)&&(a.easing=l);let p={delay:r,duration:i,easing:Array.isArray(l)?"linear":l,fill:"both",iterations:m+1,direction:u==="reverse"?"alternate":"normal"};return n&&(p.pseudoElement=n),t.animate(a,p)}function U(t){return typeof t=="function"&&"applyToOptions"in t}function Z({type:t,...e}){return U(t)&&E()?t.applyToOptions(e):(e.duration??(e.duration=300),e.ease??(e.ease="easeOut"),e)}var y=class extends V{constructor(e){if(super(),this.finishedTime=null,this.isStopped=!1,this.manualStartTime=null,!e)return;let{element:o,name:r,keyframes:i,pseudoElement:m,allowFlatten:u=!1,finalKeyframe:c,onComplete:s}=e;this.isPseudoElement=!!m,this.allowFlatten=u,this.options=e,h(typeof e.type!="string",`Mini animate() doesn't support "type" as a string.`,"mini-spring");let n=Z(e);this.animation=_(o,r,i,n,m),n.autoplay===!1&&this.animation.pause(),this.animation.onfinish=()=>{if(this.finishedTime=this.time,!m){let a=j(i,this.options,c,this.speed);this.updateMotionValue&&this.updateMotionValue(a),q(o,r,a),this.animation.cancel()}s?.(),this.notifyFinished()}}play(){this.isStopped||(this.manualStartTime=null,this.animation.play(),this.state==="finished"&&this.updateFinished())}pause(){this.animation.pause()}complete(){this.animation.finish?.()}cancel(){try{this.animation.cancel()}catch{}}stop(){if(this.isStopped)return;this.isStopped=!0;let{state:e}=this;e==="idle"||e==="finished"||(this.updateMotionValue?this.updateMotionValue():this.commitStyles(),this.isPseudoElement||this.cancel())}commitStyles(){let e=this.options?.element;!this.isPseudoElement&&e?.isConnected&&this.animation.commitStyles?.()}get duration(){let e=this.animation.effect?.getComputedTiming?.().duration||0;return g(Number(e))}get iterationDuration(){let{delay:e=0}=this.options||{};return this.duration+g(e)}get time(){return g(Number(this.animation.currentTime)||0)}set time(e){let o=this.finishedTime!==null;this.manualStartTime=null,this.finishedTime=null,this.animation.currentTime=d(e),o&&this.animation.pause()}get speed(){return this.animation.playbackRate}set speed(e){e<0&&(this.finishedTime=null),this.animation.playbackRate=e}get state(){return this.finishedTime!==null?"finished":this.animation.playState}get startTime(){return this.manualStartTime??Number(this.animation.startTime)}set startTime(e){this.manualStartTime=this.animation.startTime=e}attachTimeline({timeline:e,rangeStart:o,rangeEnd:r,observe:i}){return this.allowFlatten&&this.animation.effect?.updateTiming({easing:"linear"}),this.animation.onfinish=null,e&&$()?(this.animation.timeline=e,o&&(this.animation.rangeStart=o),r&&(this.animation.rangeEnd=r),D):i(this)}};var b=class{constructor(e){this.stop=()=>this.runAll("stop"),this.animations=e.filter(Boolean)}get finished(){return Promise.all(this.animations.map(e=>e.finished))}getAll(e){return this.animations[0][e]}setAll(e,o){for(let r=0;r<this.animations.length;r++)this.animations[r][e]=o}attachTimeline(e){let o=this.animations.map(r=>r.attachTimeline(e));return()=>{o.forEach((r,i)=>{r&&r(),this.animations[i].stop()})}}get time(){return this.getAll("time")}set time(e){this.setAll("time",e)}get speed(){return this.getAll("speed")}set speed(e){this.setAll("speed",e)}get state(){return this.getAll("state")}get startTime(){return this.getAll("startTime")}get duration(){return J(this.animations,"duration")}get iterationDuration(){return J(this.animations,"iterationDuration")}runAll(e){this.animations.forEach(o=>o[e]())}play(){this.runAll("play")}pause(){this.runAll("pause")}cancel(){this.runAll("cancel")}complete(){this.runAll("complete")}};function J(t,e){let o=0;for(let r=0;r<t.length;r++){let i=t[r][e];i!==null&&i>o&&(o=i)}return o}var T=class extends b{then(e,o){return this.finished.finally(e).then(()=>{})}};var X=new WeakMap,I=(t,e="")=>`${t}:${e}`;function R(t){let e=X.get(t);return e||(e=new Map,X.set(t,e)),e}function Y(t,e){if(t?.inherit&&e){let{inherit:o,...r}=t;return{...e,...r}}return t}function k(t,e){let o=t?.[e]??t?.default??t;return o!==t?Y(o,t):o}var Q=["borderTopLeftRadius","borderTopRightRadius","borderBottomRightRadius","borderBottomLeftRadius"];var ee=new Set(["borderWidth","borderTopWidth","borderRightWidth","borderBottomWidth","borderLeftWidth","borderRadius",...Q,"width","maxWidth","height","maxHeight","top","right","bottom","left","inset","insetBlock","insetBlockStart","insetBlockEnd","insetInline","insetInlineStart","insetInlineEnd","padding","paddingTop","paddingRight","paddingBottom","paddingLeft","paddingBlock","paddingBlockStart","paddingBlockEnd","paddingInline","paddingInlineStart","paddingInlineEnd","margin","marginTop","marginRight","marginBottom","marginLeft","marginBlock","marginBlockStart","marginBlockEnd","marginInline","marginInlineStart","marginInlineEnd","fontSize","backgroundPositionX","backgroundPositionY"]);function O(t,e){for(let o=0;o<t.length;o++)typeof t[o]=="number"&&ee.has(e)&&(t[o]=t[o]+"px")}function N(t,e,o){if(t==null)return[];if(t instanceof EventTarget)return[t];if(typeof t=="string"){let r=document;e&&(r=e.current);let i=o?.[t]??r.querySelectorAll(t);return i?Array.from(i):[]}return Array.from(t).filter(r=>r!=null)}function v(t,e){let o=window.getComputedStyle(t);return S(e)?o.getPropertyValue(e):o[e]}function te(t,e,o,r){if(t==null)return[];let i=N(t,r),m=i.length;h(!!m,"No valid elements provided.","no-valid-elements");let u=[];for(let s=0;s<m;s++){let n=i[s],a={...o};typeof a.delay=="function"&&(a.delay=a.delay(s,m));for(let l in e){let p=e[l];Array.isArray(p)||(p=[p]);let f={...k(a,l)};f.duration&&(f.duration=d(f.duration)),f.delay&&(f.delay=d(f.delay));let W=R(n),G=I(l,f.pseudoElement||""),K=W.get(G);K&&K.stop(),u.push({map:W,key:G,unresolvedKeyframes:p,options:{...f,element:n,name:l,allowFlatten:!a.type&&!a.ease}})}}for(let s=0;s<u.length;s++){let{unresolvedKeyframes:n,options:a}=u[s],{element:l,name:p,pseudoElement:f}=a;!f&&n[0]===null&&(n[0]=v(l,p)),w(n),O(n,p),!f&&n.length<2&&n.unshift(v(l,p)),a.keyframes=n}let c=[];for(let s=0;s<u.length;s++){let{map:n,key:a,options:l}=u[s],p=new y(l);n.set(a,p),p.finished.finally(()=>n.delete(a)),c.push(p)}return c}var pe=t=>{function e(o,r,i){return new T(te(o,r,i,t))}return e},L=pe();return se(le);})();
 // >>> havesome-factories (scripts/embed_factories.py): do not edit by hand
-// havesome-factories 0.2.0, MIT, https://github.com/Zacaria/havesome-factories
+// havesome-factories 0.4.0, MIT, https://github.com/Zacaria/havesome-factories
 // Built from src/: do not edit, change the version instead.
 var HavesomeFactories = (() => {
   var __defProp = Object.defineProperty;
@@ -55,6 +55,8 @@ var HavesomeFactories = (() => {
     later: "{count} more scheduled later",
     closes: "closes after this card",
     private: "Private",
+    delivered: "Done",
+    free: "free",
     projects: "Projects",
     allProjects: "Show every project",
     failed: "This scene could not load: the queue is shown instead.",
@@ -77,7 +79,7 @@ var HavesomeFactories = (() => {
     if (!about) return null;
     if (about.private) return { private: true };
     const url = webUrl(about.url);
-    return about.name || url ? { name: about.name, url } : null;
+    return about.name || url ? { name: about.name, url, link: about.link } : null;
   }
   function useBubble({ house, t, onCard }) {
     const root = useRef(null), node = useRef(null), link = useRef(null), timer = useRef(0), pointer = useRef(""), [open, setOpen] = useState(null);
@@ -188,7 +190,7 @@ var HavesomeFactories = (() => {
         onBlur: (e) => {
           if (e.relatedTarget !== open.el) hide();
         }
-      }, h("span", null, about.url.replace(/^https?:\/\//i, "").replace(/\/$/, "")))
+      }, h("span", null, about.link || about.url.replace(/^https?:\/\//i, "").replace(/\/$/, "")))
     );
     return { root, card, bubble };
   }
@@ -317,7 +319,7 @@ var HavesomeFactories = (() => {
     for (const card of state.cards || []) {
       if (!HOUSE_KINDS.includes(card.room)) continue;
       const item = { ...card, original: card };
-      for (const field of ["title", "project", "activity", "about", "model", "aura"]) if (options[field] === false) delete item[field];
+      for (const field of ["title", "project", "activity", "about", "model", "aura", "turns"]) if (options[field] === false) delete item[field];
       if (item.project) {
         const key = item.project, project = state.projects?.[key];
         item.project_slug = key;
@@ -356,6 +358,86 @@ var HavesomeFactories = (() => {
     return h("span", { className: "project-logo", "aria-hidden": true, style: { width: size, height: size } }, item.logo ? h("img", { src: item.logo, alt: "" }) : h("svg", { viewBox: "0 0 32 32" }, h("path", { d: pattern.d, fill: item.colour || pattern.color }), item.project && h("text", { x: 16, y: 17, textAnchor: "middle", dominantBaseline: "central", className: "logo-initials" }, projectInitials(item.project))));
   }
 
+  // src/moves.js
+  var HOUSE_MS = 2600;
+  function useSize(root, big) {
+    const [width, setWidth] = useState(0), [tall, setTall] = useState(0);
+    useEffect(() => {
+      const el = root.current;
+      if (!el) return;
+      const fit = () => {
+        setWidth(el.clientWidth);
+        if (big) setTall(Math.max(0, window.innerHeight - 130));
+      };
+      fit();
+      const watch = new ResizeObserver(fit);
+      watch.observe(el);
+      return () => watch.disconnect();
+    }, []);
+    return { width, tall };
+  }
+  function useMoves({ root, house, placed, layout, width }) {
+    const last = useRef(null), [leaving, setLeaving] = useState([]);
+    useEffect(() => {
+      const before = last.current;
+      last.current = { house, placed, layout, width };
+      if (!before || !before.width || before.width !== width || before.layout.height !== layout.height || document.hidden || !root.current || !root.current.animate) return;
+      const bot = (key) => Array.from(root.current.querySelectorAll(".house-bot")).find((el) => el.dataset.key === key);
+      const moves = houseMoves(before.house, house), moved = new Set(moves.map((m) => m.key)), gone = [];
+      const travel = (el, way, end, ms) => {
+        const steps = way.filter((p, i) => !i || Math.abs(p.x - way[i - 1].x) + Math.abs(p.y - way[i - 1].y) > 1), lengths = steps.map((p, i) => i ? Math.hypot(p.x - steps[i - 1].x, p.y - steps[i - 1].y) : 0), sum = lengths.reduce((a, c) => a + c, 0) || 1;
+        let run = 0;
+        el.classList.add("moving");
+        const motion = el.animate(steps.map((p, i) => {
+          run += lengths[i];
+          return { offset: Math.min(1, run / sum), transform: `translate(-50%,-50%) translate(${p.x - end.x}px,${p.y - end.y}px)` };
+        }), { duration: ms, easing: "linear" });
+        motion.onfinish = motion.oncancel = () => el.classList.remove("moving");
+      };
+      const flip = (list) => list.slice().reverse();
+      moves.forEach((move) => {
+        const from = before.placed.get(move.key), to = placed.get(move.key);
+        if (to) {
+          const el = bot(move.key);
+          if (!el) return;
+          const start = from ? layout.toHall(from.at) : layout.outside.before;
+          travel(el, start.concat(flip(layout.toHall(to.at))), to.at, HOUSE_MS);
+        } else if (from && !HOUSE_KINDS.includes(move.to)) gone.push(Object.assign({}, from, { key: move.key, to: move.to }));
+      });
+      placed.forEach((to, key) => {
+        const from = before.placed.get(key);
+        if (moved.has(key) || !from || from.kind !== to.kind || Math.hypot(from.at.x - to.at.x, from.at.y - to.at.y) < 1) return;
+        const el = bot(key);
+        if (el) travel(el, [from.at, to.at], to.at, 700);
+      });
+      if (gone.length) {
+        setLeaving((old) => old.filter((x) => !gone.some((g) => g.key === x.key)).concat(gone));
+      }
+    });
+    const drop = (key) => setLeaving((old) => old.filter((x) => x.key !== key));
+    return [leaving, drop];
+  }
+  function HouseLeaver({ gone, layout, exitAt, art, done }) {
+    const ref = useRef(null), delivered = gone.to === "delivered";
+    useEffect(() => {
+      const way = layout.toHall(gone.at).concat(gone.to === "away" ? layout.outside.before : layout.outside.after);
+      const lengths = way.map((p, i) => i ? Math.hypot(p.x - way[i - 1].x, p.y - way[i - 1].y) : 0), sum = lengths.reduce((a, c) => a + c, 0) || 1;
+      let run = 0;
+      ref.current.animate(way.map((p, i) => {
+        run += lengths[i];
+        return { offset: Math.min(1, run / sum), transform: `translate(-50%,-50%) translate(${p.x}px,${p.y}px)` };
+      }), { duration: HOUSE_MS + 600, easing: "linear", fill: "forwards" });
+      const timer = setTimeout(done, HOUSE_MS + 1900);
+      return () => clearTimeout(timer);
+    }, []);
+    return h(
+      "span",
+      { "aria-hidden": true },
+      h("span", { ref, className: "house-bot house-leaver moving" + (delivered ? " delivered" : ""), style: { left: 0, top: 0, width: gone.size, height: gone.tall || gone.size, transform: `translate(-50%,-50%) translate(${gone.at.x}px,${gone.at.y}px)` } }, h("span", { className: "bot-art" }, art), h("i", { className: "bot-parcel" })),
+      delivered && h("span", { className: "house-confetti", style: { left: exitAt.x, top: exitAt.y } }, ...Array.from({ length: 14 }, (_, i) => h("i", { key: i, style: { "--x": Math.round(Math.cos(i * 2.4) * (12 + i * 1.6)) + "px", "--y": Math.round(Math.sin(i * 2.4) * (12 + i * 1.6)) + "px", background: ["var(--amber)", "var(--green)", "var(--blue)", "var(--purple)"][i % 4] } })))
+    );
+  }
+
   // src/queue.js
   var houseDesks = /* @__PURE__ */ new Map();
   function seatDesks(work) {
@@ -382,34 +464,34 @@ var HavesomeFactories = (() => {
   })();
   function botArt({ id, project_slug, project: name, logo, colour }, letters) {
     const seed = project_slug || id;
-    const color = colour || logoPattern(seed).color, dark = `color-mix(in srgb,${color} 38%,black)`, light = `color-mix(in srgb,${color} 55%,white)`;
+    const color = colour || logoPattern(seed).color, dark = `color-mix(in srgb,${color} 38%,black)`, light2 = `color-mix(in srgb,${color} 55%,white)`;
     let hash = 7;
     for (const c of Array.from(seed)) hash = Math.imul(hash ^ c.codePointAt(0), 16777619) >>> 0;
-    const build = (hash >>> 9) % 4, eyes = "white", glass = `color-mix(in srgb,${color} 12%,black)`;
-    const head = [[px(8, 3, 8, 1, light), px(7, 4, 10, 5, color), px(8, 5, 8, 3, glass)], [px(6, 3, 12, 1, light), px(6, 4, 12, 5, color), px(7, 5, 10, 3, glass)], [px(8, 1, 8, 1, light), px(8, 2, 8, 7, color), px(9, 4, 6, 3, glass)], [px(5, 4, 14, 1, light), px(5, 5, 14, 4, color), px(6, 5, 12, 3, glass)]][build];
-    const crest = [[px(11.5, 0, 1, 3, dark), px(11, 0, 2, 1, light)], [px(6, 0, 1, 2, light), px(7, 1, 1, 2, color), px(17, 0, 1, 2, light), px(16, 1, 1, 2, color)], [px(6, 2, 2, 3, dark), px(16, 2, 2, 3, dark), px(11, 0, 2, 1, light)], [px(10, 1, 4, 1, light), px(9, 2, 6, 2, color), px(11, 0, 2, 1, light)]][build];
+    const build = (hash >>> 9) % 4, eyes2 = "white", glass = `color-mix(in srgb,${color} 12%,black)`;
+    const head2 = [[px(8, 3, 8, 1, light2), px(7, 4, 10, 5, color), px(8, 5, 8, 3, glass)], [px(6, 3, 12, 1, light2), px(6, 4, 12, 5, color), px(7, 5, 10, 3, glass)], [px(8, 1, 8, 1, light2), px(8, 2, 8, 7, color), px(9, 4, 6, 3, glass)], [px(5, 4, 14, 1, light2), px(5, 5, 14, 4, color), px(6, 5, 12, 3, glass)]][build];
+    const crest = [[px(11.5, 0, 1, 3, dark), px(11, 0, 2, 1, light2)], [px(6, 0, 1, 2, light2), px(7, 1, 1, 2, color), px(17, 0, 1, 2, light2), px(16, 1, 1, 2, color)], [px(6, 2, 2, 3, dark), px(16, 2, 2, 3, dark), px(11, 0, 2, 1, light2)], [px(10, 1, 4, 1, light2), px(9, 2, 6, 2, color), px(11, 0, 2, 1, light2)]][build];
     const top = [5, 5, 4.5, 5.5][build], look = build === 3 ? [8, 14] : [9, 13];
     const text = projectInitials(name);
     return h(
       "svg",
       { viewBox: "0 0 24 24", shapeRendering: "crispEdges", "aria-hidden": true },
       px(5, 22.5, 14, 1.5, "black", { fillOpacity: 0.28 }),
-      h("g", { className: "b-wheels" }, px(5, 20, 4, 3, dark), px(15, 20, 4, 3, dark), px(6, 21, 1, 1, light, { className: "b-hub" }), px(16, 21, 1, 1, light, { className: "b-hub" })),
+      h("g", { className: "b-wheels" }, px(5, 20, 4, 3, dark), px(15, 20, 4, 3, dark), px(6, 21, 1, 1, light2, { className: "b-hub" }), px(16, 21, 1, 1, light2, { className: "b-hub" })),
       h(
         "g",
         { className: "b-body" },
         px(5, 10, 14, 10, color),
         px(4, 11, 1, 8, dark),
         px(19, 11, 1, 8, dark),
-        px(5, 10, 14, 1, light),
+        px(5, 10, 14, 1, light2),
         h("path", { d: BOT_SHADE, transform: "translate(5 11)", fill: dark, fillOpacity: 0.75 }),
-        h("g", { className: "b-arm b-left" }, px(1, 10, 3, 3, color), px(1, 10, 3, 1, light), px(1.5, 13, 2, 4, dark), px(1, 17, 3, 2, color)),
-        h("g", { className: "b-arm b-right" }, px(20, 10, 3, 3, color), px(20, 10, 3, 1, light), px(20.5, 13, 2, 4, dark), px(20, 17, 3, 2, color)),
+        h("g", { className: "b-arm b-left" }, px(1, 10, 3, 3, color), px(1, 10, 3, 1, light2), px(1.5, 13, 2, 4, dark), px(1, 17, 3, 2, color)),
+        h("g", { className: "b-arm b-right" }, px(20, 10, 3, 3, color), px(20, 10, 3, 1, light2), px(20.5, 13, 2, 4, dark), px(20, 17, 3, 2, color)),
         px(5.5, 10.5, 13, 9, dark),
         px(6, 11, 12, 8, "var(--bg)"),
         logo ? h("image", { href: logo, x: 6.5, y: 11.25, width: 11, height: 7.5, preserveAspectRatio: "xMidYMid meet", style: { imageRendering: "auto" } }) : letters && name ? h("text", { x: 12, y: 15.3, textAnchor: "middle", dominantBaseline: "central", className: "bot-letters", fontSize: 7 }, text) : h("path", { d: BOT_SHADE, transform: "translate(6 11) scale(.857 .888)", fill: color })
       ),
-      h("g", { className: "b-head" }, ...crest, ...head, h("g", { className: "b-eyes" }, px(look[0], top + 1, 2, 1.5, eyes), px(look[1], top + 1, 2, 1.5, eyes)))
+      h("g", { className: "b-head" }, ...crest, ...head2, h("g", { className: "b-eyes" }, px(look[0], top + 1, 2, 1.5, eyes2), px(look[1], top + 1, 2, 1.5, eyes2)))
     );
   }
   function screenArt(activity) {
@@ -513,7 +595,6 @@ var HavesomeFactories = (() => {
       big && closes && h("span", { className: "bot-closes" }, t("closes"))
     );
   }
-  var HOUSE_MS = 2600;
   function closingCards(work, seatOf, open) {
     if (open == null) return /* @__PURE__ */ new Set();
     return new Set(work.map((item) => [houseKey(item), seatOf(item)]).sort((a, b) => (b[1] == null ? 1e9 : b[1]) - (a[1] == null ? 1e9 : a[1])).slice(0, Math.max(0, work.length - open)).map(([key]) => key));
@@ -526,19 +607,7 @@ var HavesomeFactories = (() => {
     return { max, seats, total, closing };
   }
   function Queue({ house, desks, t, card, big, onMore }) {
-    const root = useRef(null), last = useRef(null), [width, setWidth] = useState(0), [tall, setTall] = useState(0), [leaving, setLeaving] = useState([]);
-    useEffect(() => {
-      const el = root.current;
-      if (!el) return;
-      const fit = () => {
-        setWidth(el.clientWidth);
-        if (big) setTall(Math.max(0, window.innerHeight - 130));
-      };
-      fit();
-      const watch = new ResizeObserver(fit);
-      watch.observe(el);
-      return () => watch.disconnect();
-    }, []);
+    const root = useRef(null), { width, tall } = useSize(root, big);
     const { max, seats, total, closing } = houseSeats(house, desks);
     const counts = { ready: house.ready.length, scheduled: house.scheduled.length, mine: house.mine.length, blocked: house.blocked.length };
     const layout = houseLayout({ width: width || 800, max: total, counts, big, tall }), placed = /* @__PURE__ */ new Map();
@@ -546,43 +615,7 @@ var HavesomeFactories = (() => {
       if (kind !== "work" && i >= layout.places[kind].shown) return;
       placed.set(houseKey(item), { item, kind, at: layout.spot(kind, kind === "work" ? seats[i] : i), size: kind === "work" ? layout.size : layout.places[kind].size });
     }));
-    useEffect(() => {
-      const before = last.current;
-      last.current = { house, placed, layout, width };
-      if (!before || !before.width || before.width !== width || before.layout.height !== layout.height || document.hidden || !root.current || !root.current.animate) return;
-      const bot = (key) => Array.from(root.current.querySelectorAll(".house-bot")).find((el) => el.dataset.key === key);
-      const moves = houseMoves(before.house, house), moved = new Set(moves.map((m) => m.key)), gone = [];
-      const travel = (el, way, end, ms) => {
-        const steps = way.filter((p, i) => !i || Math.abs(p.x - way[i - 1].x) + Math.abs(p.y - way[i - 1].y) > 1), lengths = steps.map((p, i) => i ? Math.hypot(p.x - steps[i - 1].x, p.y - steps[i - 1].y) : 0), sum = lengths.reduce((a, c) => a + c, 0) || 1;
-        let run = 0;
-        el.classList.add("moving");
-        const motion = el.animate(steps.map((p, i) => {
-          run += lengths[i];
-          return { offset: Math.min(1, run / sum), transform: `translate(-50%,-50%) translate(${p.x - end.x}px,${p.y - end.y}px)` };
-        }), { duration: ms, easing: "linear" });
-        motion.onfinish = motion.oncancel = () => el.classList.remove("moving");
-      };
-      const flip = (list) => list.slice().reverse();
-      moves.forEach((move) => {
-        const from = before.placed.get(move.key), to = placed.get(move.key);
-        if (to) {
-          const el = bot(move.key);
-          if (!el) return;
-          const start = from ? layout.toHall(from.at) : layout.outside.before;
-          travel(el, start.concat(flip(layout.toHall(to.at))), to.at, HOUSE_MS);
-        } else if (from && !HOUSE_KINDS.includes(move.to)) gone.push(Object.assign({}, from, { key: move.key, to: move.to }));
-      });
-      placed.forEach((to, key) => {
-        const from = before.placed.get(key);
-        if (moved.has(key) || !from || from.kind !== to.kind || Math.hypot(from.at.x - to.at.x, from.at.y - to.at.y) < 1) return;
-        const el = bot(key);
-        if (el) travel(el, [from.at, to.at], to.at, 700);
-      });
-      if (gone.length) {
-        setLeaving((old) => old.filter((x) => !gone.some((g) => g.key === x.key)).concat(gone));
-      }
-    });
-    const drop = (key) => setLeaving((old) => old.filter((x) => x.key !== key));
+    const [leaving, drop] = useMoves({ root, house, placed, layout, width });
     const mineOn = house.mine.length > 0, room = (kind, r2, label, more) => h("span", { key: "l" + kind, className: "house-label label-" + kind, style: { left: r2.x + 7, top: r2.y + (big ? 8 : 5), maxWidth: r2.w - 9 } }, label, more);
     const chips = ["ready", "mine", "blocked", "scheduled"].map((kind) => {
       const p = layout.places[kind], extra = counts[kind] - p.shown;
@@ -600,29 +633,9 @@ var HavesomeFactories = (() => {
       room("blocked", r.blocked, t("blocked", { count: house.blocked.length })),
       h("span", { key: "lexit", className: "house-label label-exit", style: layout.vertical ? { left: layout.mid + layout.hall + 8, top: layout.exit + (big ? 14 : 7) } : { left: layout.exit + 7, top: layout.mid - layout.hall - 20 } }, t("exit")),
       ...Array.from(placed, ([key, p], i) => h(HouseBot, { key, item: p.item, kind: p.kind, at: p.at, size: p.size, big, card, t, closes: closing.has(key), delay: Array.from(key).reduce((n, c) => n + c.charCodeAt(0), 0) % 23 / 10 })),
-      ...leaving.map((g) => h(HouseLeaver, { key: "gone" + g.key, gone: g, layout, exitAt, done: () => drop(g.key) })),
+      ...leaving.map((g) => h(HouseLeaver, { key: "gone" + g.key, gone: g, layout, exitAt, art: botArt(g.item, g.size >= 24), done: () => drop(g.key) })),
       ...chips
     ]);
-  }
-  function HouseLeaver({ gone, layout, exitAt, done }) {
-    const ref = useRef(null), delivered = gone.to === "delivered";
-    useEffect(() => {
-      const way = layout.toHall(gone.at).concat(gone.to === "away" ? layout.outside.before : layout.outside.after);
-      const lengths = way.map((p, i) => i ? Math.hypot(p.x - way[i - 1].x, p.y - way[i - 1].y) : 0), sum = lengths.reduce((a, c) => a + c, 0) || 1;
-      let run = 0;
-      ref.current.animate(way.map((p, i) => {
-        run += lengths[i];
-        return { offset: Math.min(1, run / sum), transform: `translate(-50%,-50%) translate(${p.x}px,${p.y}px)` };
-      }), { duration: HOUSE_MS + 600, easing: "linear", fill: "forwards" });
-      const timer = setTimeout(done, HOUSE_MS + 1900);
-      return () => clearTimeout(timer);
-    }, []);
-    return h(
-      "span",
-      { "aria-hidden": true },
-      h("span", { ref, className: "house-bot house-leaver moving" + (delivered ? " delivered" : ""), style: { left: 0, top: 0, width: gone.size, height: gone.size, transform: `translate(-50%,-50%) translate(${gone.at.x}px,${gone.at.y}px)` } }, h("span", { className: "bot-art" }, botArt(gone.item, gone.size >= 24)), h("i", { className: "bot-parcel" })),
-      delivered && h("span", { className: "house-confetti", style: { left: exitAt.x, top: exitAt.y } }, ...Array.from({ length: 14 }, (_, i) => h("i", { key: i, style: { "--x": Math.round(Math.cos(i * 2.4) * (12 + i * 1.6)) + "px", "--y": Math.round(Math.sin(i * 2.4) * (12 + i * 1.6)) + "px", background: ["var(--amber)", "var(--green)", "var(--blue)", "var(--purple)"][i % 4] } })))
-    );
   }
 
   // src/forge-layout.js
@@ -936,7 +949,7 @@ var HavesomeFactories = (() => {
         R(x + Math.cos(a) * rx - size / 2, y + Math.sin(a) * ry - size / 2, size, size, fill);
       }
     };
-    const colourOf = (a) => a.project ? colours.get(a.project) || NO_PROJECT : NO_PROJECT;
+    const colourOf2 = (a) => a.project ? colours.get(a.project) || NO_PROJECT : NO_PROJECT;
     const fights = (a) => a.kind === "work" && !a.path.length && !a.vanish && !a.item.stale && a.item.activity !== "idle";
     const alphaOf = (a) => (picked != null && a.project !== picked ? 0.16 : 1) * (a.kind === "scheduled" && !a.path.length ? 0.5 : 1);
     function strike(a, p, to) {
@@ -1019,14 +1032,14 @@ var HavesomeFactories = (() => {
         flip = Math.cos(p / 0.42 * Math.PI * 2) * dir < 0;
       }
       const grey = a.kind === "blocked" && here, x = Math.round(a.x + dx), lift = floats ? Math.round(4 + Math.sin(t * 1.7 + a.phase * 9) * 2) : here && !fighting && a.kind !== "blocked" && Math.sin(t * 2.4 + a.phase * 20) > 0.3 ? 0.5 : 0, y = Math.round(a.y) + 1 - lift;
-      const sheet = heroSheet(art, a.hero, grey ? "#7d7a90" : colourOf(a), s), level = a.kind === "scheduled" || grey ? 0 : auraOf(a.item);
+      const sheet = heroSheet(art, a.hero, grey ? "#7d7a90" : colourOf2(a), s), level = a.kind === "scheduled" || grey ? 0 : auraOf(a.item);
       g.save();
       g.globalAlpha = alphaOf(a);
       g.fillStyle = "rgba(4,3,12,.6)";
       g.beginPath();
       g.ellipse(x, a.y, 15 * s, 4.5 * s, 0, 0, 7);
       g.fill();
-      ring(x, a.y, 16 * s, 5 * s, colourOf(a), 1.5);
+      ring(x, a.y, 16 * s, 5 * s, colourOf2(a), 1.5);
       if (floats && fighting) screens(a, t, false);
       g.save();
       g.translate(x, y);
@@ -1358,6 +1371,428 @@ var HavesomeFactories = (() => {
     );
   }
 
+  // src/workshop-layout.js
+  var BOT = { w: 30, h: 23, left: 14, foot: 22 };
+  var SIDES2 = ["ready", "scheduled", "mine", "blocked"];
+  var TITLE = 15;
+  var BELT = 16;
+  var NEXT = 55;
+  var STATION = 34;
+  function workshopLayout({ width, max, counts = {}, big = false, tall = 0 }) {
+    const W = Math.max(300, Math.round(width)), total = Math.max(1, max), queue = houseLayout({ width: W, max: total, counts, big, tall });
+    const vertical = queue.vertical, title = big ? 26 : TITLE, near = big ? 72 : NEXT, side = 2;
+    const count = (kind) => counts[kind] || 0, per = (w) => Math.max(1, Math.floor((w - 2) / near)), line = BOT.h * side + (big ? 18 : 0);
+    const needs = (kind, w) => title + Math.ceil(Math.max(1, count(kind)) / per(w)) * line + 4;
+    const nameOf = (scale2) => scale2 < 1.5 ? 0 : big ? 32 : vertical ? 11 : 13;
+    const fit = (w, room, stations) => {
+      for (const scale2 of big ? [6, 5, 4, 3, 2] : [3, 2, 1.5, 1]) {
+        const rowH2 = BOT.h * scale2 + nameOf(scale2), most = Math.max(1, Math.floor((w - 8) / (STATION * scale2)));
+        const rows2 = Math.ceil(stations / most), last = scale2 === (big ? 2 : 1);
+        if (rows2 * rowH2 <= room || last) {
+          const lines = big || !last ? rows2 : Math.min(rows2, Math.max(1, Math.floor(room / rowH2)));
+          return { scale: scale2, rows: lines, cols: Math.ceil(stations / lines), rowH: rowH2 };
+        }
+      }
+    };
+    let H, rooms, grid, belt = null, bands;
+    if (vertical) {
+      const half = Math.round(W / 2), out = big ? 72 : 56, low = Math.round((W - out) / 2);
+      const top = big ? Math.max(needs("ready", half), needs("scheduled", half)) : 65, down = big ? Math.max(needs("mine", low), needs("blocked", low)) : 64;
+      const room = Math.max(0, queue.height - top - down - title - (big ? 6 : 0));
+      grid = fit(W, room, total);
+      const oH = title + grid.rows * grid.rowH + (big ? 6 : 0);
+      H = top + oH + down;
+      rooms = {
+        ready: { x: 0, y: 0, w: half, h: top },
+        scheduled: { x: half, y: 0, w: W - half, h: top },
+        office: { x: 0, y: top, w: W, h: oH },
+        mine: { x: 0, y: top + oH, w: low, h: down },
+        blocked: { x: low, y: top + oH, w: low, h: down },
+        exit: { x: low * 2, y: top + oH, w: W - low * 2, h: down }
+      };
+      bands = [{ y: top + title, h: oH - title }];
+    } else {
+      const clamp = (v, low2, high2) => Math.round(Math.max(low2, Math.min(high2, v)));
+      const yard = big ? clamp(W * 0.19, 110, 310) : clamp(W * 0.137, 118, 180), wait = big ? clamp(W * 0.19, 110, 310) : clamp(W * 0.157, 140, 196), out = big ? 90 : clamp(W * 0.065, 60, 80);
+      const oW = W - yard - wait - out, half = Math.ceil(total / 2);
+      const high = (queue.height - BELT) / 2, room = Math.max(0, high - title - (big ? 6 : 0));
+      grid = fit(oW, room, half);
+      const h2 = Math.floor(big ? Math.max(high, title + grid.rows * grid.rowH + 6, needs("ready", yard), needs("scheduled", yard), needs("mine", wait), needs("blocked", wait)) : high), low = h2 + BELT;
+      H = h2 * 2 + BELT;
+      belt = { y: h2, h: BELT };
+      rooms = { ready: { x: 0, y: 0, w: yard, h: h2 }, scheduled: { x: 0, y: low, w: yard, h: h2 }, office: { x: yard, y: 0, w: oW, h: H }, mine: { x: W - out - wait, y: 0, w: wait, h: h2 }, blocked: { x: W - out - wait, y: low, w: wait, h: h2 }, exit: { x: W - out, y: 0, w: out, h: H } };
+      bands = [{ y: title, h: h2 - title }, { y: low + title, h: h2 - title }];
+    }
+    const place = (x, foot, scale2) => ({ x: Math.round(x), y: Math.round(foot) - (BOT.foot - BOT.h / 2) * scale2, foot: Math.round(foot) });
+    const { scale, rows, cols, rowH } = grid, cell = (rooms.office.w - 8) / cols, pitch = bands[0].h / rows, wide = Math.min(cell / scale - 1, 46);
+    const screenW = Math.max(Math.min(9, wide - 14), Math.min(14, wide - 28)), above = (pitch - nameOf(scale)) / scale - 1, screenH = Math.max(6, Math.min(9, Math.floor((above - 8) / 3))), base = Math.max(4, Math.min(9, Math.floor(above - screenH * 3 - 1)));
+    const desks = Array.from({ length: total }, (_, i) => {
+      const band = bands[i % bands.length], n = Math.floor(i / bands.length), row = Math.floor(n / cols), left = rooms.office.x + 4 + cell * (n % cols), mid = left + cell / 2;
+      const foot = Math.round(band.y + pitch * (row + 1) - nameOf(scale) - scale), x0 = Math.round(mid - wide * scale / 2);
+      return { ...place(x0 + 15 * scale, foot, scale), left: x0, mid: Math.round(mid), name: foot + scale };
+    });
+    const places = {};
+    for (const kind of SIDES2) {
+      const r = rooms[kind], n = count(kind), cols2 = per(r.w), lines = big ? Math.max(1, Math.ceil(n / cols2)) : Math.max(1, Math.floor((r.h - title - 2) / line)), cap = cols2 * lines, step = (r.w - 2) / cols2;
+      places[kind] = { size: BOT.w * side, cap, shown: n <= cap ? n : cap - 1, at: (i) => {
+        const col = i % cols2, row = Math.floor(i / cols2), x = kind === "ready" ? r.x + r.w - step * (col + 0.5) : r.x + step * (col + 0.5);
+        return place(x, big ? r.y + title + line * (row + 1) - 20 : r.y + r.h - 4 - line * row, side);
+      } };
+    }
+    const along = belt && belt.y + BELT - 3 - (BOT.foot - BOT.h / 2) * 2, gate = rooms.exit.y + rooms.exit.h - 30;
+    return {
+      width: W,
+      height: H,
+      vertical,
+      rooms,
+      belt,
+      desks,
+      scale,
+      cell,
+      rowH: pitch,
+      wide,
+      named: nameOf(scale) > 0,
+      screen: { w: screenW, h: screenH, base },
+      side,
+      places,
+      spot: (kind, i) => kind === "work" ? desks[i] : places[kind].at(i),
+      toHall: (p) => belt ? [{ x: p.x, y: p.y }, { x: p.x, y: along }] : [{ x: p.x, y: p.y }],
+      outside: belt ? { before: [{ x: -50, y: along }], after: [{ x: W + 50, y: along }] } : { before: [{ x: -50, y: 38 }], after: [{ x: W - 20, y: gate }, { x: W + 50, y: gate }] }
+    };
+  }
+
+  // src/workshop-art.js
+  var BAYER2 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  function part(draw, outline = true) {
+    const cells = /* @__PURE__ */ new Map(), key = (x, y) => (y + 40) * 100 + x + 50;
+    const r = (x, y, w, ht, tone) => {
+      for (let j = 0; j < ht; j++) for (let i = 0; i < w; i++) cells.set(key(x + i, y + j), tone);
+    };
+    const line = (x0, y0, x1, y1, tone) => {
+      const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+      for (let i = 0; i <= n; i++) r(Math.round(x0 + (x1 - x0) * i / n) - 1, Math.round(y0 + (y1 - y0) * i / n) - 1, 2, 2, tone);
+    };
+    const plate = (x, y, w, ht) => {
+      r(x, y, w, ht, "c");
+      r(x, y, w, 1, "l");
+      for (let j = 1; j < ht; j++) for (let i = 0; i < w; i++) if ((i / w * 0.6 + j / ht * 0.6) * 0.82 - 0.12 > (BAYER2[(j & 3) * 4 + (i & 3)] + 0.5) / 16) r(x + i, y + j, 1, 1, "d");
+    };
+    draw({ r, line, plate });
+    const tones = /* @__PURE__ */ new Map(), add = (tone, x, y) => {
+      if (!tones.has(tone)) tones.set(tone, /* @__PURE__ */ new Map());
+      const rows = tones.get(tone);
+      if (!rows.has(y)) rows.set(y, []);
+      rows.get(y).push(x);
+    };
+    if (outline) {
+      const edge = /* @__PURE__ */ new Set();
+      cells.forEach((_, k) => [1, -1, 100, -100].forEach((d) => {
+        if (!cells.has(k + d)) edge.add(k + d);
+      }));
+      edge.forEach((k) => add("ink", k % 100 - 50, Math.floor(k / 100) - 40));
+    }
+    cells.forEach((tone, k) => add(tone, k % 100 - 50, Math.floor(k / 100) - 40));
+    return Array.from(tones, ([tone, rows]) => {
+      let d = "";
+      rows.forEach((xs, y) => {
+        xs.sort((a, b) => a - b);
+        for (let i = 0, from = 0; i < xs.length; i++) if (xs[i + 1] !== xs[i] + 1) {
+          d += `M${xs[from]} ${y}h${i - from + 1}v1h-${i - from + 1}z`;
+          from = i + 1;
+        }
+      });
+      return h("path", { key: tone, d, fill: `var(--${tone})` });
+    });
+  }
+  var head = (x, y, w, ht, vx, vy, vw) => ({ r }) => {
+    r(x, y, w, ht, "s");
+    r(vx, vy, vw, 3, "ink");
+  };
+  var eyes = (x, y, w) => ["w-eyes", part(({ r }) => {
+    r(x + 1, y + 1, 2, 1, "eye");
+    r(x + w - 3, y + 1, 2, 1, "eye");
+  }, false)];
+  var arm = (x, y) => [["w-hand", part(({ r, line }) => {
+    line(x, y, x + 1, y + 5, "a");
+    r(x, y + 5, 3, 2, "s");
+  })], ["w-call", part(({ r, line }) => {
+    line(x, y, x + 1, y - 4, "a");
+    r(x, y - 7, 3, 3, "s");
+  })]];
+  var ROBOTS = {
+    haiku: () => ({ tile: [-5, -14], float: true, parts: [
+      ["", part(({ r, plate }) => {
+        [-9, 9].forEach((x) => r(x - 1, -17, 3, 3, "iron"));
+        r(-9, -14, 19, 2, "iron");
+        r(-4, -19, 9, 4, "s");
+        r(-4, -19, 9, 3, "ink");
+        plate(-6, -15, 12, 12);
+        r(-5, -3, 2, 2, "iron");
+        r(3, -3, 2, 2, "iron");
+      })],
+      ["w-blade", part(({ r }) => [-9, 9].forEach((x) => r(x - 3, -18, 7, 1, "s")))],
+      ["w-blade w-turned", part(({ r }) => [-9, 9].forEach((x) => r(x - 1, -18, 3, 1, "s")))],
+      eyes(-4, -19, 9)
+    ] }),
+    sonnet: () => ({ tile: [-5, -14], parts: [
+      ["w-leg", part(({ r }) => r(-5, -3, 3, 3, "iron"))],
+      ["w-leg w-other", part(({ r }) => r(2, -3, 3, 3, "iron"))],
+      ["", part(({ r, plate }) => {
+        r(-8, -14, 2, 7, "a");
+        r(-9, -8, 3, 2, "s");
+        plate(-6, -15, 12, 12);
+      })],
+      ["w-head", [...part((draw) => {
+        head(-5, -20, 10, 5, -4, -19, 8)(draw);
+        draw.r(3, -21, 1, 1, "a");
+      }), h("g", { key: "eyes", className: "w-eyes" }, eyes(-4, -19, 8)[1])]],
+      ...arm(7, -13)
+    ] }),
+    opus: () => ({ tile: [-5, -15], parts: [
+      ["", part(({ r, plate }) => {
+        r(-11, -4, 22, 4, "iron");
+        r(-10, -3, 20, 2, "ink");
+        r(-10, -16, 20, 12, "d");
+        plate(-10, -16, 4, 12);
+        plate(6, -16, 4, 12);
+        r(-6, -16, 12, 1, "l");
+        r(-12, -15, 2, 7, "a");
+        r(-12, -8, 3, 2, "s");
+      })],
+      ["w-track", part(({ r }) => {
+        for (let i = 0; i < 5; i++) r(-9 + i * 4, -2, 2, 1, "s");
+      }, false)],
+      ["w-track w-turned", part(({ r }) => {
+        for (let i = 0; i < 5; i++) r(-8 + i * 4, -2, 2, 1, "s");
+      }, false)],
+      ["w-head", [...part(head(-5, -21, 10, 5, -4, -20, 8)), h("g", { key: "eyes", className: "w-eyes" }, eyes(-4, -20, 8)[1])]],
+      ...arm(11, -14)
+    ] }),
+    gpt: () => ({ tile: [-5, -14], parts: [
+      ["", part(({ r, plate }) => {
+        r(-7, -3, 14, 3, "iron");
+        r(-5, -2, 2, 1, "s");
+        r(3, -2, 2, 1, "s");
+        plate(-6, -15, 12, 12);
+      })],
+      ["", part(({ r, line }) => {
+        line(-4, -15, -7, -19, "a");
+        r(-8, -20, 3, 3, "c");
+      })],
+      ["w-hand w-tool", [...part(({ r, line }) => {
+        line(-5, -18, 3, -19, "a");
+        r(2, -21, 6, 5, "s");
+        r(3, -20, 4, 3, "ink");
+        r(8, -19, 2, 1, "sun");
+      }), h("g", { key: "eyes", className: "w-eyes" }, part(({ r }) => r(4, -19, 2, 1, "eye"), false))]]
+    ] }),
+    other: () => ({ tile: [-5, -13], parts: [
+      ["w-leg", part(({ r }) => r(-4, -2, 3, 2, "iron"))],
+      ["w-leg w-other", part(({ r }) => r(1, -2, 3, 2, "iron"))],
+      ["", part(({ plate }) => plate(-6, -14, 12, 12))],
+      ["w-head", [...part(head(-6, -17, 12, 3, -6, -17, 12)), h("g", { key: "eyes", className: "w-eyes" }, eyes(-6, -17, 12)[1])]],
+      ...arm(7, -11)
+    ] })
+  };
+  var built = /* @__PURE__ */ new Map();
+  var robotOf = (model) => {
+    if (!built.has(model)) built.set(model, ROBOTS[model]());
+    return built.get(model);
+  };
+  var GROUNDS = { dark: "#0b0e13", light: "#ffffff", grey: "#767676" };
+  var grounds = /* @__PURE__ */ new Map();
+  var light = (r, g, b) => {
+    const [x, y, z] = [r, g, b].map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * x + 0.7152 * y + 0.0722 * z;
+  };
+  var LEVELS = { dark: light(11, 14, 19), light: 1, grey: light(118, 118, 118) };
+  function groundOf(data, size) {
+    const alpha = (x, y) => x < 0 || y < 0 || x >= size || y >= size ? 0 : data[(y * size + x) * 4 + 3], lost = { dark: 0, light: 0, grey: 0 };
+    let edge = 0;
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      if (alpha(x, y) < 128 || Math.min(alpha(x - 1, y), alpha(x + 1, y), alpha(x, y - 1), alpha(x, y + 1)) >= 128) continue;
+      edge++;
+      const i = (y * size + x) * 4, own = light(data[i], data[i + 1], data[i + 2]);
+      for (const name in lost) {
+        const [a, b] = [own, LEVELS[name]].sort((p, q) => q - p);
+        if ((a + 0.05) / (b + 0.05) < 2) lost[name]++;
+      }
+    }
+    if (!edge || lost.dark <= edge * 0.15) return "dark";
+    if (lost.light <= edge * 0.15) return "light";
+    return Object.keys(lost).sort((a, b) => lost[a] - lost[b])[0];
+  }
+  function readGround(url) {
+    if (!grounds.has(url)) grounds.set(url, new Promise((done) => {
+      const image = new Image();
+      image.crossOrigin = "anonymous";
+      image.onerror = () => done("grey");
+      image.onload = () => {
+        try {
+          const size = 32, canvas = Object.assign(document.createElement("canvas"), { width: size, height: size }), g = canvas.getContext("2d", { willReadFrequently: true }), w = image.naturalWidth || 1, ht = image.naturalHeight || 1, k = (size - 2) / Math.max(w, ht);
+          g.drawImage(image, (size - w * k) / 2, (size - ht * k) / 2, w * k, ht * k);
+          done(groundOf(g.getImageData(0, 0, size, size).data, size));
+        } catch {
+          done("grey");
+        }
+      };
+      image.src = url;
+    }).then((name) => {
+      grounds.set(url, name);
+      return name;
+    }));
+    return grounds.get(url);
+  }
+  function Tile({ at: [x, y], logo, name }) {
+    const [, seen] = useState(0), ground = logo ? readGround(logo) : "dark";
+    useEffect(() => {
+      let here = true;
+      if (ground.then) ground.then(() => here && seen((n) => n + 1));
+      return () => {
+        here = false;
+      };
+    }, [logo]);
+    if (!logo && !name) return null;
+    const known = ground.then ? "grey" : ground;
+    return h(
+      "g",
+      { className: "w-tile", "data-ground": logo ? known : "none" },
+      px(x, y, 10, 10, GROUNDS[known]),
+      logo ? h("image", { href: logo, x: x + 0.5, y: y + 0.5, width: 9, height: 9, preserveAspectRatio: "xMidYMid meet" }) : h("text", { x: x + 5, y: y + 5.3, textAnchor: "middle", dominantBaseline: "central", fontSize: 6.4, className: "w-letters" }, projectInitials(name))
+    );
+  }
+  function Robot({ item, model, colour }) {
+    const { tile, float, parts } = robotOf(model), tiled = h(Tile, { key: "tile", at: tile, logo: item.logo, name: item.project });
+    const at = Math.max(1, parts.findIndex(([name]) => /head|blade|tool/.test(name)));
+    const drawn = parts.map(([name, paths], i) => h("g", { key: i, className: name || void 0 }, paths));
+    drawn.splice(at, 0, tiled);
+    return h(
+      "svg",
+      { className: "w-robot", viewBox: `${-BOT.left} ${-BOT.foot} ${BOT.w} ${BOT.h}`, shapeRendering: "crispEdges", "aria-hidden": true, style: { "--own": colour } },
+      px(-9, -1, 18, 2, "black", { fillOpacity: 0.28 }),
+      h("g", { className: float ? "w-float" : void 0 }, drawn),
+      h("g", { className: "w-bar" }, ...Array.from({ length: 8 }, (_, i) => px(-12 + i * 3, -3, 3, 3, i % 2 ? "#fff" : "var(--red)", { key: i })))
+    );
+  }
+
+  // src/workshop.js
+  var SHOWN = ["ready", "mine", "blocked", "scheduled"];
+  var turnsOf = ({ turns }) => Number.isFinite(turns) && turns >= 0 ? Math.floor(turns) : null;
+  var levelOf = (item) => {
+    const turns = turnsOf(item);
+    return turns == null ? auraOf(item) : turns < 20 ? 0 : turns < 50 ? 1 : turns < 100 ? 2 : 3;
+  };
+  function Plan({ layout, work, seats, max, closing, wait, stuck }) {
+    const { width: W, height: H, rooms, belt, desks, scale: s, wide, screen } = layout, id = "shop" + W, out = [];
+    const box = (r, cls) => out.push(h("rect", { key: out.length, x: r.x, y: r.y, width: r.w, height: r.h, className: cls })), o = rooms.office, wall = (d) => out.push(h("path", { key: out.length, d, className: "shop-wall" }));
+    box({ x: 0, y: 0, w: W, h: H }, "plan-floor");
+    [rooms.ready, rooms.exit].forEach((r) => {
+      box(r, "plan-ground");
+      out.push(h("rect", { key: out.length, x: r.x, y: r.y, width: r.w, height: r.h, fill: `url(#${id}g)` }));
+    });
+    out.push(h("rect", { key: "grid", x: o.x, y: o.y, width: o.w, height: o.h, fill: `url(#${id}f)` }));
+    box(rooms.scheduled, "shop-later");
+    if (wait) box(rooms.mine, "shop-yours");
+    if (stuck) box(rooms.blocked, "shop-stuck");
+    if (belt) {
+      const y = belt.y;
+      box({ x: 0, y, w: W, h: belt.h }, "plan-hall");
+      out.push(h("path", { key: "belt", d: `M-14 ${y + belt.h / 2}H${W}`, className: "shop-belt" }));
+      [o.x, rooms.mine.x, rooms.exit.x].forEach((x) => wall(`M${x} 0V${y}M${x} ${y + belt.h}V${H}`));
+    } else wall(`M0 ${o.y}H${W}M0 ${rooms.mine.y}H${W}M${rooms.scheduled.x} 0V${o.y}M${rooms.blocked.x} ${rooms.mine.y}V${H}M${rooms.exit.x} ${rooms.mine.y}V${H}`);
+    const e = rooms.exit, floor = H - 5;
+    [[-1, 0], [0, 0], [-1, 1]].forEach(([i, j]) => {
+      if (j && !belt) return;
+      const x = Math.round(e.x + e.w / 2 + i * 18 + 1), y = floor - 13 - j * 14;
+      out.push(h("g", { key: "box" + i + j, shapeRendering: "crispEdges" }, px(x - 1, y - 1, 18, 15, "black"), px(x, y, 16, 13, "#c08a45"), px(x, y, 16, 2, "#e5b774"), px(x + 6, y, 4, 13, "#93652c")));
+    });
+    const by = new Map(work.map((item, i) => [seats[i], item]));
+    desks.forEach((d, i) => {
+      const item = by.get(i), shut = !item && i >= max, level = item ? levelOf(item) : 0, act = item ? item.stale ? "idle" : item.activity || "think" : null;
+      const x = d.left, y = d.foot, w = wide * s, sw = screen.w * s, sh = screen.h * s, sx = x + w - sw;
+      const pile = Array.from({ length: item ? Math.min(3, level + 1) : 1 }, (_, n) => y - (screen.base + screen.h * (n + 1)) * s);
+      out.push(h(
+        "g",
+        { key: "d" + i, className: "plan-desk" + (item ? " on act-" + act : "") + (level === 3 ? " hot" : "") + (shut ? " off" : item && closing.has(houseKey(item)) ? " over" : ""), "data-screens": item ? pile.length : 0, shapeRendering: "crispEdges" },
+        h("rect", { x, y: y - 8 * s, width: w, height: 5 * s, className: "desk-top" }),
+        h("rect", { x, y: y - 3 * s, width: w, height: 2 * s, className: "desk-side" }),
+        ...pile.map((top, n) => h(
+          "g",
+          { key: n, className: item && "shop-screen" },
+          h("rect", { x: sx, y: top, width: sw, height: sh, className: "desk-screen" }),
+          item && h("svg", { x: sx + 2, y: top + 2, width: Math.max(1, sw - 4), height: Math.max(1, sh - 4), viewBox: "0 0 24 16", preserveAspectRatio: "xMinYMid slice" }, screenArt(act))
+        )),
+        shut && h("path", { d: `M${sx + 2} ${pile[0] + 2}l${sw - 4} ${sh - 4}M${sx + sw - 2} ${pile[0] + 2}l${4 - sw} ${sh - 4}`, className: "desk-cross" })
+      ));
+    });
+    const dots = (cells, step, cls) => h("path", { className: cls, d: cells.map(([x, y]) => `M${x * step} ${y * step}h${step}v${step}h-${step}z`).join("") });
+    return h(
+      "svg",
+      { className: "house-plan", width: W, height: H, viewBox: `0 0 ${W} ${H}`, "aria-hidden": true },
+      h(
+        "defs",
+        null,
+        h("pattern", { id: id + "g", width: 16, height: 16, patternUnits: "userSpaceOnUse" }, dots([[1, 1], [5, 5]], 2, "dot-ground")),
+        h("pattern", { id: id + "f", width: 24, height: 24, patternUnits: "userSpaceOnUse" }, h("path", { d: "M0 .5H24M.5 0V24", className: "floor-line" }))
+      ),
+      ...out
+    );
+  }
+  var colourOf = (item) => item.colour || logoPattern(item.project_slug || item.id).color;
+  var drawing = (item) => h(Robot, { item, model: heroOf(item), colour: colourOf(item) });
+  function Bot({ item, kind, at, size, tall, big, card, delay, closes }) {
+    const [tag, props] = card(item, kind, closes), act = kind === "work" ? item.stale ? "idle" : item.activity || "think" : "";
+    return h(
+      tag,
+      {
+        ...props,
+        className: "house-bot shop-bot is-" + kind + (act ? " act-" + act : "") + (item.stale ? " stale" : ""),
+        "data-key": houseKey(item),
+        "data-robot": heroOf(item),
+        style: { left: at.x, top: at.y, width: size, height: tall, "--delay": -delay + "s" }
+      },
+      drawing(item),
+      kind === "mine" ? h("i", { className: "bot-sign mine" }, "!") : kind === "scheduled" ? h("i", { className: "bot-sign z" }, "z") : item.stale ? h("i", { className: "bot-sign mine" }, "?") : null,
+      big && kind !== "work" && item.project && h("span", { className: "bot-name" }, item.project)
+    );
+  }
+  function Workshop({ house, desks, delivered, t, card, big, onMore }) {
+    const root = useRef(null), { width, tall } = useSize(root, big), { max, seats, total, closing } = houseSeats(house, desks);
+    const counts = Object.fromEntries(HOUSE_KINDS.map((kind) => [kind, house[kind].length]));
+    const layout = workshopLayout({ width: width || 800, max: total, counts, big, tall }), placed = /* @__PURE__ */ new Map();
+    HOUSE_KINDS.forEach((kind) => house[kind].forEach((item, i) => {
+      if (kind !== "work" && i >= layout.places[kind].shown) return;
+      const scale = kind === "work" ? layout.scale : layout.side;
+      placed.set(houseKey(item), { item, kind, at: layout.spot(kind, kind === "work" ? seats[i] : i), size: 30 * scale, tall: 23 * scale });
+    }));
+    const [leaving, drop] = useMoves({ root, house, placed, layout, width }), r = layout.rooms, exit = { x: r.exit.x + r.exit.w / 2, y: layout.belt ? layout.belt.y : r.exit.y + 30 };
+    const room = (kind, r2, ...text) => h("span", { key: "l" + kind, className: "house-label label-" + kind, style: { left: r2.x + 6, top: r2.y + (big ? 6 : 1), maxWidth: r2.w - 8 } }, ...text);
+    const label = (d, i) => {
+      const at = seats.indexOf(i), item = house.work[at], text = item ? big && (closing.has(houseKey(item)) ? t("closes") : item.project) : i < max && t("free");
+      if (!layout.named || !text) return null;
+      return h("span", { key: "n" + i, "aria-hidden": true, className: "shop-name" + (item ? "" : " free"), style: { left: d.mid, top: d.name, maxWidth: layout.cell } }, item ? h("span", null, text) : text);
+    };
+    const chips = SHOWN.map((kind) => {
+      const p = layout.places[kind], extra = counts[kind] - p.shown;
+      if (extra <= 0) return null;
+      const at = p.at(p.shown);
+      return h(onMore ? "button" : "span", { key: "m" + kind, ...moreProps(t, extra, onMore), className: "house-more", style: { left: at.x, top: at.y, width: 44, height: 44 } }, "+" + extra);
+    });
+    return h("div", { ref: root, className: "house shop" + (big ? " big" : "") + (layout.vertical ? " tight" : ""), style: { height: layout.height } }, width > 0 && [
+      h(Plan, { key: "plan", layout, work: house.work, seats, max, closing, wait: counts.mine > 0, stuck: counts.blocked > 0 }),
+      room("ready", r.ready, t("ready", { count: counts.ready })),
+      room("scheduled", r.scheduled, t("scheduled", { count: counts.scheduled }), house.more > 0 && h("b", { title: t("later", { count: house.more }) }, " +" + house.more)),
+      room("office", r.office, workLabel(t, counts.work, desks)),
+      room("mine", r.mine, t("mine", { count: counts.mine })),
+      room("blocked", r.blocked, t("blocked", { count: counts.blocked })),
+      room("exit", r.exit, t(delivered == null ? "exit" : "delivered"), delivered != null && h("b", null, delivered)),
+      ...layout.desks.map(label),
+      ...Array.from(placed, ([key, p]) => h(Bot, { key, ...p, big, card, closes: closing.has(key), delay: Array.from(key).reduce((n, c) => n + c.charCodeAt(0), 0) % 23 / 10 })),
+      ...leaving.map((g) => h(HouseLeaver, { key: "gone" + g.key, gone: g, layout, exitAt: exit, art: drawing(g.item), done: () => drop(g.key) })),
+      ...chips
+    ]);
+  }
+
   // src/style.js
   var css = `
 .hsf{--ink:var(--factory-ink,CanvasText);--muted:var(--factory-muted,color-mix(in srgb,CanvasText 74%,transparent));--bg:var(--factory-bg,Canvas);--panel:var(--factory-panel,color-mix(in srgb,CanvasText 4%,transparent));--line:var(--factory-line,color-mix(in srgb,CanvasText 16%,transparent));--line-strong:var(--factory-line-strong,color-mix(in srgb,CanvasText 26%,transparent))}
@@ -1493,7 +1928,70 @@ var HavesomeFactories = (() => {
 .hsf .forge-stage button.forge-picked{display:flex;align-items:center;gap:8px;max-width:100%;min-height:44px;padding:2px 10px;border:1px solid rgb(255 255 255/.4);border-radius:var(--r-chip);background:rgb(11 9 24/.94);color:white;font-size:13px;cursor:pointer}
 .hsf .forge-picked b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hsf .forge-picked span{display:inline-flex;align-items:center;gap:4px;flex:none}
+.hsf .shop{--red:var(--factory-red,light-dark(#b3261a,#ff6f61));--floor:color-mix(in srgb,var(--ink) 4%,var(--bg))}
+.hsf .shop-later{fill:color-mix(in srgb,var(--ink) 8%,var(--bg))}
+.hsf .shop-yours{fill:color-mix(in srgb,var(--yellow) 26%,var(--bg))}
+.hsf .shop-stuck{fill:color-mix(in srgb,var(--red) 22%,var(--bg))}
+.hsf .shop-wall{fill:none;stroke:color-mix(in srgb,var(--ink) 58%,var(--bg));stroke-width:2}
+.hsf .shop-belt{fill:none;stroke:color-mix(in srgb,var(--ink) 28%,var(--bg));stroke-width:8;stroke-dasharray:2 12;--house-dur:.7s;animation:hsf-w-belt .7s linear infinite}
+.hsf .shop .plan-desk .desk-screen{stroke-width:2;transform-box:fill-box}
+.hsf .shop .on:not(.act-idle) .desk-screen{fill:#05070a;stroke:color-mix(in srgb,var(--yellow) 45%,white)}
+.hsf .shop .on.act-idle .desk-screen{fill:#05070a}
+.hsf .shop .on.hot .desk-screen{stroke:#ff5a4a}
+.hsf .shop .on .desk-screen+svg{--amber:#ffd257;--muted:#9fb4c4}
+.hsf .shop-screen{--house-dur:.5s;--house-loop:1;animation:hsf-w-land .5s steps(4) 1}
+.hsf .shop-screen>svg{--house-loop:infinite}
+.hsf .shop .house-label{z-index:6;font-size:11.5px;line-height:14px;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg)}
+.hsf .shop.big .house-label{font-size:14px;line-height:20px}
+.hsf .shop.big.tight .house-label{font-size:12px}
+.hsf .shop .label-exit{color:var(--ink)}
+.hsf .shop .label-exit b{color:var(--ok);display:block;font-size:15px;line-height:18px;text-align:center}
+.hsf .shop.big .bot-name{max-width:70px;line-height:15px}
+.hsf .shop-name{position:absolute;z-index:6;transform:translateX(-50%);overflow:hidden;padding:0 1px;background:var(--floor);color:var(--ink);font-size:11.5px;font-weight:700;letter-spacing:-.02em;line-height:12px;white-space:nowrap;text-align:center;text-overflow:ellipsis;pointer-events:none}
+.hsf .shop.tight .shop-name{font-size:11px;line-height:11px}
+.hsf .shop.big .shop-name{font-size:13px;line-height:16px}
+.hsf .shop-name span{display:block;overflow:hidden;font-size:12px;font-weight:400;text-overflow:ellipsis}
+.hsf .shop-name.free{color:var(--muted);font-weight:500}
+.hsf .shop .bot-sign{left:3px;right:auto;top:0}
+.hsf .shop .bot-sign.mine{background:color-mix(in srgb,var(--yellow) 40%,#ffc53d);border-color:#0b0e13;color:#0b0e13}
+.hsf .shop .moving .w-bar{display:none}
+.hsf .w-robot{display:block;width:100%;height:100%;overflow:visible;--c:var(--own);--ink:#0b0e13;--iron:#66727e;--sun:#ffc53d;--eye:#fff;--l:color-mix(in srgb,var(--c) 58%,white);--s:color-mix(in srgb,var(--c) 70%,white);--a:color-mix(in srgb,var(--c) 66%,black);--d:color-mix(in srgb,var(--c) 50%,black)}
+@supports (color:oklch(from red l c h)){.hsf .w-robot{--c:oklch(from var(--own) max(l,.52) c h)}}
+.hsf .w-tile image{image-rendering:auto}
+.hsf .w-letters{font-family:var(--font);font-weight:800;fill:var(--l)}
+.hsf :is(.w-call,.w-turned,.w-bar){visibility:hidden}
+.hsf .is-mine:not(.moving) .w-call,.hsf .is-blocked .w-bar{visibility:visible}
+.hsf .is-mine:not(.moving) .w-hand:not(.w-tool){visibility:hidden}
+.hsf .is-mine .w-call,.hsf .is-mine .w-tool{--house-dur:1.6s;animation:hsf-w-nod 1.6s steps(1) var(--delay) infinite}
+.hsf .w-eyes{--house-dur:4s;animation:hsf-w-blink 4s steps(1) var(--delay) infinite}
+.hsf .w-float{--house-dur:2.1s;animation:hsf-w-float 2.1s steps(1) var(--delay) infinite}
+.hsf .w-blade{--house-dur:.24s;animation:hsf-w-turn .24s steps(1) infinite}
+.hsf .w-blade.w-turned{animation-delay:-.12s}
+.hsf .is-work:not(.act-idle) .w-hand{--house-dur:.9s;animation:hsf-w-type .9s steps(1) var(--delay) infinite}
+.hsf .is-work:not(.act-idle) .w-tool{animation-name:hsf-w-press}
+.hsf .is-work.act-run .w-hand{--house-dur:.5s;animation-duration:.5s}
+.hsf .is-work.act-think .w-hand{--house-dur:2.4s;animation-duration:2.4s}
+.hsf :is(.is-work,.is-ready):not(.act-idle) .w-head{--house-dur:2.6s;animation:hsf-w-nod 2.6s steps(1) var(--delay) infinite}
+.hsf .moving :is(.w-leg,.w-track){--house-dur:.36s;animation:hsf-w-lift .36s steps(1) infinite}
+.hsf .moving .w-track{--house-dur:.3s;animation-name:hsf-w-turn}
+.hsf .moving :is(.w-other,.w-track.w-turned){animation-delay:-.18s}
+.hsf .is-scheduled .w-robot{filter:saturate(.5) brightness(.72)}
+.hsf .is-blocked .w-robot>g:not(.w-bar){filter:saturate(.35) brightness(.8)}
+.hsf .is-blocked .w-robot{--eye:#ff8578}
+.hsf .stale .w-robot{filter:saturate(.45)}
+.hsf :is(.is-scheduled,.stale,.act-idle) .w-robot{--eye:#66727e}
+.hsf :is(.is-scheduled,.stale,.act-idle,.is-blocked):not(.moving) :is(.w-blade,.w-float,.w-eyes){animation:none}
+.hsf .shop .delivered .bot-parcel{left:auto;right:-2px;top:44%;width:18px;height:15px}
 @media (prefers-reduced-motion:reduce){.hsf .house *{animation-duration:var(--house-dur)!important;animation-iteration-count:var(--house-loop,infinite)!important}}
+@keyframes hsf-w-belt{to{stroke-dashoffset:-14}}
+@keyframes hsf-w-land{from{transform:translateY(-6px);opacity:0}}
+@keyframes hsf-w-lift{50%,99%{transform:translateY(-1px)}}
+@keyframes hsf-w-nod{50%,99%{transform:translateY(1px)}}
+@keyframes hsf-w-float{50%,99%{transform:translateY(-1px)}}
+@keyframes hsf-w-type{0%{transform:none}25%{transform:translateY(-2px)}50%{transform:translateY(-1px)}75%{transform:translateY(-3px)}}
+@keyframes hsf-w-press{0%{transform:none}25%{transform:translateY(2px)}50%{transform:none}75%{transform:translateY(1px)}}
+@keyframes hsf-w-turn{0%{visibility:visible}50%,to{visibility:hidden}}
+@keyframes hsf-w-blink{0%{opacity:1}94%,to{opacity:0}}
 @keyframes hsf-bot-breathe{50%{transform:translateY(5%)}}
 @keyframes hsf-bot-look{0%,60%{transform:none}66%{transform:translateX(-14%)}80%{transform:translateX(14%)}94%{transform:none}97%{transform:scaleY(.2)}}
 @keyframes hsf-bot-type{from{transform:translateY(-22%)}to{transform:none}}
@@ -1522,17 +2020,18 @@ var HavesomeFactories = (() => {
 `;
 
   // src/index.js
-  var SCENES = { queue: Queue, forge: Forge };
+  var SCENES = { queue: Queue, forge: Forge, workshop: Workshop };
   var factories = [
     { id: "queue", name: "Queue", options: ["title", "project", "activity", "about"] },
-    { id: "forge", name: "Forge", options: ["title", "project", "activity", "about", "model", "aura"] }
+    { id: "forge", name: "Forge", options: ["title", "project", "activity", "about", "model", "aura"] },
+    { id: "workshop", name: "Workshop", options: ["title", "project", "activity", "about", "model", "aura", "turns"] }
   ];
   function Factory({ factory, state, labels, options, big = false, onCard, onMore, onError }) {
     const { house, desks } = stateToHouse(state, options), t = labeller(labels), { root, card, bubble } = useBubble({ house, t, onCard });
     return h(
       "div",
       { ref: root, className: "hsf" },
-      h(Object.hasOwn(SCENES, factory) ? SCENES[factory] : Queue, { house, desks, t, big, onMore, onError, card: (item, kind, closes) => card(item, kind, itemLabel(t, item, kind, closes)) }),
+      h(Object.hasOwn(SCENES, factory) ? SCENES[factory] : Queue, { house, desks, t, big, delivered: state?.delivered, onMore, onError, card: (item, kind, closes) => card(item, kind, itemLabel(t, item, kind, closes)) }),
       bubble
     );
   }
@@ -1540,7 +2039,7 @@ var HavesomeFactories = (() => {
     setReact(React);
     return Factory;
   };
-  var index_default = { version: "0.2.0", css, factories, withReact };
+  var index_default = { version: "0.4.0", css, factories, withReact };
   return __toCommonJS(index_exports);
 })();
 HavesomeFactories = HavesomeFactories.default;
@@ -1559,7 +2058,7 @@ const Factory = HavesomeFactories.withReact({createElement:h, Fragment, useEffec
 const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === name);
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.45.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.46.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -1732,7 +2231,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       searchHint:'A few letters of a project or a card', searchProject:'Project', searchAction:'Action', searchNewThread:'New thread · {project}',
       searchNewCard:'New card · {project}', searchKeys:'↑ ↓ to move · Enter to open · Esc to close', paletteCommand:'Pilotage: search a project or a card', searchTitle:'Search a project or a card ({keys})',
       slotsApply:'Apply', slotsDesksOne:'{count} desk', slotsDesksOther:'{count} desks', slotsAutoSummary:'Auto, {min} to {max}', slotsNewRule:'New Auto rule', slotsInPlace:'In place: {setting}',
-      slotsFixed:'Desks: {count}', slotsAutoNow:'Desks: {count} · Auto', slotsBlocked:'Desks: blocked', slotsUnknown:'Desks', slotsTitle:'Number of desks', slotsModeFixed:'Fixed', slotsModeAuto:'Auto', slotsModeBlocked:'Blocked', slotsFixedHelp:'Always the same number of cards at once.', slotsAutoHelp:'The number follows the load of the machine.', slotsBlockedHelp:'Nothing new starts, running cards finish.', slotsCount:'Number of desks', slotsMinus:'{label}: less', slotsPlus:'{label}: more', slotsRange:'From {min} to {max}.', slotsMin:'Minimum', slotsMax:'Maximum', slotsAutoNone:'Auto needs a plugin that measures the load (queue.controller in pilotage.yaml).', slotsAutoMissing:'Auto is unavailable: the plugin « {name} » does not answer.', slotsReading:'Now: load {load}, overflow memory {swap}, read at {time}.', slotsPercent:'{value} %', slotsNotMeasured:'not measured', slotsUnread:'The load cannot be read: the number stays at {count}.', slotsBusyMin:'Machine under heavy load: already at the minimum.', slotsBusy:'Machine under heavy load: desks close, down to {min}.', slotsCalmMax:'Machine calm: every desk is open.', slotsCalmUp:'Machine calm: desks reopen, up to {max}.', slotsSteady:'Normal load: nothing to change.', slotsRules:'When desks close and reopen', slotsRulesNow:'Close {drop} from {high} % load. Reopen {rise} after {calm} calm min.', slotsClose:'Close desks', slotsReopen:'Reopen desks', slotsHigh:'Load above', slotsSwap:'Overflow memory above', slotsDrop:'Desks closed at a time', slotsLow:'Load below', slotsCalm:'Calm for', slotsRise:'Desks reopened at a time', slotsMinutes:'min', slotsRulesHelp:'100 % load: every processor is busy. Overflow memory: what spills to disk when memory is full.', slotsSending:'Applying…', slotsSetFixedOne:'{count} desk, within {seconds} s.', slotsSetFixedOther:'{count} desks, within {seconds} s.', slotsSetAuto:'Auto, from {min} to {max} desks.', slotsRuleSet:'Auto rule changed.', slotsResumed:'Cards start again within {seconds} s.', slotsBack:'Back to the setting of before.', slotsErrChanged:'The setting was changed elsewhere: here is the current one.', slotsErrRestarting:'The restart has already started. Wait for it to finish.', slotsErrInvalid:'This setting was refused. Check the values.', slotsErrFailed:'Hermes refused the change. Nothing has changed.', slotsReadFailed:'The setting of the desks could not be read.', slotsReconnect:'{target} is restarting. This page reconnects by itself.', slotsBlockedSince:'Desks blocked since {time}', slotsBlockedBare:'Desks blocked', slotsLeftZero:'No card is running.', slotsLeftOne:'{count} card is finishing.', slotsLeftOther:'{count} cards are finishing.', slotsLeftUnknown:'Running cards: not measured.', slotsNothingNew:'Nothing new starts until you resume.', slotsWillResume:'{target} restarts once nothing runs, then cards start again.', slotsWillStay:'{target} restarts within two minutes. The desks stay blocked afterwards.', slotsWillStayLater:'{target} restarts once nothing runs. The desks stay blocked afterwards.', slotsRestoring:'The setting of before is not back yet. A new try is under way.', slotsNoRestart:'{target} did not restart. The desks stay blocked.', slotsRestartedAt:'Restarted at {time}.', slotsAskRestart:'Restart…', slotsRetry:'Try again…', slotsKeepRunning:'Do not restart', slotsRestartNow:'Restart now?', slotsRestartLater:'Restart when running cards are done?', slotsChats:'Chats in progress are cut: the restart does not wait for them.', slotsTarget:'What to restart', slotsTargetHermes:'Hermes', slotsTargetVm:'The whole machine', slotsThenResume:'Start cards again afterwards', slotsRestartHermes:'Restart Hermes', slotsRestartVm:'Restart the machine', slotsResumeFixed:'Resume ({count} desks)', slotsResumeAuto:'Resume (Auto)', slotsResume:'Resume', deskCloses:'closes after this card', desksCloseOne:'{count} desk closes after its card', desksCloseOther:'{count} desks close after their card', desksClosedOne:'{count} desk closed', desksClosedOther:'{count} desks closed', queueBlocked:'{agents} · blocked · {queued}', rackReviewOne:'in review', rackReviewOther:'in review',
+      slotsFixed:'Desks: {count}', slotsAutoNow:'Desks: {count} · Auto', slotsBlocked:'Desks: blocked', slotsUnknown:'Desks', slotsTitle:'Number of desks', slotsModeFixed:'Fixed', slotsModeAuto:'Auto', slotsModeBlocked:'Blocked', slotsFixedHelp:'Always the same number of cards at once.', slotsAutoHelp:'The number follows the load of the machine.', slotsBlockedHelp:'Nothing new starts, running cards finish.', slotsCount:'Number of desks', slotsMinus:'{label}: less', slotsPlus:'{label}: more', slotsRange:'From {min} to {max}.', slotsMin:'Minimum', slotsMax:'Maximum', slotsAutoNone:'Auto needs a plugin that measures the load (queue.controller in pilotage.yaml).', slotsAutoMissing:'Auto is unavailable: the plugin « {name} » does not answer.', slotsReading:'Now: load {load}, overflow memory {swap}, read at {time}.', slotsPercent:'{value} %', slotsNotMeasured:'not measured', slotsUnread:'The load cannot be read: the number stays at {count}.', slotsBusyMin:'Machine under heavy load: already at the minimum.', slotsBusy:'Machine under heavy load: desks close, down to {min}.', slotsCalmMax:'Machine calm: every desk is open.', slotsCalmUp:'Machine calm: desks reopen, up to {max}.', slotsSteady:'Normal load: nothing to change.', slotsRules:'When desks close and reopen', slotsRulesNow:'Close {drop} from {high} % load. Reopen {rise} after {calm} calm min.', slotsClose:'Close desks', slotsReopen:'Reopen desks', slotsHigh:'Load above', slotsSwap:'Overflow memory above', slotsDrop:'Desks closed at a time', slotsLow:'Load below', slotsCalm:'Calm for', slotsRise:'Desks reopened at a time', slotsMinutes:'min', slotsRulesHelp:'100 % load: every processor is busy. Overflow memory: what spills to disk when memory is full.', slotsSending:'Applying…', slotsSetFixedOne:'{count} desk, within {seconds} s.', slotsSetFixedOther:'{count} desks, within {seconds} s.', slotsSetAuto:'Auto, from {min} to {max} desks.', slotsRuleSet:'Auto rule changed.', slotsResumed:'Cards start again within {seconds} s.', slotsBack:'Back to the setting of before.', slotsErrChanged:'The setting was changed elsewhere: here is the current one.', slotsErrRestarting:'The restart has already started. Wait for it to finish.', slotsErrInvalid:'This setting was refused. Check the values.', slotsErrFailed:'Hermes refused the change. Nothing has changed.', slotsReadFailed:'The setting of the desks could not be read.', slotsReconnect:'{target} is restarting. This page reconnects by itself.', slotsBlockedSince:'Desks blocked since {time}', slotsBlockedBare:'Desks blocked', slotsLeftZero:'No card is running.', slotsLeftOne:'{count} card is finishing.', slotsLeftOther:'{count} cards are finishing.', slotsLeftUnknown:'Running cards: not measured.', slotsNothingNew:'Nothing new starts until you resume.', slotsWillResume:'{target} restarts once nothing runs, then cards start again.', slotsWillStay:'{target} restarts within two minutes. The desks stay blocked afterwards.', slotsWillStayLater:'{target} restarts once nothing runs. The desks stay blocked afterwards.', slotsRestoring:'The setting of before is not back yet. A new try is under way.', slotsNoRestart:'{target} did not restart. The desks stay blocked.', slotsRestartedAt:'Restarted at {time}.', slotsAskRestart:'Restart…', slotsRetry:'Try again…', slotsKeepRunning:'Do not restart', slotsRestartNow:'Restart now?', slotsRestartLater:'Restart when running cards are done?', slotsChats:'Chats in progress are cut: the restart does not wait for them.', slotsTarget:'What to restart', slotsTargetHermes:'Hermes', slotsTargetVm:'The whole machine', slotsThenResume:'Start cards again afterwards', slotsRestartHermes:'Restart Hermes', slotsRestartVm:'Restart the machine', slotsResumeFixed:'Resume ({count} desks)', slotsResumeAuto:'Resume (Auto)', slotsResume:'Resume', deskCloses:'closes after this card', deskFree:'free', desksCloseOne:'{count} desk closes after its card', desksCloseOther:'{count} desks close after their card', desksClosedOne:'{count} desk closed', desksClosedOther:'{count} desks closed', queueBlocked:'{agents} · blocked · {queued}', rackReviewOne:'in review', rackReviewOther:'in review',
       sceneFailed:'This view could not load: Line is shown instead.', sceneAllProjects:'Show every project', houseEnlarge:'Enlarge', houseReduce:'Reduce', houseLabelReady:'Ready · {count}', houseLabelScheduled:'Scheduled · {count}', houseLabelWork:'At work · {count}/{max}', houseLabelWorkOpen:'At work · {count}', houseLabelMine:'Waiting on you · {count}', houseLabelBlocked:'Other blocked · {count}', houseLabelExit:'Exit', houseMore:'{count} more, enlarge to see them', houseLater:'{count} more scheduled later', houseDo_write:'writing', houseDo_run:'running a command', houseDo_read:'reading', houseDo_browse:'browsing the web', houseDo_delegate:'has delegated', houseDo_think:'thinking', houseDo_idle:'silent for a while', houseStale:'no news', houseMine:'waiting on you', houseMineSince:'waiting on you since {time}', houseBlocked:'blocked', houseBlockedSince:'blocked since {time}', houseScheduled:'scheduled', houseUntil:'scheduled: {date}', houseReady:'ready: {reason}', houseReadyBare:'ready', housePerProfile:'Each profile is limited to {cap} cards at a time: the {max} desks fill up only with several profiles.', houseAdvised:'Hermes advises at most {count} desks for this machine’s memory.',
       queueUnknownLimit:'{agents} · global limit unknown · {queued}', queueTitle:'Queue', queueField:'{label}: ', queueSince:'since {time}', queueHeadline:'{agents} out of {max} · {queued}', queueFull:'{agents} out of {max}: limit reached · {queued}', queueAgentsOne:'{running} agent at work', queueAgentsOther:'{running} agents at work', queueQueuedZero:'no cards queued', queueQueuedOne:'{ready} card queued', queueQueuedOther:'{ready} cards queued', queueReady:'Ready without an agent', queueStale:'No news for {hours}\u00a0h', queueSeen:'last seen {hours}\u00a0h ago', queueQuota:'Waiting for quota', queueOther:'other provider: {alias}', queueAssignee:'Profile', queueCreated:'Created', queueStarted:'Started', queueHeartbeat:'Last heartbeat', queueParents:'Parents', queueFailure:'Last failure', queueBody:'Description', queueComments:'Last comments', queueKanban:'Open Kanban', sheetOpen:'Open the card « {title} »', sheetComments:'Comments', sheetNoComments:'No comments yet.', sheetAttachments:'Attachments', sheetHistory:'History', sheetCompleted:'Completed', sheetDownload:'Download {name}', sheetDownloadAll:'Download all', sheetPreparing:'Preparing…', sheetDownloadAllTitle:'Download the {count} attachments (zip)', sheetZoomClose:'Close the image', sheetZoomIn:'Zoom in', sheetZoomOut:'Zoom out', sheetZoomFit:'Fit to screen',                 pluginDescription:"Project status, public products, questions and timelines.",
       listEmpty:"Nothing here.", listNoProject:"Cards without a project.", listSteward:"{who} attaches them.", listIdeas:"Ideas left without a follow-up. Resume, set aside or abandon.", listUntil:"until {date}", listWaitingOne:"{count} question waiting", listWaitingOther:"{count} questions waiting", countWaiting:"Waiting on you", countDeliveredOne:"delivered today", countDeliveredOther:"delivered today", countSort:"to sort",
@@ -1773,7 +2272,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       searchHint:'Quelques lettres d’un projet ou d’une carte', searchProject:'Projet', searchAction:'Action', searchNewThread:'Nouveau thread · {project}',
       searchNewCard:'Nouvelle carte · {project}', searchKeys:'↑ ↓ pour choisir · Entrée pour ouvrir · Échap pour fermer', paletteCommand:'Pilotage : rechercher un projet ou une carte', searchTitle:'Rechercher un projet ou une carte ({keys})',
       slotsApply:'Appliquer', slotsDesksOne:'{count} poste', slotsDesksOther:'{count} postes', slotsAutoSummary:'Auto, {min} à {max}', slotsNewRule:'Nouvelle règle pour Auto', slotsInPlace:'En place : {setting}',
-      slotsFixed:'Postes : {count}', slotsAutoNow:'Postes : {count} · Auto', slotsBlocked:'Postes : bloqués', slotsUnknown:'Postes', slotsTitle:'Nombre de postes', slotsModeFixed:'Fixe', slotsModeAuto:'Auto', slotsModeBlocked:'Bloqué', slotsFixedHelp:'Toujours le même nombre de cartes en même temps.', slotsAutoHelp:'Le nombre suit la charge de la machine.', slotsBlockedHelp:'Rien de nouveau ne démarre, les cartes en cours finissent.', slotsCount:'Nombre de postes', slotsMinus:'{label} : moins', slotsPlus:'{label} : plus', slotsRange:'De {min} à {max}.', slotsMin:'Minimum', slotsMax:'Maximum', slotsAutoNone:'Auto demande un plugin qui mesure la charge (queue.controller dans pilotage.yaml).', slotsAutoMissing:'Auto est indisponible : le plugin « {name} » ne répond pas.', slotsReading:'Maintenant : charge {load}, mémoire de secours {swap}, relevé à {time}.', slotsPercent:'{value}\u00a0%', slotsNotMeasured:'non mesuré', slotsUnread:'Charge illisible : le nombre reste à {count}.', slotsBusyMin:'Machine très chargée : déjà au minimum.', slotsBusy:'Machine très chargée : des postes ferment, jusqu’à {min}.', slotsCalmMax:'Machine calme : tous les postes sont ouverts.', slotsCalmUp:'Machine calme : des postes rouvrent, jusqu’à {max}.', slotsSteady:'Charge normale : rien à changer.', slotsRules:'Quand fermer et rouvrir des postes', slotsRulesNow:'Fermer : {drop} dès {high}\u00a0% de charge. Rouvrir : {rise} après {calm} min de calme.', slotsClose:'Fermer des postes', slotsReopen:'Rouvrir des postes', slotsHigh:'Charge au-dessus de', slotsSwap:'Mémoire de secours au-dessus de', slotsDrop:'Postes fermés à la fois', slotsLow:'Charge en dessous de', slotsCalm:'Calme pendant', slotsRise:'Postes rouverts à la fois', slotsMinutes:'min', slotsRulesHelp:'100\u00a0% de charge : tous les processeurs sont occupés. Mémoire de secours : ce qui déborde sur le disque quand la mémoire est pleine.', slotsSending:'Application…', slotsSetFixedOne:'{count} poste, d’ici {seconds} s.', slotsSetFixedOther:'{count} postes, d’ici {seconds} s.', slotsSetAuto:'Auto, de {min} à {max} postes.', slotsRuleSet:'Règle d’Auto modifiée.', slotsResumed:'Les cartes repartent d’ici {seconds} s.', slotsBack:'Réglage d’avant remis.', slotsErrChanged:'Le réglage a été changé ailleurs : voici celui en place.', slotsErrRestarting:'Le redémarrage est déjà parti. Attends qu’il se termine.', slotsErrInvalid:'Ce réglage est refusé. Vérifie les valeurs.', slotsErrFailed:'Hermes a refusé le changement. Rien n’a changé.', slotsReadFailed:'Le réglage des postes n’a pas pu être lu.', slotsReconnect:'{target} redémarre. Cette page se reconnecte toute seule.', slotsBlockedSince:'Postes bloqués depuis {time}', slotsBlockedBare:'Postes bloqués', slotsLeftZero:'Aucune carte ne tourne.', slotsLeftOne:'{count} carte finit.', slotsLeftOther:'{count} cartes finissent.', slotsLeftUnknown:'Cartes en cours : non mesuré.', slotsNothingNew:'Rien de nouveau ne démarre tant que tu ne reprends pas.', slotsWillResume:'{target} redémarre dès que plus rien ne tourne, puis les cartes repartent.', slotsWillStay:'{target} redémarre d’ici deux minutes. Les postes restent bloqués ensuite.', slotsWillStayLater:'{target} redémarre dès que plus rien ne tourne. Les postes restent bloqués ensuite.', slotsRestoring:'Le réglage d’avant n’est pas encore remis. Un nouvel essai est en cours.', slotsNoRestart:'{target} n’a pas redémarré. Les postes restent bloqués.', slotsRestartedAt:'Redémarré à {time}.', slotsAskRestart:'Redémarrer…', slotsRetry:'Réessayer…', slotsKeepRunning:'Ne plus redémarrer', slotsRestartNow:'Redémarrer maintenant ?', slotsRestartLater:'Redémarrer quand les cartes auront fini ?', slotsChats:'Les discussions en cours seront coupées : le redémarrage ne les attend pas.', slotsTarget:'Quoi redémarrer', slotsTargetHermes:'Hermes', slotsTargetVm:'Toute la machine', slotsThenResume:'Relancer les cartes ensuite', slotsRestartHermes:'Redémarrer Hermes', slotsRestartVm:'Redémarrer la machine', slotsResumeFixed:'Reprendre ({count} postes)', slotsResumeAuto:'Reprendre (Auto)', slotsResume:'Reprendre', deskCloses:'ferme après cette carte', desksCloseOne:'{count} poste ferme après sa carte', desksCloseOther:'{count} postes ferment après leur carte', desksClosedOne:'{count} poste fermé', desksClosedOther:'{count} postes fermés', queueBlocked:'{agents} · bloqué · {queued}', rackReviewOne:'en revue', rackReviewOther:'en revue',
+      slotsFixed:'Postes : {count}', slotsAutoNow:'Postes : {count} · Auto', slotsBlocked:'Postes : bloqués', slotsUnknown:'Postes', slotsTitle:'Nombre de postes', slotsModeFixed:'Fixe', slotsModeAuto:'Auto', slotsModeBlocked:'Bloqué', slotsFixedHelp:'Toujours le même nombre de cartes en même temps.', slotsAutoHelp:'Le nombre suit la charge de la machine.', slotsBlockedHelp:'Rien de nouveau ne démarre, les cartes en cours finissent.', slotsCount:'Nombre de postes', slotsMinus:'{label} : moins', slotsPlus:'{label} : plus', slotsRange:'De {min} à {max}.', slotsMin:'Minimum', slotsMax:'Maximum', slotsAutoNone:'Auto demande un plugin qui mesure la charge (queue.controller dans pilotage.yaml).', slotsAutoMissing:'Auto est indisponible : le plugin « {name} » ne répond pas.', slotsReading:'Maintenant : charge {load}, mémoire de secours {swap}, relevé à {time}.', slotsPercent:'{value}\u00a0%', slotsNotMeasured:'non mesuré', slotsUnread:'Charge illisible : le nombre reste à {count}.', slotsBusyMin:'Machine très chargée : déjà au minimum.', slotsBusy:'Machine très chargée : des postes ferment, jusqu’à {min}.', slotsCalmMax:'Machine calme : tous les postes sont ouverts.', slotsCalmUp:'Machine calme : des postes rouvrent, jusqu’à {max}.', slotsSteady:'Charge normale : rien à changer.', slotsRules:'Quand fermer et rouvrir des postes', slotsRulesNow:'Fermer : {drop} dès {high}\u00a0% de charge. Rouvrir : {rise} après {calm} min de calme.', slotsClose:'Fermer des postes', slotsReopen:'Rouvrir des postes', slotsHigh:'Charge au-dessus de', slotsSwap:'Mémoire de secours au-dessus de', slotsDrop:'Postes fermés à la fois', slotsLow:'Charge en dessous de', slotsCalm:'Calme pendant', slotsRise:'Postes rouverts à la fois', slotsMinutes:'min', slotsRulesHelp:'100\u00a0% de charge : tous les processeurs sont occupés. Mémoire de secours : ce qui déborde sur le disque quand la mémoire est pleine.', slotsSending:'Application…', slotsSetFixedOne:'{count} poste, d’ici {seconds} s.', slotsSetFixedOther:'{count} postes, d’ici {seconds} s.', slotsSetAuto:'Auto, de {min} à {max} postes.', slotsRuleSet:'Règle d’Auto modifiée.', slotsResumed:'Les cartes repartent d’ici {seconds} s.', slotsBack:'Réglage d’avant remis.', slotsErrChanged:'Le réglage a été changé ailleurs : voici celui en place.', slotsErrRestarting:'Le redémarrage est déjà parti. Attends qu’il se termine.', slotsErrInvalid:'Ce réglage est refusé. Vérifie les valeurs.', slotsErrFailed:'Hermes a refusé le changement. Rien n’a changé.', slotsReadFailed:'Le réglage des postes n’a pas pu être lu.', slotsReconnect:'{target} redémarre. Cette page se reconnecte toute seule.', slotsBlockedSince:'Postes bloqués depuis {time}', slotsBlockedBare:'Postes bloqués', slotsLeftZero:'Aucune carte ne tourne.', slotsLeftOne:'{count} carte finit.', slotsLeftOther:'{count} cartes finissent.', slotsLeftUnknown:'Cartes en cours : non mesuré.', slotsNothingNew:'Rien de nouveau ne démarre tant que tu ne reprends pas.', slotsWillResume:'{target} redémarre dès que plus rien ne tourne, puis les cartes repartent.', slotsWillStay:'{target} redémarre d’ici deux minutes. Les postes restent bloqués ensuite.', slotsWillStayLater:'{target} redémarre dès que plus rien ne tourne. Les postes restent bloqués ensuite.', slotsRestoring:'Le réglage d’avant n’est pas encore remis. Un nouvel essai est en cours.', slotsNoRestart:'{target} n’a pas redémarré. Les postes restent bloqués.', slotsRestartedAt:'Redémarré à {time}.', slotsAskRestart:'Redémarrer…', slotsRetry:'Réessayer…', slotsKeepRunning:'Ne plus redémarrer', slotsRestartNow:'Redémarrer maintenant ?', slotsRestartLater:'Redémarrer quand les cartes auront fini ?', slotsChats:'Les discussions en cours seront coupées : le redémarrage ne les attend pas.', slotsTarget:'Quoi redémarrer', slotsTargetHermes:'Hermes', slotsTargetVm:'Toute la machine', slotsThenResume:'Relancer les cartes ensuite', slotsRestartHermes:'Redémarrer Hermes', slotsRestartVm:'Redémarrer la machine', slotsResumeFixed:'Reprendre ({count} postes)', slotsResumeAuto:'Reprendre (Auto)', slotsResume:'Reprendre', deskCloses:'ferme après cette carte', deskFree:'libre', desksCloseOne:'{count} poste ferme après sa carte', desksCloseOther:'{count} postes ferment après leur carte', desksClosedOne:'{count} poste fermé', desksClosedOther:'{count} postes fermés', queueBlocked:'{agents} · bloqué · {queued}', rackReviewOne:'en revue', rackReviewOther:'en revue',
       sceneFailed:'Cette vue n’a pas pu se charger : Line s’affiche à la place.', sceneAllProjects:'Montrer tous les projets', houseEnlarge:'Agrandir', houseReduce:'Réduire', houseLabelReady:'Prêtes · {count}', houseLabelScheduled:'Planifiées · {count}', houseLabelWork:'Au travail · {count}/{max}', houseLabelWorkOpen:'Au travail · {count}', houseLabelMine:'À toi · {count}', houseLabelBlocked:'Autres bloquées · {count}', houseLabelExit:'Sortie', houseMore:'{count} de plus, agrandis pour les voir', houseLater:'{count} autres planifiées plus tard', houseDo_write:'écrit', houseDo_run:'lance une commande', houseDo_read:'lit', houseDo_browse:'cherche sur le web', houseDo_delegate:'a délégué', houseDo_think:'réfléchit', houseDo_idle:'silencieux depuis un moment', houseStale:'sans nouvelles', houseMine:'à toi', houseMineSince:'à toi depuis {time}', houseBlocked:'bloquée', houseBlockedSince:'bloquée depuis {time}', houseScheduled:'planifiée', houseUntil:'prévue {date}', houseReady:'prête : {reason}', houseReadyBare:'prête', housePerProfile:'Chaque profil est limité à {cap} cartes à la fois : les {max} postes ne se remplissent qu’avec plusieurs profils.', houseAdvised:'Hermes conseille {count} postes au plus pour la mémoire de cette machine.',
       queueUnknownLimit:'{agents} · limite globale inconnue · {queued}', queueTitle:'File', queueField:'{label} : ', queueSince:'depuis {time}', queueHeadline:'{agents} sur {max} · {queued}', queueFull:'{agents} sur {max} : limite atteinte · {queued}', queueAgentsOne:'{running} agent au travail', queueAgentsOther:'{running} agents au travail', queueQueuedZero:'aucune carte en file', queueQueuedOne:'{ready} carte en file', queueQueuedOther:'{ready} cartes en file', queueReady:'Prêtes sans agent', queueStale:'Sans nouvelles depuis {hours}\u00a0h', queueSeen:'dernier signe il y a {hours}\u00a0h', queueQuota:'En attente de quota', queueOther:'autre fournisseur : {alias}', queueAssignee:'Profil', queueCreated:'Créée', queueStarted:'Démarrée', queueHeartbeat:'Dernier signe', queueParents:'Cartes parentes', queueFailure:'Dernier échec', queueBody:'Description', queueComments:'Derniers commentaires', queueKanban:'Ouvrir le Kanban', sheetOpen:'Ouvrir la fiche « {title} »', sheetComments:'Commentaires', sheetNoComments:'Aucun commentaire.', sheetAttachments:'Pièces jointes', sheetHistory:'Historique', sheetCompleted:'Terminée', sheetDownload:'Télécharger {name}', sheetDownloadAll:'Tout télécharger', sheetPreparing:'Préparation…', sheetDownloadAllTitle:'Télécharger les {count} pièces jointes (zip)', sheetZoomClose:'Fermer l’image', sheetZoomIn:'Zoomer', sheetZoomOut:'Dézoomer', sheetZoomFit:'Ajuster à l’écran',                 pluginDescription:"Ça en est où ? Produits publics, ce qui est à toi, les projets et leur frise.",
       listEmpty:"Rien ici.", listNoProject:"Des cartes sans projet.", listSteward:"{who} les rattache.", listIdeas:"Des idées restées sans suite. Reprendre, mettre de côté ou abandonner.", listUntil:"jusqu’au {date}", listWaitingOne:"{count} question en attente", listWaitingOther:"{count} questions en attente", countWaiting:"à toi", countDeliveredOne:"livrée aujourd’hui", countDeliveredOther:"livrées aujourd’hui", countSort:"à trier",
@@ -3099,7 +3598,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
           h(CopyButton,{value:item.task_id,label:String(item.task_id).replace(/^t_/, '').slice(0,6),cls:'card-id sheet-id sheet-number-copy',title:t('copyCard',{ref:ref(item.board,item.task_id)})}),card && h(Menu,{iconName:'more',ariaLabel:t('moreActions'),disabled:busy},
             button(t('sheetCopyId'),()=>copyText(item.task_id)),button(t('sheetCopyTitle'),()=>copyText(card.title)),button(t('sheetArchive'),async()=>{if(await write('card/archive',{})) close();})),
           h('button',{type:'button',className:'btn sheet-close','aria-label':t('close'),onClick:close},icon('xmark'))),
-          h('h2',null,...linked(card ? card.title : item.title || item.task_id))),
+          h('h2',null,...linked(card ? card.title : item.title || item.task_id)),h(CardModels,{board:item.board,task_id:item.task_id})),
         error && h('p',{role:'alert',className:'sheet-error'},text(error)),
         message && h('p',{role:'status',className:'sheet-error'},text(message)),
         !card && !error && loadingBox(t('sheetLoading'),'sheet-loading sheet-columns',h('div',{className:'sheet-main'},sk('55%','sk-title'),...[90,95,85,65].map(w=>sk(w+'%'))),h('aside',{className:'sheet-aside'},...[80,70,85].map(w=>sk(w+'%','sk-title')))),
@@ -3123,7 +3622,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
             meta('plannedModel',h('div',{onClick:()=>{if (!models) SDK.fetchJSON(API + 'card/models').then(setModels).catch(e=>setMessage(readError(e)));}},h(Menu,{label:modelLabel + ' ▾',disabled:busy},
               button(t('sheetProfileDefault'),()=>write('card/edit',{model_override:null,provider_override:null,reasoning_effort:null}),'btn',busy),
               ...modelItems.flatMap(p=>(p.models || []).map(m=>{const name = typeof m === 'string' ? m : m.id || m.model || m.name; return name && button(p.label + ' · ' + name,()=>write('card/edit',{model_override:name,provider_override:p.slug}),'btn',busy);}))))),
-            Object.prototype.hasOwnProperty.call(card,'models') && meta('modelsUsed',h('div',null,modelSummary(card),h('details',{className:'sheet-model-runs'},h('summary',null,t('modelsByRun')),(card.runs || []).length ? card.runs.map((run,i)=>h('div',{key:i,className:'sheet-model-run'},[run.started_at ? when(run.started_at) : '',run.profile,modelSummary(run)].filter(Boolean).join(' · '))) : h('div',null,t('modelNotMeasured'))))),
+            Object.prototype.hasOwnProperty.call(card,'models') && meta('modelsUsed',h('details',{className:'sheet-model-runs'},h('summary',null,t('modelsByRun')),(card.runs || []).length ? card.runs.map((run,i)=>h('div',{key:i,className:'sheet-model-run'},[run.started_at ? when(run.started_at) : '',run.profile,modelSummary(run)].filter(Boolean).join(' · '))) : h('div',null,t('modelNotMeasured')))),
             links.parents && links.parents.length > 0 && meta('sheetBlockedBy',chips(links.parents)),links.children && links.children.length > 0 && meta('sheetBlocks',chips(links.children)),
             meta('sheetCreatedBy',task.created_by),meta('queueCreated',task.created_at && h('span',{title:new Date(task.created_at * 1000).toLocaleString()},when(task.created_at))),task.status === 'running' && meta('sheetWorker',task.worker_pid),
             section('sheetAttachments',h('div',null,h('ul',{className:'sheet-atts'},...(card.attachments || []).map(a=>h(SheetAttachment,{key:a.id,card,att:a,onZoom:setZoom}))),h('input',{ref:file,type:'file',hidden:true,onChange:upload}),h('div',{className:'sheet-att-actions'},button(t('sheetAttach'),()=>file.current && file.current.click(),'btn',busy))),
@@ -3318,11 +3817,11 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     })),houseRest(chips,heading,label,open));
   }
   const MODEL_FAMILIES = ['haiku','sonnet','opus','gpt'];
-  // A card's model family and how long it has worked, 0 to 3: 20, 50 then 100 turns.
+  // A card's model family, its turns once read, and how long it has worked, 0 to 3: 20, 50 then 100 turns.
   function modelLook(item) {
-    const known = (modelCache.get(item.board + ':' + item.task_id) || {}).value || {}, models = known.models || [], name = models.length ? models[0].model : item.planned_model;
+    const read = (modelCache.get(item.board + ':' + item.task_id) || {}).value, known = read || {}, models = known.models || [], name = models.length ? models[0].model : item.planned_model;
     const turns = models.reduce((sum,m) => sum + m.turns,known.unmeasured || 0);
-    return {model:name ? MODEL_FAMILIES.find(f => name.toLowerCase().includes(f)) || 'other' : undefined, aura:[20,50,100].filter(n => turns >= n).length};
+    return {model:name ? MODEL_FAMILIES.find(f => name.toLowerCase().includes(f)) || 'other' : undefined, turns:read && turns, aura:[20,50,100].filter(n => turns >= n).length};
   }
   function useModelLooks(items, on) {
     const [,redraw] = useState(0), keys = on ? items.filter(item => item.board && item.task_id).map(item => item.board + ' ' + item.task_id).join(',') : '';
@@ -3345,7 +3844,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     }));
     useModelLooks(cards.map(card => card.item),models);
     const labels = {ready:t('houseLabelReady'),scheduled:t('houseLabelScheduled'),work:t('houseLabelWorkOpen'),workOf:t('houseLabelWork',{max:'{slots}'}),mine:t('houseLabelMine'),blocked:t('houseLabelBlocked'),
-      exit:t('houseLabelExit'),more:t('houseMore'),later:t('houseLater'),closes:t('deskCloses'),projects:t('rackProjects'),allProjects:t('sceneAllProjects')};
+      exit:t('houseLabelExit'),more:t('houseMore'),later:t('houseLater'),closes:t('deskCloses'),free:t('deskFree'),projects:t('rackProjects'),allProjects:t('sceneAllProjects')};
     return h(Factory,{factory:factory.id,labels,big,onError,onMore:onEnlarge,onCard:card => openItem(card.item,onPick),
       state:{slots:max == null ? undefined : open,closedSlots:max == null ? 0 : Math.max(0,drawn - open),cards,projects,later:house.more,done:house.done.map(houseKey)}});
   }
@@ -4274,7 +4773,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
 .pilotage .ind-rack-label{display:inline-flex;align-items:center;gap:8px;min-width:0}.pilotage .ind-rack-label .ico,.pilotage .ind-badge .ico{flex:none;margin:0}
 .pilotage .ind-table .news-project{white-space:normal;text-align:inherit}.pilotage .ind-more{margin-top:12px}
 @media(max-width:599px){.pilotage .ind-range>*{order:1}.pilotage .ind-range>:first-child{order:0}.pilotage .ind-range .ind-undo{order:0}.pilotage .ind-trend-head{flex-direction:column;gap:2px}.pilotage .ind-view{padding:0}.pilotage .ind-figures{grid-template-columns:repeat(2,minmax(0,1fr))}.pilotage .ind-table,.pilotage .ind-table tbody,.pilotage .ind-table tr,.pilotage .ind-table td{display:block;width:100%;box-sizing:border-box}.pilotage .ind-table thead{display:none}.pilotage .ind-table tr{border:1px solid var(--line);border-radius:var(--r-card);margin-bottom:10px;padding:8px}.pilotage .ind-table td,.pilotage .ind-table td.ind-num{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:right;border:0}.pilotage .ind-table td:before{content:attr(data-label);color:var(--muted);text-align:left}.pilotage .ind-table td>*{min-width:0}}
-.pilotage .card-title-with-models{display:block;min-width:0}.pilotage .card-models{display:block;min-height:16px;line-height:16px;font-size:12px;color:var(--muted);white-space:normal;overflow-wrap:anywhere}.pilotage .card-models-skeleton{display:inline-block;width:90px;height:10px;border-radius:4px;background:var(--line);vertical-align:middle}.pilotage .timeline-line,.pilotage .card-line{align-items:start}.pilotage .timeline-line:has(.news-project) .timeline-text{display:block;overflow:visible}.pilotage .timeline-line:has(.news-project) .card-title-with-models>:first-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.pilotage .history-body .timeline-line:has(.news-project) .card-title-with-models>:first-child{-webkit-line-clamp:unset}.pilotage .sheet-model-runs{margin-top:5px}.pilotage .sheet-model-run{margin-top:5px;overflow-wrap:anywhere}
+.pilotage .card-title-with-models{display:block;min-width:0}.pilotage .card-models{display:block;min-height:16px;line-height:16px;font-size:12px;color:var(--muted);white-space:normal;overflow-wrap:anywhere}.pilotage .card-models-skeleton{display:inline-block;width:90px;height:10px;border-radius:4px;background:var(--line);vertical-align:middle}.pilotage .timeline-line,.pilotage .card-line{align-items:start}.pilotage .timeline-line:has(.news-project) .timeline-text{display:block;overflow:visible}.pilotage .timeline-line:has(.news-project) .card-title-with-models>:first-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.pilotage .history-body .timeline-line:has(.news-project) .card-title-with-models>:first-child{-webkit-line-clamp:unset}.pilotage .sheet-head .card-models{font-size:13px;line-height:18px}.pilotage .sheet-model-run{margin-top:5px;overflow-wrap:anywhere}
 .pilotage .ind-tabs .op-chip{flex-direction:row;align-items:center;gap:6px;white-space:nowrap}.pilotage .ind-badge{display:inline-flex;align-items:center}.pilotage .ind-trend-hover,.pilotage .ind-trend-brush{position:absolute;top:0;bottom:0;pointer-events:none;background:color-mix(in srgb,var(--amber) 22%,transparent)}.pilotage .ind-trend-brush{border-inline:2px solid var(--amber)}.pilotage .ind-trend-wait{position:absolute;inset:25% 15%;z-index:3;pointer-events:none}.pilotage .ind-trend-card{position:relative}.pilotage .ind-trend-dim{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--panel) 60%,transparent);pointer-events:none;z-index:1}.pilotage .ind-trend-dot.ind-trend-on{stroke-width:10px}.pilotage .ind-trend-bar.ind-trend-on{opacity:1;stroke:color-mix(in srgb,var(--amber) 65%,var(--ink))}.pilotage .ind-trend-tag{position:absolute;bottom:calc(100% + 4px);z-index:2;max-width:100%;white-space:nowrap;font-size:12px;color:var(--ink);background:var(--panel);padding:3px 6px;border-radius:var(--r-chip);pointer-events:none}
 `;
   const CSS_TOUCH = `

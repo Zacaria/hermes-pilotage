@@ -12,7 +12,7 @@ const ctx={useState,useRef,useDraft,useEffect:()=>{},cardDraft:()=>'',h:(type,pr
   sheetPreview:x=>x,isMine:()=>false,when:()=>'',stateIcon:()=>null,linked:x=>[x],ref:()=>'',
   button:(label,onClick,cls,disabled)=>({type:'button',props:{onClick,disabled},kids:[label]}),
   SDK:{fetchJSON:async (url,options)=>{if(options)writes.push({url,body:JSON.parse(options.body)});return card;}},API:'/api/',
-  CARD_STATUS:{},Menu:()=>{},CopyButton:()=>{},Composer:()=>{},SheetAttachment:()=>{},ZoomViewer:()=>{},
+  CARD_STATUS:{},Menu:()=>{},CopyButton:()=>{},CardModels:()=>{},Composer:()=>{},SheetAttachment:()=>{},ZoomViewer:()=>{},
   document:{activeElement:null},setInterval:()=>0,clearInterval:()=>{},Promise,Math,Number,String,Array,Object};
 vm.runInNewContext(src.slice(start,end)+'\nthis.CardSheet=CardSheet; this.SheetFold=SheetFold;',ctx);
 const render=()=>{i=0;return ctx.CardSheet({item:{board:'demo',task_id:'t_1'},close:()=>{}})};
