@@ -12,10 +12,11 @@ from collections import Counter
 from contextlib import closing
 from pathlib import Path
 
-import yaml
+from ruamel.yaml.error import YAMLError
 from hermes_cli import kanban_db as kb, projects_db
 
 import pilotage_slots
+from pilotage_config import read_yaml
 
 try:
     from hermes_cli import kanban_db_dispatch as dispatch
@@ -94,11 +95,11 @@ def model_for(task):
     model = provider = None
     if task.assignee:
         try:
-            data = yaml.safe_load((get_profile_dir(task.assignee) / 'config.yaml').read_text(encoding='utf-8')) or {}
+            data = read_yaml((get_profile_dir(task.assignee) / 'config.yaml').read_text(encoding='utf-8')) or {}
             spec = data.get('model') or {}
             if isinstance(spec, dict):
                 model, provider = spec.get('default'), spec.get('provider')
-        except (OSError, ValueError, TypeError, AttributeError, yaml.YAMLError):
+        except (OSError, ValueError, TypeError, AttributeError, YAMLError):
             pass
     return task.model_override or model, task.provider_override or provider
 

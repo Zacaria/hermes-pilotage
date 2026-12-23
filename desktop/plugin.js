@@ -10,7 +10,7 @@ import { createElement as h, Fragment, useCallback, useEffect, useRef, useState 
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.43.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.43.2'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {

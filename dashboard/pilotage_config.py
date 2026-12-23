@@ -6,7 +6,8 @@ import re
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-import yaml
+from ruamel.yaml import YAML
+from ruamel.yaml.error import YAMLError
 
 DEFAULTS = {
     'language': 'en', 'timezone': None,
@@ -25,6 +26,14 @@ DEFAULTS = {
                        'slots': {'linkedin': '08:15', 'x': '18:30'}, 'validation_state': None,
                        'adapt': False, 'data_dir': None},
 }
+
+
+def read_yaml(text):
+    """Plain values, with the YAML 1.1 words Hermes accepts (yes, no). ruamel.yaml comes with Hermes; PyYAML may not."""
+    parser = YAML(typ='safe')
+    parser.version = (1, 1)
+    parser.allow_duplicate_keys = True
+    return parser.load(text)
 
 
 def home():
@@ -116,10 +125,10 @@ def load_config():
 def _read(path):
     warnings = []
     try:
-        raw = yaml.safe_load(path.read_text(encoding='utf-8'))
+        raw = read_yaml(path.read_text(encoding='utf-8'))
     except FileNotFoundError:
         raw = {}
-    except (OSError, UnicodeError, yaml.YAMLError):
+    except (OSError, UnicodeError, YAMLError):
         raw = {}
         warnings.append('Unable to read configuration')
     config = _merge(DEFAULTS, raw if raw is not None else {}, warnings)

@@ -3,7 +3,7 @@
   "label": "Pilotage",
   "description": "Project control page for the Hermes Kanban: what waits on you, what moves, what shipped.",
   "icon": "Activity",
-  "version": "3.43.1",
+  "version": "3.43.2",
   "tab": {"path": "/pilotage", "position": "before:chat"},
   "entry": "dist/index.js",
   "css": "dist/style.css",

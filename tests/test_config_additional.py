@@ -1,9 +1,14 @@
+import importlib.util
 import json
+import re
 import sys
+from pathlib import Path
 
 import yaml
 from hermes_cli import kanban_db as kb, kanban_db_connect as kbc
 from test_pilotage_api import env, public_fixture
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_disabled_routes_gate_before_body_validation(env, monkeypatch, tmp_path):
@@ -50,3 +55,19 @@ def test_gatus_unconfigured_no_fetch_or_link(env, monkeypatch, tmp_path):
     assert 'non configuré' in aspect['summary']
     assert not any(link['label'] == 'Gatus' for link in aspect['links'])
     assert not calls
+
+
+def test_settings_are_read_with_the_yaml_library_hermes_ships(tmp_path, monkeypatch):
+    """Hermes depends on ruamel.yaml only: PyYAML is there by chance, and a plugin that needs it does not load."""
+    monkeypatch.setitem(sys.modules, 'yaml', None)
+    spec = importlib.util.spec_from_file_location('no_pyyaml_config', ROOT / 'dashboard' / 'pilotage_config.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    path = tmp_path / 'pilotage.yaml'
+    path.write_text('language: fr\nqueue: {stale_hours: 3}\ncommunications: {adapt: yes}\n')
+    config, warnings = module._read(path)
+    assert (config['language'], config['queue']['stale_hours'], config['communications']['adapt'], warnings) == ('fr', 3, True, [])
+    path.write_text('language: [')
+    assert module._read(path)[1] == ['Unable to read configuration']
+    shipped = [p for p in ROOT.rglob('*.py') if 'tests' not in p.relative_to(ROOT).parts]
+    assert not [p.name for p in shipped if re.search(r'^\s*(import yaml|from yaml)\b', p.read_text(), re.M)]
