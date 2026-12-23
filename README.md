@@ -7,7 +7,7 @@
 **Your agents work. You answer.**
 A control page for the [Hermes Agent](https://hermes-agent.nousresearch.com/docs) Kanban: what waits on you, what is moving, what shipped. It reads your boards and native projects and keeps no tracker of its own.
 
-![version](https://img.shields.io/badge/version-3.32.0-a6a6ff?labelColor=121212)
+![version](https://img.shields.io/badge/version-3.37.0-a6a6ff?labelColor=121212)
 ![Hermes](https://img.shields.io/badge/Hermes-%E2%89%A51.0.4-a6a6ff?labelColor=121212)
 ![platforms](https://img.shields.io/badge/Linux%20%C2%B7%20macOS-a6a6ff?labelColor=121212)
 ![licence](https://img.shields.io/badge/licence-MIT-a6a6ff?labelColor=121212)
@@ -56,6 +56,16 @@ Ctrl+Alt+K (⌥⌘K on macOS) finds a project or a card of any board by title or
 
 <img src="docs/img/feature-search.png" alt="Quick search listing a project and its cards" width="100%">
 
+### Watch the queue at work
+
+One desk per agent Hermes may run at once. Cards at work sit at their desk, ready ones wait their turn, blocked ones stay in the waiting room and delivered ones leave. Set the number of desks from 1 to 64 on the block itself.
+
+<img src="docs/img/feature-queue.png" alt="The queue as a house with one desk per slot, cards at work, waiting and blocked" width="100%">
+
+Prefer a livelier scene? `queue: {view: forge}` in the settings draws the same cards as androids in a pixel-art forge. It is off by default.
+
+<img src="docs/img/feature-forge.png" alt="The optional Forge view: one android per card, at its station, in the queue or waiting for an answer" width="100%">
+
 ### Follows Hermes, light or dark
 
 Pilotage takes the Hermes app's theme, corners and icons, and meets AA contrast in both themes.
@@ -64,7 +74,7 @@ Pilotage takes the Hermes app's theme, corners and icons, and meets AA contrast 
 
 <sub>All visuals use a fictional install (Recipe Box, Trail Log, Newsletter), not real boards.</sub>
 
-Also on the page: the queue as a small animated house (cards at work at their desks, blocked ones in the waiting room, delivered ones leaving) with the number of desks adjustable from 1 to 64, pace figures with 14-day trends, what changed since your last visit, history by day, and optional modules (request form, product board, Buffer planner). In the desktop request form, open the project picker, type a project name, use the arrow keys to navigate, and press Enter to select; Escape closes the list. See [all features](docs/features.md).
+Also on the page: pace figures with 14-day trends, what changed since your last visit, history by day, and optional modules (request form, product board, Buffer planner). In the desktop request form, open the project picker, type a project name, use the arrow keys to navigate, and press Enter to select; Escape closes the list. See [all features](docs/features.md).
 
 Queue reasons are a read-only snapshot, not a launch forecast. The dispatcher checks `max_spawn` against running workers on each board, `max_in_progress` across boards, then memory pressure (critical stops launches; elevated allows at most one per board per pass). The profile cap is per board. A recent PR link in a card comment holds a ready card for up to 24 hours unless a later handoff releases it; the link is not checked for current PR state. If capacity or pressure cannot be determined, Pilotage does not invent a limit or a start time.
 
