@@ -277,6 +277,23 @@ def test_goals_are_minimums_or_maximums(home):
     assert pi.missed_goals(None, goals) == []
 
 
+def test_the_calculation_runs_in_the_active_profile(home, monkeypatch):
+    """A scoped profile lives in a context variable, which a child process does not inherit."""
+    import hermes_constants
+    load_api()
+    import pilotage_indicators as pi
+    seen = {}
+    monkeypatch.setattr(pi.subprocess, 'Popen', lambda args, env, **kw: seen.update(env))
+    profile = home / 'profiles' / 'x'
+    profile.mkdir(parents=True)
+    token = hermes_constants.set_hermes_home_override(profile)
+    try:
+        pi.start_child(7, home)
+    finally:
+        hermes_constants.reset_hermes_home_override(token)
+    assert seen['HERMES_HOME'] == str(profile)
+
+
 def test_route_answers_at_once_and_calculates_in_a_child(home):
     api = load_api()
     kb.init_db(board='default')

@@ -35,7 +35,7 @@ products:
   launch_skill: null         # optional skill name included in aspect cards
   cloudflare:
     account_id: null
-    token_env: CLOUDFLARE_API_TOKEN # token is read from the environment, never YAML
+    token_env: CLOUDFLARE_API_TOKEN # name of the secret Pilotage asks Hermes for, never the token itself
   feedback:
     name: feedback
     database_id: null

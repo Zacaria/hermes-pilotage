@@ -23,6 +23,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from pilotage_config import home as active_home
 from pilotage_events import data_dir, root_path
 
 FRESH_S = 600            # a result older than this is recalculated
@@ -555,6 +556,7 @@ _children, _failed, _lock = {}, {}, threading.Lock()
 def start_child(days, root, start_date=None, end_date=None):
     """One low-priority calculation per period; the child's own lock covers a second dashboard."""
     env = {k: v for k, v in os.environ.items() if k not in KANBAN_ENV}
+    env['HERMES_HOME'] = str(active_home())  # a scoped profile lives in a context variable, which a child does not inherit
     env['PYTHONPATH'] = os.pathsep.join(p for p in sys.path if p)
     args = [sys.executable, str(Path(__file__).resolve()), '--days', str(days), '--root', str(root)]
     if start_date:
