@@ -67,6 +67,7 @@
 .pilotage .label{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:600;margin-bottom:5px}
 .pilotage .field p{margin:0;font-size:14.5px;line-height:1.45}
 .pilotage .field p + p{margin-top:6px}
+.pilotage .field .block-reason{display:block;color:var(--ink-3);font-size:12px;overflow-wrap:anywhere}
 .pilotage .when{display:block;font-size:12.5px;color:var(--ink-3);margin-top:3px}
 .pilotage .none{color:var(--ink-3)}
 .pilotage .me{color:var(--clay);font-weight:600}

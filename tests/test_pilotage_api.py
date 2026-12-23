@@ -102,6 +102,58 @@ def test_house_lists(env):
     assert [x['task_id'] for x in house['done']] == [done]
 
 
+def test_capability_waits_and_queue_match_overview(env, monkeypatch):
+    public_fixture(env, monkeypatch)
+    client, pid = env
+    cap = create(title='Security audit', project_id=pid, assignee='builder')
+    with kbc.connect_closing(board='default') as conn:
+        kb.block_task(conn, cap, reason='Need a tool. More detail.', kind='capability')
+    overview = client.get('/overview?since=1').json()
+    project = overview['projets'][0]
+    assert not overview['a_toi']
+    assert project['status'] != 'toi' and project['changes']['me'] == 0
+    assert project['attend'][0]['me'] is False
+    assert project['attend'][0]['reason'] == 'Need a tool.'
+    house = client.get('/queue').json()['house']
+    assert not house['mine'] and house['blocked'][0]['reason'] == 'Need a tool.'
+    aspect = next(a for a in client.get('/products/recipe-box').json()['aspects'] if a['key'] == 'securite')
+    card = next(c for c in aspect['cards'] if c['task_id'] == cap)
+    assert card['me'] is False and card['reason'] == 'Need a tool.'
+
+
+def test_set_aside_and_created_blocked_queue_alignment(env):
+    client, pid = env
+    aside = create(title='Aside question', project_id=pid)
+    cap = create(title='Aside capability', project_id=pid)
+    initial = create(title='Initial question', initial_status='blocked')
+    ask = create(title='Active question')
+    with kbc.connect_closing(board='default') as conn:
+        kb.block_task(conn, aside, reason='Choose?', kind='needs_input')
+        kb.block_task(conn, cap, reason='Stuck', kind='capability')
+        kb.block_task(conn, ask, reason='Answer?', kind='needs_input')
+    assert client.post('/projects/recipe-box/de-cote', json={'months': 3}).status_code == 200
+    overview = client.get('/overview').json()
+    house = client.get('/queue').json()['house']
+    assert overview['de_cote'][0]['attend'] == 1
+    assert {x['task_id'] for x in overview['a_toi']} == {initial, ask}
+    assert {x['task_id'] for x in house['mine']} == {initial, ask}
+    assert {x['task_id'] for x in house['blocked']} == {aside, cap}
+    assert len(house['mine']) == len(overview['a_toi'])
+
+
+def test_capability_metrics_do_not_count_owner_wait(env):
+    client, pid = env
+    tid = create(title='Ship feature', project_id=pid, assignee='builder')
+    with kbc.connect_closing(board='default') as conn:
+        kb.block_task(conn, tid, reason='Tool unavailable', kind='capability')
+    assert client.get('/metrics?days=7').json()['window']['attentes'] == 0
+    with kbc.connect_closing(board='default') as conn:
+        kb.unblock_task(conn, tid)
+        kb.complete_task(conn, tid, summary='Done')
+    window = client.get('/metrics?days=7').json()['window']
+    assert window['livraisons'] == 1 and window['without_owner'] == 1
+
+
 def test_house_activity_from_state_db(env):
     import sqlite3
     client, _ = env

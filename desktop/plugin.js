@@ -10,7 +10,7 @@ import { createElement as h, Fragment, useCallback, useEffect, useRef, useState 
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.42.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.43.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -695,13 +695,14 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   // the owner answers here (same /reply as Waiting on you: comment + unblock).
   function NextCard({card, label, outbox, reload}) {
     const [answered,setAnswered]=useState(false), key=cardDraft('reply',card), entry=outbox && outbox.find(key);
-    const waiting=card.status==='blocked', active=entry && ['held','sending','sent'].includes(entry.phase);
+    const waiting=card.status==='blocked' && card.me!==false, active=entry && ['held','sending','sent'].includes(entry.phase);
     // The project's data still says « blocked » right after the reply: the field stays away until it changes.
     useEffect(()=>{if(entry && entry.phase==='sent') {setAnswered(true);reload();}},[entry && entry.phase]);
     useEffect(()=>{if(!waiting) setAnswered(false);},[waiting]);
     const send=(value,images,quick)=>outbox.hold(card,value,images,quick?'ok':'text');
     return h('li',{className:'next-card'+(waiting ? ' waiting' : '')},
       h('div',{className:'next-line'},h('span',{className:'next-title'},cardTitle(card, card.title)),h('span',{className:'next-meta'},h('small',{className:'next-status'},stateIcon(waiting ? 'toi' : CARD_STATUS[card.status] ? card.status : 'running'),text(active || answered ? entry?.phase==='sent' || answered ? t('replySent') : t('sending') : waiting ? t('waitingReply') : label)),cardId(card.board,card.task_id))),
+      !waiting && card.status==='blocked' && card.reason && h('small',{className:'block-reason'},text(card.reason)),
       waiting && !active && !answered && h(Composer,{onSend:send,draft:key,placeholder:t('replyPlaceholder')}),
       entry && entry.phase==='failed' && h('p',{className:'composer-error',role:'alert'},t('replyFailed') + ' · ' + text(entry.error)));
   }
@@ -1533,7 +1534,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const update = card && latestUpdate(card), ordered = [...comments].reverse().sort((a,b)=>(Number(b.created_at)||0)-(Number(a.created_at)||0));
     const ownerReply = update && ordered.find(c => isMine(c) && Number(c.created_at) > Number(update.at));
     const waiting = card && (card.status === 'blocked' || card.status === 'triage' && task.block_kind === 'needs_input');
-    const updateState = waiting ? (ownerReply ? 'sheetAnswered' : 'sheetWaiting') : card && card.status === 'done' ? 'sheetDone' : card && card.status === 'running' ? 'sheetWorking' : null;
+    const updateState = waiting ? (ownerReply ? 'sheetAnswered' : !['dependency','transient','capability'].includes(task.block_kind) ? 'sheetWaiting' : null) : card && card.status === 'done' ? 'sheetDone' : card && card.status === 'running' ? 'sheetWorking' : null;
     const foldProps = id => ({id,open:folds[id],onToggle:()=>setFolds(f=>({...f,[id]:!f[id]}))});
     const links = card && card.links || {parents:[],children:[]}, linkedTasks = card && card.link_tasks || [];
     const chips = ids => h('div',{className:'sheet-links'},...(ids || []).map(id => { const found = linkedTasks.find(x => x.id === id) || {}; const label = found.title || String(id).replace(/^t_/, '').slice(0,6); return h('button',{key:id,type:'button',className:'btn sheet-link',title:label,onClick:() => onOpen && onOpen({board:item.board,task_id:id,title:label})},stateIcon(found.status),h('span',null,text(label))); }));
@@ -1751,7 +1752,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         h('pattern',{id:id + 'f',width:24,height:24,patternUnits:'userSpaceOnUse'},h('path',{d:'M0 .5H24M.5 0V24',className:'floor-line'})),
         h('pattern',{id:id + 'h',width:8,height:8,patternUnits:'userSpaceOnUse'},dots([[0,0],[2,2]],2,'dot-hall'))),...out);
   }
-  const houseState = (item,kind) => kind === 'work' ? t(item.stale ? 'houseStale' : 'houseDo_' + (item.activity || 'think')) : kind === 'mine' ? t(item.since ? 'houseMineSince' : 'houseMine',{time:when(item.since)}) : kind === 'blocked' ? t(item.since ? 'houseBlockedSince' : 'houseBlocked',{time:when(item.since)})
+  const houseState = (item,kind) => kind === 'work' ? t(item.stale ? 'houseStale' : 'houseDo_' + (item.activity || 'think')) : kind === 'mine' ? t(item.since ? 'houseMineSince' : 'houseMine',{time:when(item.since)}) : kind === 'blocked' ? t(item.since ? 'houseBlockedSince' : 'houseBlocked',{time:when(item.since)}) + (item.reason ? ' · ' + text(item.reason) : '')
     : kind === 'scheduled' ? t(item.until ? 'houseUntil' : 'houseScheduled',{date:when(item.until)}) : item.reason ? t('houseReady',{reason:item.reason}) : t('houseReadyBare');
   const openItem = (item, onPick) => item.anonymous ? item.project_slug && onPick && onPick(item.project_slug) : cardOpener && cardOpener({board:item.board,task_id:item.task_id,title:item.title});
   const itemLabel = (item, kind, closes) => text(item.title) + ' — ' + text(item.project) + ' · ' + houseState(item,kind) + (closes ? ' · ' + t('deskCloses') : '');
@@ -1972,7 +1973,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   function houseRest(chips, total, label, open) {
     return chips.length > 0 && h('div',{className:'house-rest'},...chips.map(chip => h('section',{key:chip.kind},
       h('h3',null,total(chip.kind)),h('ul',null,...chip.items.map(item => h('li',{key:houseKey(item)},h('button',{type:'button',title:label(item,chip.kind),'aria-label':label(item,chip.kind),onClick:open(item)},
-        h(ProjectLogo,{slug:item.project_slug,name:item.project,size:26}),h('span',null,text(item.title)))))))));
+        h(ProjectLogo,{slug:item.project_slug,name:item.project,size:26}),h('span',{className:'house-rest-text'},h('span',null,text(item.title)),chip.kind === 'blocked' && item.reason && h('small',{className:'block-reason'},text(item.reason))))))))));
   }
   // The desks as one row of squares, however many there are: a project's logo or initials, or an empty square.
   function Line({data, onPick, big}) {
@@ -2072,9 +2073,9 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const close = back => { go(''); sendRef.current(); if (back && opener.current) opener.current.focus({preventScroll:true}); };
     // The gateway goes away while it restarts: expected, not an error.
     const away = slotsError && !!status && !!status.block && (status.block.phase === 'restarting' || status.block.phase === 'waiting' && status.running === 0), editable = !!status && limit && limit.editable, open = view === 'desks' && editable, big = view === 'large';
-    const scene = data && Object.assign({},data,{desks});
+    const scene = data && Object.assign({},data,{desks}), blocked = data && houseOf(data).blocked || [];
     const rows = (items,kind) => items.map(i=>h('div',{className:'queue-row',key:kind+i.board+i.task_id},
-      h('button',{type:'button',className:'queue-row-button',onClick:()=>cardOpener && cardOpener(i)},icon(kind==='ready'?'ready':kind==='stale'?'manque':'blocked','st st-' + (kind==='ready'?'ready':'blocked')),h('span',null,h('b',null,text(i.title),' ',kind==='ready' && !i.assignee && h('span',{className:'queue-unassigned-warning',role:'img','aria-label':t('queueUnassignedWarning'),title:t('queueUnassignedWarning')},icon('manque'))),h(CardModels,{board:i.board,task_id:i.task_id}),h('small',null,text(kind==='ready'?i.reason:kind==='stale'?t('queueSeen',{hours:Math.max(1,Math.round(i.hours))}):[i.model,i.provider,i.project,i.since?t('queueSince',{time:when(i.since)}):''].filter(Boolean).join(' · '))))),
+      h('button',{type:'button',className:'queue-row-button',onClick:()=>cardOpener && cardOpener(i)},icon(kind==='ready'?'ready':kind==='stale'?'manque':'blocked','st st-' + (kind==='ready'?'ready':'blocked')),h('span',null,h('b',null,text(i.title),' ',kind==='ready' && !i.assignee && h('span',{className:'queue-unassigned-warning',role:'img','aria-label':t('queueUnassignedWarning'),title:t('queueUnassignedWarning')},icon('manque'))),h(CardModels,{board:i.board,task_id:i.task_id}),h('small',null,text(kind==='ready'?i.reason:kind==='stale'?t('queueSeen',{hours:Math.max(1,Math.round(i.hours))}):[kind==='blocked' && i.reason,i.model,i.provider,i.project,i.since?t('queueSince',{time:when(i.since)}):''].filter(Boolean).join(' · '))))),
       kind==='quota' && h('div',{className:'queue-command'},i.alias && h('small',null,t('queueOther',{alias:i.alias})),h('code',null,i.command),h(CopyButton,{value:i.command,cls:'btn',label:t('copyCommand')}))));
     return h('section',{className:'section queue-section'},
       h('div',{className:'house-head'},h('h2',null,t('queueTitle')),
@@ -2091,9 +2092,10 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         h(House,{data:scene,onPick,onEnlarge:() => go('large')}),
         h(DeskNote,{desks,running:houseOf(data).work.length}),
         big && h(HouseDialog,{data:scene,onPick,close:() => go('')}),
-        (data.ready.length>0 || data.stale.length>0 || data.quota.length>0) && h('details',{className:'queue-details'},h('summary',null,t('queueDetails')),
+        (data.ready.length>0 || data.stale.length>0 || data.quota.length>0 || blocked.length>0) && h('details',{className:'queue-details'},h('summary',null,t('queueDetails')),
           data.ready.length>0 && h('div',null,h('h3',null,t('queueReady')), ...rows(data.ready,'ready')),
           data.stale.length>0 && h('div',null,h('h3',null,t('queueStale',{hours:data.stale_hours})), ...rows(data.stale,'stale')),
+          blocked.length>0 && h('div',null,h('h3',null,t('houseLabelBlocked',{count:blocked.length})), ...rows(blocked,'blocked')),
           data.quota.length>0 && h('div',null,h('h3',null,t('queueQuota')), ...rows(data.quota,'quota')))));
   }
   // `part`: a computer shows everything; a phone shows the question on the home screen ('deck')
@@ -2382,7 +2384,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const native = (data.projects || []).find(x => x.slug === slug) || {}, [cardOpen, setCardOpen] = useState(() => !!(draftRead('card-title:' + slug) || draftRead('card-text:' + slug)));
     useEffect(() => { const open = () => setCardOpen(true); window.addEventListener('pilotage-new-card', open); return () => window.removeEventListener('pilotage-new-card', open); }, []);
     const lines = items => items && items.length
-      ? items.map(i => h('p',{className:'card-line',key:i.board + i.task_id},h('span',null,cardTitle(i, i.text)),cardId(i.board, i.task_id)))
+      ? items.map(i => h('p',{className:'card-line',key:i.board + i.task_id},h('span',null,cardTitle(i, i.text),i.reason && h('small',{className:'block-reason'},text(i.reason))),cardId(i.board, i.task_id)))
       : h('p',{className:'none'},t('projectNothing'));
     return h('div',{className:'project-pane'},
       h('header',{className:'pane-bar'},
@@ -3003,7 +3005,7 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 .pilotage .house.tight .bot-name{max-width:68px}
 .pilotage .house button.house-more{position:absolute;z-index:2;transform:translate(-50%,-50%);min-width:0 !important;min-height:0 !important;padding:0;border:1px dashed var(--line-strong);border-radius:var(--r-chip);background:var(--bg);color:var(--ink);font:700 12px var(--mono);cursor:pointer}
 .pilotage .house-overlay{z-index:950}.pilotage .house-dialog{display:flex;flex-direction:column;gap:10px;box-sizing:border-box;width:min(1500px,100%);max-height:100%;padding:14px 16px 16px;border:1px solid var(--line-strong);border-radius:var(--r-floating);background:var(--bg);outline:none}.pilotage .house-dialog .house-head{flex:none;justify-content:space-between}.pilotage .house-scroll{min-height:0;overflow:auto}
-.pilotage .house-rest h3{margin:12px 0 6px;font-size:13px}.pilotage .house-rest ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:4px;margin:0;padding:0;list-style:none}.pilotage .house-rest li{min-width:0;margin:0}.pilotage .house-rest button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:4px 10px;border:1px solid var(--line);border-radius:var(--r-control);background:none;color:var(--ink);text-align:left;cursor:pointer}.pilotage .house-rest button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pilotage .block-reason{display:block;color:var(--muted);font-size:12px;white-space:normal;overflow-wrap:anywhere}.pilotage .house-rest button .house-rest-text{white-space:normal}.pilotage .house-rest button .house-rest-text>span{display:block}.pilotage .house-rest h3{margin:12px 0 6px;font-size:13px}.pilotage .house-rest ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:4px;margin:0;padding:0;list-style:none}.pilotage .house-rest li{min-width:0;margin:0}.pilotage .house-rest button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:4px 10px;border:1px solid var(--line);border-radius:var(--r-control);background:none;color:var(--ink);text-align:left;cursor:pointer}.pilotage .house-rest button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){.pilotage .house *{animation-duration:var(--house-dur)!important;animation-iteration-count:var(--house-loop,infinite)!important}}
 @keyframes bot-breathe{50%{transform:translateY(5%)}}@keyframes bot-look{0%,60%{transform:none}66%{transform:translateX(-14%)}80%{transform:translateX(14%)}94%{transform:none}97%{transform:scaleY(.2)}}@keyframes bot-type{from{transform:translateY(-22%)}to{transform:none}}@keyframes bot-scan{0%,100%{transform:translateX(-9%)}50%{transform:translateX(9%)}}@keyframes bot-mouse{0%,100%{transform:none}30%{transform:translate(35%,-10%)}65%{transform:translate(-15%,6%)}}@keyframes bot-tilt{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}@keyframes bot-raise{0%,100%{transform:translateY(-62%)}50%{transform:translateY(-84%)}}@keyframes bot-call{0%,70%,100%{transform:none}82%{transform:translateY(-3px)}}@keyframes bot-z{0%,100%{transform:none;opacity:0}50%{transform:translate(2px,-4px);opacity:1}}@keyframes bot-wave{from{transform:scale(.4);opacity:1}to{transform:scale(1.7);opacity:0}}@keyframes bot-roll{50%{transform:translateY(-3%)}}@keyframes bot-spin{to{transform:rotate(360deg)}}
 @keyframes s-grow{from{transform:scaleX(.1)}60%,to{transform:none}}@keyframes s-scroll{to{transform:translateY(-15px)}}@keyframes s-read{to{transform:translateY(8px)}}@keyframes s-globe{from{transform:scaleX(1)}to{transform:scaleX(.15)}}@keyframes s-blink{50%{opacity:0}}@keyframes house-pop{0%{opacity:1;transform:none}70%{opacity:1}to{opacity:0;transform:translate(var(--x),var(--y))}}

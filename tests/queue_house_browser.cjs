@@ -8,7 +8,8 @@ const now = Math.floor(Date.now()/1000), card = (i,x) => ({board:'default',task_
 const list = (from,n,x) => Array.from({length:n},(_,i) => card(from+i,x));
 window.posts = []; window.old = new URLSearchParams(location.search).has('old');
 window.limit = {max:Number(new URLSearchParams(location.search).get('max')||12),max_spawn:12,per_profile:null,advised:null,interval:60,editable:true};
-window.house = {work:list(0,7,{activity:'write',started_at:now}),ready:list(20,2,{reason:'Waiting',reason_key:'next_tick'}),mine:list(30,2,{since:now}),blocked:list(40,1,{since:now}),scheduled:{next:list(50,6,{until:now+86400}),more:3},done:[]};
+window.house = {work:list(0,7,{activity:'write',started_at:now}),ready:list(20,2,{reason:'Waiting',reason_key:'next_tick'}),mine:list(30,2,{since:now}),blocked:list(40,1,{since:now,reason:'Tool unavailable'}),scheduled:{next:list(50,6,{until:now+86400}),more:3},done:[]};
+if (new URLSearchParams(location.search).has('blockedOnly')) { house.work=[]; house.ready=[]; house.mine=[]; house.scheduled={next:[],more:0}; }
 const queue = () => ({...(window.old ? {} : {house:structuredClone(window.house)}),limit:{...window.limit},running:{total:window.house.work.length,by_project:[{project:'Example 0',slug:'example-0',count:3}]},counts:{running:7,ready:2},ready:window.house.ready,stale:[],quota:[]});
 plugin.register({onDispose(){},registerMany(){},storage:{get:(k,d)=>d,set(){}},rest:async(p,opt)=>{const key=p.split('?')[0];
 if(opt?.method==='POST'){const body=typeof opt.body==='string'?JSON.parse(opt.body):opt.body;posts.push({key,body});return {};}
@@ -39,6 +40,13 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
       await p.keyboard.press('Escape'); assert.equal(await p.locator('.house-dialog').count(), 0); assert(await p.locator('.house-size').evaluate(e => e === document.activeElement));
       assert.deepEqual(p.errors, []); await p.close();
     }
+    const only = await open(1280, 'blockedOnly=1');
+    assert.equal(await only.locator('.queue-details').count(), 1, 'blocked-only queue has details');
+    await only.locator('.queue-details summary').click();
+    assert((await only.locator('.queue-details').innerText()).includes('Other blocked · 1'));
+    assert((await only.locator('.queue-details .queue-row small').innerText()).startsWith('Tool unavailable'));
+    assert((await only.locator('button.house-bot.is-blocked').getAttribute('aria-label')).includes('Tool unavailable'));
+    await only.close();
     const p = await open(1280);
     await p.waitForTimeout(300);
     const gestures = await p.evaluate(() => Array.from(document.querySelectorAll('.house .b-arm, .house .b-head')).flatMap(e => e.getAnimations()).map(a => a.effect.getComputedTiming()).map(c => [c.duration, c.iterations === Infinity]));
