@@ -62,7 +62,7 @@ One desk per agent Hermes may run at once. Set the number of desks on the block 
 
 Three views, chosen in the Hermes app under Settings → Plugins → pilotage → **Queue view**. **Line**, the default, is one row of squares, one per desk. **Queue** is a house seen from above: cards at work sit at their desk, ready ones wait their turn, blocked ones stay in the waiting room and delivered ones leave. **Forge** is a night roof where each card is a hero in its project's colour; the hero depends on the model, and its aura grows with the turns.
 
-<img src="docs/img/feature-queue.png" alt="The two queue views: Line, one square per desk, and Queue, a house with cards at work, waiting and blocked" width="100%">
+<img src="docs/img/feature-queue.png" alt="Two of the three queue views: Line, one square per desk, and Queue, a house with cards at work, waiting and blocked" width="100%">
 
 ### Follows Hermes, light or dark
 
