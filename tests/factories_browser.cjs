@@ -1,0 +1,57 @@
+// The views drawn by havesome-factories, with the real plugin and React; the API is an in-memory fixture.
+const fs = require('fs'), path = require('path'), assert = require('assert');
+const {chromium} = require(process.env.PW_MODULE || 'playwright'), react = process.env.REACT_ESM_DIR;
+const source = fs.readFileSync(path.join(__dirname, '../desktop/plugin.js'), 'utf8') + '\nexport {Body};';
+const html = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0}</style><script type="importmap">{"imports":{"react":"/react.js","react-dom/client":"/react-dom.js","@hermes/plugin-sdk":"/sdk.js"}}</script><div id="root"></div><script type="module" src="/entry.js"></script>`;
+const entry = `import React from 'react'; import {createRoot} from 'react-dom/client'; import plugin,{Body} from './plugin.js';
+const params = new URLSearchParams(location.search), now = Math.floor(Date.now()/1000);
+if (params.has('noImages')) { window.RealImage = Image; window.Image = class { set src(_) { setTimeout(() => this.onerror(new Error('no image'))); } }; }
+if (params.has('broken')) { window.realContext = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = () => { throw new Error('no canvas'); }; }
+const card = (i,x) => ({board:'default',task_id:'t_'+i,title:'Card '+i,project:'Example '+(i%4),project_slug:'example-'+(i%4),assignee:'coder',planned_model:'claude-haiku-4',...x});
+const list = (from,n,x) => Array.from({length:n},(_,i) => card(from+i,x)); window.reads = [];
+const house = {work:list(0,6,{activity:'write',started_at:now}),ready:list(20,2,{reason:'Waiting',reason_key:'next_tick'}),mine:list(30,2,{since:now}),blocked:list(40,1,{since:now,reason:'Tool unavailable'}),scheduled:{next:list(50,2,{until:now+86400}),more:3},done:[]};
+const models = {t_0:[['claude-opus-5',70],['claude-haiku-4',50]],t_1:[['gpt-6',55]],t_2:[['claude-sonnet-5[1m]',20]],t_3:[['some-local-model',3]]};
+plugin.register({onDispose(){},registerMany(){},storage:{get:(k,d)=>d,set(){}},rest:async p=>{const [key,query] = p.split('?'); reads.push(key);
+if(key==='/config')return {language:'en',timezone:'UTC',queue_view:params.get('view'),modules:{products:false,requests:false}};
+if(key==='/overview')return {generated_at:now,projets:[],a_toi:[],a_trier:[],hors_projet:[],de_cote:[],projects:[],boards:{},profiles:[]};
+if(key==='/card-models')return {cards:Object.fromEntries(decodeURIComponent(query.slice(6)).split(',').map(k=>[k,{models:(models[k.split(':')[1]]||[]).map(([model,turns])=>({model,turns})),unmeasured:0}]))};
+if(key==='/queue')return {house:structuredClone(house),limit:{max:8,max_spawn:8,per_profile:null,advised:null,interval:60,editable:true},running:{total:6,by_project:[]},counts:{running:6,ready:2},ready:[],stale:[],quota:[]};
+if(key==='/card')return {...card(0),body:'Description',task:{status:'running'},comments:[],attachments:[],links:{parents:[],children:[]}};
+if(key==='/metrics')return {window:{livraisons:0,attentes:0,essais:0},days:7,curve:[],projects:[]};
+return {};}});createRoot(document.getElementById('root')).render(React.createElement(Body));`;
+
+(async () => {
+  const browser = await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium', args:['--no-sandbox']});
+  const open = async (width, query) => {
+    const p = await browser.newPage({viewport:{width, height:900}}); p.errors = []; p.on('pageerror', e => p.errors.push(String(e.stack)));
+    await p.route('http://pilotage.test/**', r => { const name = new URL(r.request().url()).pathname.slice(1), map = {'':html, 'entry.js':entry, 'plugin.js':source, 'sdk.js':'export const host={}, ROUTES_AREA="routes", SIDEBAR_NAV_AREA="sidebar";'}; const body = map[name] ?? (['react.js', 'react-dom.js'].includes(name) ? fs.readFileSync(path.join(react, name), 'utf8') : undefined); return r.fulfill({status:body === undefined ? 404 : 200, contentType:name.endsWith('.js') ? 'text/javascript' : 'text/html', body:body || ''}); });
+    await p.goto('http://pilotage.test/?' + query + '#/pilotage'); return p;
+  };
+  const fits = p => p.evaluate(() => { const e = document.querySelector('.queue-section'); return e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().right <= innerWidth; });
+  try {
+    for (const width of [1280, 390]) {
+      const p = await open(width, 'view=Forge'); await p.locator('.queue-section canvas').waitFor();
+      assert.equal(await p.locator('.forge-bot').count(), 13); assert(await fits(p));
+      await p.waitForFunction(() => document.querySelector('.forge-bot.is-work').dataset.hero === 'opus');
+      const looks = kind => p.locator('.forge-bot.is-' + kind).evaluateAll(l => l.map(e => e.dataset.hero + e.dataset.aura));
+      assert.deepEqual(await looks('work'), ['opus3', 'gpt2', 'sonnet1', 'other0', 'haiku0', 'haiku0']);
+      assert.deepEqual(await looks('ready'), ['haiku0', 'haiku0'], 'a card without a turn shows its planned model');
+      assert.match(await p.locator('.label-work').innerText(), /At work · 6\/8/); assert.match(await p.locator('.label-scheduled').innerText(), /\+3/);
+      assert.match(await p.locator('.forge-bot.is-blocked').getAttribute('aria-label'), /Card 40 — Example 0 · blocked since .* · Tool unavailable/);
+      await p.locator('.forge-logo').first().click(); await p.getByRole('button', {name:'Show every project'}).click();
+      await p.locator('.forge-bot.is-work').first().click(); await p.locator('.card-sheet').waitFor(); await p.keyboard.press('Escape'); await p.locator('.card-sheet').waitFor({state:'detached'});
+      await p.locator('.house-size').click(); await p.locator('.house-dialog canvas').waitFor(); assert.equal(await p.locator('.house-dialog .forge-bot').count(), 13);
+      assert.deepEqual(p.errors, []); await p.close();
+      for (const [cause, repair] of [['noImages', () => { window.Image = window.RealImage; }], ['broken', () => { HTMLCanvasElement.prototype.getContext = window.realContext; }]]) {
+        const f = await open(width, 'view=Forge&' + cause); await f.getByText('This view could not load: Line is shown instead.').waitFor();
+        assert.equal(await f.locator('.queue-slot.busy').count(), 6, cause); assert.equal(await f.locator('.queue-section .hsf').count(), 0, cause); assert(await fits(f));
+        await f.locator('.queue-slot.busy').first().click(); await f.locator('.card-sheet').waitFor(); await f.keyboard.press('Escape');
+        await f.evaluate(repair); await f.getByRole('button', {name:'Retry', exact:true}).click(); await f.locator('.queue-section canvas').waitFor(); await f.waitForTimeout(500);
+        assert.equal(await f.locator('.queue-slot').count(), 0, cause); assert.equal(await f.locator('[role=alert]').count(), 0, cause); await f.close();
+      }
+    }
+    const queue = await open(1280, 'view=Queue'); await queue.locator('.house-bot').first().waitFor(); await queue.waitForTimeout(300);
+    assert(!(await queue.evaluate(() => reads)).includes('/card-models'), 'Queue shows no model and asks for none'); assert.deepEqual(queue.errors, []); await queue.close();
+    console.log('factories in the browser: ok');
+  } finally { await browser.close(); }
+})().catch(e => { console.error(e); process.exit(1); });

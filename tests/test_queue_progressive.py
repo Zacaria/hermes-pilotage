@@ -12,7 +12,7 @@ def test_queue_deduplicates_opening_and_shows_placeholder():
     source = Path(__file__).resolve().parents[1] / 'desktop/plugin.js'
     script = r"""
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const src=fs.readFileSync(process.argv[1],'utf8');
+const src=fs.readFileSync(process.argv[1],'utf8').split('// <<< havesome-factories')[1];
 const code=src.slice(src.indexOf('  function Queue('),src.indexOf('  // `part`:'));
 let requests=0, effects=[], refs=[], states=[], index=0, now=100000;
 const ctx={readAddress:()=>null,window:{addEventListener(){},removeEventListener(){}},config:{},host:null,desksOf:()=>({}),queueHeadline:()=>'queueHeadline',DeskNote:'DeskNote',houseOf:()=>({work:[]}),loadingBox:(label,cls,...children)=>({type:'div',props:{role:'status','aria-busy':true,'aria-label':label},children}),sk:()=>({type:'i',props:{},children:[]}),h:(type,props,...children)=>({type,props:props||{},children:children.flat()}),

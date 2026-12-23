@@ -9,7 +9,7 @@ import pytest
 def test_queue_warns_only_ready_cards_without_assignee():
     script = r"""
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
-const src = fs.readFileSync(process.argv[1], 'utf8');
+const src = fs.readFileSync(process.argv[1], 'utf8').split('// <<< havesome-factories')[1];
 const queue = src.slice(src.indexOf('  function Queue('), src.indexOf('  // `part`:', src.indexOf('  function Queue(')));
 const items = [
   {task_id:'null', board:'b', title:'Null', assignee:null, reason:'No profile assigned'},

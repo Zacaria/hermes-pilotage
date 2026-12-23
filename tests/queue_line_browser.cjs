@@ -48,7 +48,7 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
   const p=await open(390,'desks=5'); await p.locator('.house-bot').first().waitFor(); await p.evaluate(()=>choose('Line')); await p.locator('.queue-slot.busy').first().waitFor();
   assert.equal(await p.locator('.queue-slot.closes[aria-label*="closes after this card"]').count(),2); assert.equal(await p.locator('.queue-slot.off').count(),9);
   await p.evaluate(()=>choose('Queue')); await p.locator('.house-bot').first().waitFor(); assert.equal(await p.locator('.queue-slot').count(),0); assert.deepEqual(p.errors,[]); await p.close();
-  for (const query of ['view=Forge','missing=1']) { const q = await open(390,query); await q.locator('.queue-slot').first().waitFor(); assert.equal(await q.locator('.house').count(),0); assert.deepEqual(q.errors,[]); await q.close(); }
+  for (const query of ['view=Future','missing=1']) { const q = await open(390,query); await q.locator('.queue-slot').first().waitFor(); assert.equal(await q.locator('.house').count(),0); assert.deepEqual(q.errors,[]); await q.close(); }
   console.log('line in the browser: ok');
  } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exit(1);});

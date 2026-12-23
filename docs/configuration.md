@@ -17,7 +17,7 @@ Unknown keys are silently ignored; invalid values are ignored and produce a warn
 
 ## Queue view
 
-The one setting kept in Hermes rather than in `pilotage.yaml`. In the Hermes app, open Settings → Plugins → pilotage (the gear on Pilotage's page in the plugin list leads there too), choose **Line** (default) or **Queue**, and save: open pages follow at once. In a terminal, `hermes plugins config pilotage` edits the same setting.
+The one setting kept in Hermes rather than in `pilotage.yaml`. In the Hermes app, open Settings → Plugins → pilotage (the gear on Pilotage's page in the plugin list leads there too), choose **Line** (default), **Queue** or **Forge**, and save: open pages follow at once. In a terminal, `hermes plugins config pilotage` edits the same setting.
 
 ## Slots controller
 

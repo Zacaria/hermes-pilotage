@@ -7,14 +7,6 @@ from pathlib import Path
 PKG = Path(__file__).resolve().parent.parent
 
 
-def test_queue_house_plan():
-    import shutil, subprocess
-    import pytest
-    if not shutil.which('node'):
-        pytest.skip('node unavailable')
-    subprocess.run(['node', str(PKG / 'tests/queue_house.js'), str(PKG / 'desktop/plugin.js')], check=True)
-
-
 def test_queue_house_browser():
     import os, shutil, subprocess
     import pytest
@@ -90,7 +82,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.43.2'
+    assert version == '3.44.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -425,7 +417,8 @@ def test_no_shipped_python_reads_credential_files():
         text = path.read_text()
         for needle in ("get_env_value", "load_dotenv", "dotenv_values", "'.env'", '".env"', "auth.json", "state.db"):
             assert needle not in text, f"{path.relative_to(PKG)} contains {needle}"
-    assert not (PKG / "scripts").exists()
+    # The one developer command: it embeds the scenes and never runs at a user's.
+    assert {p.name for p in (PKG / "scripts").iterdir() if p.is_file()} == {"embed_factories.py", "factories.json"}
 
 
 def test_catalog_platforms_match_the_locking_code():

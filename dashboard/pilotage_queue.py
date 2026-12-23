@@ -209,6 +209,12 @@ def build(ro, mapping, readable, tr, config, is_me, aside, event_map, block_reas
     boards = [b['slug'] for b in kb.list_boards(include_archived=False)]
     profiles = set(list_profile_names())
     entries, mine, blocked, scheduled, done, sessions = [], [], [], [], [], {}
+    models = {}
+    def planned(task):
+        key = (task.assignee, task.model_override, task.provider_override)
+        if key not in models:
+            models[key] = model_for(task)
+        return models[key]
     def base_for(task, board):
         project = mapping(task, board, projects)
         return {'board': board, 'task_id': task.id, 'title': readable(task.title),
@@ -229,6 +235,7 @@ def build(ro, mapping, readable, tr, config, is_me, aside, event_map, block_reas
             tasks = [(status, task) for status in ('running', 'ready', 'blocked', 'scheduled') for task in kb.list_tasks(conn, status=status, include_archived=False)]
             for status, task in tasks:
                 base = base_for(task, board)
+                base['planned_model'] = planned(task)[0]
                 if status == 'blocked':
                     reason, since = block_events.get(task.id, ('', None))
                     project = mapping(task, board, projects)
@@ -299,7 +306,7 @@ def build(ro, mapping, readable, tr, config, is_me, aside, event_map, block_reas
             reason = tr('queue_' + key, detail=parent_titles if key == 'parent_open' else detail, assignee=task.assignee, count=board_profile[(base['board'], task.assignee)], cap=limit['per_profile'], maximum=limit['max'], running=len(running), board_running=board_running[base['board']], board_cap=limit.get('max_spawn'))
             ready.append(dict(base, reason=reason, reason_key=key, detail=detail))
         if is_quota:
-            model, provider = model_for(task)
+            model, provider = planned(task)
             alias, replacement, replacement_provider = None, '<model>', '<provider>'
             for name, value in (cfg.get('model_aliases') or {}).items():
                 if isinstance(value, dict) and value.get('provider') and value.get('model') and value['provider'] != provider:

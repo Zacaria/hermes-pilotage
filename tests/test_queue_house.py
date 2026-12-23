@@ -27,6 +27,24 @@ def test_activity_mapping(env, tool, expected):
     assert client.get('/queue').json()['house']['work'][0]['activity'] == expected
 
 
+def test_open_cards_include_cached_planned_model(env, monkeypatch):
+    import pilotage_queue
+    calls = []
+    def lookup(task):
+        calls.append((task.assignee, task.model_override, task.provider_override))
+        return (task.model_override or 'example-sonnet', None)
+    monkeypatch.setattr(pilotage_queue, 'model_for', lookup)
+    for status in ('running', 'ready', 'blocked', 'scheduled'):
+        tid = create(assignee='alex')
+        with kbc.connect_closing(board='default') as conn:
+            conn.execute('UPDATE tasks SET status=? WHERE id=?', (status, tid))
+    house = env[0].get('/queue').json()['house']
+    cards = house['work'] + house['ready'] + house['mine'] + house['blocked'] + house['scheduled']['next']
+    assert len(cards) == 4
+    assert all(card['planned_model'] == 'example-sonnet' for card in cards)
+    assert len(calls) == 1
+
+
 def test_activity_ignores_a_store_outside_the_hermes_root(env, tmp_path_factory):
     client, _ = env
     db = tmp_path_factory.mktemp('elsewhere') / 'state.db'

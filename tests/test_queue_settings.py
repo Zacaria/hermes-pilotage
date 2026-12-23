@@ -10,34 +10,34 @@ PKG = Path(__file__).resolve().parents[1]
 def test_queue_view_is_chosen_in_the_plugin_settings(env):
     from hermes_cli.plugins_settings import plugin_settings_fields, save_plugin_settings
     field, = plugin_settings_fields('pilotage', PKG)
-    assert (field['key'], field['type'], field['choices'], field['value']) == ('queue_view', 'enum', ['Line', 'Queue'], 'Line')
+    assert (field['key'], field['type'], field['choices'], field['value']) == ('queue_view', 'enum', ['Line', 'Queue', 'Forge'], 'Line')
     assert field['label'] != field['key'] and field['description']
     assert env[0].get('/config').json()['queue_view'] == 'Line'
-    for choice in ('Line', 'Queue'):
+    for choice in ('Line', 'Queue', 'Forge'):
         save_plugin_settings('pilotage', PKG, {'queue_view': choice})
         assert env[0].get('/config').json()['queue_view'] == choice
     with pytest.raises(ValueError):
         save_plugin_settings('pilotage', PKG, {'queue_view': 'Other'})
 
 
-def test_old_setting_falls_back_and_settings_remain_usable(env):
+def test_old_setting_remains_usable(env):
     from hermes_cli.plugins_settings import plugin_settings_fields, save_plugin_settings
     from hermes_cli.plugins_state import save_plugin_setting
-    save_plugin_setting('pilotage', ['queue_view'], 'Forge')
-    assert env[0].get('/config').json()['queue_view'] == 'Line'
+    save_plugin_setting('pilotage', ['queue_view'], 'Future')
+    assert env[0].get('/config').json()['queue_view'] == 'Future'
     field, = plugin_settings_fields('pilotage', PKG)
-    assert field['value'] == 'Forge' and field['choices'] == ['Line', 'Queue']
+    assert field['value'] == 'Future' and field['choices'] == ['Line', 'Queue', 'Forge']
     assert save_plugin_settings('pilotage', PKG, {'queue_view': 'Queue'}) == ['queue_view']
     assert env[0].get('/config').json()['queue_view'] == 'Queue'
     assert plugin_settings_fields('pilotage', PKG)[0]['value'] == 'Queue'
 
 
-@pytest.mark.parametrize('settings', [{'queue_view': 'Other'}, {'queue_view': []}, None])
-def test_an_unreadable_choice_shows_the_line(env, monkeypatch, settings):
+@pytest.mark.parametrize('settings,expected', [({'queue_view': 'Other'}, 'Other'), ({'queue_view': []}, 'Line'), ({'queue_view': ''}, 'Line'), (None, 'Line')])
+def test_server_preserves_unknown_choices(env, monkeypatch, settings, expected):
     import hermes_cli.config
     monkeypatch.setattr(hermes_cli.config, 'load_config_readonly',
                         lambda: {'plugins': {'entries': {'pilotage': {'settings': settings}}}})
-    assert env[0].get('/config').json()['queue_view'] == 'Line'
+    assert env[0].get('/config').json()['queue_view'] == expected
 
 
 @pytest.mark.parametrize('value,expected,warning', [

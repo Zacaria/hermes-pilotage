@@ -13,7 +13,7 @@ def test_queue_loading_resolution_and_error():
         pytest.skip('node unavailable')
     script = r'''
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const src=fs.readFileSync(process.argv[1],'utf8');
+const src=fs.readFileSync(process.argv[1],'utf8').split('// <<< havesome-factories')[1];
 let slots=[],idx=0,effects=[],resolve,reject; const effect=()=>effects.forEach(fn=>fn());
 const loadingBox=(label,cls,...kids)=>({type:'div',props:{className:cls,role:'status','aria-busy':true,'aria-label':label},kids}); const sk=(width,cls)=>({type:'i',props:{className:'sk '+(cls||''),width},kids:[]});
 const ctx={readAddress:()=>null,window:{addEventListener(){},removeEventListener(){}},config:{queue_view:'Line'},host:null,desksOf:()=>({}),queueHeadline:()=>'queueHeadline',DeskNote:'DeskNote',houseOf:()=>({work:[]}),loadingBox,sk,Promise, Math, API:'/', t:k=>k, text:x=>x, plural:n=>n===1?'One':'Other', icon:()=>null,
@@ -45,7 +45,7 @@ def test_metrics_placeholder_until_data_arrives():
         pytest.skip('node unavailable')
     script = r'''
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const src=fs.readFileSync(process.argv[1],'utf8');
+const src=fs.readFileSync(process.argv[1],'utf8').split('// <<< havesome-factories')[1];
 const loadingBox=(label,cls,...kids)=>({type:'div',props:{className:cls,role:'status','aria-busy':true,'aria-label':label},kids}); const sk=(width,cls)=>({type:'i',props:{className:'sk '+(cls||''),width},kids:[]});
 const ctx={loadingBox,sk,h:(type,props,...kids)=>({type,props:props||{},kids}), t:k=>k, text:x=>x,
  useState:x=>[x,()=>{}],useRef:()=>({current:null}),useEffect:()=>{},enter:()=>null,
@@ -70,7 +70,7 @@ def test_recent_threads_pending_resolved_and_unsupported():
         pytest.skip('node unavailable')
     script = r'''
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const src=fs.readFileSync(process.argv[1],'utf8');
+const src=fs.readFileSync(process.argv[1],'utf8').split('// <<< havesome-factories')[1];
 let slots=[],idx=0,effect,resolve,reject;
 const loadingBox=(label,cls,...kids)=>({type:'div',props:{className:cls,role:'status','aria-busy':true,'aria-label':label},kids}); const sk=(width,cls)=>({type:'i',props:{className:'sk '+(cls||''),width},kids:[]});
 const ctx={loadingBox,sk,Promise, t:k=>k, text:x=>x, icon:()=>null, when:()=>'', readError:e=>e.message,

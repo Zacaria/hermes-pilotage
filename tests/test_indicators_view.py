@@ -14,7 +14,7 @@ s = s.slice(s.indexOf('// Pilotage, ')).replace(/import .*\n/g, '').replace('exp
 s += `\nglobalThis.probe = {Overview,Pulse,Rack,IndicatorsView,TrendChart,readAddress,writeAddress,IND_TABS,setLang: v => config.language=v};`;
 const h = (type, props, ...children) => { if (typeof type !== 'function') return {type,props:props||{},children:children.flat(Infinity)}; if (['Deck','Queue'].includes(type.name)) return null; if (type.name === 'MetricError') { const saved=ctx.useState; let n=0; ctx.useState=x=>[++n===1 ? true : x,()=>{}]; const out=type({...props,children}); ctx.useState=saved; return out; } return type({...props,children}); };
 const location = {hash:'#/pilotage?view=indicators&checkpoint=flow',pathname:'/',search:'',replace(v){this.hash=v.slice(v.indexOf('#'));}};
-const ctx = {h, sdk:{}, useState:x=>[typeof x==='function'?x():x,()=>{}], useEffect:()=>{}, useRef:x=>({current:x}), useCallback:x=>x,
+const ctx = {h, sdk:{}, Component:class {}, Fragment:'fragment', HavesomeFactories:{factories:[],withReact:()=>null,css:''}, useState:x=>[typeof x==='function'?x():x,()=>{}], useEffect:()=>{}, useRef:x=>({current:x}), useCallback:x=>x,
   location, URLSearchParams, Intl, Date, console, localStorage:{getItem:()=>null}, navigator:{}, setTimeout, clearTimeout};
 vm.createContext(ctx); vm.runInContext(s,ctx);
 const {Pulse,IndicatorsView,readAddress,writeAddress,IND_TABS,setLang}=ctx.probe;
