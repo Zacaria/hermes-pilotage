@@ -354,9 +354,11 @@ MESSAGES['en'].update({
     'buffer_not_allowed': "Pilotage may not call Buffer yet: add plugins.entries.pilotage.mcp_allowlist: [buffer] to Hermes's config.yaml.",
     'buffer_not_connected': 'The Buffer MCP server is not connected in this Hermes process.',
     'buffer_truncated': 'Buffer’s answer was too large and was cut: nothing was taken from it.',
+    'buffer_limit': 'Buffer’s request limit is reached. Pilotage will try again after {when}.',
     'buffer_adapt_off': 'Post adaptation is off (communications.adapt).'})
 MESSAGES['fr'].update({
     'buffer_not_allowed': "Pilotage n’a pas encore le droit d’appeler Buffer : ajoute plugins.entries.pilotage.mcp_allowlist: [buffer] au config.yaml d’Hermes.",
     'buffer_not_connected': 'Le serveur MCP Buffer n’est pas connecté dans ce processus Hermes.',
     'buffer_truncated': 'La réponse de Buffer, trop longue, a été coupée : rien n’en a été retenu.',
+    'buffer_limit': 'La limite de requêtes de Buffer est atteinte. Pilotage réessaiera après le {when}.',
     'buffer_adapt_off': 'L’adaptation des posts est désactivée (communications.adapt).'})

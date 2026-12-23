@@ -22,8 +22,10 @@ from zoneinfo import ZoneInfo
 
 SERVER = 'buffer'
 TASK = 'pilotage_post_adaptation'
-# Buffer allows 100 posts a page; ten long posts stay under the 64 KB that ``ctx.call_mcp`` returns.
-PAGE = 10
+# Buffer counts requests (2,000 per 30 days on a free plan with two channels), so pages are as large as
+# usual posts allow; a page over the 64 KB that ``ctx.call_mcp`` returns is asked again smaller.
+PAGE = 25
+REFRESH = 6 * 3600  # seconds between two reads when no change waits
 TIMEOUT = 60
 
 logger = logging.getLogger(__name__)
@@ -340,14 +342,22 @@ class Sync:
 
     def failed(self, exc):
         """Record why, keeping the last good posts."""
-        text = str(exc).lower()
+        text = str(exc).lower(); at = self.clock().timestamp(); retry_at = None
         if isinstance(exc, PermissionError): key = 'buffer_not_allowed'
         elif isinstance(exc, Truncated): key = 'buffer_truncated'
         elif any(mark in text for mark in ('not connected', 'unreachable', 'transport is down')): key = 'buffer_not_connected'
+        elif 'too many requests' in text or 'status code 429' in text:
+            wait = re.search(r'retry-after\D{0,3}(\d+)', text)
+            key, retry_at = 'buffer_limit', at + (int(wait.group(1)) if wait else 3600)
         else: key = 'buffer_message_26'
         logger.warning('Pilotage: Buffer sync failed (%s: %s)', type(exc).__name__, exc)
         previous = read(self.s.data / 'communications.json', {})
-        previous['error'] = self.s.tr(key); previous['attempted_at'] = self.clock().timestamp()
+        previous.pop('retry_at', None)
+        previous['error'] = self.s.tr(key); previous['attempted_at'] = at
+        if retry_at:
+            previous['retry_at'] = retry_at
+            when = datetime.fromtimestamp(retry_at, self.s.zone)
+            previous['error'] = self.s.tr(key).format(when=when.strftime('%d/%m %H h %M' if self.s.language == 'fr' else '%d/%m %H:%M'))
         write(self.s.data / 'communications.json', previous)
         self.log({'id':'snapshot','kind':'snapshot'}, 'failed')
         return previous['error']
@@ -381,12 +391,13 @@ class Sync:
         return self.queue_update(lambda items: any(i.get('state') == 'pending' and i['id'] not in attempted for i in items))
 
     def run(self):
-        # One small read first: without access to Buffer no queued change may use up an attempt.
-        try:
-            self.buffer('list_posts', {'organizationId': self.s.organization, 'channelIds': list(self.s.channels.values()),
-                                       'status': ['draft', 'scheduled'], 'first': 1})
-        except Exception as exc:
-            return self.failed(exc)
+        # One small read before any change: without access to Buffer none may use up an attempt.
+        if waiting(self.s):
+            try:
+                self.buffer('list_posts', {'organizationId': self.s.organization, 'channelIds': list(self.s.channels.values()),
+                                           'status': ['draft', 'scheduled'], 'first': 1})
+            except Exception as exc:
+                return self.failed(exc)
 
         def prepare(items):
             items[:] = [i for i in items if not (i.get('state') in ('done','failed') and i.get('created_at', 0) < self.now.timestamp()-7*86400)]
@@ -417,9 +428,23 @@ def run(ctx, now=None, wait=False):
         return 'a sync is already running'
 
 
+def waiting(settings):
+    """True when a queued change has not reached its end yet."""
+    items = read(settings.data / 'communications-queue.json', {'items': []})['items']
+    return any(i.get('state') in ('pending', 'creating', 'uncertain') for i in items)
+
+
 def idle(ctx):
-    """The hourly refresh: nothing when Communications is off."""
-    return run(ctx) if enabled() else None
+    """The hourly check: applies what waits, reads the posts every six hours, and spares Buffer's request limit."""
+    if not enabled():
+        return None
+    settings, now = load_settings(), time_mod.time()
+    last = read(settings.data / 'communications.json', {})
+    if now < (last.get('retry_at') or 0):
+        return None
+    if not waiting(settings) and now - (last.get('synced_at') or 0) < REFRESH:
+        return None
+    return run(ctx)
 
 
 _running = {}  # data folder -> True when another request arrived during the run

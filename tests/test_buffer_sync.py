@@ -3,7 +3,9 @@ import copy
 import fcntl
 import importlib.util
 import json
+import os
 import threading
+import time
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -220,7 +222,7 @@ def test_unreachable_buffer_keeps_posts_and_queue(env, error, expected):
 
 
 def test_pages_are_small_and_followed(env):
-    posts = [post(f'p{i:02}') for i in range(25)]
+    posts = [post(f'p{i:02}') for i in range(60)]
     class Paged(Buffer):
         def __call__(self, name, args):
             if name != 'list_posts': return super().__call__(name, args)
@@ -230,8 +232,8 @@ def test_pages_are_small_and_followed(env):
                     'pageInfo': {'hasNextPage': end < len(posts), 'endCursor': str(end)}}
     b = Paged()
     run(b)
-    assert len(snapshot(env)['posts']) == 25
-    assert [(a['first'], a.get('after')) for _, a in b.calls[1:]] == [(10, None), (10, '10'), (10, '20')]
+    assert len(snapshot(env)['posts']) == 60
+    assert [(a['first'], a.get('after')) for _, a in b.calls] == [(25, None), (25, '25'), (25, '50')]
 
 
 class Cut(Ctx):
@@ -332,6 +334,40 @@ def test_request_and_idle_task_do_nothing_when_off(env, tmp_path, monkeypatch):
 
 def test_idle_task_syncs_and_says_what_it_did(env):
     assert s.idle(Ctx(Buffer(post('a')))) == '1 posts read, 0 changes applied'
+
+
+def aged(env, **changes):
+    (env / 'communications.json').write_text(json.dumps({**snapshot(env), **changes}))
+
+
+def test_idle_task_spares_buffer_requests(env):
+    b = Buffer(post('a')); s.idle(Ctx(b))
+    assert len(b.calls) == 1  # nothing waits: the read is the only request
+    assert s.idle(Ctx(b)) is None and len(b.calls) == 1  # read less than six hours ago
+    aged(env, synced_at=time.time() - 7 * 3600)
+    assert s.idle(Ctx(b)) and len(b.calls) == 2
+    queue(env, 'swap', {'a': 'a', 'b': 'missing'})
+    assert s.idle(Ctx(b)) and len(b.calls) > 3  # a waiting change does not wait six hours
+
+
+@pytest.mark.parametrize('language,expected', [('en', 'request limit is reached'), ('fr', 'limite de requêtes')])
+def test_request_limit_is_named_and_respected(env, language, expected):
+    b = Buffer(post('a')); s.idle(Ctx(b))
+    path = Path(os.environ['PILOTAGE_CONFIG'])
+    path.write_text(yaml.safe_dump({**yaml.safe_load(path.read_text()), 'language': language}))
+    aged(env, synced_at=0)
+    asked = []
+    def limited(name, args):
+        asked.append(name)
+        raise RuntimeError('Too many requests from this client. (Retry-After: 7200): Request failed with status code 429')
+    before = time.time(); s.idle(Ctx(limited))
+    saved = snapshot(env)
+    assert expected in saved['error'] and [p['id'] for p in saved['posts']] == ['a']
+    assert before + 7200 <= saved['retry_at'] <= time.time() + 7200
+    assert s.idle(Ctx(limited)) is None and len(asked) == 1  # no request until Buffer accepts them again
+    aged(env, retry_at=time.time() - 1)
+    s.idle(Ctx(b))
+    assert snapshot(env)['error'] is None and 'retry_at' not in snapshot(env)
 
 
 def test_home_is_followed_between_two_runs(tmp_path, monkeypatch):
