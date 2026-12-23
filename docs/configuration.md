@@ -7,6 +7,7 @@ language: fr                 # en (default) or fr
 timezone: Europe/Paris
 queue:
   stale_hours: 2             # running cards without a heartbeat for this long
+  view: slots                # slots (the animated house, default) or forge (pixel-art workshop)
 owner:
   name: alex                 # your name in card comments
   authors: [alex, desktop]   # comment authors that count as you

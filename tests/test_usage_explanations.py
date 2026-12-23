@@ -43,8 +43,8 @@ assert(flatten(ctx.Aspect({item})).includes('Lessons completed'));
 item.about={counts:null,source:'custom-db'};
 assert(flatten(ctx.Aspect({item})).includes('definitionMissing'));
 const legacy=fs.readFileSync(process.argv[2], 'utf8');
-vm.runInNewContext(legacy.slice(legacy.indexOf('  const metrics ='),legacy.indexOf('  function Products()'))+'\nthis.Kpis=Kpis;',ctx);
+vm.runInNewContext(legacy.slice(legacy.indexOf('  function Kpis('),legacy.indexOf('  function Products()'))+'\nthis.Kpis=Kpis;',ctx);
 assert(flatten(ctx.Kpis({values:products[0].kpis})).includes('Lessons completed'));
-assert(flatten(ctx.Kpis({values:products[2].kpis})).includes('Définition absente'));
+assert(flatten(ctx.Kpis({values:products[2].kpis})).includes('definitionMissing'));
 """
     subprocess.run(['node', '-e', script, str(ROOT / 'desktop/plugin.js'), str(ROOT / 'dashboard/dist/index.js')], check=True)

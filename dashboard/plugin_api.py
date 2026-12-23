@@ -1665,7 +1665,7 @@ def de(name):
 
 def when_text(ts):
     try:
-        return datetime.fromisoformat(str(ts).replace('Z', '+00:00')).astimezone(local_zone()).strftime('%d/%m %H h %M')
+        return datetime.fromisoformat(str(ts).replace('Z', '+00:00')).astimezone(local_zone()).strftime('%d/%m %H h %M' if config()['language'] == 'fr' else '%d/%m %H:%M')
     except (TypeError, ValueError):
         return '—'
 

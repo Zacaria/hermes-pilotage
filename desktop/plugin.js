@@ -1745,7 +1745,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       big && h('span',{className:'bot-name'},text(item.project)));
   }
   const HOUSE_MS = 2600;
-  function House({data, onPick, big, onEnlarge}) {
+  function Rooms({data, onPick, big, onEnlarge}) {
     const root = useRef(null), last = useRef(null), [width,setWidth] = useState(0), [tall,setTall] = useState(0), [leaving,setLeaving] = useState([]);
     useEffect(() => { const el = root.current; if (!el) return; const fit = () => { setWidth(el.clientWidth); if (big) setTall(Math.max(0,window.innerHeight - 130)); }; fit(); const watch = new ResizeObserver(fit); watch.observe(el); return () => watch.disconnect(); },[]);
     const house = houseOf(data), max = data.limit.max == null ? house.work.length : data.limit.max;
@@ -1827,6 +1827,354 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
         h('button',{type:'button','aria-label':t('houseSlotsMore'),title:t('houseSlotsMore'),disabled:shown >= 64,onClick:() => change(shown + 1)},'+'))),
       (note || error) && h('p',{className:'slots-note',role:error ? 'alert' : 'status'},error || note.text,' ',!error && note.previous && h('button',{type:'button',className:'slots-undo',onClick:() => { const back = note; setNote(null); send({restore:back.previous},back.to,true); }},t('undoAction'))));
   }
+  // The optional « forge » view of the same queue (pilotage.yaml, queue.view: forge): a pixel-art workshop on one
+  // 640 × 400 canvas, one android per card. Nothing is written in the drawing: the counts, the project buttons
+  // and the button over each android are HTML around it. forgeLayout is pure; forgeStage draws and moves.
+  // Where each kind waits, in art pixels (x, y are the feet). `cap` androids at most, else the last place is « +N ».
+  const FORGE_ROWS = {ready:{x:196,step:-34,y:372,cap:6}, mine:{x:250,step:36,y:372,cap:4}, blocked:{x:412,step:36,y:372,cap:3}};
+  // The sixteen work stations: two rows of eight, the first eight taken in a checkerboard so a small team spreads out.
+  const FORGE_SEATS = Array.from({length:16},(_,i) => { const col = i % 8, row = (col + (i >> 3)) % 2; return {col,row,x:28 + col * 56,y:row ? 262 : 180}; });
+  const FORGE_CAST = ['smith','hologram','courier','welder','grinder','drafter','painter'];
+  // Per character: the machine it works at and where that stands, left of or beyond its feet; the work row's speed.
+  const FORGE_POST = [[0,-20],[2,0],null,[1,-20],[4,-18],[5,-20],[6,-14]], FORGE_FPS = [10,6,11,6,8,5,6];
+  const FORGE_COLOURS = ['#e8565c','#3fb4ec','#8fd92a','#ec7fc0','#f0902c','#b48cff','#3fe0c0','#c2905a','#f2f2f8','#7c8cff'];
+  const forgeHash = s => { let n = 2166136261; for (const c of s) n = Math.imul(n ^ c.codePointAt(0),16777619) >>> 0; return n; };
+  const forgeProject = item => item.project_slug || item.project || '';
+  // A project keeps its colour; one that shows up takes a colour nobody holds, while there are free ones.
+  const forgeColours = new Map();
+  function forgeColour(projects) {
+    Array.from(new Set(projects)).sort().forEach(project => {
+      if (forgeColours.has(project)) return;
+      const held = new Set(forgeColours.values()), near = new Set(projects.map(p => forgeColours.get(p)));
+      const taken = held.size < FORGE_COLOURS.length ? held : near, start = forgeHash(project) % FORGE_COLOURS.length;
+      const order = FORGE_COLOURS.map((_,i) => FORGE_COLOURS[(start + i) % FORGE_COLOURS.length]);
+      forgeColours.set(project,order.find(c => !taken.has(c)) || order[0]);
+    });
+    return forgeColours;
+  }
+  // A card keeps its station between readings; a freed one goes to a card still without.
+  const forgeSeats = new Map();
+  function forgeLayout(house) {
+    const placed = new Map(), chips = [], here = new Set(house.work.map(houseKey));
+    forgeSeats.forEach((_,key) => { if (!here.has(key)) forgeSeats.delete(key); });
+    const used = new Set(forgeSeats.values()), rest = [];
+    house.work.forEach(item => {
+      const key = houseKey(item);
+      let seat = forgeSeats.get(key);
+      if (seat == null) { seat = 0; while (used.has(seat)) seat++; if (seat >= FORGE_SEATS.length) return rest.push(item); used.add(seat); forgeSeats.set(key,seat); }
+      placed.set(key,{key,item,kind:'work',seat,x:FORGE_SEATS[seat].x,y:FORGE_SEATS[seat].y});
+    });
+    if (rest.length) chips.push({kind:'work',x:456,y:92,items:rest});
+    for (const kind of ['ready','mine','blocked']) {
+      const row = FORGE_ROWS[kind], list = house[kind], shown = list.length > row.cap ? row.cap - 1 : list.length;
+      list.slice(0,shown).forEach((item,i) => placed.set(houseKey(item),{key:houseKey(item),item,kind,x:row.x + row.step * i,y:row.y}));
+      // Above the heads, where a phone's wider-than-a-slot chip covers no android.
+      if (shown < list.length) chips.push({kind,x:Math.min(458,Math.max(32,row.x + row.step * shown)),y:row.y - 88,items:list.slice(shown)});
+    }
+    return {placed,chips};
+  }
+  // The sprites (960 × 240, frames of 80 px; rows walk, work, rest, the courier's second row runs), read once.
+  let forgeArt = null;
+  const loadForgeArt = () => forgeArt || (forgeArt = Promise.all(FORGE_CAST.map(name => SDK.fetchJSON(API + 'art/' + name).then(reply => new Promise((done,fail) => {
+    const image = new Image(); image.onload = () => done(image); image.onerror = fail; image.src = reply.src;
+  })))).catch(error => { forgeArt = null; throw error; }));
+  const forgeRnd = i => (Math.sin(i * 127.1) * 43758.5453 % 1 + 1) % 1;
+  // The drawing and the movement: androids walk from where they are to where the last reading puts them.
+  function forgeStage(canvas, root) {
+    const main = canvas.getContext('2d'), actors = new Map(), tints = new Map(), rnd = forgeRnd;
+    let g = main, art = null, picked = null, colours = forgeColours, previous = null, chips = [], frame = 0, last = 0, seen = true;
+    const R = (x,y,w,ht,fill) => { g.fillStyle = fill; g.fillRect(Math.round(x),Math.round(y),w,ht); };
+    const O = (x,y,r,fill) => { for (let j = -r; j <= r; j++) { const w = Math.round(Math.sqrt(r * r - j * j)); R(x - w,y + j,w * 2,1,fill); } };
+    // The decor that never moves, drawn once.
+    function paintDecor() {
+      R(0,0,640,400,'#140f22');
+      for (let ty = 96; ty < 400; ty += 32) for (let tx = 0; tx < 640; tx += 32) {
+        const k = rnd(tx * 7 + ty);
+        R(tx,ty,32,32,['#2c2250','#2f2454','#2a204c'][k * 3 | 0]); R(tx,ty,32,1,'#41326e'); R(tx,ty,1,32,'#3a2c63'); R(tx + 31,ty,1,32,'#1d1638'); R(tx,ty + 31,32,1,'#1d1638');
+        for (const [a,d] of [[3,3],[27,3],[3,27],[27,27]]) { R(tx + a,ty + d,2,2,'#1d1638'); R(tx + a,ty + d,1,1,'#584694'); }
+        if (k > .8) { R(tx + 9,ty + 12,8,1,'#1d1638'); R(tx + 16,ty + 13,5,1,'#1d1638'); R(tx + 20,ty + 14,1,5,'#1d1638'); }
+        for (let s = 0; s < 6; s++) R(tx + rnd(tx + ty + s) * 30,ty + rnd(tx * 3 + s) * 30,1,1,'#3d2f6b');
+      }
+      for (let x = 0; x < 640; x += 8) {
+        const ht = 84 + rnd(x) * 20 | 0;
+        R(x,0,8,ht,'#1c1434'); R(x,ht - 10,8,7,'#3a2b62'); R(x + 1,ht - 12,6,2,'#55408a'); R(x,ht - 3,8,4,'#120d24');
+        for (let s = 0; s < 9; s++) R(x + rnd(x + s) * 7,rnd(x * 5 + s) * (ht - 14),2 + rnd(s + x) * 4 | 0,2,['#261b46','#2e2254','#150f2a'][s % 3]);
+      }
+      for (const [x,y] of [[20,70],[178,62],[332,74],[470,58]]) for (const [dx,ht] of [[0,26],[7,38],[15,22]]) {
+        R(x + dx,y + 24 - ht,7,ht,'#5d8f1e'); R(x + dx + 1,y + 21 - ht,4,3,'#b6ff3b'); R(x + dx + 1,y + 24 - ht,2,ht,'#d9ff8a'); R(x + dx + 5,y + 24 - ht,2,ht,'#3d6312');
+      }
+      R(0,30,480,9,'#4a4368'); R(0,30,480,2,'#8a83ad'); R(0,37,480,2,'#2a2542');
+      for (let x = 14; x < 480; x += 56) { R(x,28,7,13,'#6c648f'); R(x + 1,28,2,13,'#aaa3c9'); }
+      // The furnace.
+      R(222,20,76,84,'#4a2c3a'); R(226,16,68,6,'#6a4050');
+      for (let ry = 24; ry < 100; ry += 10) for (let rx = 224; rx < 280; rx += 18) { const o = ((ry / 10) % 2) * 9; R(rx + o,ry,16,8,'#5c3646'); R(rx + o,ry,16,2,'#7a4a5a'); }
+      R(238,58,44,46,'#160a10'); R(234,54,52,6,'#8a8fa8');
+      // Outside: the cave mouth, the sky, the mountains and the cliff the water falls from.
+      g.save(); g.beginPath(); g.moveTo(496,400); g.lineTo(496,150); g.quadraticCurveTo(505,30,590,16); g.lineTo(640,12); g.lineTo(640,400); g.clip();
+      ['#4a3f86','#6a4a8e','#9a5f8c','#d17f70','#eea65e','#f8cc75','#fbe39a'].forEach((f,i) => R(490,i * 30,150,31,f)); O(604,150,16,'#fff3c4');
+      for (const [x,y] of [[540,70],[600,50]]) { O(x,y,6,'#fbe3c4'); O(x + 9,y + 2,5,'#fbe3c4'); O(x - 9,y + 3,4,'#fbe3c4'); }
+      for (let x = 490; x < 640; x++) { R(x,186 - Math.abs((x % 80) - 40),1,220,'#8a5a86'); R(x,226 - Math.abs(((x + 30) % 56) - 28),1,180,'#5c3d72'); }
+      for (let x = 490; x < 640; x += 7) { const ht = 10 + rnd(x) * 14 | 0; for (let j = 0; j < ht; j += 3) R(x - j / 4,262 - ht + j,1 + j / 2,3,'#2f4a3a'); }
+      R(490,262,150,140,'#33285a');
+      R(586,150,54,200,'#4d3a6e'); for (let s = 0; s < 90; s++) R(588 + rnd(s) * 48,156 + rnd(s + 9) * 190,8,3,s % 3 ? '#65508a' : '#33264f');
+      R(584,144,56,10,'#5f9a2a'); for (let x = 586; x < 640; x += 5) R(x,150,3,4 + rnd(x) * 8,'#5f9a2a'); R(584,144,56,3,'#8fd92a');
+      g.restore();
+      g.strokeStyle = '#120d24'; g.lineWidth = 22; g.beginPath(); g.moveTo(492,286); g.lineTo(494,150); g.quadraticCurveTo(505,30,590,14); g.lineTo(650,8); g.stroke();
+      g.strokeStyle = '#3a2b62'; g.lineWidth = 12; g.stroke();
+      for (let s = 0; s < 34; s++) { const u = s / 34, x = u < .4 ? 492 + u * 5 : 494 + (u - .4) * 240, y = u < .4 ? 286 - u * 340 : 150 - Math.sin((u - .4) * 2.6) * 136; O(x + (rnd(s) - .5) * 10,y + (rnd(s + 3) - .5) * 8,3 + rnd(s + 7) * 4 | 0,s % 2 ? '#4d3a7c' : '#2a1f4a'); }
+      // The bridge out.
+      R(472,296,168,26,'#5a4470'); for (let x = 472; x < 640; x += 14) { R(x,296,12,26,'#7a5a6a'); R(x,296,12,3,'#a8808a'); R(x + 5,302,2,2,'#2a1f3a'); R(x + 5,314,2,2,'#2a1f3a'); }
+      for (let x = 478; x < 640; x += 28) { R(x,274,4,24,'#3a2b4a'); R(x,274,4,2,'#a8808a'); R(x,318,4,16,'#3a2b4a'); }
+      R(472,278,168,3,'#c2905a'); R(472,322,168,6,'#2a1f3a');
+      // Waiting for a desk: the rope at the entrance. Waiting for the owner: the yellow floor. Stopped: the dull mat.
+      R(8,368,208,6,'#201840'); for (let x = 10; x < 216; x += 40) { R(x,366,4,18,'#8a83ad'); R(x - 1,364,6,4,'#ffd45a'); } R(12,370,200,3,'#c2455a');
+      R(232,330,156,48,'#7a5a18'); R(235,333,150,42,'#a57c1e'); for (let x = 240; x < 380; x += 12) R(x,337,6,34,'#b98d28');
+      R(394,336,112,42,'#1d1638'); R(397,339,106,36,'#3a3160'); for (let x = 402; x < 498; x += 16) R(x,342,2,30,'#2a2247');
+    }
+    const pose = Object.assign(document.createElement('canvas'),{width:96,height:88}).getContext('2d');
+    const decor = document.createElement('canvas'); decor.width = 640; decor.height = 400;
+    g = decor.getContext('2d'); paintDecor(); g = main;
+    // The machine of a station; t stands still when nobody works there.
+    function station(x, y, job, t) {
+      R(x + 24,y + 52,44,6,'rgba(0,0,0,.35)');
+      if (job === 0) {
+        R(x + 34,y + 36,26,7,'#aab0c8'); R(x + 34,y + 36,26,2,'#e4e8f8'); R(x + 28,y + 37,8,4,'#8a90a8'); R(x + 40,y + 43,14,9,'#666c86'); R(x + 36,y + 50,22,6,'#8a90a8');
+        R(x + 44,y + 33,10,3,(t * 4 | 0) % 2 ? '#ffd45a' : '#ff7a2b');
+        const hit = (t * 10) % 12;
+        if (hit >= 6 && hit < 9.5) for (let k = 0; k < 14; k++) { const a = (hit - 6) / 3.5, d = rnd(k) * 3.14; R(x + 48 + Math.cos(d) * a * 24,y + 33 - Math.sin(d) * a * 20,2,2,k % 2 ? '#fff2b0' : '#ffa23b'); }
+      } else if (job === 1) {
+        R(x + 30,y + 40,38,14,'#4a4368'); R(x + 30,y + 40,38,3,'#8a83ad'); R(x + 34,y + 32,30,8,'#7d86a8'); R(x + 36,y + 34,4,4,'#3b415c'); R(x + 56,y + 34,4,4,'#3b415c');
+        O(x + 42,y + 30,(t * 20 | 0) % 3 + 2,'rgba(150,235,255,.55)');
+        for (let k = 0; k < 16; k++) { const a = (t * 1.6 + k / 16) % 1; R(x + 42 + (rnd(k) - .5) * 40 * a,y + 30 - Math.sin(a * 3.14) * 20 * rnd(k + 3) + a * 14,2,2,a < .5 ? '#f0ffff' : '#5fd4f5'); }
+      } else if (job === 2) {
+        R(x + 32,y + 44,36,10,'#3a3160'); R(x + 32,y + 44,36,3,'#6c5aa8'); R(x + 44,y + 52,12,6,'#2a2247');
+        R(x + 34,y + 10,32,34,'rgba(110,255,190,.14)'); R(x + 34,y + 10,32,1,'#7dffc0');
+        for (let k = 0; k < 6; k++) R(x + 37,y + 14 + k * 5,6 + ((k * 7 + (t * 5 | 0)) % 20),2,'#7dffc0');
+        R(x + 34,y + 10 + (t * 30 % 34),32,1,'#e0fff0');
+      } else if (job === 4) {
+        R(x + 36,y + 40,24,14,'#4a4368'); R(x + 36,y + 40,24,2,'#8a83ad'); O(x + 48,y + 34,11,'#8a83ad'); O(x + 48,y + 34,8,'#c9cbe0');
+        for (let k = 0; k < 4; k++) { const a = t * 9 + k * 1.57; R(x + 47 + Math.cos(a) * 6,y + 33 + Math.sin(a) * 6,2,2,'#6c648f'); }
+        O(x + 48,y + 34,2,'#2a2247');
+        for (let k = 0; k < 16; k++) { const u = (t * 2.2 + rnd(k)) % 1; R(x + 38 - u * 22 * rnd(k + 2),y + 28 - Math.sin(u * 2.6) * 18 * rnd(k + 4) + u * 12,2,2,u < .4 ? '#fff2b0' : '#ff9a2b'); }
+      } else if (job === 5) {
+        R(x + 38,y + 18,34,28,'#1d3f7a'); R(x + 38,y + 18,34,2,'#7fb4ff'); R(x + 42,y + 24,14,1,'#a9d0ff'); R(x + 42,y + 24,1,14,'#a9d0ff'); R(x + 42,y + 38,24,1,'#a9d0ff'); O(x + 62,y + 30,5,'#a9d0ff'); O(x + 62,y + 30,4,'#1d3f7a');
+        R(x + 42 + (t * 9 % 26),y + 21,2,22,'#e0f0ff'); R(x + 42,y + 46,3,10,'#3a3160'); R(x + 65,y + 46,3,10,'#3a3160');
+      } else {
+        const paint = FORGE_COLOURS[(t / 4 | 0) % 6], old = FORGE_COLOURS[((t / 4 | 0) + 5) % 6], u = (t / 4) % 1;
+        R(x + 34,y - 2,36,58,'rgba(140,210,255,.16)'); R(x + 34,y - 2,36,2,'#aaa3c9'); R(x + 34,y - 2,2,58,'#6c648f'); R(x + 68,y - 2,2,58,'#6c648f'); R(x + 51,y,2,12,'#8a90a8');
+        R(x + 45,y + 12,14,26,'#140f22'); R(x + 46,y + 13,12,24,old); R(x + 46,y + 13,12,24 * u | 0,paint); R(x + 48,y + 14,2,22,'rgba(255,255,255,.5)');
+        g.save(); g.globalAlpha *= .5; for (let k = 0; k < 14; k++) { const q = (t * 1.5 + k / 14) % 1; O(x + 30 + q * 18,y + 24 + (rnd(k) - .5) * 22 * q,1 + q * 3 | 0,paint); } g.restore();
+      }
+    }
+    function gear(x, y, r, a, fill) { for (let k = 0; k < 8; k++) { const b = a + k * .785; R(x + Math.cos(b) * r - 3,y + Math.sin(b) * r - 3,6,6,fill); } O(x,y,r,fill); O(x,y,r * .55 | 0,'#2a2247'); O(x,y,3,'#aaa3c9'); }
+    // Gears, fire, smoke, waterfall, birds, conveyor and drone.
+    function scenery(t) {
+      gear(112,58,18,t,'#6c648f'); gear(140,80,11,-t * 1.6 + .4,'#8a83ad'); gear(404,66,16,-t,'#6c648f');
+      for (let k = 0; k < 22; k++) { const u = (t * 1.4 + rnd(k)) % 1, ht = 28 * (1 - u); R(242 + rnd(k + 5) * 34 + Math.sin(t * 6 + k) * 2,104 - u * 38 - ht / 4,4,ht / 3 + 2,u < .35 ? '#fff0a8' : u < .65 ? '#ffa23b' : '#e0453a'); }
+      g.fillStyle = `rgba(255,140,50,${.1 + Math.sin(t * 9) * .02 + Math.sin(t * 5) * .02})`; g.beginPath(); g.ellipse(260,112,74,30,0,0,7); g.fill();
+      for (let k = 0; k < 10; k++) { const u = (t * .35 + k / 10) % 1; O(452 + Math.sin(k + t) * 6,96 - u * 62,3 + u * 9 | 0,`rgba(220,215,240,${.28 * (1 - u)})`); }
+      for (let x = 0; x < 18; x++) { R(592 + x,152,1,208,x % 4 ? '#4aa8d8' : '#7cc8ea'); for (let k = 0; k < 5; k++) R(592 + x,152 + (k * 43 + t * 120 + rnd(x) * 60) % 200,1,7 + rnd(x + k) * 8,'#e8f8ff'); }
+      R(590,150,22,4,'#e8f8ff'); R(512,362,128,38,'#2f7fb4');
+      for (let k = 0; k < 16; k++) { const u = (t * .5 + rnd(k)) % 1; R(601 + (k % 2 ? 1 : -1) * u * 70,366 + rnd(k + 2) * 30,10 * (1 - u) + 2 | 0,2,'#bfe8fa'); }
+      for (let k = 0; k < 20; k++) { const u = (t * .9 + rnd(k)) % 1; O(601 + (rnd(k + 7) - .5) * 40,364 - u * 22,2 + (1 - u) * 4 | 0,`rgba(235,250,255,${.75 * (1 - u)})`); }
+      g.drawImage(decor,472,272,168,62,472,272,168,62);
+      for (let x = 0; x < 18; x += 3) R(592 + x,328 + (t * 90 + x * 7) % 28,2,6,'#e8f8ff');
+      for (let k = 0; k < 3; k++) { const x = 520 + ((t * 14 + k * 40) % 120), y = 60 + k * 22 + Math.sin(t + k) * 5, flap = (t * 5 + k | 0) % 2 ? -3 : 3; R(x,y,3,2,'#3a2b52'); R(x - 4,y + flap,4,2,'#3a2b52'); R(x + 3,y + flap,4,2,'#3a2b52'); }
+      R(0,286,470,12,'#161128'); R(0,286,470,2,'#6c648f'); R(0,296,470,2,'#4a4368');
+      for (let x = 0; x < 466; x += 14) { const p = x + (t * 22 % 14); R(p,289,3,6,'#8fd92a'); R(p + 3,291,2,2,'#8fd92a'); }
+      const x = (t * 40 % 720) - 40, y = 108 + Math.sin(t * 3) * 6 | 0;
+      R(x,y,20,10,'#c9cbe0'); R(x,y,20,3,'#f0f2ff'); R(x + 13,y + 4,5,4,(t * 3 | 0) % 2 ? '#ff6b6b' : '#7a2a36'); R(x + 5,y + 10,10,6,'#8fd92a');
+      for (const o of [-6,16]) { const blade = (t * 20 | 0) % 2 ? 12 : 5; R(x + o + 5 - blade / 2,y - 4,blade,2,'#fff'); R(x + o + 4,y - 3,2,4,'#666a8c'); }
+    }
+    // The sheet filled with one colour, drawn one pixel around the sprite: the outline of its project.
+    function tint(cast, colour) {
+      const key = cast + colour;
+      if (!tints.has(key)) {
+        const sheet = art[cast], copy = document.createElement('canvas'); copy.width = sheet.width; copy.height = sheet.height;
+        const z = copy.getContext('2d'); z.drawImage(sheet,0,0); z.globalCompositeOperation = 'source-in'; z.fillStyle = colour; z.fillRect(0,0,copy.width,copy.height);
+        tints.set(key,copy);
+      }
+      return tints.get(key);
+    }
+    const alphaOf = a => (picked != null && a.project !== picked ? .18 : 1) * (a.kind === 'blocked' && !a.path.length ? .55 : 1);
+    const busy = a => a.kind === 'work' && !a.item.stale && a.item.activity !== 'idle';
+    function android(a, t) {
+      const here = !a.path.length, colour = colours.get(a.project) || FORGE_COLOURS[0], courier = a.cast === 2, working = here && busy(a), pacing = working && courier;
+      let row = 2, fps = 5, flip = a.kind === 'mine' || a.kind === 'blocked', load = false;
+      if (!here) { row = a.run && courier ? 1 : 0; fps = a.run ? 20 : 13; flip = a.left; load = a.run; }
+      else if (pacing) { row = 0; fps = 11; flip = a.back; load = !a.back; }
+      else if (working) { row = 1; fps = FORGE_FPS[a.cast]; }
+      const cx = Math.round(a.x), fy = Math.round(a.y), f = ((t + a.phase) * fps | 0) % 12;
+      g.save(); g.globalAlpha = alphaOf(a);
+      g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.ellipse(cx,fy,17,5,0,0,7); g.fill();
+      g.strokeStyle = colour; g.lineWidth = 2; g.beginPath(); g.ellipse(cx,fy,16,5,0,0,7); g.stroke();
+      if (working && (a.cast === 1 || a.cast === 5)) { R(cx - 13,fy - 24,20,5,'#6c5aa8'); R(cx - 9,fy - 19,4,17,'#3a3160'); R(cx + 1,fy - 19,4,17,'#3a3160'); }
+      // Body and outline are put together first, so a faded android does not turn into its project's colour.
+      const scene = g; g = pose; g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,96,88); g.translate(48,8); if (flip) g.scale(-1,1);
+      if (art) {
+        const outline = tint(a.cast,colour);
+        for (const [ox,oy] of [[1,0],[-1,0],[0,1],[0,-1]]) g.drawImage(outline,f * 80,row * 80,80,80,-40 + ox,oy,80,80);
+        g.drawImage(art[a.cast],f * 80,row * 80,80,80,-40,0,80,80);
+      }
+      // The crate carried out.
+      if (load) { R(-15,22,9,17,'#140f22'); R(-14,23,7,15,'#8fd92a'); R(-13,25,2,11,'#d9ff8a'); R(-15,22,9,2,'#aab0c8'); }
+      g = scene; g.drawImage(pose.canvas,cx - 48,fy - 81);
+      g.restore();
+      // Only the owner's cards call, with the bouncing « ! ».
+      if (a.kind === 'mine' && here && !a.vanish) {
+        const b = Math.sin(t * 4 + a.phase * 7) * 3 | 0;
+        g.save(); g.globalAlpha = alphaOf(a);
+        R(cx - 8,fy - 94 + b,16,20,'#140f22'); R(cx - 6,fy - 92 + b,12,16,'#ffd45a'); R(cx - 1,fy - 89 + b,3,7,'#140f22'); R(cx - 1,fy - 80 + b,3,3,'#140f22');
+        g.restore();
+      }
+    }
+    function draw(t) {
+      g.drawImage(decor,0,0); scenery(t);
+      const floor = [];
+      actors.forEach(a => {
+        const post = a.kind === 'work' && !a.vanish && FORGE_POST[a.cast];
+        if (post) { const seat = FORGE_SEATS[a.seat]; floor.push([seat.y,0,() => { g.save(); g.globalAlpha = alphaOf(a); station(seat.x + post[1],seat.y - 52,post[0],busy(a) && !a.path.length ? t + a.phase : 0); g.restore(); }]); }
+        floor.push([a.y,1,() => android(a,t)]);
+      });
+      floor.sort((a,b) => a[0] - b[0] || a[1] - b[1]).forEach(part => part[2]());
+      // Fireflies, above everyone.
+      for (let k = 0; k < 44; k++) { const s = 8 + k % 5 * 5; R((rnd(k) * 480 + t * 7 + Math.sin(t + k) * 6) % 480,400 - (rnd(k + 1) * 400 + t * s) % 390,k % 7 ? 1 : 2,k % 7 ? 1 : 2,k % 3 ? '#b6ff3b' : '#ffd45a'); }
+    }
+    // Along the floor when the height does not change, else through the aisle above the conveyor.
+    const way = (from, to) => Math.abs(from.y - to.y) < 2 ? [{x:to.x,y:to.y}] : [{x:from.x,y:282},{x:to.x,y:282},{x:to.x,y:to.y}];
+    const length = (from, path) => path.reduce((sum,p,i) => sum + Math.hypot(p.x - (i ? path[i - 1] : from).x,p.y - (i ? path[i - 1] : from).y),0);
+    function send(a, path, speed, run) { a.path = path; a.speed = Math.max(speed,length(a,path) / 5); a.run = !!run; a.pace = 0; a.back = false; }
+    // A new reading. The first one puts everybody in place; afterwards nobody jumps.
+    function update(house, layout, pick, palette) {
+      picked = pick; colours = palette; chips = layout.chips;
+      const first = !previous, moves = new Map((previous ? houseMoves(previous,house) : []).map(m => [m.key,m]));
+      previous = house;
+      layout.placed.forEach((to,key) => {
+        let a = actors.get(key);
+        if (!a) {
+          const hash = forgeHash(key);
+          // Someone new comes in by the entrance, on the left.
+          a = {key,cast:hash % FORGE_CAST.length,phase:(hash % 97) / 40,x:first ? to.x : -30,y:to.y,home:null,path:[],pace:0};
+          actors.set(key,a);
+        }
+        const moved = !a.home || a.home.x !== to.x || a.home.y !== to.y;
+        Object.assign(a,{item:to.item,kind:to.kind,seat:to.seat,project:forgeProject(to.item),home:{x:to.x,y:to.y}});
+        if (a.vanish || moved) { a.vanish = false; if (first) { a.x = to.x; a.y = to.y; } else send(a,a.x < 0 && to.y < 282 ? [{x:8,y:282},{x:to.x,y:282},{x:to.x,y:to.y}] : way(a,to),90); }
+      });
+      actors.forEach((a,key) => {
+        if (layout.placed.has(key) || a.vanish) return;
+        a.vanish = true;
+        const move = moves.get(key), to = move && move.to;
+        // Still waiting, only past the last place: to the « +N ».
+        const hidden = chips.find(chip => chip.items.some(item => houseKey(item) === key));
+        if (hidden) { a.kind = hidden.kind; send(a,way(a,{x:hidden.x,y:hidden.kind === 'work' ? 180 : FORGE_ROWS[hidden.kind].y}),90); }
+        else if (to === 'away' || to === 'scheduled') send(a,way(a,{x:-40,y:a.y}),90);
+        // Out over the bridge; a delivery runs, its crate in its arms.
+        else send(a,[{x:a.x,y:282},{x:462,y:282},{x:492,y:318},{x:680,y:318}],to === 'delivered' ? 150 : 90,to === 'delivered');
+      });
+    }
+    function step(dt) {
+      actors.forEach((a,key) => {
+        let left = a.speed * dt;
+        while (a.path.length && left > 0) {
+          const p = a.path[0], d = Math.hypot(p.x - a.x,p.y - a.y);
+          if (Math.abs(p.x - a.x) > .5) a.left = p.x < a.x;
+          if (d <= left) { a.x = p.x; a.y = p.y; left -= d; a.path.shift(); } else { a.x += (p.x - a.x) * left / d; a.y += (p.y - a.y) * left / d; left = 0; }
+        }
+        if (a.path.length) return;
+        a.run = false;
+        if (a.vanish) return void actors.delete(key);
+        // The courier works on foot: to and fro in front of its station, shorter when the next one is taken.
+        if (a.cast === 2 && busy(a)) {
+          const seat = FORGE_SEATS[a.seat], next = Array.from(actors.values()).some(o => o !== a && o.kind === 'work' && FORGE_SEATS[o.seat] && FORGE_SEATS[o.seat].row === seat.row && FORGE_SEATS[o.seat].col === seat.col + 1);
+          const reach = next ? 20 : 40;
+          a.pace = Math.max(0,a.pace + (a.back ? -1 : 1) * 30 * dt);
+          if (a.pace >= reach) { a.back = true; a.pace = Math.max(reach,a.pace - 60 * dt); } else if (a.pace <= 0) a.back = false;
+          a.x = a.home.x + a.pace;
+        } else if (Math.abs(a.x - a.home.x) > .5) send(a,[{x:a.home.x,y:a.home.y}],40);
+      });
+    }
+    // The button over each android goes where the android is.
+    function follow() {
+      let leaving = 0, walking = 0;
+      actors.forEach(a => { if (a.vanish) leaving++; else if (a.path.length) walking++; });
+      root.querySelectorAll('.forge-bot').forEach(el => {
+        const a = actors.get(el.dataset.key); if (!a) return;
+        const left = (a.x / 6.4).toFixed(2) + '%', top = (a.y / 4).toFixed(2) + '%';
+        if (el.style.left !== left) el.style.left = left;
+        if (el.style.top !== top) el.style.top = top;
+      });
+      if (root.dataset.leaving !== String(leaving)) root.dataset.leaving = leaving;
+      if (root.dataset.walking !== String(walking)) root.dataset.walking = walking;
+    }
+    const tick = now => {
+      frame = requestAnimationFrame(tick);
+      const dt = now - last; if (dt < 33) return; last = now;
+      step(Math.min(dt,100) / 1000); draw(now / 1000); follow();
+    };
+    // The loop runs only while the drawing is on screen and the page visible.
+    const run = () => {
+      const on = seen && !document.hidden;
+      if (on && !frame) { last = performance.now() - 34; frame = requestAnimationFrame(tick); }
+      if (!on && frame) { cancelAnimationFrame(frame); frame = 0; }
+    };
+    const watch = new IntersectionObserver(list => { seen = list[list.length - 1].isIntersecting; run(); });
+    watch.observe(canvas); document.addEventListener('visibilitychange',run); run();
+    return {
+      update:(...reading) => { update(...reading); follow(); },
+      art:images => { art = images; },
+      stop:() => { cancelAnimationFrame(frame); frame = 0; seen = false; watch.disconnect(); document.removeEventListener('visibilitychange',run); }
+    };
+  }
+  // The swatch of each kind, the colour of its place in the drawing.
+  const FORGE_KEY = {work:'#8fd92a',ready:'#c2455a',mine:'#ffd45a',blocked:'#6c5aa8'};
+  const forgeSwatch = colour => h('i',{className:'forge-swatch',style:{background:colour},'aria-hidden':true});
+  function Forge(props) {
+    const {data,onPick,big,onEnlarge} = props, house = houseOf(data), layout = forgeLayout(house);
+    const stage = useRef(null), canvas = useRef(null), engine = useRef(null), [picked,setPicked] = useState(null), [failed,setFailed] = useState(false);
+    const projects = new Map();
+    ['work','ready','mine','blocked'].forEach(kind => house[kind].forEach(item => {
+      const key = forgeProject(item);
+      if (!projects.has(key)) projects.set(key,{key,name:item.project,work:0,ready:0,mine:0,blocked:0});
+      projects.get(key)[kind]++;
+    }));
+    const colours = forgeColour(Array.from(projects.keys())), pick = projects.has(picked) ? picked : null;
+    useEffect(() => {
+      if (failed) return;
+      let alive = true; const scene = forgeStage(canvas.current,stage.current); engine.current = scene;
+      loadForgeArt().then(images => { if (alive) scene.art(images); }, () => { if (alive) setFailed(true); });
+      return () => { alive = false; engine.current = null; scene.stop(); };
+    },[failed]);
+    useEffect(() => { if (engine.current) engine.current.update(house,layout,pick,colours); });
+    // Without its sprites the forge shows nobody: the house says the same things.
+    if (failed) return h(Rooms,props);
+    const open = item => () => item.anonymous ? item.project_slug && onPick && onPick(item.project_slug) : cardOpener && cardOpener({board:item.board,task_id:item.task_id,title:item.title});
+    const label = (item,kind) => text(item.title) + ' — ' + text(item.project) + ' · ' + houseState(item,kind);
+    const total = kind => kind === 'work' ? data.limit.max == null ? t('houseLabelWorkOpen',{count:house.work.length}) : t('houseLabelWork',{count:house.work.length,max:data.limit.max})
+      : t({ready:'houseLabelReady',mine:'houseLabelMine',blocked:'houseLabelBlocked',scheduled:'houseLabelScheduled'}[kind],{count:house[kind].length});
+    const counts = p => [['work',t('houseLabelWorkOpen',{count:p.work})],['ready',t('houseLabelReady',{count:p.ready})],['mine',t('houseLabelMine',{count:p.mine})]];
+    const hidden = big ? layout.chips : [];
+    return h('div',{className:'forge' + (big ? ' big' : '')},
+      h('ul',{className:'forge-legend'},...['work','ready','mine','blocked','scheduled'].map(kind => h('li',{key:kind,className:'forge-total-' + kind},FORGE_KEY[kind] && forgeSwatch(FORGE_KEY[kind]),total(kind),
+        kind === 'scheduled' && house.more > 0 && h('b',{title:t('houseLater',{count:house.more})},' +' + house.more)))),
+      h('div',{className:'forge-view'},h('div',{className:'forge-stage',ref:stage},
+        h('canvas',{ref:canvas,width:640,height:400,'aria-hidden':true}),
+        ...Array.from(layout.placed.values(),({key,item,kind}) => h('button',{key,type:'button',className:'forge-bot is-' + kind,'data-key':key,title:label(item,kind),'aria-label':label(item,kind),onClick:open(item)})),
+        ...layout.chips.map(chip => { const count = chip.items.length, at = {left:(chip.x / 6.4) + '%',top:(chip.y / 4) + '%'};
+          // Enlarged, the cards past the last place are listed under the drawing.
+          return big ? h('span',{key:'m' + chip.kind,className:'forge-more more-' + chip.kind,style:at},'+' + count)
+            : h('button',{key:'m' + chip.kind,type:'button',className:'forge-more more-' + chip.kind,style:at,title:t('houseMore',{count}),'aria-label':t('houseMore',{count}),onClick:onEnlarge},'+' + count); }))),
+      projects.size > 0 && h('div',{className:'forge-projects',role:'group','aria-label':t('rackProjects')},...Array.from(projects.values()).sort((a,b) => String(a.name).localeCompare(String(b.name))).map(p =>
+        h('button',{key:p.key,type:'button',className:'forge-project','aria-pressed':pick === p.key,'aria-label':[text(p.name),...counts(p).map(c => c[1])].join(', '),title:counts(p).map(c => c[1]).join(' · '),onClick:() => setPicked(pick === p.key ? null : p.key)},
+          h('i',{className:'forge-dot',style:{background:colours.get(p.key)},'aria-hidden':true}),h('span',{className:'forge-name'},text(p.name)),
+          h('span',{className:'forge-counts'},...counts(p).map(([kind]) => h('span',{key:kind,className:'forge-count'},forgeSwatch(FORGE_KEY[kind]),p[kind])))))),
+      hidden.length > 0 && h('div',{className:'forge-rest'},...hidden.map(chip => h('section',{key:chip.kind},
+        h('h3',null,total(chip.kind)),
+        h('ul',null,...chip.items.map(item => h('li',{key:houseKey(item)},h('button',{type:'button',title:label(item,chip.kind),'aria-label':label(item,chip.kind),onClick:open(item)},
+          h('i',{className:'forge-dot',style:{background:colours.get(forgeProject(item))},'aria-hidden':true}),h('span',null,text(item.title))))))))));
+  }
+  // Which drawing shows the queue: the settings' choice (the animated house unless « forge » is asked for).
+  const House = props => h(config.queue_view === 'forge' ? Forge : Rooms,props);
   function HouseDialog({data, onPick, close}) {
     const panel = useRef(null);
     useEffect(() => { const before = document.activeElement; panel.current.focus(); return () => { if (before && before.isConnected) before.focus(); }; },[]);
@@ -2757,19 +3105,26 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 .pilotage .house-label{position:absolute;z-index:3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:16px;font-weight:600;letter-spacing:-.02em;color:var(--ink);pointer-events:none}.pilotage .house-label b{pointer-events:auto}.pilotage .house-label.label-exit{color:var(--muted)}.pilotage .house.big .house-label{font-size:14px;line-height:18px}
 .pilotage .house button.house-bot,.pilotage .house .house-leaver{position:absolute;z-index:2;box-sizing:border-box;min-width:0 !important;min-height:0 !important;padding:0;border:0;border-radius:var(--r-chip);background:none;transform:translate(-50%,-50%);cursor:pointer;overflow:visible}.pilotage .house button.house-bot:hover,.pilotage .house button.house-bot:focus-visible{z-index:5;background:color-mix(in srgb,var(--ink) 14%,transparent)}.pilotage .house .house-bot.moving{z-index:4}.pilotage .bot-art,.pilotage .bot-art svg{display:block;width:100%;height:100%;overflow:visible}.pilotage .bot-letters{font-family:var(--mono);font-weight:800;fill:var(--ink)}
 .pilotage .bot-name{position:absolute;left:50%;top:100%;transform:translateX(-50%);max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:16px;color:var(--ink)}
-.pilotage .bot-sign{position:absolute;right:-5px;top:-5px;min-width:14px;height:14px;padding:0 2px;box-sizing:border-box;border:1px solid var(--line-strong);border-radius:var(--r-chip);background:var(--bg);color:var(--ink);font:800 12px/11px var(--mono);text-align:center;font-style:normal}.pilotage .bot-sign.mine{background:var(--amber);border-color:var(--amber);color:var(--bg);animation:bot-call 2.4s ease-in-out var(--delay) infinite}.pilotage .bot-sign.z{border:0;background:none;color:var(--ink);animation:bot-z 3.6s ease-in-out var(--delay) infinite}.pilotage .bot-sign.dots{display:flex;align-items:center;gap:1px;padding:0 2px}.pilotage .bot-sign.dots b{width:2px;height:2px;background:var(--ink);animation:s-blink 1.6s steps(2,jump-none) infinite}.pilotage .bot-sign.dots b:nth-child(2){animation-delay:.3s}.pilotage .bot-sign.dots b:nth-child(3){animation-delay:.6s}
-.pilotage .bot-waves{position:absolute;left:50%;top:0}.pilotage .bot-waves b{position:absolute;left:-7px;top:-9px;width:14px;height:14px;box-sizing:border-box;border:2px solid var(--amber);border-radius:50%;clip-path:inset(0 0 50% 0);animation:bot-wave 2s linear infinite}.pilotage .bot-waves b+b{animation-delay:-1s}
+.pilotage .bot-sign{position:absolute;right:-5px;top:-5px;min-width:14px;height:14px;padding:0 2px;box-sizing:border-box;border:1px solid var(--line-strong);border-radius:var(--r-chip);background:var(--bg);color:var(--ink);font:800 12px/11px var(--mono);text-align:center;font-style:normal}.pilotage .bot-sign.mine{background:var(--amber);border-color:var(--amber);color:var(--bg);--house-dur:2.4s;animation:bot-call 2.4s ease-in-out var(--delay) infinite}.pilotage .bot-sign.z{border:0;background:none;color:var(--ink);--house-dur:3.6s;animation:bot-z 3.6s ease-in-out var(--delay) infinite}.pilotage .bot-sign.dots{display:flex;align-items:center;gap:1px;padding:0 2px}.pilotage .bot-sign.dots b{width:2px;height:2px;background:var(--ink);--house-dur:1.6s;animation:s-blink 1.6s steps(2,jump-none) infinite}.pilotage .bot-sign.dots b:nth-child(2){animation-delay:.3s}.pilotage .bot-sign.dots b:nth-child(3){animation-delay:.6s}
+.pilotage .bot-waves{position:absolute;left:50%;top:0}.pilotage .bot-waves b{position:absolute;left:-7px;top:-9px;width:14px;height:14px;box-sizing:border-box;border:2px solid var(--amber);border-radius:50%;clip-path:inset(0 0 50% 0);--house-dur:2s;animation:bot-wave 2s linear infinite}.pilotage .bot-waves b+b{animation-delay:-1s}
 .pilotage .bot-parcel{display:none}.pilotage .delivered .bot-parcel{display:block;position:absolute;left:26%;top:58%;width:48%;height:34%;border:1px solid color-mix(in srgb,var(--ui-yellow,var(--amber)) 40%,black);background:linear-gradient(90deg,transparent 42%,white 42% 58%,transparent 58%),color-mix(in srgb,var(--ui-yellow,var(--amber)) 80%,white)}
 .pilotage .house-bot :is(.b-head,.b-arm,.b-eyes,.b-body,.b-hub){transform-box:fill-box;transform-origin:center}.pilotage .house-bot .b-arm{transform-origin:50% 0}
-.pilotage .is-work .b-head,.pilotage .is-ready .b-head{animation:bot-breathe 2.8s steps(2,jump-none) var(--delay) infinite}.pilotage .is-ready .b-eyes,.pilotage .is-mine .b-eyes{animation:bot-look 5s steps(1) var(--delay) infinite}
-.pilotage .act-write .b-arm{animation:bot-type .5s steps(2,jump-none) var(--delay) infinite alternate}.pilotage .act-write .b-right{animation-direction:alternate-reverse}.pilotage .act-run .b-right{animation:bot-type .8s steps(2,jump-none) var(--delay) infinite alternate}.pilotage .act-read .b-head{animation:bot-scan 3s ease-in-out var(--delay) infinite}.pilotage .act-browse .b-right{animation:bot-mouse 2.2s ease-in-out var(--delay) infinite}.pilotage .act-browse .b-eyes{animation:bot-look 3s steps(1) var(--delay) infinite}.pilotage .act-think .b-head{animation:bot-tilt 4s ease-in-out var(--delay) infinite}
-.pilotage .act-idle .b-head,.pilotage .is-scheduled .b-head{animation:none;transform:translateY(8%) rotate(7deg)}.pilotage .act-idle .b-eyes,.pilotage .is-scheduled .b-eyes{transform:scaleY(.3)}.pilotage .is-scheduled .bot-art{filter:saturate(.45)}.pilotage .is-mine .b-right{animation:bot-raise 2.4s ease-in-out var(--delay) infinite}.pilotage .is-blocked .b-head{animation:bot-tilt 6s ease-in-out var(--delay) infinite}
-.pilotage .moving .bot-art{animation:bot-roll .36s steps(2,jump-none) infinite}.pilotage .moving .b-hub{animation:bot-spin .3s steps(4) infinite}.pilotage .moving .bot-sign,.pilotage .moving .bot-waves{display:none}
-.pilotage .s-line{transform-box:fill-box;transform-origin:left;animation:s-grow 2.4s steps(6) infinite}.pilotage .s-scroll{animation:s-scroll 2s steps(5) infinite}.pilotage .s-scroll .s-line{animation:none}.pilotage .s-read{animation:s-read 3s steps(4) infinite}.pilotage .s-globe{transform-box:fill-box;transform-origin:center;animation:s-globe 2.4s steps(6) infinite alternate}.pilotage .s-blink{animation:s-blink 1.6s steps(2,jump-none) infinite}
-.pilotage .house-confetti{position:absolute;z-index:4;pointer-events:none}.pilotage .house-confetti i{position:absolute;width:4px;height:4px;opacity:0;animation:house-pop 1.3s cubic-bezier(.2,.7,.4,1) 2.7s}
+.pilotage .is-work .b-head,.pilotage .is-ready .b-head{--house-dur:2.8s;animation:bot-breathe 2.8s steps(2,jump-none) var(--delay) infinite}.pilotage .is-ready .b-eyes,.pilotage .is-mine .b-eyes{--house-dur:5s;animation:bot-look 5s steps(1) var(--delay) infinite}
+.pilotage .act-write .b-arm{--house-dur:.5s;animation:bot-type .5s steps(2,jump-none) var(--delay) infinite alternate}.pilotage .act-write .b-right{animation-direction:alternate-reverse}.pilotage .act-run .b-right{--house-dur:.8s;animation:bot-type .8s steps(2,jump-none) var(--delay) infinite alternate}.pilotage .act-read .b-head{--house-dur:3s;animation:bot-scan 3s ease-in-out var(--delay) infinite}.pilotage .act-browse .b-right{--house-dur:2.2s;animation:bot-mouse 2.2s ease-in-out var(--delay) infinite}.pilotage .act-browse .b-eyes{--house-dur:3s;animation:bot-look 3s steps(1) var(--delay) infinite}.pilotage .act-think .b-head{--house-dur:4s;animation:bot-tilt 4s ease-in-out var(--delay) infinite}
+.pilotage .act-idle .b-head,.pilotage .is-scheduled .b-head{animation:none;transform:translateY(8%) rotate(7deg)}.pilotage .act-idle .b-eyes,.pilotage .is-scheduled .b-eyes{transform:scaleY(.3)}.pilotage .is-scheduled .bot-art{filter:saturate(.45)}.pilotage .is-mine .b-right{--house-dur:2.4s;animation:bot-raise 2.4s ease-in-out var(--delay) infinite}.pilotage .is-blocked .b-head{--house-dur:6s;animation:bot-tilt 6s ease-in-out var(--delay) infinite}
+.pilotage .moving .bot-art{--house-dur:.36s;animation:bot-roll .36s steps(2,jump-none) infinite}.pilotage .moving .b-hub{--house-dur:.3s;animation:bot-spin .3s steps(4) infinite}.pilotage .moving .bot-sign,.pilotage .moving .bot-waves{display:none}
+.pilotage .s-line{transform-box:fill-box;transform-origin:left;--house-dur:2.4s;animation:s-grow 2.4s steps(6) infinite}.pilotage .s-scroll{--house-dur:2s;animation:s-scroll 2s steps(5) infinite}.pilotage .s-scroll .s-line{animation:none}.pilotage .s-read{--house-dur:3s;animation:s-read 3s steps(4) infinite}.pilotage .s-globe{transform-box:fill-box;transform-origin:center;--house-dur:2.4s;animation:s-globe 2.4s steps(6) infinite alternate}.pilotage .s-blink{--house-dur:1.6s;animation:s-blink 1.6s steps(2,jump-none) infinite}
+.pilotage .house-confetti{position:absolute;z-index:4;pointer-events:none}.pilotage .house-confetti i{position:absolute;width:4px;height:4px;opacity:0;--house-dur:1.3s;--house-loop:1;animation:house-pop 1.3s cubic-bezier(.2,.7,.4,1) 2.7s}
 .pilotage .house.tight .bot-name{max-width:68px}
 .pilotage .house button.house-more{position:absolute;z-index:2;transform:translate(-50%,-50%);min-width:0 !important;min-height:0 !important;padding:0;border:1px dashed var(--line-strong);border-radius:var(--r-chip);background:var(--bg);color:var(--ink);font:700 12px var(--mono);cursor:pointer}
 .pilotage .house-overlay{z-index:950}.pilotage .house-dialog{display:flex;flex-direction:column;gap:10px;box-sizing:border-box;width:min(1500px,100%);max-height:100%;padding:14px 16px 16px;border:1px solid var(--line-strong);border-radius:var(--r-floating);background:var(--bg);outline:none}.pilotage .house-dialog .house-head{flex:none;justify-content:space-between}.pilotage .house-scroll{min-height:0;overflow:auto}
+.pilotage .forge{margin:10px 0 8px;min-width:0}.pilotage .forge.big{margin:0}.pilotage .forge-legend{display:flex;flex-wrap:wrap;gap:2px 16px;margin:0 0 8px;padding:0;list-style:none;font-size:13px;color:var(--ink)}.pilotage .forge-legend li{display:flex;align-items:center;gap:6px;margin:0}.pilotage .forge-swatch{flex:none;display:inline-block;width:9px;height:9px;border:1px solid var(--line-strong)}.pilotage .forge-view{overflow-x:auto;overflow-y:hidden}.pilotage .forge-stage{position:relative;width:100%}.pilotage .forge.big .forge-stage{width:max(832px,min(100%,calc((100vh - 270px) * 1.6)));margin:0 auto}.pilotage .forge-stage canvas{display:block;width:100%;height:auto;aspect-ratio:8/5;image-rendering:pixelated;border-radius:var(--r-control)}
+.pilotage .forge-stage button.forge-bot{position:absolute;z-index:2;box-sizing:border-box;width:5.3125%;height:17.5%;min-width:0 !important;min-height:0 !important;margin:0;padding:0;border:0;border-radius:var(--r-chip);background:transparent;box-shadow:none;transform:translate(-50%,-97%);cursor:pointer}.pilotage .forge-stage button.forge-bot:not([style]){visibility:hidden}.pilotage .forge-stage button.forge-bot:hover,.pilotage .forge-stage button.forge-bot:focus-visible{z-index:4;background:color-mix(in srgb,white 14%,transparent)}.pilotage .forge-stage button.forge-bot:focus-visible{outline:2px solid white;outline-offset:0}
+.pilotage .forge-stage .forge-more{position:absolute;z-index:3;transform:translate(-50%,-50%);min-width:0 !important;min-height:0 !important;margin:0;padding:1px 5px;border:1px dashed color-mix(in srgb,white 70%,transparent);border-radius:var(--r-chip);background:color-mix(in srgb,black 72%,transparent);color:white;font:700 12px/16px var(--mono);white-space:nowrap}.pilotage .forge-stage button.forge-more{cursor:pointer}.pilotage .forge.big .forge-stage .forge-more{font-size:14px;padding:4px 8px}
+.pilotage .forge-projects{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.pilotage .forge-project{display:flex;align-items:center;gap:8px;max-width:100%;padding:5px 10px;border:1px solid var(--line-strong);border-radius:var(--r-control);background:none;color:var(--ink);font-size:13px;cursor:pointer}.pilotage .forge-project:hover{background:var(--hover)}.pilotage .forge-project[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:color-mix(in srgb,var(--ink) 12%,transparent)}.pilotage .forge-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pilotage .forge-counts{display:inline-flex;gap:8px}.pilotage .forge-count{display:inline-flex;align-items:center;gap:3px;font:600 12px var(--mono)}.pilotage .forge-dot{flex:none;display:inline-block;width:11px;height:11px;border:1px solid var(--line-strong);border-radius:50%}
+.pilotage .forge-rest h3{margin:12px 0 6px;font-size:13px}.pilotage .forge-rest ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:4px;margin:0;padding:0;list-style:none}.pilotage .forge-rest li{min-width:0;margin:0}.pilotage .forge-rest button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:4px 10px;border:1px solid var(--line);border-radius:var(--r-control);background:none;color:var(--ink);text-align:left;cursor:pointer}.pilotage .forge-rest button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:599px){.pilotage .forge .forge-stage .forge-more{padding:0 2px;line-height:14px}.pilotage .forge-projects{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.pilotage .forge-project{flex-wrap:wrap;gap:2px 7px;min-width:0;padding:4px 8px;text-align:left}.pilotage .forge-name{flex:1}.pilotage .forge-counts{flex:0 0 100%;padding-left:18px}}
+@media (prefers-reduced-motion:reduce){.pilotage .house *{animation-duration:var(--house-dur)!important;animation-iteration-count:var(--house-loop,infinite)!important}}
 @keyframes bot-breathe{50%{transform:translateY(5%)}}@keyframes bot-look{0%,60%{transform:none}66%{transform:translateX(-14%)}80%{transform:translateX(14%)}94%{transform:none}97%{transform:scaleY(.2)}}@keyframes bot-type{from{transform:translateY(-22%)}to{transform:none}}@keyframes bot-scan{0%,100%{transform:translateX(-9%)}50%{transform:translateX(9%)}}@keyframes bot-mouse{0%,100%{transform:none}30%{transform:translate(35%,-10%)}65%{transform:translate(-15%,6%)}}@keyframes bot-tilt{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}@keyframes bot-raise{0%,100%{transform:translateY(-62%)}50%{transform:translateY(-84%)}}@keyframes bot-call{0%,70%,100%{transform:none}82%{transform:translateY(-3px)}}@keyframes bot-z{0%,100%{transform:none;opacity:0}50%{transform:translate(2px,-4px);opacity:1}}@keyframes bot-wave{from{transform:scale(.4);opacity:1}to{transform:scale(1.7);opacity:0}}@keyframes bot-roll{50%{transform:translateY(-3%)}}@keyframes bot-spin{to{transform:rotate(360deg)}}
 @keyframes s-grow{from{transform:scaleX(.1)}60%,to{transform:none}}@keyframes s-scroll{to{transform:translateY(-15px)}}@keyframes s-read{to{transform:translateY(8px)}}@keyframes s-globe{from{transform:scaleX(1)}to{transform:scaleX(.15)}}@keyframes s-blink{50%{opacity:0}}@keyframes house-pop{0%{opacity:1;transform:none}70%{opacity:1}to{opacity:0;transform:translate(var(--x),var(--y))}}
 ` + CSS_TOUCH;
