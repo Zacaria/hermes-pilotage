@@ -10,7 +10,7 @@ import { createElement as h, Fragment, useCallback, useEffect, useRef, useState 
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.40.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.41.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -153,7 +153,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     try { new Intl.DateTimeFormat('en-GB',{timeZone:timezone}); } catch (_) { timezone = defaults.timezone; }
     const modules = raw.modules && typeof raw.modules === 'object' ? raw.modules : {};
     return {language:raw.language === 'fr' ? 'fr' : 'en', timezone, owner:typeof raw.owner === 'string' ? raw.owner : defaults.owner,
-      queue_view:raw.queue_view === 'Forge' ? 'Forge' : 'Queue', slots_controller:typeof raw.slots_controller === 'string' ? raw.slots_controller : null,
+      queue_view:['Queue','Forge','Line'].includes(raw.queue_view) ? raw.queue_view : 'Queue', slots_controller:typeof raw.slots_controller === 'string' ? raw.slots_controller : null,
       modules:{requests:modules.requests === true,products:modules.products === true,communications:modules.communications === true},
       steward:typeof raw.steward === 'string' && raw.steward ? raw.steward : null,
       warnings:Array.isArray(raw.warnings) ? raw.warnings.filter(w => typeof w === 'string') : []};
@@ -1755,9 +1755,11 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   }
   const houseState = (item,kind) => kind === 'work' ? t(item.stale ? 'houseStale' : 'houseDo_' + (item.activity || 'think')) : kind === 'mine' ? t(item.since ? 'houseMineSince' : 'houseMine',{time:when(item.since)}) : kind === 'blocked' ? t(item.since ? 'houseBlockedSince' : 'houseBlocked',{time:when(item.since)})
     : kind === 'scheduled' ? t(item.until ? 'houseUntil' : 'houseScheduled',{date:when(item.until)}) : item.reason ? t('houseReady',{reason:item.reason}) : t('houseReadyBare');
+  const openItem = (item, onPick) => item.anonymous ? item.project_slug && onPick && onPick(item.project_slug) : cardOpener && cardOpener({board:item.board,task_id:item.task_id,title:item.title});
+  const itemLabel = (item, kind, closes) => text(item.title) + ' — ' + text(item.project) + ' · ' + houseState(item,kind) + (closes ? ' · ' + t('deskCloses') : '');
   function HouseBot({item, kind, at, size, big, onPick, delay, closes}) {
-    const slug = item.project_slug, logo = useLogo(slug), label = text(item.title) + ' — ' + text(item.project) + ' · ' + houseState(item,kind) + (closes ? ' · ' + t('deskCloses') : ''), act = kind === 'work' ? item.stale ? 'idle' : item.activity || 'think' : '';
-    const go = () => item.anonymous ? slug && onPick && onPick(slug) : cardOpener && cardOpener({board:item.board,task_id:item.task_id,title:item.title});
+    const slug = item.project_slug, logo = useLogo(slug), label = itemLabel(item,kind,closes), act = kind === 'work' ? item.stale ? 'idle' : item.activity || 'think' : '';
+    const go = () => openItem(item,onPick);
     return h('button',{type:'button',className:'house-bot is-' + kind + (act ? ' act-' + act : '') + (item.stale ? ' stale' : ''),'data-key':houseKey(item),title:label,'aria-label':label,onClick:go,
       style:{left:at.x,top:at.y,width:size,height:size,'--delay':-delay + 's'}},
       h('span',{className:'bot-art'},botArt(slug,item.project,logo,size >= 24)),
@@ -1784,13 +1786,17 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     return parts.length > 0 && h('p',{className:'house-note desks-note'},parts.join(' · '));
   }
   const workLabel = (count, desks) => desks.max == null || desks.blocked ? t('houseLabelWorkOpen',{count}) : t('houseLabelWork',{count,max:desks.max});
-  function Rooms({data, onPick, big, onEnlarge}) {
-    const root = useRef(null), last = useRef(null), [width,setWidth] = useState(0), [tall,setTall] = useState(0), [leaving,setLeaving] = useState([]);
-    useEffect(() => { const el = root.current; if (!el) return; const fit = () => { setWidth(el.clientWidth); if (big) setTall(Math.max(0,window.innerHeight - 130)); }; fit(); const watch = new ResizeObserver(fit); watch.observe(el); return () => watch.disconnect(); },[]);
-    const house = houseOf(data), desks = data.desks, max = desks.max == null ? house.work.length : desks.open;
+  function houseSeats(house, desks) {
+    const max = desks.max == null ? house.work.length : desks.open;
     // Blocked, nobody changes desk; lowered, a card past the open desks takes a lower one if there is one.
     seatDesks.max = desks.blocked ? 1e9 : max; seatDesks(house.work);
     const seats = house.work.map(item => houseDesks.get(houseKey(item))), total = Math.max(1,desks.drawn,max,...seats.map(n => n + 1)), closing = closingCards(house.work,item => houseDesks.get(houseKey(item)),max);
+    return {max,seats,total,closing};
+  }
+  function Rooms({data, onPick, big, onEnlarge}) {
+    const root = useRef(null), last = useRef(null), [width,setWidth] = useState(0), [tall,setTall] = useState(0), [leaving,setLeaving] = useState([]);
+    useEffect(() => { const el = root.current; if (!el) return; const fit = () => { setWidth(el.clientWidth); if (big) setTall(Math.max(0,window.innerHeight - 130)); }; fit(); const watch = new ResizeObserver(fit); watch.observe(el); return () => watch.disconnect(); },[]);
+    const house = houseOf(data), desks = data.desks, {max,seats,total,closing} = houseSeats(house,desks);
     const counts = {ready:house.ready.length,scheduled:house.scheduled.length,mine:house.mine.length,blocked:house.blocked.length};
     const layout = houseLayout({width:width || 800,max:total,counts,big,tall}), placed = new Map();
     HOUSE_KINDS.forEach(kind => house[kind].forEach((item,i) => { if (kind !== 'work' && i >= layout.places[kind].shown) return; placed.set(houseKey(item),{item,kind,at:layout.spot(kind,kind === 'work' ? seats[i] : i),size:kind === 'work' ? layout.size : layout.places[kind].size}); }));
@@ -2298,10 +2304,10 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     useEffect(() => { if (engine.current) engine.current.update(house,layout,pick,colours); });
     // Without its sprites the forge shows nobody: the house says the same things.
     if (failed) return h(Fragment,null,h('p',{className:'house-note',role:'alert'},t('forgeFailed'),' ',h('button',{type:'button',className:'slots-undo',onClick:() => setFailed(false)},t('readRetry'))),h(Rooms,props));
-    const open = item => () => item.anonymous ? item.project_slug && onPick && onPick(item.project_slug) : cardOpener && cardOpener({board:item.board,task_id:item.task_id,title:item.title});
+    const open = item => () => openItem(item,onPick);
     const desks = data.desks, seatOf = item => (layout.placed.get(houseKey(item)) || {}).seat, closing = closingCards(house.work,seatOf,desks.open), taken = new Set(house.work.map(seatOf));
     const shut = FORGE_SEATS.map((at,i) => Object.assign({i},at)).filter(({i}) => desks.open != null && i >= desks.open && i < desks.drawn && !taken.has(i));
-    const label = (item,kind) => text(item.title) + ' — ' + text(item.project) + ' · ' + houseState(item,kind) + (closing.has(houseKey(item)) ? ' · ' + t('deskCloses') : '');
+    const label = (item,kind) => itemLabel(item,kind,closing.has(houseKey(item)));
     const total = kind => kind === 'work' ? workLabel(house.work.length,desks)
       : t({ready:'houseLabelReady',mine:'houseLabelMine',blocked:'houseLabelBlocked',scheduled:'houseLabelScheduled'}[kind],{count:house[kind].length});
     const counts = p => [['work',t('houseLabelWorkOpen',{count:p.work})],['ready',t('houseLabelReady',{count:p.ready})],['mine',t('houseLabelMine',{count:p.mine})]];
@@ -2325,13 +2331,29 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
           // Enlarged, the cards past the last place are listed under the drawing.
           return big ? h('span',{key:'m' + chip.kind,className:'forge-more more-' + chip.kind,style:at},'+' + count)
             : h('button',{key:'m' + chip.kind,type:'button',className:'forge-more more-' + chip.kind,style:at,title:t('houseMore',{count}),'aria-label':t('houseMore',{count}),onClick:onEnlarge},'+' + count); }))),
-      hidden.length > 0 && h('div',{className:'forge-rest'},...hidden.map(chip => h('section',{key:chip.kind},
-        h('h3',null,total(chip.kind)),
-        h('ul',null,...chip.items.map(item => h('li',{key:houseKey(item)},h('button',{type:'button',title:label(item,chip.kind),'aria-label':label(item,chip.kind),onClick:open(item)},
-          h(ProjectLogo,{slug:item.project_slug,name:item.project,size:26}),h('span',null,text(item.title))))))))));
+      houseRest(hidden,total,label,open));
+  }
+  // Enlarged, the cards listed by state under the drawing.
+  function houseRest(chips, total, label, open) {
+    return chips.length > 0 && h('div',{className:'house-rest'},...chips.map(chip => h('section',{key:chip.kind},
+      h('h3',null,total(chip.kind)),h('ul',null,...chip.items.map(item => h('li',{key:houseKey(item)},h('button',{type:'button',title:label(item,chip.kind),'aria-label':label(item,chip.kind),onClick:open(item)},
+        h(ProjectLogo,{slug:item.project_slug,name:item.project,size:26}),h('span',null,text(item.title)))))))));
+  }
+  // The desks as one row of squares, however many there are: a project's logo or initials, or an empty square.
+  function Line({data, onPick, big}) {
+    const house = houseOf(data), desks = data.desks, {max,seats,total,closing} = houseSeats(house,desks), by = new Map(house.work.map((item,i) => [seats[i],item]));
+    const open = item => () => openItem(item,onPick);
+    const label = (item,kind) => itemLabel(item,kind,closing.has(houseKey(item)));
+    const heading = kind => (kind === 'work' ? workLabel(house.work.length,desks) : t({ready:'houseLabelReady',mine:'houseLabelMine',blocked:'houseLabelBlocked',scheduled:'houseLabelScheduled'}[kind],{count:house[kind].length})) + (kind === 'scheduled' && house.more ? ' +' + house.more : '');
+    const chips = big ? ['work','ready','mine','blocked','scheduled'].filter(kind => house[kind].length).map(kind => ({kind,items:house[kind]})) : [];
+    return h('div',{className:'line-view'},h('div',{className:'queue-slots',style:{gap:total <= 20 ? 4 : total <= 32 ? 2 : 1}},...Array.from({length:total},(_,i) => {
+      const item = by.get(i), closes = item && closing.has(houseKey(item)), cls = 'queue-slot' + (item ? ' busy' + (closes ? ' closes' : '') : i >= max ? ' off' : '');
+      const box = h('span',{className:'queue-box'},item && h(ProjectLogo,{slug:item.project_slug,name:item.project,size:'100%'}));
+      return item ? h('button',{key:i,type:'button',className:cls,title:label(item,'work'),'aria-label':label(item,'work'),onClick:open(item)},box) : h('span',{key:i,className:cls,'aria-hidden':true},box);
+    })),houseRest(chips,heading,label,open));
   }
   // The drawing chosen in the plugin's settings (plugin.yaml, config_schema).
-  const House = props => h(config.queue_view === 'Forge' ? Forge : Rooms,props);
+  const House = props => h(config.queue_view === 'Forge' ? Forge : config.queue_view === 'Line' ? Line : Rooms,props);
   function HouseDialog({data, onPick, close}) {
     const panel = useRef(null);
     useEffect(() => { const before = document.activeElement; panel.current.focus(); return () => { if (before && before.isConnected) before.focus(); }; },[]);
@@ -2429,7 +2451,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       asking && h(RestartDialog,{targets:status.targets,running,plan:asking.plan,onCancel:() => setAsking(null),onConfirm:restart => { setAsking(null); apply({mode:'blocked',restart},'restart',0); }}),
       slotsError && !away && h('p',{className:'slots-note',role:'alert'},text(t('slotsReadFailed')),' ',h('button',{type:'button',className:'slots-undo',onClick:readSlots},t('readRetry'))),
       data && status && status.block && h(SlotsBlock,{status,running,sending,away,editable,onResume:() => apply(null,'resume',0),onRestart:plan => setAsking({plan}),onKeep:() => apply({mode:'blocked',restart:null},'restart',0)}),
-      error && h('p',{role:'alert'},error), !data && !error && loadingBox(t('sheetLoading'),'queue-loading',sk('100%','house-wait')),data && h('div',null,
+      error && h('p',{role:'alert'},error), !data && !error && loadingBox(t('sheetLoading'),'queue-loading',sk('100%','house-wait' + (config.queue_view === 'Line' ? ' line-wait' : ''))),data && h('div',null,
         ...notes.map(note => h('p',{key:note,className:'house-note'},text(note))),
         h(House,{data:scene,onPick,onEnlarge:() => go('large')}),
         h(DeskNote,{desks,running:houseOf(data).work.length}),
@@ -3328,6 +3350,7 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 @media(max-width:600px){.pilotage .queue-section .house-head{display:flex}.pilotage .queue-section>.house-head h2,.pilotage .queue-section>.house-head>p{flex:1 0 100%;margin:0}.pilotage .queue-section>.house-head{gap:6px}.pilotage .queue-section>.house-head>.slots-open{flex:1 1 auto}.pilotage .queue-section>.house-head>.btn{min-width:0;gap:6px;padding:0 8px;font-size:14px}.pilotage .queue-section>.house-head>.house-size{width:44px;padding:0}.pilotage .queue-section>.house-head>.house-size span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
 .pilotage .slots-layer{position:fixed;inset:0;z-index:950;background:rgba(0,0,0,.65)}.pilotage .slots-panel{position:absolute;inset:auto 0 0;width:100%;max-height:85dvh;border-width:1px 0 0;border-radius:var(--r-floating) var(--r-floating) 0 0}.pilotage .slots-rules{margin-left:-24px}.pilotage .slots-foot{padding-bottom:calc(8px + env(safe-area-inset-bottom))}}
 .pilotage .house .plan-desk.off .desk-top,.pilotage .house .plan-desk.off .desk-side{fill:color-mix(in srgb,var(--ink) 9%,var(--bg))}.pilotage .house .plan-desk.off .desk-top{stroke:color-mix(in srgb,var(--ink) 26%,var(--bg));stroke-width:1}.pilotage .house .plan-desk.off .desk-screen{fill:var(--bg);stroke:color-mix(in srgb,var(--ink) 34%,var(--bg))}.pilotage .desk-cross{stroke:color-mix(in srgb,var(--ink) 34%,var(--bg));stroke-width:1;fill:none}.pilotage .bot-closes{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);width:max-content;max-width:88px;padding:0 4px;background:var(--bg);border:1px dashed var(--amber);border-radius:var(--r-chip);color:var(--ink);font-size:12px;line-height:14px;text-align:center}.pilotage .forge-off{position:absolute;z-index:1;width:6.6%;height:3.4%;transform:translate(-50%,-62%);box-sizing:border-box;border:2px solid color-mix(in srgb,white 34%,black);border-radius:50%;background:linear-gradient(to top right,transparent 45%,color-mix(in srgb,white 34%,black) 46% 54%,transparent 55%),color-mix(in srgb,black 82%,transparent)}.pilotage .forge-stage button.forge-bot.closes{outline:1px dashed var(--amber);outline-offset:-1px}
+.pilotage .line-view{min-width:0;margin:10px 0 8px}.pilotage .queue-slots{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,36px);width:100%;min-width:0}.pilotage .queue-slot{display:flex;align-items:center;justify-content:center;min-width:0;width:100%;height:44px;padding:0;border:0;background:transparent;container-type:inline-size}.pilotage .line-view .queue-slots button.queue-slot{min-width:0 !important;cursor:pointer}.pilotage .queue-box{display:block;box-sizing:border-box;width:100%;max-width:36px;aspect-ratio:1;border:1px dashed var(--line-strong);border-radius:var(--r-chip);overflow:hidden}.pilotage .queue-slot.busy .queue-box{border-style:solid}.pilotage .queue-slot.closes .queue-box{border:1px dashed var(--amber)}.pilotage .queue-slot.off .queue-box{border:1px solid var(--line);background:repeating-linear-gradient(45deg,transparent 0 3px,var(--line-strong) 3px 4px)}.pilotage .queue-slot:focus-visible{outline:2px solid var(--amber);outline-offset:1px}.pilotage .house-wait.line-wait{height:44px}.pilotage .queue-box .logo-initials{font-size:15px}@container (max-width:27px){.pilotage .queue-box .logo-initials{font-size:26px;transform:scaleX(.6);transform-origin:16px 0}}@container (max-width:16px){.pilotage .queue-box{height:24px;aspect-ratio:auto;border-radius:0}.pilotage .queue-box .project-logo{display:none}.pilotage .queue-slot.busy .queue-box{background:var(--ink);border-color:var(--ink)}.pilotage .queue-slot.closes .queue-box{background:var(--amber)}}
 .pilotage .house{position:relative;width:100%;margin:10px 0 8px;overflow:hidden;border-radius:var(--r-control)}.pilotage .house.big{margin:0}.pilotage .house-plan{position:absolute;left:0;top:0;display:block}.pilotage .house-wait{display:block;height:236px;border-radius:var(--r-control)}
 .pilotage .plan-ground{fill:color-mix(in srgb,var(--ok) 9%,var(--bg))}.pilotage .dot-ground{fill:color-mix(in srgb,var(--ok) 20%,transparent)}.pilotage .plan-floor{fill:color-mix(in srgb,var(--ink) 4%,var(--bg))}.pilotage .floor-line{stroke:var(--line);stroke-width:1;fill:none}.pilotage .plan-hall{fill:color-mix(in srgb,var(--ink) 9%,var(--bg))}.pilotage .dot-hall{fill:color-mix(in srgb,var(--ink) 9%,transparent)}.pilotage .plan-yours{fill:color-mix(in srgb,var(--amber) 20%,transparent)}.pilotage .plan-wall{stroke:color-mix(in srgb,var(--ink) 62%,var(--bg));stroke-width:4;stroke-linecap:square}.pilotage .plan-mat{fill:var(--muted)}.pilotage .plan-mat.out{fill:var(--ok)}
 .pilotage .desk-top,.pilotage .plan-seat{fill:color-mix(in srgb,var(--ui-yellow,var(--amber)) 46%,var(--bg))}.pilotage .desk-side{fill:color-mix(in srgb,var(--ui-yellow,var(--amber)) 26%,var(--bg))}.pilotage .desk-screen{fill:color-mix(in srgb,var(--muted) 55%,var(--bg));stroke:color-mix(in srgb,var(--ink) 45%,var(--bg));stroke-width:1}.pilotage .on .desk-screen{fill:black;stroke:color-mix(in srgb,var(--amber) 60%,var(--ink))}.pilotage .on.act-idle .desk-screen{fill:color-mix(in srgb,var(--muted) 55%,var(--bg));stroke:var(--line-strong)}.pilotage .desk-chair{fill:color-mix(in srgb,var(--ink) 28%,var(--bg))}.pilotage .plan-desk:not(.on) .desk-top{fill:color-mix(in srgb,var(--ui-yellow,var(--amber)) 26%,var(--bg))}.pilotage .plan-desk:not(.on) .desk-side{fill:color-mix(in srgb,var(--ui-yellow,var(--amber)) 16%,var(--bg))}.pilotage .plan-desk:not(.on) .desk-screen{fill:color-mix(in srgb,var(--muted) 30%,var(--bg));stroke:none}.pilotage .plan-desk:not(.on) .desk-chair{fill:color-mix(in srgb,var(--ink) 16%,var(--bg))}.pilotage .plan-desk.over .desk-top{stroke:var(--amber);stroke-dasharray:3 2}
@@ -3352,7 +3375,7 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 .pilotage .forge-stage .forge-more{position:absolute;z-index:3;transform:translate(-50%,-50%);min-width:0 !important;min-height:0 !important;margin:0;padding:1px 5px;border:1px dashed color-mix(in srgb,white 70%,transparent);border-radius:var(--r-chip);background:color-mix(in srgb,black 72%,transparent);color:white;font:700 12px/16px var(--mono);white-space:nowrap}.pilotage .forge-stage button.forge-more{cursor:pointer}.pilotage .forge.big .forge-stage .forge-more{font-size:14px;padding:4px 8px}
 .pilotage .forge-logos{display:contents}.pilotage .forge-stage button.forge-logo{position:absolute;z-index:3;box-sizing:border-box;width:max(3.6%,min(26px,8%));aspect-ratio:1;min-width:0 !important;min-height:0 !important;margin:2.8125% 0 0;padding:0;border:2px solid;border-radius:var(--r-chip);overflow:visible;background:var(--bg);transform:translate(-50%,-100%);cursor:pointer}.pilotage .forge-logo:not([style*=left]){visibility:hidden}.pilotage .forge-stage button.forge-logo:hover,.pilotage .forge-stage button.forge-logo:focus-visible{z-index:5}.pilotage .forge-logo:focus-visible{outline:2px solid white}.pilotage .forge-logo.off{filter:grayscale(1) brightness(.5)}.pilotage .forge.big .forge-logo::after{content:'';position:absolute;inset:-7px}.pilotage .forge .logo-initials{font-size:15px}.pilotage .forge-stage.narrow button.forge-bot{width:8%}.pilotage .forge-stage.narrow button.forge-picked{font-size:12px}
 .pilotage .forge-status{position:absolute;top:2px;left:2px;z-index:6;max-width:96%}.pilotage .forge-status-text{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.pilotage .forge-stage button.forge-picked{display:flex;align-items:center;gap:6px;max-width:100%;min-height:44px;padding:2px 6px;border:1px solid color-mix(in srgb,white 40%,transparent);border-radius:var(--r-chip);background:color-mix(in srgb,black 90%,transparent);color:white;font-size:14px;cursor:pointer}.pilotage .forge-picked b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pilotage .forge-picked span{display:inline-flex;align-items:center;gap:3px;flex:none}.pilotage .forge-picked svg{flex:none}
-.pilotage .forge-rest h3{margin:12px 0 6px;font-size:13px}.pilotage .forge-rest ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:4px;margin:0;padding:0;list-style:none}.pilotage .forge-rest li{min-width:0;margin:0}.pilotage .forge-rest button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:4px 10px;border:1px solid var(--line);border-radius:var(--r-control);background:none;color:var(--ink);text-align:left;cursor:pointer}.pilotage .forge-rest button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pilotage .house-rest h3{margin:12px 0 6px;font-size:13px}.pilotage .house-rest ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:4px;margin:0;padding:0;list-style:none}.pilotage .house-rest li{min-width:0;margin:0}.pilotage .house-rest button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:4px 10px;border:1px solid var(--line);border-radius:var(--r-control);background:none;color:var(--ink);text-align:left;cursor:pointer}.pilotage .house-rest button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:599px){.pilotage .forge .forge-stage .forge-more{padding:0 2px;line-height:14px}}
 @media (prefers-reduced-motion:reduce){.pilotage .house *{animation-duration:var(--house-dur)!important;animation-iteration-count:var(--house-loop,infinite)!important}}
 @keyframes bot-breathe{50%{transform:translateY(5%)}}@keyframes bot-look{0%,60%{transform:none}66%{transform:translateX(-14%)}80%{transform:translateX(14%)}94%{transform:none}97%{transform:scaleY(.2)}}@keyframes bot-type{from{transform:translateY(-22%)}to{transform:none}}@keyframes bot-scan{0%,100%{transform:translateX(-9%)}50%{transform:translateX(9%)}}@keyframes bot-mouse{0%,100%{transform:none}30%{transform:translate(35%,-10%)}65%{transform:translate(-15%,6%)}}@keyframes bot-tilt{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}@keyframes bot-raise{0%,100%{transform:translateY(-62%)}50%{transform:translateY(-84%)}}@keyframes bot-call{0%,70%,100%{transform:none}82%{transform:translateY(-3px)}}@keyframes bot-z{0%,100%{transform:none;opacity:0}50%{transform:translate(2px,-4px);opacity:1}}@keyframes bot-wave{from{transform:scale(.4);opacity:1}to{transform:scale(1.7);opacity:0}}@keyframes bot-roll{50%{transform:translateY(-3%)}}@keyframes bot-spin{to{transform:rotate(360deg)}}

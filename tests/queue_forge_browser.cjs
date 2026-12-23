@@ -168,11 +168,11 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
       const targets = await boxes(c.locator('button.forge-bot, button.forge-more')); assert(apart(targets), 'overlap ' + width + ' ' + JSON.stringify(targets));
       assert(await fits(c), 'overflow ' + width);
       // « +N » enlarges; there the others are listed and open their sheet.
-      await c.locator('button.forge-more.more-ready').click(); await c.locator('.house-dialog .forge-rest').waitFor();
-      assert.equal(await c.locator('.house-dialog .forge-rest li').count(), 54);
+      await c.locator('button.forge-more.more-ready').click(); await c.locator('.house-dialog .house-rest').waitFor();
+      assert.equal(await c.locator('.house-dialog .house-rest li').count(), 54);
       assert(apart(await boxes(c.locator('.house-dialog button.forge-bot'))), 'enlarged overlap ' + width);
       assert(await dialogFits(c), 'dialog overflow');
-      await c.locator('.house-dialog .forge-rest button').first().click(); await c.locator('.card-sheet').waitFor();
+      await c.locator('.house-dialog .house-rest button').first().click(); await c.locator('.card-sheet').waitFor();
       assert.deepEqual(c.errors, []); await c.close();
     }
 

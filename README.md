@@ -7,7 +7,7 @@
 **Your agents work. You answer.**
 A control page for the [Hermes Agent](https://hermes-agent.nousresearch.com/docs) Kanban: what waits on you, what is moving, what shipped. It reads your boards and native projects and keeps no tracker of its own.
 
-![version](https://img.shields.io/badge/version-3.40.0-a6a6ff?labelColor=121212)
+![version](https://img.shields.io/badge/version-3.41.0-a6a6ff?labelColor=121212)
 ![Hermes](https://img.shields.io/badge/Hermes-%E2%89%A51.0.4-a6a6ff?labelColor=121212)
 ![platforms](https://img.shields.io/badge/Linux%20%C2%B7%20macOS-a6a6ff?labelColor=121212)
 ![licence](https://img.shields.io/badge/licence-MIT-a6a6ff?labelColor=121212)
@@ -62,7 +62,7 @@ One desk per agent Hermes may run at once. Cards at work sit at their desk, read
 
 <img src="docs/img/feature-queue.png" alt="The queue as a house with one desk per slot, cards at work, waiting and blocked" width="100%">
 
-Prefer a livelier scene? In the Hermes app, open Settings → Plugins → pilotage and set **Queue view** to **Forge**: the same cards become androids in a pixel-art workshop. The default is **Queue**.
+Prefer a livelier scene? In the Hermes app, open Settings → Plugins → pilotage and set **Queue view** to **Forge**: the same cards become androids in a pixel-art workshop. Choose **Line** for a single row of squares, one per desk. The default is **Queue**.
 
 <img src="docs/img/feature-forge.png" alt="The optional Forge view: one android per card, at its station, in the queue or waiting for an answer" width="100%">
 

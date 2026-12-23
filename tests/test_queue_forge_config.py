@@ -12,10 +12,10 @@ def test_queue_view_is_chosen_in_the_plugin_settings(env):
     """What Hermes's settings form writes is what the page reads: Queue until Forge is chosen."""
     from hermes_cli.plugins_settings import plugin_settings_fields, save_plugin_settings
     field, = plugin_settings_fields('pilotage', PKG)
-    assert (field['key'], field['type'], field['choices'], field['value']) == ('queue_view', 'enum', ['Queue', 'Forge'], 'Queue')
+    assert (field['key'], field['type'], field['choices'], field['value']) == ('queue_view', 'enum', ['Queue', 'Forge', 'Line'], 'Queue')
     assert field['label'] != field['key'] and field['description']
     assert env[0].get('/config').json()['queue_view'] == 'Queue'
-    for choice in ('Forge', 'Queue'):
+    for choice in ('Forge', 'Line', 'Queue'):
         save_plugin_settings('pilotage', PKG, {'queue_view': choice})
         assert env[0].get('/config').json()['queue_view'] == choice
     with pytest.raises(ValueError):
