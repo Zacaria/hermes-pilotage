@@ -84,5 +84,7 @@ def test_every_profile_writes_to_the_shared_root_folder(tmp_path, monkeypatch):
     with sqlite3.connect(root / 'plugin-data' / 'pilotage' / 'events.db') as db:
         assert db.execute('select count(*) from waits').fetchone() == (1,)
     assert not (root / 'profiles' / 'x' / 'plugin-data').exists()
+    # The indicators look for every profile's sessions from the root, not from the active profile.
+    assert load().root_path() == root
     monkeypatch.setenv('PILOTAGE_DATA_DIR', str(tmp_path / 'forced'))
     assert mod.data_dir() == mod.data_dir(root) == tmp_path / 'forced'

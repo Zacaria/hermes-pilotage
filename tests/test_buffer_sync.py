@@ -290,11 +290,15 @@ def test_lock(env):
     with (env/'buffer-sync.lock').open('w') as f:
         fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB); b = Buffer()
         assert 'already running' in run(b) and not b.calls
-        assert s.start(Ctx(b)) == {'started': False}
+        assert s.start(Ctx(b)) == {'started': True} and not b.calls  # it waits for the other process
+    finish()
+    assert b.calls
 
 
 def finish():
-    for thread in list(s._running.values()): thread.join(timeout=10)
+    for thread in threading.enumerate():
+        if thread.name == 'pilotage-buffer-sync': thread.join(timeout=10)
+    assert not s._running
 
 
 def test_request_starts_one_background_sync(env):
@@ -307,7 +311,14 @@ def test_request_starts_one_background_sync(env):
     assert s.start(ctx) == {'started': True}
     assert entered.wait(10)
     assert s.start(ctx) == {'started': False}
-    release.set(); finish()
+    reads = []
+    original = s.Sync.run
+    def counted(self):
+        reads.append(1); return original(self)
+    s.Sync.run = counted
+    try: release.set(); finish()
+    finally: s.Sync.run = original
+    assert reads == [1]  # the request made during the first run gets its own run
     assert [p['id'] for p in snapshot(env)['posts']] == ['a']
 
 

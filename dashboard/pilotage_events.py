@@ -9,8 +9,9 @@ from pathlib import Path
 
 
 def root_path():
-    from hermes_constants import get_hermes_home
-    return get_hermes_home()
+    """The Hermes root: it holds the default profile's sessions and every named profile's."""
+    from hermes_constants import get_default_hermes_root
+    return get_default_hermes_root()
 
 
 def _config_module():

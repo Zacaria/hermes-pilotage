@@ -36,7 +36,7 @@ except ImportError:
 
 def editable(kanban):
     try:
-        from hermes_cli.config import get_config_path, is_managed, user_config_edit, _write_user_config  # noqa: F401 (the write needs them)
+        from hermes_cli.config import atomic_config_replace, get_config_path, is_managed, user_config_edit  # noqa: F401 (the write needs them)
         from hermes_cli.config_store import check_key_write_locks
         if is_managed() or not isinstance(kanban, dict):
             return False
@@ -47,7 +47,7 @@ def editable(kanban):
 
 
 def change_limit(maximum, restore):
-    from hermes_cli.config import get_config_path, is_managed, user_config_edit, _write_user_config
+    from hermes_cli.config import atomic_config_replace, get_config_path, is_managed, user_config_edit
     from hermes_cli.config_store import check_key_write_locks
     path = get_config_path()
     if is_managed():
@@ -68,7 +68,7 @@ def change_limit(maximum, restore):
             else:
                 kanban[key] = value
         doc['kanban'] = kanban
-        _write_user_config(path, doc)
+        atomic_config_replace(path, doc)
     return previous
 
 

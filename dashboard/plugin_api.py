@@ -39,6 +39,7 @@ for _name, _module in list(sys.modules.items()):
         del sys.modules[_name]
 sys.path.insert(0, str(_here))
 from pilotage_config import load_config, timezone_name, home as config_home, state_dir, communications_dir
+import pilotage_events
 import pilotage_indicators
 import pilotage_queue
 import pilotage_models
@@ -298,7 +299,7 @@ def card_models_endpoint(cards: str = ''):
         parts = token.split(':')
         if len(parts) == 2:
             pairs.append(tuple(parts))
-    result = pilotage_models.read(pairs, ro, config_home(), config())
+    result = pilotage_models.read(pairs, ro, pilotage_events.root_path(), config())
     return {'cards': {f'{board}:{task}': {'models': value['models'], 'unmeasured': value['unmeasured']}
                       for (board, task), value in result.items()}}
 
@@ -311,7 +312,7 @@ def card_endpoint(board: str, task_id: str):
     detail = native_kanban().get_task(task_id, board=board, run_state_type=None, run_state_name=None)
     for key in ('task', 'links', 'link_tasks', 'child_results'):
         result[key] = detail[key]
-    result.update(pilotage_models.read([(board, task_id)], ro, config_home(), config()).get(
+    result.update(pilotage_models.read([(board, task_id)], ro, pilotage_events.root_path(), config()).get(
         (board, task_id), {'models': [], 'unmeasured': 0, 'runs': []}))
     return result
 

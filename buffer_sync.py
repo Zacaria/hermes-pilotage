@@ -57,7 +57,6 @@ class Truncated(BufferFailure):
 @dataclass(frozen=True)
 class Settings:
     """Everything one run reads from the configuration."""
-    home: Path
     data: Path
     validation_state: Path
     organization: str
@@ -80,7 +79,7 @@ def load_settings():
     config = _config.load_config()[0]
     section = config['communications']
     data = _config.communications_dir(config)
-    return Settings(home=_config.home(), data=data,
+    return Settings(data=data,
                     validation_state=Path(section['validation_state'] or data / 'validated.json').expanduser(),
                     organization=section['organization_id'], channels=section['channels'],
                     projects=section['projects'], slots=section['slots'],
@@ -405,14 +404,14 @@ class Sync:
                 return f'{count} posts read, {applied} changes applied'
 
 
-def run(ctx, now=None):
-    """Sync once for the active profile; returns a short status."""
+def run(ctx, now=None, wait=False):
+    """Sync once for the active profile; returns a short status. ``wait`` lets a running sync finish first."""
     if not enabled():
         return 'communications is off'
     settings = load_settings()
     settings.data.mkdir(parents=True, exist_ok=True, mode=0o700)
     try:
-        with lock(settings.data / 'buffer-sync.lock', nonblocking=True):
+        with lock(settings.data / 'buffer-sync.lock', nonblocking=not wait):
             return Sync(ctx, settings, now).run()
     except BlockingIOError:
         return 'a sync is already running'
@@ -423,39 +422,36 @@ def idle(ctx):
     return run(ctx) if enabled() else None
 
 
-_running = {}
+_running = {}  # data folder -> True when another request arrived during the run
 _running_lock = threading.Lock()
 
 
-def _locked(data):
-    try:
-        with lock(data / 'buffer-sync.lock', nonblocking=True):
-            return False
-    except BlockingIOError:
-        return True
-
-
-def _background(ctx):
-    try:
-        run(ctx)
-    except Exception:
-        logger.warning('Pilotage: Buffer sync stopped', exc_info=True)
+def _background(ctx, key):
+    while True:
+        try:
+            run(ctx, wait=True)
+        except Exception:
+            logger.warning('Pilotage: Buffer sync stopped', exc_info=True)
+        with _running_lock:
+            if not _running.get(key):
+                _running.pop(key, None)
+                return
+            _running[key] = False
 
 
 def start(ctx):
-    """Start a sync on its own thread and return at once."""
+    """Start a sync on its own thread and return at once; a request made during a run gets one more run."""
     if not enabled():
         return {'started': False, 'enabled': False}
-    data = load_settings().data
-    data.mkdir(parents=True, exist_ok=True, mode=0o700)
+    key = str(load_settings().data)
     with _running_lock:
-        thread = _running.get(str(data))
-        if (thread and thread.is_alive()) or _locked(data):
+        if key in _running:
+            _running[key] = True
             return {'started': False}
         # The caller's context carries the profile home the thread must work in.
         context = contextvars.copy_context()
-        thread = threading.Thread(target=context.run, args=(_background, ctx), daemon=True,
+        thread = threading.Thread(target=context.run, args=(_background, ctx, key), daemon=True,
                                   name='pilotage-buffer-sync')
-        _running[str(data)] = thread
         thread.start()
+        _running[key] = False
     return {'started': True}
