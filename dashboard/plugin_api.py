@@ -31,7 +31,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, conint
 from hermes_cli import kanban_db as kb, kanban_db_connect as kbc, projects_db
 from hermes_cli.profiles import list_profile_names
-from hermes_cli.sqlite_util import write_txn
+from plugins.plugin_storage import plugin_data_dir
 
 # After an update Hermes remounts this file but keeps its helpers in memory: drop ours, so both are the same version.
 _here = Path(__file__).resolve().parent
@@ -70,9 +70,21 @@ def config_endpoint():
     settings, warnings = load_config()
     return {'version': deployed_version(), 'language': settings['language'],
             'timezone': timezone_name(settings), 'owner': settings['owner']['name'],
+            'queue_view': settings['queue']['view'],
             'modules': {name: settings[name]['enabled'] for name in ('requests', 'products', 'communications')},
             'steward': settings['products']['strategy_assignee'] if settings['products']['enabled'] else None,
             'warnings': warnings}
+
+_ART_NAMES = frozenset(('smith', 'hologram', 'courier', 'welder', 'grinder', 'drafter', 'painter'))
+
+
+@router.get('/art/{name}')
+def queue_art(name: str):
+    if name not in _ART_NAMES:
+        raise HTTPException(404, 'Not found')
+    data = (_here / 'art' / (name + '.webp')).read_bytes()
+    return {'src': 'data:image/webp;base64,' + base64.b64encode(data).decode('ascii')}
+
 
 OPEN = {'running', 'ready', 'todo', 'review', 'blocked', 'triage'}
 
@@ -668,22 +680,53 @@ def history(day: Annotated[str, Query(pattern=r'^(\d{4}-\d{2}-\d{2})?$')] = '', 
             'next': next((d for d in reversed(known) if d > day), None)}
 
 
-# A project set aside leaves the overview (grid, « À toi », « À trier ») until its date or « Reprendre ».
-# Stored in the native projects.db key/value table; its cards are not touched.
-ASIDE = 'pilotage:de-cote:'
-LOGO = 'pilotage:logo:'
+# Pilotage-owned project state never modifies the native projects database.
+def project_state_dir():
+    override = os.environ.get('PILOTAGE_DATA_DIR')
+    return Path(override).expanduser() if override else plugin_data_dir('pilotage')
+
+
+def project_state():
+    try:
+        value = json.loads((project_state_dir() / 'projects.json').read_text(encoding='utf-8'))
+        return value if isinstance(value, dict) else {}
+    except FileNotFoundError:
+        return {}
+
+
+def update_project_state(project_id, key, value):
+    directory = project_state_dir()
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd = os.open(directory / 'projects.lock', os.O_CREAT | os.O_RDWR, 0o600)
+    with os.fdopen(fd, 'a+') as lock_file:
+        fcntl.flock(lock_file, fcntl.LOCK_EX)
+        state = project_state()
+        entry = state.setdefault(project_id, {})
+        if value is None:
+            entry.pop(key, None)
+            if not entry:
+                state.pop(project_id, None)
+        else:
+            entry[key] = value
+        fd, tmp = tempfile.mkstemp(prefix='.projects-', dir=directory)
+        try:
+            os.fchmod(fd, 0o600)
+            with os.fdopen(fd, 'w', encoding='utf-8') as out:
+                json.dump(state, out, ensure_ascii=False)
+                out.flush()
+                os.fsync(out.fileno())
+            os.replace(tmp, directory / 'projects.json')
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
 
 
 def project_logos(conn):
     out = {}
-    for row in conn.execute('SELECT key, value FROM project_meta WHERE key LIKE ?', (LOGO + '%',)):
-        try:
-            value = json.loads(row['value'])
-            if not isinstance(value, dict) or not re.fullmatch(r'[0-9a-f]{12}', value.get('v', '')) or not isinstance(value.get('src'), str) or not value['src'].startswith('data:image/'):
-                continue
-            out[row['key'][len(LOGO):]] = {'v': value['v'], 'src': value['src']}
-        except (ValueError, TypeError):
-            continue
+    for project_id, entry in project_state().items():
+        value = entry.get('logo') if isinstance(entry, dict) else None
+        if isinstance(value, dict) and re.fullmatch(r'[0-9a-f]{12}', value.get('v', '')) and isinstance(value.get('src'), str) and value['src'].startswith('data:image/'):
+            out[project_id] = {'v': value['v'], 'src': value['src']}
     return out
 
 
@@ -700,13 +743,10 @@ def logos():
 
 def set_aside(conn, today):
     out = {}
-    for r in conn.execute('SELECT key, value FROM project_meta WHERE key LIKE ?', (ASIDE + '%',)):
-        try:
-            v = json.loads(r['value'])
-        except (ValueError, TypeError):
-            continue
-        if not v.get('until') or v['until'] > today.isoformat():
-            out[r['key'][len(ASIDE):]] = {'until': v.get('until'), 'since': v.get('since')}
+    for project_id, entry in project_state().items():
+        v = entry.get('aside') if isinstance(entry, dict) else None
+        if isinstance(v, dict) and (not v.get('until') or v['until'] > today.isoformat()):
+            out[project_id] = {'until': v.get('until'), 'since': v.get('since')}
     return out
 
 
@@ -724,20 +764,15 @@ def project_or_404(conn, slug):
 @router.post('/projects/{slug}/de-cote')
 def put_aside(slug: str, b: SetAside):
     until = (datetime.now(local_zone()).date() + timedelta(days=30 if b.months == 1 else 91)).isoformat() if b.months else None
-    with projects_db.connect_closing() as conn:
-        p = project_or_404(conn, slug)
-        with write_txn(conn):
-            conn.execute('INSERT INTO project_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
-                         (ASIDE + p.id, json.dumps({'until': until, 'since': int(time.time())})))
+    p = project_ro(slug)
+    update_project_state(p.id, 'aside', {'until': until, 'since': int(time.time())})
     return {'ok': True, 'slug': p.slug, 'until': until}
 
 
 @router.post('/projects/{slug}/reprendre')
 def take_back(slug: str):
-    with projects_db.connect_closing() as conn:
-        p = project_or_404(conn, slug)
-        with write_txn(conn):
-            conn.execute('DELETE FROM project_meta WHERE key = ?', (ASIDE + p.id,))
+    p = project_ro(slug)
+    update_project_state(p.id, 'aside', None)
     return {'ok': True, 'slug': p.slug}
 
 
@@ -974,19 +1009,14 @@ class LogoBody(BaseModel):
 @router.post('/projects/{slug}/logo')
 def put_logo(slug: str, b: LogoBody):
     import hashlib
-    with projects_db.connect_closing() as conn:
-        p = project_or_404(conn, slug)
-        value = None
-        if b.image is not None:
-            image, data = decode_images([b.image])[0]
-            if len(data) > 256 * 1024:
-                raise HTTPException(400, _tr('logo_large'))
-            value = {'v': hashlib.sha256(data).hexdigest()[:12], 'src': 'data:' + image.type + ';base64,' + base64.b64encode(data).decode('ascii')}
-        with write_txn(conn):
-            if value is None:
-                conn.execute('DELETE FROM project_meta WHERE key = ?', (LOGO + p.id,))
-            else:
-                conn.execute('INSERT INTO project_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', (LOGO + p.id, json.dumps(value)))
+    p = project_ro(slug)
+    value = None
+    if b.image is not None:
+        image, data = decode_images([b.image])[0]
+        if len(data) > 256 * 1024:
+            raise HTTPException(400, _tr('logo_large'))
+        value = {'v': hashlib.sha256(data).hexdigest()[:12], 'src': 'data:' + image.type + ';base64,' + base64.b64encode(data).decode('ascii')}
+    update_project_state(p.id, 'logo', value)
     return {'ok': True, 'slug': p.slug, 'logo': value['v'] if value else None}
 
 

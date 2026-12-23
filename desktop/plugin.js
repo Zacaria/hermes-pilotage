@@ -145,13 +145,14 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   const loadingBox = (label, cls, ...kids) => h('div',{className:cls,role:'status','aria-busy':true,'aria-label':label},...kids);
   // ctx.rest takes the path under /api/plugins/pilotage and an object body; it throws `Error("409: …")`.
   const SDK = {fetchJSON: (url, opts) => rest(url.slice(API.length - 1), opts && opts.body ? {method: opts.method, body: JSON.parse(opts.body)} : {})};
-  const defaultConfig = () => ({language:'en', timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', owner:'user', modules:{requests:false,products:false,communications:false}, steward:null, warnings:[]});
+  const defaultConfig = () => ({language:'en', timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', owner:'user', queue_view:'slots', modules:{requests:false,products:false,communications:false}, steward:null, warnings:[]});
   function normalizeConfig(value) {
     const defaults = defaultConfig(), raw = value && typeof value === 'object' ? value : {};
     let timezone = typeof raw.timezone === 'string' ? raw.timezone : defaults.timezone;
     try { new Intl.DateTimeFormat('en-GB',{timeZone:timezone}); } catch (_) { timezone = defaults.timezone; }
     const modules = raw.modules && typeof raw.modules === 'object' ? raw.modules : {};
     return {language:raw.language === 'fr' ? 'fr' : 'en', timezone, owner:typeof raw.owner === 'string' ? raw.owner : defaults.owner,
+      queue_view:raw.queue_view === 'forge' ? 'forge' : 'slots',
       modules:{requests:modules.requests === true,products:modules.products === true,communications:modules.communications === true},
       steward:typeof raw.steward === 'string' && raw.steward ? raw.steward : null,
       warnings:Array.isArray(raw.warnings) ? raw.warnings.filter(w => typeof w === 'string') : []};

@@ -1092,6 +1092,19 @@ def test_summaries_state_real_facts_in_french(env, monkeypatch):
     assert aspects['securite']['summary'].startswith('Pas encore d’audit, pages en erreur : /legal')
 
 
+def test_project_state_does_not_modify_projects_database(env):
+    client, _ = env
+    path = projects_db.projects_db_path()
+    before = path.read_bytes()
+    image = {'name': 'logo.png', 'type': 'image/png', 'data': base64.b64encode(b'\x89PNGexample').decode()}
+    assert client.post('/projects/recipe-box/de-cote', json={'months': None}).status_code == 200
+    assert client.post('/projects/recipe-box/logo', json={'image': image}).status_code == 200
+    assert client.get('/logos').json()['logos']['recipe-box']['src'].startswith('data:image/png;')
+    assert path.read_bytes() == before
+    with projects_db.connect_closing() as conn:
+        assert conn.execute("SELECT count(*) FROM project_meta WHERE key LIKE 'pilotage:%'").fetchone()[0] == 0
+
+
 def test_project_logo_set_read_and_remove(env):
     import hashlib
     client, _ = env
@@ -1151,8 +1164,10 @@ def test_project_set_aside_expires_and_rejects_unknown(env):
     assert client.post('/projects/inconnu/de-cote', json={'months': None}).status_code == 404
     assert client.post('/projects/recipe-box/de-cote', json={'months': None}).status_code == 200
     assert client.get('/overview').json()['de_cote'][0]['until'] is None
-    with projects_db.connect_closing() as conn, projects_db.write_txn(conn):
-        conn.execute("UPDATE project_meta SET value=? WHERE key=?", (json.dumps({'until': '2020-01-01', 'since': 0}), 'pilotage:de-cote:' + pid))
+    state_path = Path(os.environ['HERMES_HOME']) / 'plugin-data' / 'pilotage' / 'projects.json'
+    state = json.loads(state_path.read_text())
+    state[pid]['aside'] = {'until': '2020-01-01', 'since': 0}
+    state_path.write_text(json.dumps(state))
     data = client.get('/overview').json()
     assert data['projets'] and not data['de_cote']
 

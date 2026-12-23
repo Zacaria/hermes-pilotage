@@ -11,7 +11,7 @@ DEFAULTS = {
     'language': 'en', 'timezone': None,
     'goals': {'without_owner': None, 'autonomy': 97, 'correction': 10,
               'parallelism': 1.5, 'relaunch_minutes': 2, 'tokens_per_card': None},
-    'queue': {'stale_hours': 2},
+    'queue': {'stale_hours': 2, 'view': 'slots'},
     'router': {'provider': None, 'receipts': None, 'session_prefix': ''},
     'owner': {'name': 'user', 'authors': ['user', 'desktop']},
     'requests': {'enabled': False, 'board': 'default', 'assignee': None,
@@ -27,7 +27,8 @@ DEFAULTS = {
 
 
 def home():
-    return Path(os.environ.get('HERMES_HOME') or Path.home() / '.hermes').expanduser()
+    from hermes_constants import get_hermes_home
+    return get_hermes_home()
 
 
 def _merge(default, supplied, warnings, prefix=''):
@@ -92,6 +93,9 @@ def _read(path):
         raw = {}
         warnings.append('Unable to read configuration')
     config = _merge(DEFAULTS, raw if raw is not None else {}, warnings)
+    if config['queue']['view'] not in ('slots', 'forge'):
+        config['queue']['view'] = 'slots'
+        warnings.append('queue.view: expected slots or forge')
     if config['language'] not in ('en', 'fr'):
         config['language'] = 'en'
         warnings.append('language: expected en or fr')

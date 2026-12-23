@@ -9,15 +9,18 @@ from pathlib import Path
 
 
 def root_path():
-    try:
-        from hermes_constants import get_default_hermes_root
-        return Path(get_default_hermes_root())
-    except (ImportError, AttributeError):
-        return Path(os.environ.get('HERMES_HOME') or Path.home() / '.hermes')
+    from hermes_constants import get_hermes_home
+    return get_hermes_home()
 
 
 def data_dir(root=None):
-    return Path(os.environ.get('PILOTAGE_DATA_DIR') or (Path(root or root_path()) / 'pilotage'))
+    override = os.environ.get('PILOTAGE_DATA_DIR')
+    if override:
+        return Path(override).expanduser()
+    if root is not None:
+        return Path(root) / 'plugin-data' / 'pilotage'
+    from plugins.plugin_storage import plugin_data_dir
+    return plugin_data_dir('pilotage')
 
 
 def connect(root=None):

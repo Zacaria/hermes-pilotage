@@ -1,0 +1,35 @@
+"""Optional queue scene configuration and art route."""
+import base64
+import pytest
+from test_pilotage_api import env
+
+
+@pytest.mark.parametrize('value,expected,warning', [
+    ('', 'slots', None),
+    ('queue:\n  view: forge\n', 'forge', None),
+    ('queue:\n  view: other\n', 'slots', 'queue.view: expected slots or forge'),
+])
+def test_queue_view_config(env, monkeypatch, tmp_path, value, expected, warning):
+    path = tmp_path / 'settings.yaml'
+    path.write_text(value, encoding='utf-8')
+    monkeypatch.setenv('PILOTAGE_CONFIG', str(path))
+    result = env[0].get('/config')
+    assert result.status_code == 200
+    assert result.json()['queue_view'] == expected
+    if warning:
+        assert warning in result.json()['warnings']
+
+
+@pytest.mark.parametrize('name', ['smith', 'hologram', 'courier', 'welder', 'grinder', 'drafter', 'painter'])
+def test_queue_art(env, name):
+    response = env[0].get('/art/' + name)
+    assert response.status_code == 200
+    src = response.json()['src']
+    assert src.startswith('data:image/webp;base64,')
+    image = base64.b64decode(src.split(',', 1)[1], validate=True)
+    assert image[:4] == b'RIFF' and image[8:12] == b'WEBP'
+
+
+def test_queue_art_rejects_unknown_and_traversal(env):
+    for path in ('/art/unknown', '/art/..%2fsmith', '/art/%2e%2e'):
+        assert env[0].get(path).status_code == 404

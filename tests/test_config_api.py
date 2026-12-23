@@ -4,6 +4,32 @@ from hermes_cli.kanban_db_boards import create_board
 from test_pilotage_api import env, create
 
 
+def test_config_and_data_follow_context_home(tmp_path, monkeypatch):
+    import importlib.util
+    from pathlib import Path
+    from hermes_constants import set_hermes_home_override, reset_hermes_home_override
+    monkeypatch.delenv('PILOTAGE_CONFIG', raising=False)
+    monkeypatch.delenv('PILOTAGE_DATA_DIR', raising=False)
+    root = Path(__file__).resolve().parents[1] / 'dashboard'
+    def load(name):
+        spec = importlib.util.spec_from_file_location(name, root / (name + '.py'))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+    config, events = load('pilotage_config'), load('pilotage_events')
+    for language in ('en', 'fr'):
+        home = tmp_path / language
+        home.mkdir()
+        (home / 'pilotage.yaml').write_text('language: ' + language)
+        token = set_hermes_home_override(home)
+        try:
+            assert config.home() == home
+            assert config.load_config()[0]['language'] == language
+            assert events.data_dir() == home / 'plugin-data' / 'pilotage'
+        finally:
+            reset_hermes_home_override(token)
+
+
 def test_fresh_install(env, monkeypatch, tmp_path):
     monkeypatch.setenv('PILOTAGE_CONFIG', str(tmp_path / 'missing.yaml'))
     create(title='First card')
