@@ -1,6 +1,6 @@
 """Best-effort recording of question and approval metadata, never their content."""
 import argparse
-import os
+import importlib.util
 import queue
 import sqlite3
 import threading
@@ -13,14 +13,20 @@ def root_path():
     return get_hermes_home()
 
 
+def _config_module():
+    # Loaded by path: this file runs as a package member, from the dashboard folder or on its own.
+    spec = importlib.util.spec_from_file_location('pilotage_events_config', Path(__file__).with_name('pilotage_config.py'))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_paths = _config_module()
+
+
 def data_dir(root=None):
-    override = os.environ.get('PILOTAGE_DATA_DIR')
-    if override:
-        return Path(override).expanduser()
-    if root is not None:
-        return Path(root) / 'plugin-data' / 'pilotage'
-    from plugins.plugin_storage import plugin_data_dir
-    return plugin_data_dir('pilotage')
+    """The folder shared by all profiles (see pilotage_config.shared_dir)."""
+    return _paths.shared_dir(root)
 
 
 def connect(root=None):

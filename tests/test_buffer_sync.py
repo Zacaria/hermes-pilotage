@@ -1,18 +1,26 @@
+"""The Buffer sync through a fake plugin context: no real Buffer, model or Hermes home."""
 import copy
 import fcntl
-import json
-from datetime import datetime, timezone, timedelta
-import pytest
 import importlib.util
+import json
+import threading
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
-spec = importlib.util.spec_from_file_location('buffer_sync', Path(__file__).resolve().parents[1] / 'buffer_sync.py')
+from types import SimpleNamespace
+
+import pytest
+import yaml
+
+PKG = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location('buffer_sync_under_test', PKG / 'buffer_sync.py')
 s = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(s)
 
 NOW = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
+CHANNELS = {'linkedin': 'linkedin-id', 'x': 'x-id'}
 
 def post(i, channel='linkedin', status='draft', day=3, text=None):
-    return {'id': i, 'channelId': s.CHANNELS[channel], 'channelService': 'twitter' if channel == 'x' else channel, 'status': status, 'dueAt': f'2026-01-{day:02}T08:00:00Z', 'text': text or i, 'tags': [{'id':'tag','name':'Orbit'}]}
+    return {'id': i, 'channelId': CHANNELS[channel], 'channelService': 'twitter' if channel == 'x' else channel, 'status': status, 'dueAt': f'2026-01-{day:02}T08:00:00Z', 'text': text or i, 'tags': [{'id':'tag','name':'Orbit'}]}
 
 class Buffer:
     def __init__(self, *posts):
@@ -21,7 +29,7 @@ class Buffer:
         self.calls.append((name, copy.deepcopy(args)))
         if name == 'get_post': return copy.deepcopy(self.posts[args['postId']])
         if name == 'list_posts':
-            posts = [p for p in self.posts.values() if p['status'] in args['status'] and p['channelId'] in args.get('channelIds', list(s.CHANNELS.values()))]
+            posts = [p for p in self.posts.values() if p['status'] in args['status'] and p['channelId'] in args.get('channelIds', list(CHANNELS.values()))]
             return {'edges':[{'node': copy.deepcopy(p)} for p in posts], 'pageInfo': {'hasNextPage': False}}
         if name == 'edit_post':
             if self.fail: raise RuntimeError('failure')
@@ -34,27 +42,48 @@ class Buffer:
             p = {'id':'new', 'channelId':args['channelId'], 'status':'draft', 'dueAt':args['dueAt'], 'text':args['text'], 'tags':[]}; self.posts['new']=p; return {'id':'new'}
         raise AssertionError(name)
 
-@pytest.fixture(autouse=True)
-def owner_settings(monkeypatch):
-    from zoneinfo import ZoneInfo
-    monkeypatch.setattr(s, 'CHANNELS', {'linkedin': 'linkedin-id', 'x': 'x-id'})
-    monkeypatch.setattr(s, 'PROJECTS', {'Orbit': 'my-app'})
-    monkeypatch.setattr(s, 'PARIS', ZoneInfo('Europe/Paris'))
-    monkeypatch.setattr(s, 'SLOTS', {'linkedin': '08:15', 'x': '18:30'})
+
+
+class Ctx:
+    """The two plugin APIs the sync uses, with the envelope ``ctx.call_mcp`` really returns."""
+    def __init__(self, buffer, reply='Adapted https://example.com'):
+        self.buffer, self.reply, self.prompts = buffer, reply, []
+        self.llm = SimpleNamespace(complete=self.complete)
+    def call_mcp(self, server, tool, arguments=None, timeout=30):
+        assert server == 'buffer'
+        try: data = self.buffer(tool, arguments)
+        except RuntimeError as exc: return {'ok': False, 'error': str(exc)}
+        return {'ok': True, 'result': json.dumps(data) + '\n\nA note after the JSON.'}
+    def complete(self, messages, **kw):
+        self.prompts.append((messages, kw))
+        return SimpleNamespace(text=self.reply)
+
+
+def configure(tmp_path, monkeypatch, **communications):
+    settings = {'timezone': 'Europe/Paris', 'communications': {
+        'enabled': True, 'organization_id': 'org', 'channels': dict(CHANNELS), 'projects': {'Orbit': 'my-app'},
+        'adapt': True, 'data_dir': str(tmp_path / 'data'), 'validation_state': str(tmp_path / 'state.json'),
+        **communications}}
+    path = tmp_path / 'pilotage.yaml'; path.write_text(yaml.safe_dump(settings))
+    monkeypatch.setenv('PILOTAGE_CONFIG', str(path))
+
 
 @pytest.fixture
 def env(tmp_path, monkeypatch):
-    monkeypatch.setattr(s, 'load_pilotage_config', lambda: ({'communications': {'enabled': True}}, []))
-    monkeypatch.setattr(s, 'D', tmp_path / 'data'); monkeypatch.setattr(s, 'STATE', tmp_path / 'state.json')
-    s.D.mkdir(); s.STATE.write_text(json.dumps({'validated_post_ids': [], 'other': 7}))
-    return s.D
+    configure(tmp_path, monkeypatch)
+    data = tmp_path / 'data'; data.mkdir()
+    (tmp_path / 'state.json').write_text(json.dumps({'validated_post_ids': [], 'other': 7}))
+    return data
 
 def queue(env, kind, args, state='pending'):
     (env/'communications-queue.json').write_text(json.dumps({'items':[{'id':'q','kind':kind,'args':args,'state':state,'created_at':NOW.timestamp(),'attempts':0,'error':None,'result':None}]}))
 
 def item(env): return json.loads((env/'communications-queue.json').read_text())['items'][0]
-def run(b): s.main([], buffer=b, model=lambda prompt:'Adapted https://example.com', now=NOW)
-def validated(ids): s.STATE.write_text(json.dumps({'validated_post_ids':ids,'other':7}))
+def snapshot(env): return json.loads((env/'communications.json').read_text())
+def state(env): return env.parent / 'state.json'
+def run(b, **kw): return s.run(Ctx(b, **kw), now=NOW)
+def validated(env, ids): state(env).write_text(json.dumps({'validated_post_ids':ids,'other':7}))
+def validations(): return json.loads(s.load_settings().validation_state.read_text())
 
 def test_swap(env):
     b=Buffer(post('a', status='scheduled'),post('b',status='scheduled',day=4)); queue(env,'swap',{'a':'a','b':'b'}); run(b)
@@ -64,18 +93,12 @@ def test_swap(env):
 @pytest.mark.parametrize('valid,cap,expected',[(True,False,'scheduled'),(False,False,'draft'),(True,True,'draft')])
 def test_draft_promotion(env,valid,cap,expected):
     extra=[post('e'+str(i),status='scheduled',day=9) for i in range(9)] if cap else []
-    b=Buffer(post('a'),post('b',day=4),*extra); validated(['a'] if valid else []); queue(env,'swap',{'a':'a','b':'b'}); run(b)
+    b=Buffer(post('a'),post('b',day=4),*extra); validated(env, ['a'] if valid else []); queue(env,'swap',{'a':'a','b':'b'}); run(b)
     assert item(env)['state']=='done'; assert b.posts['a']['status']==expected
 
 def test_near_refused(env):
     a=post('a'); a['dueAt']=(NOW+timedelta(minutes=10)).isoformat(); b=Buffer(a,post('b')); queue(env,'swap',{'a':'a','b':'b'}); run(b)
     assert item(env)['state']=='failed'; assert not any(n=='edit_post' for n,a in b.calls)
-
-def test_move_safe():
-    b=Buffer(post('a'))
-    with pytest.raises(s.Refusal): s.move(b,'a',NOW-timedelta(seconds=1),True,NOW)
-    s.move(b,'a',NOW+timedelta(days=1),True,NOW)
-    assert b.calls[-1][1] == {'postId':'a','mode':'customScheduled','dueAt':'2026-01-02T13:00:00+01:00','saveToDraft':True}
 
 def test_retry(env):
     b=Buffer(post('a'),post('b',day=4)); b.fail=True; queue(env,'swap',{'a':'a','b':'b'})
@@ -85,27 +108,27 @@ def test_retry(env):
 
 @pytest.mark.parametrize('valid',[True,False])
 def test_add(env,valid):
-    src=post('a',text='Source https://example.com'); occupied=post('occupied','x'); b=Buffer(src,occupied); validated(['a'] if valid else [])
+    src=post('a',text='Source https://example.com'); occupied=post('occupied','x'); b=Buffer(src,occupied); validated(env, ['a'] if valid else [])
     queue(env,'add_channel',{'post_id':'a','channel':'x'}); run(b)
     assert item(env)['state']=='done'; assert b.posts['new']['dueAt']=='2026-01-04T18:30:00+01:00'
-    assert ('new' in json.loads(s.STATE.read_text())['validated_post_ids']) == valid
+    assert ('new' in json.loads(state(env).read_text())['validated_post_ids']) == valid
     assert json.loads((env/'communications-links.json').read_text())['pairs']==[['a','new']]
-    assert json.loads(s.STATE.read_text())['other']==7
+    assert json.loads(state(env).read_text())['other']==7
 
 def test_existing_pair(env):
-    b=Buffer(post('a'),post('x','x')); validated(['a']); (env/'communications-links.json').write_text(json.dumps({'pairs':[['a','x']]})); queue(env,'add_channel',{'post_id':'a','channel':'x'}); run(b)
-    assert item(env)['state']=='done'; assert 'x' in json.loads(s.STATE.read_text())['validated_post_ids']; assert not any(n=='create_post' for n,a in b.calls)
+    b=Buffer(post('a'),post('x','x')); validated(env, ['a']); (env/'communications-links.json').write_text(json.dumps({'pairs':[['a','x']]})); queue(env,'add_channel',{'post_id':'a','channel':'x'}); run(b)
+    assert item(env)['state']=='done'; assert 'x' in json.loads(state(env).read_text())['validated_post_ids']; assert not any(n=='create_post' for n,a in b.calls)
 
 def test_creating_reconciles(env):
     b=Buffer(post('a'),post('x','x',text='identical')); queue(env,'add_channel',{'post_id':'a','channel':'x','text':'identical','due_at':'2026-01-03T18:30:00+01:00'},'creating'); run(b)
     assert item(env)['state']=='done'; assert item(env)['result']['post_id']=='x'; assert not any(n=='create_post' for n,a in b.calls)
 
 def test_remove(env):
-    b=Buffer(post('a',status='scheduled')); validated(['a']); queue(env,'remove_channel',{'post_id':'a'}); run(b)
-    assert item(env)['state']=='done'; assert b.posts['a']['status']=='draft'; assert 'a' not in json.loads(s.STATE.read_text())['validated_post_ids']; assert not any('delete' in n for n,a in b.calls)
+    b=Buffer(post('a',status='scheduled')); validated(env, ['a']); queue(env,'remove_channel',{'post_id':'a'}); run(b)
+    assert item(env)['state']=='done'; assert b.posts['a']['status']=='draft'; assert 'a' not in json.loads(state(env).read_text())['validated_post_ids']; assert not any('delete' in n for n,a in b.calls)
 
 def test_snapshot(env):
-    b=Buffer(post('a'),post('x','x')); validated(['a']); (env/'communications-links.json').write_text(json.dumps({'pairs':[['a','x']]})); s.main(['--snapshot-only'],buffer=b,now=NOW)
+    b=Buffer(post('a'),post('x','x')); validated(env, ['a']); (env/'communications-links.json').write_text(json.dumps({'pairs':[['a','x']]})); run(b)
     snap=json.loads((env/'communications.json').read_text()); a=next(p for p in snap['posts'] if p['id']=='a')
     assert snap['error'] is None and a['project']=='my-app' and a['pair']=='x' and a['validated']; assert a['tag']=='Orbit'
 
@@ -123,13 +146,6 @@ def test_partial_swap_retry_does_not_reverse(env):
     assert s.parse_date(b.posts['a']['dueAt']) == s.parse_date('2026-01-04T08:00:00Z')
     assert s.parse_date(b.posts['b']['dueAt']) == s.parse_date('2026-01-03T08:00:00Z')
 
-def test_snapshot_failure_keeps_posts(env):
-    (env/'communications.json').write_text(json.dumps({'posts':[{'id':'old'}]}))
-    def failure(name, args): raise RuntimeError('offline')
-    s.main(['--snapshot-only'], buffer=failure, now=NOW)
-    saved = json.loads((env/'communications.json').read_text())
-    assert saved['posts'] == [{'id':'old'}] and saved['error']
-
 def test_review_edit_and_retry(env):
     b = Buffer(post('a', status='scheduled', text='old'))
     queue(env, 'review', {'post_id':'a', 'expected':'old', 'text':'new', 'validate':False}); run(b)
@@ -145,17 +161,7 @@ def test_review_refusals_and_validation(env):
     for args in [dict(post_id='a', expected='old', text='new'), dict(post_id='s', expected='s', validate=True), dict(post_id='x', expected='x', text='x'*281)]:
         queue(env, 'review', args); run(b); assert item(env)['state'] == 'failed'
     queue(env, 'review', dict(post_id='a', expected='changed', validate=True)); run(b)
-    assert item(env)['state'] == 'done' and 'a' in s.validations()['validated_post_ids']
-
-
-def test_snapshot_assets_and_attempt(env):
-    p = post('a'); p['assets'] = [{'type':'video','source':'https://example.com/v','thumbnail':'https://example.com/t'}, {'type':'image','source':'http://bad'}]
-    s.main(['--snapshot-only'], buffer=Buffer(p), now=NOW)
-    snap = json.loads((env/'communications.json').read_text())
-    assert snap['attempted_at'] == NOW.timestamp()
-    assert snap['posts'][0]['assets'] == [{'type':'video','url':'https://example.com/v','thumbnail':'https://example.com/t'}]
-    s.main(['--snapshot-only'], buffer=lambda *a: (_ for _ in ()).throw(RuntimeError()), now=NOW)
-    assert json.loads((env/'communications.json').read_text())['attempted_at'] == NOW.timestamp()
+    assert item(env)['state'] == 'done' and 'a' in validations()['validated_post_ids']
 
 
 def test_review_verifies_buffer_readback(env):
@@ -167,33 +173,169 @@ def test_review_verifies_buffer_readback(env):
     b = BadBuffer(post('a', text='old'))
     queue(env, 'review', {'post_id':'a', 'expected':'old', 'text':'new', 'validate':True})
     run(b)
-    assert item(env)['state'] == 'pending' and not s.validations()['validated_post_ids']
+    assert item(env)['state'] == 'pending' and not validations()['validated_post_ids']
     run(b)
-    assert item(env)['state'] != 'done' and not s.validations()['validated_post_ids']
+    assert item(env)['state'] != 'done' and not validations()['validated_post_ids']
 
 
-def test_snapshot_setup_failure_attempt(env, monkeypatch):
-    monkeypatch.setattr(s, 'buffer_caller', lambda: (_ for _ in ()).throw(RuntimeError()))
-    assert s.main(['--snapshot-only'], now=NOW) == 1
-    saved = json.loads((env/'communications.json').read_text())
-    assert saved['attempted_at'] == NOW.timestamp() and saved['error']
+
+def test_move_safe(env):
+    b = Buffer(post('a'))
+    sync = s.Sync(Ctx(b), s.load_settings(), NOW)
+    with pytest.raises(s.Refusal): sync.move('a', NOW - timedelta(seconds=1), True)
+    sync.move('a', NOW + timedelta(days=1), True)
+    assert b.calls[-1][1] == {'postId':'a','mode':'customScheduled','dueAt':'2026-01-02T13:00:00+01:00','saveToDraft':True}
+
+
+def test_snapshot_assets_and_attempt(env):
+    p = post('a'); p['assets'] = [{'type':'video','source':'https://example.com/v','thumbnail':'https://example.com/t'}, {'type':'image','source':'http://bad'}]
+    run(Buffer(p))
+    assert snapshot(env)['attempted_at'] == NOW.timestamp()
+    assert snapshot(env)['posts'][0]['assets'] == [{'type':'video','url':'https://example.com/v','thumbnail':'https://example.com/t'}]
+
+
+def with_old_posts(env):
+    (env/'communications.json').write_text(json.dumps({'synced_at': 1, 'posts': [{'id':'old'}]}))
+
+
+def test_allowlist_refusal_names_the_setting_and_touches_nothing(env):
+    class Refused(Ctx):
+        def call_mcp(self, *a, **kw): raise PermissionError('not allowed')
+    with_old_posts(env); queue(env, 'remove_channel', {'post_id':'a'})
+    s.run(Refused(Buffer()), now=NOW)
+    saved = snapshot(env)
+    assert 'plugins.entries.pilotage.mcp_allowlist: [buffer]' in saved['error']
+    assert saved['posts'] == [{'id':'old'}] and saved['synced_at'] == 1 and saved['attempted_at'] == NOW.timestamp()
+    assert item(env)['state'] == 'pending' and item(env)['attempts'] == 0
+
+
+@pytest.mark.parametrize('error,expected', [("MCP server 'buffer' is not connected", 'not connected'),
+                                            ('rate limited', 'Unable to sync Buffer.')])
+def test_unreachable_buffer_keeps_posts_and_queue(env, error, expected):
+    def failure(name, args): raise RuntimeError(error)
+    with_old_posts(env); queue(env, 'remove_channel', {'post_id':'a'})
+    assert expected in run(failure)
+    assert snapshot(env)['posts'] == [{'id':'old'}] and expected in snapshot(env)['error']
+    assert item(env)['state'] == 'pending' and item(env)['attempts'] == 0
+
+
+def test_pages_are_small_and_followed(env):
+    posts = [post(f'p{i:02}') for i in range(25)]
+    class Paged(Buffer):
+        def __call__(self, name, args):
+            if name != 'list_posts': return super().__call__(name, args)
+            self.calls.append((name, copy.deepcopy(args)))
+            start = int(args.get('after', 0)); end = start + args['first']
+            return {'edges': [{'node': p} for p in posts[start:end]],
+                    'pageInfo': {'hasNextPage': end < len(posts), 'endCursor': str(end)}}
+    b = Paged()
+    run(b)
+    assert len(snapshot(env)['posts']) == 25
+    assert [(a['first'], a.get('after')) for _, a in b.calls[1:]] == [(10, None), (10, '10'), (10, '20')]
+
+
+class Cut(Ctx):
+    """Answers over ``limit`` posts, or for ``tools``, come back cut at 64 KB."""
+    def __init__(self, buffer, limit=0, tools=('list_posts',)):
+        super().__init__(buffer); self.limit, self.tools = limit, tools
+    def call_mcp(self, server, tool, arguments=None, timeout=30):
+        if tool in self.tools and (tool != 'list_posts' or arguments['first'] > self.limit):
+            return {'ok': True, 'result': '{"edges": [… [truncated]', 'truncated': True}
+        return super().call_mcp(server, tool, arguments, timeout)
+
+
+def test_truncated_page_is_asked_again_smaller(env):
+    s.run(Cut(Buffer(post('a')), limit=3), now=NOW)
+    assert snapshot(env)['error'] is None and [p['id'] for p in snapshot(env)['posts']] == ['a']
+
+
+def test_truncated_answers_are_refused(env):
+    with_old_posts(env)
+    s.run(Cut(Buffer(), limit=0), now=NOW)
+    assert 'cut' in snapshot(env)['error'] and snapshot(env)['posts'] == [{'id':'old'}]
+    b = Buffer(post('a')); queue(env, 'remove_channel', {'post_id':'a'})
+    s.run(Cut(b, limit=100, tools=('list_posts', 'get_post')), now=NOW)
+    assert item(env)['state'] == 'pending' and 'cut' in item(env)['error']
+    assert not any(n == 'edit_post' for n, a in b.calls)
+
+
+def test_adaptation_uses_the_registered_task(env):
+    ctx = Ctx(Buffer(post('a', text='Source https://example.com')))
+    queue(env, 'add_channel', {'post_id':'a','channel':'x'})
+    s.run(ctx, now=NOW)
+    (messages, kw), = ctx.prompts
+    assert kw == {'task': 'pilotage_post_adaptation', 'purpose': 'communications.adapt'}
+    assert messages[0]['role'] == 'user' and 'Source https://example.com' in messages[0]['content']
+
+
+def test_adaptation_off_is_refused(env, tmp_path, monkeypatch):
+    configure(tmp_path, monkeypatch, adapt=False)
+    ctx = Ctx(Buffer(post('a'))); queue(env, 'add_channel', {'post_id':'a','channel':'x'})
+    s.run(ctx, now=NOW)
+    assert item(env)['state'] == 'failed' and 'communications.adapt' in item(env)['error']
+    assert not ctx.prompts and not any(n == 'create_post' for n, a in ctx.buffer.calls)
+
+
+def test_change_queued_while_reading_is_applied_in_the_same_run(env):
+    class Late(Buffer):
+        def __call__(self, name, args):
+            if name == 'list_posts' and args['first'] > 1 and not getattr(self, 'queued', False):
+                self.queued = True; queue(env, 'remove_channel', {'post_id':'a'})
+            return super().__call__(name, args)
+    run(Late(post('a', status='scheduled')))
+    assert item(env)['state'] == 'done' and snapshot(env)['posts'][0]['status'] == 'draft'
 
 
 def test_lock(env):
     with (env/'buffer-sync.lock').open('w') as f:
-        fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB); b=Buffer(); s.main([],buffer=b,now=NOW); assert not b.calls
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB); b = Buffer()
+        assert 'already running' in run(b) and not b.calls
+        assert s.start(Ctx(b)) == {'started': False}
 
-def test_disabled_communications_is_a_noop(tmp_path, monkeypatch, capsys):
-    monkeypatch.setenv('PILOTAGE_CONFIG', str(tmp_path / 'missing.yaml'))
-    assert s.main([]) == 0
-    assert 'disabled' in capsys.readouterr().out
-    assert not list(tmp_path.iterdir())
 
-def test_loads_buffer_config_at_import(tmp_path, monkeypatch):
-    import yaml
-    settings = {'timezone': 'America/New_York', 'communications': {'enabled': True, 'organization_id': 'org-1', 'channels': {'x': 'channel-1'}, 'projects': {'Tag': 'slug'}, 'slots': {'x': '09:45'}, 'data_dir': str(tmp_path / 'data'), 'validation_state': str(tmp_path / 'validation.json'), 'adapt_model_alias': 'custom'}}
-    path = tmp_path / 'config.yaml'; path.write_text(yaml.safe_dump(settings))
-    monkeypatch.setenv('PILOTAGE_CONFIG', str(path))
-    spec = importlib.util.spec_from_file_location('buffer_config_test', Path(__file__).resolve().parents[1] / 'buffer_sync.py')
-    module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
-    assert (module.ORG, module.CHANNELS, module.PROJECTS, str(module.PARIS), module.STATE, module.D, module.MODEL_ALIAS, module.SLOTS['x']) == ('org-1', {'x': 'channel-1'}, {'Tag': 'slug'}, 'America/New_York', tmp_path / 'validation.json', tmp_path / 'data', 'custom', '09:45')
+def finish():
+    for thread in list(s._running.values()): thread.join(timeout=10)
+
+
+def test_request_starts_one_background_sync(env):
+    entered, release = threading.Event(), threading.Event()
+    class Slow(Buffer):
+        def __call__(self, name, args):
+            entered.set(); assert release.wait(10)
+            return super().__call__(name, args)
+    ctx = Ctx(Slow(post('a')))
+    assert s.start(ctx) == {'started': True}
+    assert entered.wait(10)
+    assert s.start(ctx) == {'started': False}
+    release.set(); finish()
+    assert [p['id'] for p in snapshot(env)['posts']] == ['a']
+
+
+def test_request_and_idle_task_do_nothing_when_off(env, tmp_path, monkeypatch):
+    configure(tmp_path, monkeypatch, enabled=False)
+    b = Buffer(post('a'))
+    assert s.start(Ctx(b)) == {'started': False, 'enabled': False}
+    assert s.idle(Ctx(b)) is None and not b.calls
+    assert not (env / 'communications.json').exists() and not (env / 'buffer-sync.lock').exists()
+
+
+def test_idle_task_syncs_and_says_what_it_did(env):
+    assert s.idle(Ctx(Buffer(post('a')))) == '1 posts read, 0 changes applied'
+
+
+def test_home_is_followed_between_two_runs(tmp_path, monkeypatch):
+    monkeypatch.delenv('PILOTAGE_CONFIG', raising=False)
+    for name in ('one', 'two'):
+        home = tmp_path / name; home.mkdir()
+        (home / 'pilotage.yaml').write_text(yaml.safe_dump({'communications': {
+            'enabled': True, 'organization_id': name, 'channels': dict(CHANNELS)}}))
+    for name in ('one', 'two'):
+        monkeypatch.setenv('HERMES_HOME', str(tmp_path / name))
+        b = Buffer(post(name))
+        run(b)
+        assert b.calls[0][1]['organizationId'] == name
+        saved = tmp_path / name / 'plugin-data' / 'pilotage' / 'communications.json'
+        assert [p['id'] for p in json.loads(saved.read_text())['posts']] == [name]
+    monkeypatch.setenv('PILOTAGE_DATA_DIR', str(tmp_path / 'forced'))
+    run(Buffer())
+    assert (tmp_path / 'forced' / 'communications.json').exists()

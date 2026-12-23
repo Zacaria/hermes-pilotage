@@ -22,13 +22,42 @@ DEFAULTS = {
                  'gatus': {'url': None}, 'crm': {'board': None, 'card': None, 'url': None}},
     'communications': {'enabled': False, 'organization_id': None, 'channels': {}, 'projects': {},
                        'slots': {'linkedin': '08:15', 'x': '18:30'}, 'validation_state': None,
-                       'adapt_model_alias': None, 'data_dir': None},
+                       'adapt': False, 'data_dir': None},
 }
 
 
 def home():
     from hermes_constants import get_hermes_home
     return get_hermes_home()
+
+
+# The plugin's data folders, resolved on every call. PILOTAGE_DATA_DIR replaces all of them.
+def _override():
+    value = os.environ.get('PILOTAGE_DATA_DIR')
+    return Path(value).expanduser() if value else None
+
+
+def state_dir():
+    """This profile's plugin data: set-aside projects and project images."""
+    if _override():
+        return _override()
+    from plugins.plugin_storage import plugin_data_dir
+    return plugin_data_dir('pilotage')
+
+
+def communications_dir(settings=None):
+    """``communications.data_dir`` when set, else this profile's plugin data."""
+    configured = (settings or load_config()[0])['communications']['data_dir']
+    return _override() or (Path(configured).expanduser() if configured else state_dir())
+
+
+def shared_dir(root=None):
+    """events.db and indicators.db: one folder for all profiles, since every profile's hooks write
+    there and one dashboard reads it."""
+    if _override():
+        return _override()
+    from hermes_constants import get_default_hermes_root
+    return get_default_hermes_root(home=root) / 'plugin-data' / 'pilotage'
 
 
 def _merge(default, supplied, warnings, prefix=''):

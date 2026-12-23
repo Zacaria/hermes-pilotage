@@ -10,8 +10,8 @@ def test_disabled_routes_gate_before_body_validation(env, monkeypatch, tmp_path)
     monkeypatch.setenv('PILOTAGE_CONFIG', str(tmp_path / 'missing'))
     client = env[0]
     for method, path, module in [('post', '/feedback', 'requests'), ('get', '/products/p', 'products'),
-                                 ('post', '/products/p/card', 'products'), ('post', '/communications/sync', 'communications'),
-                                 ('post', '/communications/review', 'communications'), ('post', '/communications/move', 'communications'),
+                                 ('post', '/products/p/card', 'products'), ('post', '/communications/review', 'communications'),
+                                 ('post', '/communications/move', 'communications'),
                                  ('post', '/communications/channel', 'communications')]:
         response = client.request(method, path, json={})
         assert response.status_code == 404

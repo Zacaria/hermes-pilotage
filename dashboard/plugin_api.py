@@ -31,7 +31,6 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, conint
 from hermes_cli import kanban_db as kb, kanban_db_connect as kbc, projects_db
 from hermes_cli.profiles import list_profile_names
-from plugins.plugin_storage import plugin_data_dir
 
 # After an update Hermes remounts this file but keeps its helpers in memory: drop ours, so both are the same version.
 _here = Path(__file__).resolve().parent
@@ -39,7 +38,7 @@ for _name, _module in list(sys.modules.items()):
     if _name.startswith('pilotage_') and _name != __name__ and Path(getattr(_module, '__file__', None) or '/').parent == _here:
         del sys.modules[_name]
 sys.path.insert(0, str(_here))
-from pilotage_config import load_config, timezone_name, home as config_home
+from pilotage_config import load_config, timezone_name, home as config_home, state_dir, communications_dir
 import pilotage_indicators
 import pilotage_queue
 import pilotage_models
@@ -399,8 +398,8 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7, since: Annotate
     if path.exists():
         with closing(ro(path)) as conn:
             projects = projects_db.list_projects(conn, include_archived=False)
-            aside = set_aside(conn, today)
-            logos = project_logos(conn)
+            aside = set_aside(today)
+            logos = project_logos()
     else:
         projects, aside, logos = [], {}, {}
     groups = {p.id: [] for p in projects}
@@ -681,21 +680,16 @@ def history(day: Annotated[str, Query(pattern=r'^(\d{4}-\d{2}-\d{2})?$')] = '', 
 
 
 # Pilotage-owned project state never modifies the native projects database.
-def project_state_dir():
-    override = os.environ.get('PILOTAGE_DATA_DIR')
-    return Path(override).expanduser() if override else plugin_data_dir('pilotage')
-
-
 def project_state():
     try:
-        value = json.loads((project_state_dir() / 'projects.json').read_text(encoding='utf-8'))
+        value = json.loads((state_dir() / 'projects.json').read_text(encoding='utf-8'))
         return value if isinstance(value, dict) else {}
     except FileNotFoundError:
         return {}
 
 
 def update_project_state(project_id, key, value):
-    directory = project_state_dir()
+    directory = state_dir()
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     fd = os.open(directory / 'projects.lock', os.O_CREAT | os.O_RDWR, 0o600)
     with os.fdopen(fd, 'a+') as lock_file:
@@ -721,7 +715,7 @@ def update_project_state(project_id, key, value):
                 os.unlink(tmp)
 
 
-def project_logos(conn):
+def project_logos():
     out = {}
     for project_id, entry in project_state().items():
         value = entry.get('logo') if isinstance(entry, dict) else None
@@ -736,12 +730,12 @@ def logos():
     if not path.exists():
         return {'logos': {}}
     with closing(ro(path)) as conn:
-        images = project_logos(conn)
+        images = project_logos()
         projects = projects_db.list_projects(conn, include_archived=False)
         return {'logos': {p.slug: images[p.id] for p in projects if p.id in images}}
 
 
-def set_aside(conn, today):
+def set_aside(today):
     out = {}
     for project_id, entry in project_state().items():
         v = entry.get('aside') if isinstance(entry, dict) else None
@@ -752,13 +746,6 @@ def set_aside(conn, today):
 
 class SetAside(BaseModel):
     months: Literal[1, 3] | None = None
-
-
-def project_or_404(conn, slug):
-    p = projects_db.get_project(conn, slug)
-    if not p or p.archived:
-        raise HTTPException(404, _tr('project_missing'))
-    return p
 
 
 @router.post('/projects/{slug}/de-cote')
@@ -1414,7 +1401,7 @@ def _products_data():
 
 
 def data_dir():
-    return Path(config()['communications']['data_dir'] or config_home() / 'pilotage').expanduser()
+    return communications_dir(config())
 
 
 def communication_json(path, default):
@@ -1465,18 +1452,6 @@ class CommunicationChannel(BaseModel):
     post_id: str
     channel: Literal['linkedin', 'x']
     action: Literal['add', 'remove']
-
-
-def trigger_sync():
-    try:
-        data_dir().mkdir(mode=0o700, parents=True, exist_ok=True)
-        fd = os.open(data_dir() / 'buffer-sync.log', os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-        with os.fdopen(fd, 'ab') as log:
-            subprocess.Popen([sys.executable, str(Path(__file__).resolve().parent.parent / 'buffer_sync.py')],
-                             start_new_session=True, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-                             env=dict(os.environ, PILOTAGE_DATA_DIR=str(data_dir())))
-    except OSError:
-        pass  # The relay cron will retry.
 
 
 def communication_posts():
@@ -1549,15 +1524,7 @@ def enqueue_communication(kind, args, check_ids=()):
         finally:
             if os.path.exists(tmp):
                 os.unlink(tmp)
-    trigger_sync()
     return item
-
-
-@router.post('/communications/sync', dependencies=[Depends(lambda: require_module('communications'))])
-def sync_communications():
-    requested_at = time.time()
-    trigger_sync()
-    return {'requested_at': requested_at}
 
 
 @router.post('/communications/review', dependencies=[Depends(lambda: require_module('communications'))])

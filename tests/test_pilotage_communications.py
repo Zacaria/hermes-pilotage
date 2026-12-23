@@ -17,7 +17,6 @@ def test_missing_snapshot_is_empty(env):
 
 def test_move_selects_same_channel_and_project(env, monkeypatch):
     api = sys.modules['pilotage_test_api']
-    monkeypatch.setattr(api, 'trigger_sync', lambda: None)
     now = datetime.now(timezone.utc)
     posts = [dict(id=id, channel=channel, project=project, due_at=(now + timedelta(days=day)).isoformat())
              for id, channel, project, day in [('a','x','recipe-box',1), ('b','linkedin','recipe-box',2), ('c','x','other',3), ('d','x','recipe-box',4)]]
@@ -33,8 +32,8 @@ def test_move_selects_same_channel_and_project(env, monkeypatch):
 def comm(env, monkeypatch, tmp_path):
     api = sys.modules['pilotage_test_api']
     monkeypatch.setattr(api, 'data_dir', lambda: tmp_path / 'comm')
-    calls = []
-    monkeypatch.setattr(api, 'trigger_sync', lambda: calls.append(True), raising=False)
+    calls = []  # the API only writes the queue: it never starts a process
+    monkeypatch.setattr(api.subprocess, 'Popen', lambda *a, **kw: calls.append(a))
     api.data_dir().mkdir(mode=0o700)
     def snapshot(posts):
         (api.data_dir() / 'communications.json').write_text(json.dumps({'posts': posts}))
@@ -59,12 +58,10 @@ def test_move_order_and_queue_permissions(comm):
     path = api.data_dir() / 'communications-queue.json'
     assert json.loads(path.read_text()) == {'items':[item]}
     assert path.stat().st_mode & 0o777 == 0o600
-    assert calls == [True]
     r = client.post('/communications/move', json={'post_id':'c','direction':'down','scope':'all'})
     assert (r.status_code, r.json()['detail']) == (409, 'Déjà en dernier.')
     r = client.post('/communications/move', json={'post_id':'a','direction':'up','scope':'all'})
     assert (r.status_code, r.json()['detail']) == (409, 'Déjà en premier.')
-    assert calls == [True]
 
 
 @pytest.mark.parametrize('args', [{'post_id':'a'}, {'a':'z','b':'b'}])
@@ -96,11 +93,9 @@ def test_channel_add_remove_pair(comm):
     assert r.json()['args'] == {'post_id':'b'}
     r = client.post('/communications/channel', json={'post_id':'a','channel':'x','action':'remove'})
     assert r.status_code == 200 and r.json()['args'] == {'post_id':'a'}
-    assert len(calls) == 3
     assert client.post('/communications/channel', json={'post_id':'solo','channel':'x','action':'add'}).status_code == 409
     assert client.post('/communications/channel', json={'post_id':'solo','channel':'linkedin','action':'remove'}).status_code == 409
     assert client.post('/communications/channel', json={'post_id':'missing','channel':'x','action':'remove'}).status_code == 404
-    assert len(calls) == 3
 
 
 def test_get_recent_completed_and_project_names(comm):
@@ -117,7 +112,7 @@ def test_get_recent_completed_and_project_names(comm):
     assert [i['id'] for i in data['items']] == ['pending','creating','failed','uncertain','new','legacy']
 
 
-def test_review_and_manual_sync(comm):
+def test_review_only_queues(comm):
     client, api, calls, snapshot = comm
     snapshot([dict(post_item('a', 1), status='draft', validated=False, text='old'), dict(post_item('s', 1), status='scheduled', validated=False, text='s')])
     assert client.post('/communications/review', json={'post_id':'missing','expected':'x','validate':True}).status_code == 404
@@ -125,9 +120,8 @@ def test_review_and_manual_sync(comm):
     assert client.post('/communications/review', json={'post_id':'s','expected':'s','validate':True}).status_code == 409
     assert client.post('/communications/review', json={'post_id':'a','expected':'old','text':'x'*281}).status_code == 400
     r = client.post('/communications/review', json={'post_id':'a','expected':'old','text':'new','validate':True})
-    assert r.status_code == 200 and r.json()['kind'] == 'review' and calls == [True]
-    r = client.post('/communications/sync')
-    assert r.status_code == 200 and isinstance(r.json()['requested_at'], (int,float)) and len(calls) == 2
+    assert r.status_code == 200 and r.json()['kind'] == 'review' and not calls
+    assert client.post('/communications/sync').status_code == 404 and not calls
 
 
 def test_discard_hides_a_draft_until_restored(comm):
@@ -169,24 +163,3 @@ def test_move_skips_discarded_neighbours(comm):
     assert client.post('/communications/discard', json={'post_id':'gone'}).status_code == 200
     r = client.post('/communications/move', json={'post_id':'a','direction':'down','scope':'all'})
     assert r.status_code == 200 and r.json()['args'] == {'a':'a','b':'b'}
-
-
-def test_trigger_sync_process_contract(env, monkeypatch, tmp_path):
-    api = sys.modules['pilotage_test_api']
-    monkeypatch.setattr(api, 'data_dir', lambda: tmp_path / 'sync')
-    captured = []
-    def popen(args, **kw):
-        captured.append((args, kw, os.fstat(kw["stdout"].fileno())))
-    monkeypatch.setattr(api.subprocess, 'Popen', popen)
-    api.trigger_sync()
-    args, kw, log_path = captured[0]
-    assert args == [sys.executable, str(api.Path(api.__file__).resolve().parent.parent / 'buffer_sync.py')]
-    assert kw['start_new_session'] and kw['stdin'] == api.subprocess.DEVNULL
-    # Same file as the log, checked by inode: /proc/self/fd does not exist on macOS.
-    assert kw['stdout'] is kw['stderr'] and os.path.samestat(log_path, os.stat(api.data_dir() / 'buffer-sync.log'))
-    assert kw['env']['HERMES_HOME'] == str(tmp_path / '.hermes')
-    assert kw['env']['PILOTAGE_DATA_DIR'] == str(tmp_path / 'sync')
-    def fail(*args, **kwargs):
-        raise OSError('unavailable')
-    monkeypatch.setattr(api.subprocess, 'Popen', fail)
-    api.trigger_sync()  # cron will retry

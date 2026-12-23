@@ -61,7 +61,7 @@ Token usage is stored as cumulative rows, not timestamped individual calls. If a
 
 **What it reads.** The Kanban boards, the Hermes projects and, read-only, the session store of every profile of this installation: times, tokens, and the text of your messages, which is classified in memory as a new request, a follow-up or a correction. Nothing leaves the machine.
 
-**What it stores**, under `<Hermes root>/pilotage/`: `indicators.db` (results and the dates of each exchange, without its text) and `events.db`. The latter is written by three hooks each time an agent asks you a question or an approval: date, session, kind, the rule that triggered and your choice. The question, the command and your answer are never stored.
+**What it stores**, under `<Hermes root>/plugin-data/pilotage/`: `indicators.db` (results and the dates of each exchange, without its text) and `events.db`. The latter is written by three hooks each time an agent asks you a question or an approval: date, session, kind, the rule that triggered and your choice. The question, the command and your answer are never stored.
 
 Hermes keeps no history of questions and approvals, so these figures start when the plugin is enabled; the page says « measured since ». Enable the plugin in each profile whose questions should count. To bring in events recorded in the same tables by another tool: `python dashboard/pilotage_events.py import <events.db>`.
 

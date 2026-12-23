@@ -301,11 +301,7 @@ MESSAGES['fr'].update({'aspect_strategie_label': 'Stratégie de lancement',
  'status_done': 'terminée'})
 
 MESSAGES['en'].update({'buffer_message_0': 'Request not found.',
- 'buffer_message_1': 'Date has no timezone.',
- 'buffer_message_2': 'Buffer tools unavailable.',
  'buffer_message_3': 'Invalid Buffer response.',
- 'buffer_message_4': 'Unexpected provider.',
- 'buffer_message_5': 'Models with tools are not allowed.',
  'buffer_message_6': 'Buffer error.',
  'buffer_message_7': 'Invalid Buffer pagination.',
  'buffer_message_8': 'Past dates are not allowed.',
@@ -330,11 +326,7 @@ MESSAGES['en'].update({'buffer_message_0': 'Request not found.',
  'buffer_message_27': 'Creation in Buffer unconfirmed.',
  'buffer_message_28': 'Buffer sync error.'})
 MESSAGES['fr'].update({'buffer_message_0': 'Demande introuvable.',
- 'buffer_message_1': 'Date sans fuseau horaire.',
- 'buffer_message_2': 'Outils Buffer indisponibles.',
  'buffer_message_3': 'Réponse Buffer invalide.',
- 'buffer_message_4': 'Fournisseur inattendu.',
- 'buffer_message_5': 'Modèle avec outils interdit.',
  'buffer_message_6': 'Erreur Buffer.',
  'buffer_message_7': 'Pagination Buffer invalide.',
  'buffer_message_8': 'Date passée refusée.',
@@ -359,3 +351,14 @@ MESSAGES['fr'].update({'buffer_message_0': 'Demande introuvable.',
  'buffer_message_26': 'Impossible de synchroniser Buffer.',
  'buffer_message_27': 'Création non confirmée dans Buffer.',
  'buffer_message_28': 'Erreur lors de la synchronisation Buffer.'})
+
+MESSAGES['en'].update({
+    'buffer_not_allowed': "Pilotage may not call Buffer yet: add plugins.entries.pilotage.mcp_allowlist: [buffer] to Hermes's config.yaml.",
+    'buffer_not_connected': 'The Buffer MCP server is not connected in this Hermes process.',
+    'buffer_truncated': 'Buffer’s answer was too large and was cut: nothing was taken from it.',
+    'buffer_adapt_off': 'Post adaptation is off (communications.adapt).'})
+MESSAGES['fr'].update({
+    'buffer_not_allowed': "Pilotage n’a pas encore le droit d’appeler Buffer : ajoute plugins.entries.pilotage.mcp_allowlist: [buffer] au config.yaml d’Hermes.",
+    'buffer_not_connected': 'Le serveur MCP Buffer n’est pas connecté dans ce processus Hermes.',
+    'buffer_truncated': 'La réponse de Buffer, trop longue, a été coupée : rien n’en a été retenu.',
+    'buffer_adapt_off': 'L’adaptation des posts est désactivée (communications.adapt).'})

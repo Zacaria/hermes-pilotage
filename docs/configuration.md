@@ -109,7 +109,7 @@ The keys are `actions`, `inscrits`, `prospects`, `retours` and `revenus`. The qu
 
 ## Communications
 
-Pinned at the foot of the project column, with the number of posts waiting for your approval. Shows your scheduled Buffer posts by date. You can reorder them, add or remove a channel, and validate drafts. « Set aside » asks for confirmation, then takes a draft out of the review list and its count without touching Buffer (ids kept in `discarded.json` in the data folder); « Set aside (n) » lists them with « Put back » (one click, no confirmation). A set-aside draft cannot be validated, so a job that only schedules validated posts never picks it up. Pilotage updates Buffer and reads each post back. It never publishes or deletes a post.
+Pinned at the foot of the project column, with the number of posts waiting for your approval. Shows your scheduled Buffer posts by date. You can reorder them, add or remove a channel, and validate drafts. « Set aside » asks for confirmation, then takes a draft out of the review list and its count without touching Buffer (ids kept in `discarded.json` with the other files below); « Set aside (n) » lists them with « Put back » (one click, no confirmation). A set-aside draft cannot be validated, so a job that only schedules validated posts never picks it up. Pilotage updates Buffer and reads each post back. It never publishes or deletes a post.
 
 ```yaml
 communications:
@@ -117,10 +117,22 @@ communications:
   organization_id: "<buffer organization id>"
   channels: {linkedin: "<channel id>", x: "<channel id>"}
   projects: {"my-app": my-app}   # Buffer tag -> Hermes project slug
+  adapt: false                   # true: a model rewrites a post when you add it to another channel
 ```
 
-The queue is applied by `buffer_sync.py`, which needs the Buffer MCP server set up in Hermes. Run it every 15 minutes as a no-agent cron job:
+Set up the Buffer MCP server in Hermes under the name `buffer`, then allow Pilotage to call it, in Hermes's `config.yaml`:
 
-```sh
-hermes cron create "every 15m" --no-agent --script "$HERMES_HOME/plugins/pilotage/buffer_sync.py"
+```yaml
+plugins:
+  entries:
+    pilotage:
+      mcp_allowlist: [buffer]
 ```
+
+This grants the whole server: Pilotage can then call every one of its tools. It uses `list_posts`, `get_post`, `edit_post` and `create_post`. Until the line is there, the page says which setting is missing and queued changes wait. Keep the server at its default trust level: one marked `trust: untrusted` asks you to approve each write, which a background sync may not be able to get.
+
+**When it syncs.** There is no cron job to create. Hermes runs the refresh about once an hour while the gateway runs (the first one can take up to an hour after it starts). The page also asks for a sync after each queued change, when you click Sync, and when it opens on posts last read more than 15 minutes ago. If it cannot ask, the change stays queued for the hourly run. `hermes plugins idle-tasks pilotage` shows the last run; `hermes plugins idle-tasks pilotage --pause buffer-sync` stops the hourly one (`--resume buffer-sync` restarts it). Starting the Hermes CLI can also run it when it is due: without a connection to Buffer it records why, keeps the last posts, and counts as that hour's run.
+
+**Adaptation.** With `adapt: true`, the text of a post you add to another channel goes to the model of the auxiliary task `pilotage_post_adaptation`. Choose it with `hermes model` (auxiliary models) or under `auxiliary.pilotage_post_adaptation` in `config.yaml`; left unset, Hermes picks it automatically. With `adapt: false`, adding a channel that has no linked post is refused with a message.
+
+**Files.** The queue, the posts last read, the validations, the channel pairs and `buffer-sync.log` are in `communications.data_dir`, or `plugin-data/pilotage/` under the profile's Hermes home. Earlier versions used `pilotage/` there and Pilotage does not move it: set `data_dir` to that folder, or move its files.

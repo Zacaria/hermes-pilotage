@@ -25,7 +25,8 @@ def test_config_and_data_follow_context_home(tmp_path, monkeypatch):
         try:
             assert config.home() == home
             assert config.load_config()[0]['language'] == language
-            assert events.data_dir() == home / 'plugin-data' / 'pilotage'
+            assert config.state_dir() == home / 'plugin-data' / 'pilotage'
+            assert config.communications_dir() == home / 'plugin-data' / 'pilotage'
         finally:
             reset_hermes_home_override(token)
 

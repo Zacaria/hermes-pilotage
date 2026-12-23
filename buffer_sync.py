@@ -1,43 +1,91 @@
-#!/usr/bin/env python3
-"""Apply queued dashboard changes to Buffer and export a local snapshot."""
-import argparse
+"""Apply queued dashboard changes to Buffer and keep a local snapshot, through the plugin API.
+
+Buffer is reached with ``ctx.call_mcp`` (refused until the user lists the server in
+``mcp_allowlist``) and posts are adapted with ``ctx.llm``: this module holds no credential.
+It edits scheduled posts and creates drafts; it never publishes and never deletes.
+"""
+import contextvars
 import fcntl
+import importlib.util
 import json
+import logging
 import os
 import re
-import sys
 import tempfile
+import threading
 import time as time_mod
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone, time
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-import importlib.util
-_spec = importlib.util.spec_from_file_location('pilotage_buffer_config', Path(__file__).resolve().parent / 'dashboard' / 'pilotage_config.py')
-_config_module = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_config_module)
-load_pilotage_config = _config_module.load_config
-HOME_H = _config_module.home()
-_settings = load_pilotage_config()[0]
-_communications = _settings['communications']
-D = Path(_communications['data_dir'] or HOME_H / 'pilotage').expanduser()
-STATE = Path(_communications['validation_state'] or D / 'validated.json').expanduser()
-ORG = _communications['organization_id']
-CHANNELS = _communications['channels']
-PARIS = ZoneInfo(_config_module.timezone_name(_settings))
-PROJECTS = _communications['projects']
-SLOTS = _communications['slots']
-MODEL_ALIAS = _communications['adapt_model_alias']
+SERVER = 'buffer'
+TASK = 'pilotage_post_adaptation'
+# Buffer allows 100 posts a page; ten long posts stay under the 64 KB that ``ctx.call_mcp`` returns.
+PAGE = 10
+TIMEOUT = 60
+
+logger = logging.getLogger(__name__)
 
 
-def _tr(key):
-    # Share the dashboard catalog without importing the API or bootstrapping Hermes.
-    spec = importlib.util.spec_from_file_location('pilotage_messages', Path(__file__).resolve().parent / 'dashboard' / 'pilotage_messages.py')
+def _helper(name):
+    """A dashboard helper loaded by path: this module is imported as a package member or on its own."""
+    path = Path(__file__).resolve().parent / 'dashboard' / f'{name}.py'
+    spec = importlib.util.spec_from_file_location(f'pilotage_buffer_{name}', path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    language = load_pilotage_config()[0].get('language', 'en')
-    return module.MESSAGES.get(language, {}).get(key, module.MESSAGES['en'].get(key, key))
+    return module
+
+
+_config = _helper('pilotage_config')
+MESSAGES = _helper('pilotage_messages').MESSAGES
+
+
+class Refusal(Exception):
+    """A change that must not be made: the queue item fails with this message."""
+
+
+class BufferFailure(Exception):
+    """Buffer did not give a usable answer."""
+
+
+class Truncated(BufferFailure):
+    """The answer was cut at 64 KB, so it cannot be trusted."""
+
+
+@dataclass(frozen=True)
+class Settings:
+    """Everything one run reads from the configuration."""
+    home: Path
+    data: Path
+    validation_state: Path
+    organization: str
+    channels: dict
+    projects: dict
+    slots: dict
+    zone: ZoneInfo
+    language: str
+    adapt: bool
+
+    def tr(self, key):
+        return MESSAGES.get(self.language, {}).get(key, MESSAGES['en'].get(key, key))
+
+
+def enabled():
+    return _config.load_config()[0]['communications']['enabled']
+
+
+def load_settings():
+    config = _config.load_config()[0]
+    section = config['communications']
+    data = _config.communications_dir(config)
+    return Settings(home=_config.home(), data=data,
+                    validation_state=Path(section['validation_state'] or data / 'validated.json').expanduser(),
+                    organization=section['organization_id'], channels=section['channels'],
+                    projects=section['projects'], slots=section['slots'],
+                    zone=ZoneInfo(_config.timezone_name(config)), language=config['language'],
+                    adapt=section['adapt'])
 
 
 def read(path, default):
@@ -67,293 +115,347 @@ def lock(path, nonblocking=False):
         finally: fcntl.flock(f, fcntl.LOCK_UN)
 
 
-def queue_update(fn):
-    with lock(D / 'communications-queue.lock'):
-        path = D / 'communications-queue.json'; data = read(path, {'items': []})
-        result = fn(data['items']); write(path, data); return result
-
-
-def update_item(item):
-    def update(items):
-        for i, existing in enumerate(items):
-            if existing['id'] == item['id']:
-                items[i] = item; return
-        raise ValueError(_tr('buffer_message_0'))
-    queue_update(update)
-
-
-def log(item, outcome):
-    fd = os.open(D / 'buffer-sync.log', os.O_CREAT | os.O_APPEND | os.O_WRONLY, 0o600)
-    with os.fdopen(fd, 'a', encoding='utf-8') as f:
-        f.write(f"{item.get('id', '-')} {item.get('kind', '-')} {outcome}\n")
-
-
 def parse_date(value):
     if not value: return None
     date = datetime.fromisoformat(value.replace('Z', '+00:00'))
-    if date.tzinfo is None: raise ValueError(_tr('buffer_message_1'))
+    if date.tzinfo is None: raise ValueError('date has no timezone')
     return date
 
 
-def paris(date): return date.astimezone(PARIS).isoformat(timespec='seconds')
 def utc(date): return date.astimezone(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z') if date else None
 
 
-def runtime():
-    root = str(Path.home() / '.hermes' / 'hermes-agent')
-    if root not in sys.path: sys.path.insert(0, root)
-    import hermes_bootstrap  # noqa: F401
+class Sync:
+    """One run over one data folder. The caller holds ``buffer-sync.lock``."""
 
+    def __init__(self, ctx, settings, now=None):
+        self.ctx, self.s, self.fixed_now = ctx, settings, now
+        self.now = now or datetime.now(timezone.utc)
 
-def buffer_caller():
-    runtime()
-    from tools.mcp_tool_discovery import discover_mcp_tools
-    from tools.mcp_tool_handlers import _make_tool_handler
-    names = discover_mcp_tools(['buffer'])
-    if not {f'mcp__buffer__{n}' for n in ('list_posts','get_post','edit_post','create_post')}.issubset(names):
-        raise RuntimeError(_tr('buffer_message_2'))
-    def call(name, args):
-        envelope = json.loads(_make_tool_handler('buffer', name, 60)(args))
-        if not isinstance(envelope, dict) or envelope.get('error') or not isinstance(envelope.get('result'), str):
-            raise RuntimeError(_tr('buffer_message_3'))
-        data, _ = json.JSONDecoder().raw_decode(envelope['result'].lstrip())
-        if not isinstance(data, dict) or data.get('error'): raise RuntimeError(_tr('buffer_message_3'))
+    def clock(self):
+        return self.fixed_now or datetime.now(timezone.utc)
+
+    # --- Buffer and the model, through the plugin API ---------------------------------------
+
+    def buffer(self, tool, args):
+        answer = self.ctx.call_mcp(SERVER, tool, args, timeout=TIMEOUT)
+        if answer.get('truncated'): raise Truncated(self.s.tr('buffer_truncated'))
+        if not answer.get('ok'): raise BufferFailure(str(answer.get('error')))
+        data = answer.get('result')
+        if isinstance(data, str):
+            # The server may follow the JSON with other text.
+            try: data, _ = json.JSONDecoder().raw_decode(data.lstrip())
+            except ValueError: raise BufferFailure(self.s.tr('buffer_message_3')) from None
+        if not isinstance(data, dict) or data.get('error'): raise BufferFailure(self.s.tr('buffer_message_3'))
         return data
-    return call
+
+    def adapt(self, prompt):
+        if not self.s.adapt: raise Refusal(self.s.tr('buffer_adapt_off'))
+        result = self.ctx.llm.complete(messages=[{'role': 'user', 'content': prompt}], task=TASK,
+                                       purpose='communications.adapt')
+        return (result.text or '').strip()
+
+    def posts(self, statuses, channels=None):
+        found = []; after = None; seen = set(); size = PAGE
+        while True:
+            args = {'organizationId': self.s.organization, 'channelIds': channels or list(self.s.channels.values()),
+                    'status': statuses, 'first': size}
+            if after: args['after'] = after
+            try: page = self.buffer('list_posts', args)
+            except Truncated:
+                if size == 1: raise
+                size //= 2
+                continue
+            found.extend(edge['node'] for edge in page['edges'])
+            info = page.get('pageInfo') or {}
+            if not info.get('hasNextPage'): return found
+            after = info.get('endCursor')
+            if not after or after in seen: raise BufferFailure(self.s.tr('buffer_message_7'))
+            seen.add(after)
+
+    def get(self, post_id): return self.buffer('get_post', {'postId': post_id})
+
+    def paris(self, date): return date.astimezone(self.s.zone).isoformat(timespec='seconds')
+
+    def move(self, post_id, due_at, keep_draft):
+        if not due_at > self.now: raise Refusal(self.s.tr('buffer_message_8'))
+        return self.buffer('edit_post', {'postId': post_id, 'mode': 'customScheduled', 'dueAt': self.paris(due_at), 'saveToDraft': keep_draft})
+
+    # --- local files ------------------------------------------------------------------------
+
+    def queue_update(self, fn):
+        with lock(self.s.data / 'communications-queue.lock'):
+            path = self.s.data / 'communications-queue.json'; data = read(path, {'items': []})
+            result = fn(data['items']); write(path, data); return result
+
+    def update_item(self, item):
+        def update(items):
+            for i, existing in enumerate(items):
+                if existing['id'] == item['id']:
+                    items[i] = item; return
+            raise ValueError(self.s.tr('buffer_message_0'))
+        self.queue_update(update)
+
+    def log(self, item, outcome):
+        fd = os.open(self.s.data / 'buffer-sync.log', os.O_CREAT | os.O_APPEND | os.O_WRONLY, 0o600)
+        with os.fdopen(fd, 'a', encoding='utf-8') as f:
+            f.write(f"{item.get('id', '-')} {item.get('kind', '-')} {outcome}\n")
+
+    def validations(self): return read(self.s.validation_state, {'validated_post_ids': []})
+
+    def set_validated(self, post_id, value):
+        state = self.validations(); ids = state.setdefault('validated_post_ids', [])
+        if value and post_id not in ids: ids.append(post_id)
+        if not value: state['validated_post_ids'] = [x for x in ids if x != post_id]
+        write(self.s.validation_state, state)
+
+    def links(self): return read(self.s.data / 'communications-links.json', {'pairs': []})
+
+    def pair_id(self, post_id):
+        for a, b in self.links()['pairs']:
+            if post_id == a: return b
+            if post_id == b: return a
+        return None
+
+    def bind(self, source, target, channel):
+        data = self.links(); pair = [source, target] if channel == 'x' else [target, source]
+        if pair not in data['pairs']: data['pairs'].append(pair); write(self.s.data / 'communications-links.json', data)
+        if source in self.validations().get('validated_post_ids', []): self.set_validated(target, True)
+
+    # --- one queued change ------------------------------------------------------------------
+
+    def verify(self, before, after, date, draft):
+        if (parse_date(after.get('dueAt')) != date or after.get('status') != ('draft' if draft else 'scheduled') or after.get('channelId') != before.get('channelId') or after.get('text') != before.get('text')):
+            raise BufferFailure(self.s.tr('buffer_message_9'))
+
+    def process(self, item):
+        args = item['args']; kind = item['kind']; tr = self.s.tr; now = self.now; channels = self.s.channels
+        if kind == 'review':
+            p = self.get(args['post_id']); new = args.get('text')
+            if new is not None:
+                new = new.strip()
+                if not new: raise Refusal(tr('buffer_message_10'))
+                if len(new) > 3000: raise Refusal(tr('buffer_message_11'))
+                if p.get('channelId') == channels.get('x') and len(new) > 280: raise Refusal(tr('buffer_message_12'))
+            if not (new is not None and p.get('text') == new) and p.get('text') != args['expected']:
+                raise Refusal(tr('buffer_message_13'))
+            status = p.get('status')
+            if status not in ('draft', 'scheduled'): raise Refusal(tr('buffer_message_14'))
+            if args.get('validate') and status != 'draft': raise Refusal(tr('buffer_message_15'))
+            before = args.get('_review_before')
+            if before and (p.get('status') != before['status'] or p.get('channelId') != before['channelId'] or parse_date(p.get('dueAt')) != parse_date(before['dueAt'])):
+                raise BufferFailure(tr('buffer_message_9'))
+            edited = new is not None and new != p.get('text')
+            if edited:
+                if not before:
+                    args['_review_before'] = {'status':status, 'channelId':p.get('channelId'), 'dueAt':p.get('dueAt')}
+                    self.update_item(item)
+                self.buffer('edit_post', {'postId':p['id'], 'text':new, 'saveToDraft':status == 'draft'})
+                after = self.get(p['id'])
+                if (after.get('text') != new or after.get('status') != status or after.get('channelId') != p.get('channelId') or parse_date(after.get('dueAt')) != parse_date(p.get('dueAt'))):
+                    raise BufferFailure(tr('buffer_message_9'))
+            if args.get('validate'): self.set_validated(p['id'], True)
+            return {'post_id':p['id'], 'edited':edited or (new is not None and new != args['expected']), 'validated':bool(args.get('validate'))}
+        if kind == 'swap':
+            a, b = self.get(args['a']), self.get(args['b'])
+            if a['channelId'] != b['channelId'] or any(p['status'] not in ('draft','scheduled') for p in (a,b)):
+                raise Refusal(tr('buffer_message_16'))
+            if '_moves' not in args:
+                dates = [parse_date(p.get('dueAt')) for p in (a,b)]
+                if any(not d or d <= now + timedelta(minutes=15) for d in dates): raise Refusal(tr('buffer_message_17'))
+                scheduled = len(self.posts(['scheduled'])); valid = self.validations().get('validated_post_ids', [])
+                moves = []
+                for p, date in ((a, dates[1]), (b, dates[0])):
+                    draft = p['status'] == 'draft'
+                    if draft and p['id'] in valid and date <= now + timedelta(days=7) and scheduled < 9:
+                        draft = False; scheduled += 1
+                    moves.append({'id':p['id'], 'due_at':date.isoformat(), 'draft':draft, 'channelId':p['channelId'], 'text':p['text']})
+                args['_moves'] = moves; self.update_item(item)
+            result = {}
+            for key, entry in zip(('a','b'), args['_moves']):
+                date = parse_date(entry['due_at'])
+                if date <= now + timedelta(minutes=15): raise Refusal(tr('buffer_message_17'))
+                current = self.get(entry['id'])
+                if current.get('channelId') != entry['channelId'] or current.get('text') != entry['text']: raise Refusal(tr('buffer_message_18'))
+                if parse_date(current.get('dueAt')) != date or current.get('status') != ('draft' if entry['draft'] else 'scheduled'):
+                    self.move(entry['id'], date, entry['draft'])
+                actual = self.get(entry['id']); self.verify(entry, actual, date, entry['draft'])
+                result[key] = {'due_at':utc(date), 'status':actual['status']}
+            return result
+        if kind == 'remove_channel':
+            p = self.get(args['post_id'])
+            if p['status'] == 'scheduled':
+                date = parse_date(p.get('dueAt'))
+                if not date or date <= now + timedelta(minutes=15): raise Refusal(tr('buffer_message_17'))
+                self.move(p['id'], date, True)
+            elif p['status'] != 'draft': raise Refusal(tr('buffer_message_19'))
+            if self.get(p['id']).get('status') != 'draft': raise BufferFailure(tr('buffer_message_9'))
+            self.set_validated(p['id'], False); return {'post_id':p['id']}
+        if kind != 'add_channel': raise Refusal(tr('buffer_message_20'))
+        source = self.get(args['post_id']); channel = args['channel']
+        if channel not in channels or source['channelId'] == channels[channel]: raise Refusal(tr('buffer_message_21'))
+        linked = self.pair_id(source['id'])
+        if linked:
+            target = self.get(linked)
+            if target.get('channelId') != channels[channel]: raise Refusal(tr('buffer_message_22'))
+            self.bind(source['id'], linked, channel); return {'post_id':linked, 'due_at':target.get('dueAt')}
+        if item['state'] == 'uncertain':
+            matches = [p for p in self.posts(['draft'], [channels[channel]]) if p.get('text') == args.get('text')]
+            if not matches: raise Refusal(tr('buffer_message_23'))
+            if len(matches) != 1: raise Refusal(tr('buffer_message_24'))
+            target = matches[0]; self.bind(source['id'], target['id'], channel)
+            return {'post_id':target['id'], 'due_at':target.get('dueAt')}
+        instructions = 'English, at most 280 characters, same facts only, keep its link if any' if channel == 'x' else 'spoken French, short lines, one-line hook, ends with a question'
+        text = self.adapt(f'Adapt this post for {channel}: {instructions}. Never add a fact, number, testimonial or price. Output only the post text.\n\n{source["text"]}')
+        urls = lambda t: set(re.findall(r'https?://[^\s<>]+', t))
+        if not text or (channel == 'x' and len(text) > 280) or not urls(text).issubset(urls(source['text'])): raise Refusal(tr('buffer_message_25'))
+        date = parse_date(source.get('dueAt'))
+        day = date.astimezone(self.s.zone).date() if date else now.astimezone(self.s.zone).date() + timedelta(days=1)
+        occupied = {parse_date(p['dueAt']).astimezone(self.s.zone).date() for p in self.posts(['draft','scheduled'], [channels[channel]]) if p.get('dueAt')}
+        while True:
+            due = datetime.combine(day, time.fromisoformat(self.s.slots[channel]), self.s.zone)
+            if day not in occupied and due > now + timedelta(hours=1): break
+            day += timedelta(days=1)
+        args['text'] = text; args['due_at'] = self.paris(due); item['state'] = 'creating'; self.update_item(item)
+        created = self.buffer('create_post', {'channelId':channels[channel], 'schedulingType':'automatic', 'mode':'customScheduled', 'dueAt':self.paris(due), 'saveToDraft':True, 'text':text, 'tagIds':[t['id'] for t in source.get('tags', [])]})
+        target = self.get(created['id'])
+        if target.get('channelId') != channels[channel] or target.get('status') != 'draft' or parse_date(target.get('dueAt')) != due or target.get('text') != text: raise BufferFailure(tr('buffer_message_9'))
+        self.bind(source['id'], target['id'], channel); return {'post_id':target['id'], 'due_at':self.paris(due)}
+
+    # --- the run ----------------------------------------------------------------------------
+
+    def snapshot(self):
+        valid = self.validations().get('validated_post_ids', []); mapping = {}
+        for a,b in self.links()['pairs']: mapping[a]=b; mapping[b]=a
+        rows = []
+        for p in self.posts(['draft','scheduled']):
+            channel = next((name for name, cid in self.s.channels.items() if cid == p.get('channelId')), None)
+            if not channel: continue
+            text = p.get('text') or ''; tags = p.get('tags') or []; tag = tags[0].get('name') if tags else None
+            hook = next((line.strip() for line in text.splitlines() if line.strip()), '')[:140]
+            assets = [{'type':a.get('type') or 'other', 'url':a['source'], 'thumbnail':a.get('thumbnail') if isinstance(a.get('thumbnail'), str) and a['thumbnail'].startswith('https://') else None} for a in (p.get('assets') or []) if isinstance(a, dict) and isinstance(a.get('source'), str) and a['source'].startswith('https://')]
+            rows.append({'id':p['id'], 'channel':channel, 'status':p['status'], 'validated':p['id'] in valid, 'due_at':utc(parse_date(p.get('dueAt'))), 'hook':hook, 'text':text, 'tag':tag, 'project':self.s.projects.get(tag), 'pair':mapping.get(p['id']), 'assets':assets})
+        at = self.clock().timestamp()
+        write(self.s.data / 'communications.json', {'synced_at':at, 'attempted_at':at, 'error':None, 'posts':rows})
+        return len(rows)
+
+    def failed(self, exc):
+        """Record why, keeping the last good posts."""
+        text = str(exc).lower()
+        if isinstance(exc, PermissionError): key = 'buffer_not_allowed'
+        elif isinstance(exc, Truncated): key = 'buffer_truncated'
+        elif any(mark in text for mark in ('not connected', 'unreachable', 'transport is down')): key = 'buffer_not_connected'
+        else: key = 'buffer_message_26'
+        logger.warning('Pilotage: Buffer sync failed (%s: %s)', type(exc).__name__, exc)
+        previous = read(self.s.data / 'communications.json', {})
+        previous['error'] = self.s.tr(key); previous['attempted_at'] = self.clock().timestamp()
+        write(self.s.data / 'communications.json', previous)
+        self.log({'id':'snapshot','kind':'snapshot'}, 'failed')
+        return previous['error']
+
+    def apply(self, attempted):
+        """Apply each waiting change once; returns how many succeeded."""
+        applied = 0
+        def pick(items):
+            return next((dict(i) for i in items if i.get('state') in ('pending','uncertain') and i['id'] not in attempted), None)
+        while True:
+            item = self.queue_update(pick)
+            if item is None: return applied
+            attempted.add(item['id'])
+            try:
+                result = self.process(item)
+                item.update(state='done', error=None, result=result); applied += 1
+            except Refusal as exc:
+                item.update(state='failed', error=str(exc))
+            except Exception as exc:
+                logger.warning('Pilotage: queued change %s not applied (%s: %s)', item['id'], type(exc).__name__, exc)
+                reason = str(exc) if isinstance(exc, Truncated) else None
+                if item['state'] in ('creating', 'uncertain'):
+                    item.update(state='uncertain', error=reason or self.s.tr('buffer_message_27'))
+                else:
+                    item['attempts'] = item.get('attempts',0)+1
+                    item.update(state='failed' if item['attempts'] >= 3 else 'pending', error=reason or self.s.tr('buffer_message_28'))
+            if item['state'] in ('done','failed'): item['completed_at'] = time_mod.time()
+            self.update_item(item); self.log(item, item['state'])
+
+    def waiting(self, attempted):
+        return self.queue_update(lambda items: any(i.get('state') == 'pending' and i['id'] not in attempted for i in items))
+
+    def run(self):
+        # One small read first: without access to Buffer no queued change may use up an attempt.
+        try:
+            self.buffer('list_posts', {'organizationId': self.s.organization, 'channelIds': list(self.s.channels.values()),
+                                       'status': ['draft', 'scheduled'], 'first': 1})
+        except Exception as exc:
+            return self.failed(exc)
+
+        def prepare(items):
+            items[:] = [i for i in items if not (i.get('state') in ('done','failed') and i.get('created_at', 0) < self.now.timestamp()-7*86400)]
+            for i in items:
+                if i.get('state') == 'creating': i['state'] = 'uncertain'
+        self.queue_update(prepare)
+        attempted, applied = set(), 0
+        while True:
+            applied += self.apply(attempted)
+            try: count = self.snapshot()
+            except Exception as exc: return self.failed(exc)
+            self.log({'id':'snapshot','kind':'snapshot'}, 'done')
+            # A change queued while the posts were being read is applied now, not an hour later.
+            if not self.waiting(attempted):
+                return f'{count} posts read, {applied} changes applied'
 
 
-def model(prompt):
-    runtime()
-    from hermes_cli.config import load_config
-    from hermes_cli.runtime_provider import resolve_runtime_provider
-    from run_agent import AIAgent
-    if not MODEL_ALIAS: raise Refusal('Post adaptation is disabled.')
-    alias = load_config()['model_aliases'][MODEL_ALIAS]
-    name = alias.get('model') or alias.get('default')
-    provider = resolve_runtime_provider(requested=alias['provider'], target_model=name)
-    if provider.get('provider') != alias['provider']: raise RuntimeError(_tr('buffer_message_4'))
-    agent = AIAgent(model=name, provider=provider['provider'], api_mode=provider.get('api_mode'), base_url=provider.get('base_url'), api_key=provider.get('api_key'), credential_pool=provider.get('credential_pool'), enabled_toolsets=[], quiet_mode=True, skip_context_files=True, skip_memory=True, skip_background_review=True, max_iterations=1)
-    if agent.tools != [] or agent.valid_tool_names != set(): raise RuntimeError(_tr('buffer_message_5'))
-    return agent.run_conversation(user_message=prompt).get('final_response', '').strip()
-
-
-def call(buffer, name, args):
-    result = buffer(name, args)
-    if not isinstance(result, dict) or result.get('error'): raise RuntimeError(_tr('buffer_message_6'))
-    return result
-
-
-def posts(buffer, statuses, channels=None):
-    found = []; after = None; seen = set()
-    while True:
-        args = {'organizationId': ORG, 'channelIds': channels or list(CHANNELS.values()), 'status': statuses}
-        if after: args['after'] = after
-        page = call(buffer, 'list_posts', args)
-        found.extend(edge['node'] for edge in page['edges'])
-        info = page.get('pageInfo') or {}
-        if not info.get('hasNextPage'): return found
-        after = info.get('endCursor')
-        if not after or after in seen: raise RuntimeError(_tr('buffer_message_7'))
-        seen.add(after)
-
-
-def move(buffer, post_id, due_at_dt, keep_draft, now):
-    if not due_at_dt > now: raise Refusal(_tr('buffer_message_8'))
-    return call(buffer, 'edit_post', {'postId': post_id, 'mode': 'customScheduled', 'dueAt': paris(due_at_dt), 'saveToDraft': keep_draft})
-
-
-def get(buffer, post_id): return call(buffer, 'get_post', {'postId': post_id})
-def validations(): return read(STATE, {'validated_post_ids': []})
-def set_validated(post_id, value):
-    state = validations(); ids = state.setdefault('validated_post_ids', [])
-    if value and post_id not in ids: ids.append(post_id)
-    if not value: state['validated_post_ids'] = [x for x in ids if x != post_id]
-    write(STATE, state)
-
-
-def links(): return read(D / 'communications-links.json', {'pairs': []})
-def pair_id(post_id):
-    for a, b in links()['pairs']:
-        if post_id == a: return b
-        if post_id == b: return a
-    return None
-
-
-def bind(source, target, channel):
-    data = links(); pair = [source, target] if channel == 'x' else [target, source]
-    if pair not in data['pairs']: data['pairs'].append(pair); write(D / 'communications-links.json', data)
-    if source in validations().get('validated_post_ids', []): set_validated(target, True)
-
-
-def verify(before, after, date, draft):
-    if (parse_date(after.get('dueAt')) != date or after.get('status') != ('draft' if draft else 'scheduled') or after.get('channelId') != before.get('channelId') or after.get('text') != before.get('text')):
-        raise RuntimeError(_tr('buffer_message_9'))
-
-
-class Refusal(Exception): pass
-
-
-def process(item, buffer, generator, now):
-    args = item['args']; kind = item['kind']
-    if kind == 'review':
-        p = get(buffer, args['post_id']); new = args.get('text')
-        if new is not None:
-            new = new.strip()
-            if not new: raise Refusal(_tr('buffer_message_10'))
-            if len(new) > 3000: raise Refusal(_tr('buffer_message_11'))
-            if p.get('channelId') == CHANNELS.get('x') and len(new) > 280: raise Refusal(_tr('buffer_message_12'))
-        if not (new is not None and p.get('text') == new) and p.get('text') != args['expected']:
-            raise Refusal(_tr('buffer_message_13'))
-        status = p.get('status')
-        if status not in ('draft', 'scheduled'): raise Refusal(_tr('buffer_message_14'))
-        if args.get('validate') and status != 'draft': raise Refusal(_tr('buffer_message_15'))
-        before = args.get('_review_before')
-        if before and (p.get('status') != before['status'] or p.get('channelId') != before['channelId'] or parse_date(p.get('dueAt')) != parse_date(before['dueAt'])):
-            raise RuntimeError(_tr('buffer_message_9'))
-        edited = new is not None and new != p.get('text')
-        if edited:
-            if not before:
-                args['_review_before'] = {'status':status, 'channelId':p.get('channelId'), 'dueAt':p.get('dueAt')}
-                update_item(item)
-            call(buffer, 'edit_post', {'postId':p['id'], 'text':new, 'saveToDraft':status == 'draft'})
-            after = get(buffer, p['id'])
-            if (after.get('text') != new or after.get('status') != status or after.get('channelId') != p.get('channelId') or parse_date(after.get('dueAt')) != parse_date(p.get('dueAt'))):
-                raise RuntimeError(_tr('buffer_message_9'))
-        if args.get('validate'): set_validated(p['id'], True)
-        return {'post_id':p['id'], 'edited':edited or (new is not None and new != args['expected']), 'validated':bool(args.get('validate'))}
-    if kind == 'swap':
-        a, b = get(buffer, args['a']), get(buffer, args['b'])
-        if a['channelId'] != b['channelId'] or any(p['status'] not in ('draft','scheduled') for p in (a,b)):
-            raise Refusal(_tr('buffer_message_16'))
-        if '_moves' not in args:
-            dates = [parse_date(p.get('dueAt')) for p in (a,b)]
-            if any(not d or d <= now + timedelta(minutes=15) for d in dates): raise Refusal(_tr('buffer_message_17'))
-            scheduled = len(posts(buffer, ['scheduled'])); valid = validations().get('validated_post_ids', [])
-            moves = []
-            for p, date in ((a, dates[1]), (b, dates[0])):
-                draft = p['status'] == 'draft'
-                if draft and p['id'] in valid and date <= now + timedelta(days=7) and scheduled < 9:
-                    draft = False; scheduled += 1
-                moves.append({'id':p['id'], 'due_at':date.isoformat(), 'draft':draft, 'channelId':p['channelId'], 'text':p['text']})
-            args['_moves'] = moves; update_item(item)
-        result = {}
-        for key, entry in zip(('a','b'), args['_moves']):
-            date = parse_date(entry['due_at'])
-            if date <= now + timedelta(minutes=15): raise Refusal(_tr('buffer_message_17'))
-            current = get(buffer, entry['id'])
-            if current.get('channelId') != entry['channelId'] or current.get('text') != entry['text']: raise Refusal(_tr('buffer_message_18'))
-            if parse_date(current.get('dueAt')) != date or current.get('status') != ('draft' if entry['draft'] else 'scheduled'):
-                move(buffer, entry['id'], date, entry['draft'], now)
-            actual = get(buffer, entry['id']); verify(entry, actual, date, entry['draft'])
-            result[key] = {'due_at':utc(date), 'status':actual['status']}
-        return result
-    if kind == 'remove_channel':
-        p = get(buffer, args['post_id'])
-        if p['status'] == 'scheduled':
-            date = parse_date(p.get('dueAt'))
-            if not date or date <= now + timedelta(minutes=15): raise Refusal(_tr('buffer_message_17'))
-            move(buffer, p['id'], date, True, now)
-        elif p['status'] != 'draft': raise Refusal(_tr('buffer_message_19'))
-        if get(buffer, p['id']).get('status') != 'draft': raise RuntimeError(_tr('buffer_message_9'))
-        set_validated(p['id'], False); return {'post_id':p['id']}
-    if kind != 'add_channel': raise Refusal(_tr('buffer_message_20'))
-    source = get(buffer, args['post_id']); channel = args['channel']
-    if channel not in CHANNELS or source['channelId'] == CHANNELS[channel]: raise Refusal(_tr('buffer_message_21'))
-    linked = pair_id(source['id'])
-    if linked:
-        target = get(buffer, linked)
-        if target.get('channelId') != CHANNELS[channel]: raise Refusal(_tr('buffer_message_22'))
-        bind(source['id'], linked, channel); return {'post_id':linked, 'due_at':target.get('dueAt')}
-    if item['state'] == 'uncertain':
-        matches = [p for p in posts(buffer, ['draft'], [CHANNELS[channel]]) if p.get('text') == args.get('text')]
-        if not matches: raise Refusal(_tr('buffer_message_23'))
-        if len(matches) != 1: raise Refusal(_tr('buffer_message_24'))
-        target = matches[0]; bind(source['id'], target['id'], channel)
-        return {'post_id':target['id'], 'due_at':target.get('dueAt')}
-    instructions = 'English, at most 280 characters, same facts only, keep its link if any' if channel == 'x' else 'spoken French, short lines, one-line hook, ends with a question'
-    text = generator(f'Adapt this post for {channel}: {instructions}. Never add a fact, number, testimonial or price. Output only the post text.\n\n{source["text"]}').strip()
-    urls = lambda t: set(re.findall(r'https?://[^\s<>]+', t))
-    if not text or (channel == 'x' and len(text) > 280) or not urls(text).issubset(urls(source['text'])): raise Refusal(_tr('buffer_message_25'))
-    date = parse_date(source.get('dueAt'))
-    day = date.astimezone(PARIS).date() if date else now.astimezone(PARIS).date() + timedelta(days=1)
-    occupied = {parse_date(p['dueAt']).astimezone(PARIS).date() for p in posts(buffer, ['draft','scheduled'], [CHANNELS[channel]]) if p.get('dueAt')}
-    while True:
-        due = datetime.combine(day, time.fromisoformat(SLOTS[channel]), PARIS)
-        if day not in occupied and due > now + timedelta(hours=1): break
-        day += timedelta(days=1)
-    args['text'] = text; args['due_at'] = paris(due); item['state'] = 'creating'; update_item(item)
-    created = call(buffer, 'create_post', {'channelId':CHANNELS[channel], 'schedulingType':'automatic', 'mode':'customScheduled', 'dueAt':paris(due), 'saveToDraft':True, 'text':text, 'tagIds':[t['id'] for t in source.get('tags', [])]})
-    target = get(buffer, created['id'])
-    if target.get('channelId') != CHANNELS[channel] or target.get('status') != 'draft' or parse_date(target.get('dueAt')) != due or target.get('text') != text: raise RuntimeError(_tr('buffer_message_9'))
-    bind(source['id'], target['id'], channel); return {'post_id':target['id'], 'due_at':paris(due)}
-
-
-def snapshot(buffer, now):
-    valid = validations().get('validated_post_ids', []); pairs = links()['pairs']; mapping = {}
-    for a,b in pairs: mapping[a]=b; mapping[b]=a
-    rows = []
-    for p in posts(buffer, ['draft','scheduled']):
-        channel = next((name for name, cid in CHANNELS.items() if cid == p.get('channelId')), None)
-        if not channel: continue
-        text = p.get('text') or ''; tags = p.get('tags') or []; tag = tags[0].get('name') if tags else None
-        hook = next((line.strip() for line in text.splitlines() if line.strip()), '')[:140]
-        assets = [{'type':a.get('type') or 'other', 'url':a['source'], 'thumbnail':a.get('thumbnail') if isinstance(a.get('thumbnail'), str) and a['thumbnail'].startswith('https://') else None} for a in (p.get('assets') or []) if isinstance(a, dict) and isinstance(a.get('source'), str) and a['source'].startswith('https://')]
-        rows.append({'id':p['id'], 'channel':channel, 'status':p['status'], 'validated':p['id'] in valid, 'due_at':utc(parse_date(p.get('dueAt'))), 'hook':hook, 'text':text, 'tag':tag, 'project':PROJECTS.get(tag), 'pair':mapping.get(p['id']), 'assets':assets})
-    write(D/'communications.json', {'synced_at':now.timestamp(), 'attempted_at':now.timestamp(), 'error':None, 'posts':rows})
-
-
-def main(argv=None, buffer=None, model=None, now=None):
-    parser = argparse.ArgumentParser(); parser.add_argument('--snapshot-only', action='store_true'); options = parser.parse_args(argv)
-    if not load_pilotage_config()[0]['communications']['enabled']:
-        print('communications is disabled')
-        return 0
-    D.mkdir(parents=True, exist_ok=True, mode=0o700)
+def run(ctx, now=None):
+    """Sync once for the active profile; returns a short status."""
+    if not enabled():
+        return 'communications is off'
+    settings = load_settings()
+    settings.data.mkdir(parents=True, exist_ok=True, mode=0o700)
     try:
-        with lock(D/'buffer-sync.lock', nonblocking=True):
-            now = now or datetime.now(timezone.utc)
-            if buffer is None:
-                try:
-                    buffer = buffer_caller()
-                except Exception:
-                    previous = read(D/'communications.json', {})
-                    previous['error'] = _tr('buffer_message_26'); previous['attempted_at'] = now.timestamp()
-                    write(D/'communications.json', previous)
-                    log({'id':'snapshot','kind':'snapshot'}, 'failed')
-                    return 1
-            generator = model or globals()['model']
-            if not options.snapshot_only:
-                def prepare(items):
-                    items[:] = [i for i in items if not (i.get('state') in ('done','failed') and i.get('created_at', 0) < now.timestamp()-7*86400)]
-                    for i in items:
-                        if i.get('state') == 'creating': i['state'] = 'uncertain'
-                queue_update(prepare)
-                attempted = set()
-                while True:
-                    def pick(items):
-                        return next((dict(i) for i in items if i.get('state') in ('pending','uncertain') and i['id'] not in attempted), None)
-                    item = queue_update(pick)
-                    if item is None: break
-                    attempted.add(item['id'])
-                    try:
-                        result = process(item, buffer, generator, now)
-                        item.update(state='done', error=None, result=result)
-                    except Refusal as exc:
-                        item.update(state='failed', error=str(exc))
-                    except Exception:
-                        if item['state'] == 'creating' or item['state'] == 'uncertain': item.update(state='uncertain', error=_tr('buffer_message_27'))
-                        else:
-                            item['attempts'] = item.get('attempts',0)+1
-                            item.update(state='failed' if item['attempts'] >= 3 else 'pending', error=_tr('buffer_message_28'))
-                    if item['state'] in ('done','failed'): item['completed_at'] = time_mod.time()
-                    update_item(item); log(item, item['state'])
-            try: snapshot(buffer, now)
-            except Exception:
-                previous = read(D/'communications.json', {})
-                previous['error'] = _tr('buffer_message_26'); previous['attempted_at'] = now.timestamp(); write(D/'communications.json', previous)
-                log({'id':'snapshot','kind':'snapshot'}, 'failed')
-            else: log({'id':'snapshot','kind':'snapshot'}, 'done')
-    except BlockingIOError: return 0
-    return 0
+        with lock(settings.data / 'buffer-sync.lock', nonblocking=True):
+            return Sync(ctx, settings, now).run()
+    except BlockingIOError:
+        return 'a sync is already running'
 
 
-if __name__ == '__main__': sys.exit(main())
+def idle(ctx):
+    """The hourly refresh: nothing when Communications is off."""
+    return run(ctx) if enabled() else None
+
+
+_running = {}
+_running_lock = threading.Lock()
+
+
+def _locked(data):
+    try:
+        with lock(data / 'buffer-sync.lock', nonblocking=True):
+            return False
+    except BlockingIOError:
+        return True
+
+
+def _background(ctx):
+    try:
+        run(ctx)
+    except Exception:
+        logger.warning('Pilotage: Buffer sync stopped', exc_info=True)
+
+
+def start(ctx):
+    """Start a sync on its own thread and return at once."""
+    if not enabled():
+        return {'started': False, 'enabled': False}
+    data = load_settings().data
+    data.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with _running_lock:
+        thread = _running.get(str(data))
+        if (thread and thread.is_alive()) or _locked(data):
+            return {'started': False}
+        # The caller's context carries the profile home the thread must work in.
+        context = contextvars.copy_context()
+        thread = threading.Thread(target=context.run, args=(_background, ctx), daemon=True,
+                                  name='pilotage-buffer-sync')
+        _running[str(data)] = thread
+        thread.start()
+    return {'started': True}

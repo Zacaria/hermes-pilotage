@@ -846,3 +846,42 @@ def test_figures_disclosure_and_empty_board_translations():
     for token in ('Comment c’est calculé', 'How it is calculated', 'Rien de mesuré pour l’instant.', 'Nothing measured yet.', 'Rien de mesuré sur {count} produits.', 'Nothing measured across {count} products.'):
         assert token in js
     assert "className:'figures-how'" in js
+
+
+def test_shipped_python_stays_on_the_public_plugin_api():
+    shipped = [p for p in PKG.rglob('*.py') if not ({'tests', '.git', '__pycache__'} & set(p.relative_to(PKG).parts))]
+    popen = []
+    for path in shipped:
+        text = path.read_text()
+        for needle in ('hermes_bootstrap', 'run_agent', 'tools.mcp', 'from tools', 'runtime_provider', 'project_meta'):
+            assert needle not in text, f'{path.relative_to(PKG)} contains {needle}'
+        assert not re.search(r"(environ|getenv)[^\n]*HERMES_HOME", text), path.name
+        popen += [path.name] * text.count('Popen(')
+    assert popen == ['pilotage_indicators.py']
+
+
+def test_page_asks_for_a_sync_through_the_plugin_request():
+    import shutil, subprocess
+    import pytest
+    js = (PKG / 'desktop' / 'plugin.js').read_text()
+    assert "communications/sync'" not in js
+    assert "if (path === 'move' || path === 'channel') setSyncMessage(await requestSync() ? '' : t('comSyncLater'));" in js
+    assert 'setLater(!await requestSync())' in js
+    assert "comSyncLater:\"The sync could not start now." in js and 'comSyncLater:"Synchronisation impossible' in js
+    if not shutil.which('node'):
+        pytest.skip('node unavailable')
+    script = r"""
+const fs = require('fs'), vm = require('vm'), assert = require('assert');
+const src = fs.readFileSync(process.argv[1], 'utf8');
+const code = src.slice(src.indexOf('  async function requestSync('), src.indexOf('  let syncAskedAt'));
+const ask = context => { vm.runInNewContext(code + '\nthis.ask = requestSync;', context); return context.ask(); };
+(async () => {
+  const calls = [];
+  assert.equal(await ask({host:{request:async (...a) => { calls.push(a); return {started:false}; }}}), true);
+  assert.equal(JSON.stringify(calls), JSON.stringify([['plugin.pilotage.communications.sync', {}]]));
+  assert.equal(await ask({host:{request:async () => { throw new Error('unknown method'); }}}), false);
+  assert.equal(await ask({host:{}}), false);
+  assert.equal(await ask({}), false);
+})().catch(e => { console.error(e); process.exit(1); });
+"""
+    subprocess.run(['node', '-e', script, str(PKG / 'desktop' / 'plugin.js')], check=True)

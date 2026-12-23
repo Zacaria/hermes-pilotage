@@ -53,5 +53,6 @@ communications:
   projects: {}               # Buffer tag -> Hermes project slug
   slots: {linkedin: "08:15", x: "18:30"}
   validation_state: null     # null uses <data_dir>/validated.json
-  adapt_model_alias: null    # null disables adaptation
-  data_dir: null             # null uses $HERMES_HOME/pilotage
+  adapt: false               # true: rewrite posts with the auxiliary task pilotage_post_adaptation
+  data_dir: null             # null uses $HERMES_HOME/plugin-data/pilotage
+  # Buffer also needs plugins.entries.pilotage.mcp_allowlist: [buffer] in Hermes's config.yaml.

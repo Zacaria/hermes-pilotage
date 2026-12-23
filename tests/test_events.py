@@ -67,3 +67,22 @@ def test_import_is_idempotent_and_backdates(tmp_path, monkeypatch):
         assert db.execute('select count(*) from waits').fetchone()[0] == 1
         assert db.execute('select count(*) from approvals').fetchone()[0] == 1
         assert float(db.execute("select value from meta where key='recorded_since'").fetchone()[0]) == 10
+
+
+def test_every_profile_writes_to_the_shared_root_folder(tmp_path, monkeypatch):
+    root = tmp_path / 'root'
+    (root / 'profiles' / 'x').mkdir(parents=True)
+    mod = load()
+    for home in (root / 'profiles' / 'x', root):
+        monkeypatch.setenv('HERMES_HOME', str(home))
+        assert mod.data_dir() == root / 'plugin-data' / 'pilotage'
+        assert mod.data_dir(home) == root / 'plugin-data' / 'pilotage'
+    monkeypatch.setenv('HERMES_HOME', str(root / 'profiles' / 'x'))
+    recorder = mod.EventRecorder()
+    recorder.request(request_id='r', kind='clarify', session_id='s', platform='test')
+    recorder.close()
+    with sqlite3.connect(root / 'plugin-data' / 'pilotage' / 'events.db') as db:
+        assert db.execute('select count(*) from waits').fetchone() == (1,)
+    assert not (root / 'profiles' / 'x' / 'plugin-data').exists()
+    monkeypatch.setenv('PILOTAGE_DATA_DIR', str(tmp_path / 'forced'))
+    assert mod.data_dir() == mod.data_dir(root) == tmp_path / 'forced'
