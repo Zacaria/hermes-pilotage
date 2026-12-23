@@ -6,11 +6,11 @@ var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDes
 // /api/plugins/pilotage/* (dashboard/plugin_api.py) through ctx.rest, like the Kanban plugin.
 // Loaded uncompiled: no JSX; imports only @hermes/plugin-sdk and react.
 import * as sdk from '@hermes/plugin-sdk'
-import { createElement as h, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createElement as h, useCallback, useEffect, useRef, useState } from 'react'
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.36.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.35.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -167,7 +167,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       plannedModel:'Planned model', modelsUsed:'Models used', modelsByRun:'By run', modelTurnOne:'{count} turn', modelTurnOther:'{count} turns', modelEffort:'effort {effort}', modelNotMeasured:'Model not measured', modelReadFailed:'Could not read models',
       indTrend:'Trend', indTrendDays:'last {days} days', indTrendToday:'today, so far', indTrendFew:'Not enough measured days yet: {labels}.', indTrendUsage:'Tokens are counted on the day usage was first seen.',
       rackUpdating:'updating…', indBrushOne:'{count} day', indBrushOther:'{count} days',
-      queueDetails:'Forge details',
+      queueDetails:'Queue details',
       queueUnassignedWarning:'No profile assigned to this ready card',
       indTitle:'Indicators', indEyebrow:'AUTONOMY', indMissedOne:'{count} goal missed', indMissedOther:'{count} goals missed', indMissed:'missed', indDelivery:'Delivery', indAutonomy:'Autonomy', indFlow:'Flow', indGoals:'Goals', indWithout:'Delivered without you', indRequests:'Requests without intervention', indParallel:'Average parallelism', indTokens:'Tokens per delivered card', indDelivered:'Cards delivered', indApprovals:'Approvals by hand', indCorrection:'Correction rate', indBlocked:'Blocked with nothing else running', indRelaunch:'Median relaunch delay', indCost:'Cost per completed card', indOf:'{n} of {total} cards', indCompleted:'{completed} completed, questions included · {abandoned} abandoned', indTasks:'chats and scheduled tasks included', indPrice:'API price equivalent', indRequestCount:'Requests', indRequestOne:'{count} request', indRequestOther:'{count} requests', indFollowOne:'{count} follow-up message', indFollowOther:'{count} follow-up messages', indWaitOne:'{count} wait on you', indWaitOther:'{count} waits on you', indRelaunchOne:'{count} relaunch', indRelaunchOther:'{count} relaunches', indUnanswered:'{count} unanswered', indDenied:'{count} denied', indSince:'measured since {date}', indComputed:'computed at {time}', indUpdating:'updating', indBefore:'before: {value}', indGoal:'goal {op} {value}', indProject:'Project', indCards:'Cards', indCard:'Card', indResult:'Result', indWhen:'When', indRuns:'Runs', indAgentTime:'Agent time', indTokenLabel:'Tokens', indCostLabel:'Cost', indDeliveredResult:'Delivered', indQuestion:'Question', indAbandoned:'Abandoned', indShowAll:'Show all ({count})', indShowLatest:'Show the {count} latest', indRepeated:'Approvals you repeat', indNoRepeated:'No repeated approvals.', indRule:'Rule', indChoice:'Choice', indTimes:'Times', indLast:'Last', indIndicator:'Indicator', indPeriod:'Period', indPrevious:'Previous', indGoalLabel:'Goal', indStatus:'Status', indReached:'Reached', indImprove:'To improve', indNotMeasured:'Not measured', indGoalConfig:'Goals are set in pilotage.yaml, section goals.', indErrors:'Part of the data could not be read: {errors}.', indHowDelivery:'A delivered card is a finished card that is not a question to you.|Without you: the card never waited on you and carries no comment of yours.|Tokens per card: every token of the period, chats and scheduled tasks included, divided by the delivered cards.|Cost: what the card’s runs would cost at the API price, subscriptions included, averaged over every completed card, questions included.', indHowAutonomy:'A request counts as handled without intervention when the agent asked you no question and no approval.|An approval left unanswered until it expires is not counted as an approval.|Correction rate: the share of your follow-up messages that correct the agent (« no », « wrong », « revert »…).|Only the date, the rule and your choice are recorded, never the command.', indHowFlow:'Parallelism: the mean number of agents at work, over the time when at least one works.|Blocked: a question or an approval is open while no agent works.|Relaunch delay: the time between the end of an agent’s answer and your next message on the same subject, up to four hours.', indHowGoals:'A goal is reached or missed over the chosen period; the previous one has the same length.', indRequestsShort:'Without intervention', indFailed:'The indicators could not be calculated.', indErrorSessions:'sessions', indErrorBoards:'boards', indErrorEvents:'questions and approvals', indErrorPricing:'prices',
       metricsErrorLabel:'Pace figures error', indicatorErrorLabel:'Indicators error', metricsStale:'Last successful figures are shown and may be out of date.',
@@ -181,7 +181,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       searchHint:'A few letters of a project or a card', searchProject:'Project', searchAction:'Action', searchNewThread:'New thread · {project}',
       searchNewCard:'New card · {project}', searchKeys:'↑ ↓ to move · Enter to open · Esc to close', paletteCommand:'Pilotage: search a project or a card', searchTitle:'Search a project or a card ({keys})',
       houseEnlarge:'Enlarge', houseReduce:'Reduce', houseLabelReady:'Ready · {count}', houseLabelScheduled:'Scheduled · {count}', houseLabelWork:'At work · {count}/{max}', houseLabelWorkOpen:'At work · {count}', houseLabelMine:'Waiting on you · {count}', houseLabelBlocked:'Other blocked · {count}', houseLabelExit:'Exit', houseMore:'{count} more, enlarge to see them', houseLater:'{count} more scheduled later', houseDo_write:'writing', houseDo_run:'running a command', houseDo_read:'reading', houseDo_browse:'browsing the web', houseDo_delegate:'has delegated', houseDo_think:'thinking', houseDo_idle:'silent for a while', houseStale:'no news', houseMine:'waiting on you', houseMineSince:'waiting on you since {time}', houseBlocked:'blocked', houseBlockedSince:'blocked since {time}', houseScheduled:'scheduled', houseUntil:'scheduled: {date}', houseReady:'ready: {reason}', houseReadyBare:'ready', houseSlots:'Desks', houseSlotsLess:'One desk less', houseSlotsMore:'One desk more', houseSlotsEdit:'Type a number, from 1 to 64', houseSlotsValue:'{count} desks. Type a number', houseSlotsSet:'{from} → {to} desks. Hermes applies it within {seconds} s, without a restart.', houseSlotsBack:'Back to {to} desks.', houseSlotsFailed:'Hermes refused the change. The number of desks stays the same.', housePaused:'Launches are paused in Hermes (max_spawn = 0).', housePerProfile:'Each profile is limited to {cap} cards at a time: the {max} desks fill up only with several profiles.', houseAdvised:'Hermes advises at most {count} desks for this machine’s memory.',
-      queueUnknownLimit:'{agents} · global limit unknown · {queued}', queueTitle:'Forge', queueField:'{label}: ', queueSince:'since {time}', queueHeadline:'{agents} out of {max} · {queued}', queueFull:'{agents} out of {max}: limit reached · {queued}', queueAgentsOne:'{running} agent at work', queueAgentsOther:'{running} agents at work', queueQueuedZero:'no cards ready', queueQueuedOne:'{ready} card ready', queueQueuedOther:'{ready} cards ready', queueReady:'Ready without an agent', queueStale:'No news for {hours}\u00a0h', queueSeen:'last seen {hours}\u00a0h ago', queueQuota:'Waiting for quota', queueEmpty:'No cards ready.', queueOther:'other provider: {alias}', queueAssignee:'Profile', queueCreated:'Created', queueStarted:'Started', queueHeartbeat:'Last heartbeat', queueParents:'Parents', queueFailure:'Last failure', queueBody:'Description', queueComments:'Last comments', queueKanban:'Open Kanban', sheetOpen:'Open the card « {title} »', sheetComments:'Comments', sheetNoComments:'No comments yet.', sheetAttachments:'Attachments', sheetHistory:'History', sheetCompleted:'Completed', sheetDownload:'Download {name}', sheetDownloadAll:'Download all', sheetPreparing:'Preparing…', sheetDownloadAllTitle:'Download the {count} attachments (zip)', sheetZoomClose:'Close the image', sheetZoomIn:'Zoom in', sheetZoomOut:'Zoom out', sheetZoomFit:'Fit to screen',                 pluginDescription:"Project status, public products, questions and timelines.",
+      queueUnknownLimit:'{agents} · global limit unknown · {queued}', queueTitle:'Queue', queueField:'{label}: ', queueSince:'since {time}', queueHeadline:'{agents} out of {max} · {queued}', queueFull:'{agents} out of {max}: limit reached · {queued}', queueAgentsOne:'{running} agent at work', queueAgentsOther:'{running} agents at work', queueQueuedZero:'no cards queued', queueQueuedOne:'{ready} card queued', queueQueuedOther:'{ready} cards queued', queueReady:'Ready without an agent', queueStale:'No news for {hours}\u00a0h', queueSeen:'last seen {hours}\u00a0h ago', queueQuota:'Waiting for quota', queueEmpty:'No cards queued.', queueOther:'other provider: {alias}', queueAssignee:'Profile', queueCreated:'Created', queueStarted:'Started', queueHeartbeat:'Last heartbeat', queueParents:'Parents', queueFailure:'Last failure', queueBody:'Description', queueComments:'Last comments', queueKanban:'Open Kanban', sheetOpen:'Open the card « {title} »', sheetComments:'Comments', sheetNoComments:'No comments yet.', sheetAttachments:'Attachments', sheetHistory:'History', sheetCompleted:'Completed', sheetDownload:'Download {name}', sheetDownloadAll:'Download all', sheetPreparing:'Preparing…', sheetDownloadAllTitle:'Download the {count} attachments (zip)', sheetZoomClose:'Close the image', sheetZoomIn:'Zoom in', sheetZoomOut:'Zoom out', sheetZoomFit:'Fit to screen',                 pluginDescription:"Project status, public products, questions and timelines.",
       listEmpty:"Nothing here.", listNoProject:"Cards without a project.", listSteward:"{who} attaches them.", listIdeas:"Ideas left without a follow-up. Resume, set aside or abandon.", listUntil:"until {date}", listWaitingOne:"{count} question waiting", listWaitingOther:"{count} questions waiting", countWaiting:"Waiting on you", countDeliveredOne:"delivered today", countDeliveredOther:"delivered today", countSort:"to sort",
       offSite:"No site connected", offAdmin:"No admin page specified", offAnalytics:"No analytics connected", offLogs:"No logs specified", offDatabase:"No database specified", offUsers:"No users page specified", offRepo:"No remote repository", linkDatabase:"Database", linkUsers:"Users", linkRepo:"Repository", statusWaiting:"Waiting on you", statusProgress:"Moving", statusNone:"Nothing planned", projectNothing:"Nothing.", newThread:"New thread", newThreadTitle:"New Hermes session in {folder}", newThreadFailed:"Could not open a session: {error}", goal:"Objective", goalUndefined:"Objective to be defined", recentThreads:"Recent threads", noThreads:"No thread in this project yet.", threadsFailed:"Threads unavailable: {error}", threadUntitled:"Untitled thread", newCard:"New card", cardTitle:"Title", cardText:"Text (optional)", cardCreate:"Create the card", cardCreating:"Creating…", cardCreated:"Card created:", projectCardCreated:"Card created in triage on {board}. Nothing is assigned or started.", cancel2:"Cancel", comTodoOne:"1 post to approve", comTodoOther:"{count} posts to approve", projectWaitingHere:"Waiting on you ", projectNoWaiting:"Nothing is waiting on you on this project.", projectWork:"Work", projectOthers:"Waiting on someone else", projectCheckpoints:"Checkpoints", projectCheckpointsAria:"Checkpoints", figuresHow:"How it is calculated", figuresEmpty:"Nothing measured yet.", figuresEmptyMany:"Nothing measured across {count} products.", projectRetry:"Retry", projectTimeline:"Timeline", projectPark:"Set this project aside", projectParkHelp:"It leaves Latest news; its questions remain in Waiting on you.", projectUnavailable:"{label} unavailable: {reason}", projectMissingSentinel:"Not yet specified",
       overviewNext:"Pick a card", overviewNews:"Latest news", overviewHistory:"See history",
@@ -207,7 +207,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       plannedModel:'Modèle prévu', modelsUsed:'Modèles utilisés', modelsByRun:'Par passage', modelTurnOne:'{count} tour', modelTurnOther:'{count} tours', modelEffort:'effort {effort}', modelNotMeasured:'Modèle non mesuré', modelReadFailed:'Lecture des modèles impossible',
       indTrend:'Évolution', indTrendDays:'{days} derniers jours', indTrendToday:'aujourd’hui, en cours', indTrendFew:'Pas encore assez de jours mesurés : {labels}.', indTrendUsage:'Les tokens sont comptés le jour où leur usage est apparu.',
       rackUpdating:'mise à jour…', indBrushOne:'{count} jour', indBrushOther:'{count} jours',
-      queueDetails:'Détails de la forge',
+      queueDetails:'Détails de la file',
       queueUnassignedWarning:'Aucun profil assigné à cette carte prête',
       indTitle:'Indicateurs', indEyebrow:'L’AUTONOMIE', indMissedOne:'{count} objectif manqué', indMissedOther:'{count} objectifs manqués', indMissed:'manqué', indDelivery:'Livraison', indAutonomy:'Autonomie', indFlow:'Flux', indGoals:'Objectifs', indWithout:'Livrées sans toi', indRequests:'Demandes sans intervention', indParallel:'Parallélisme moyen', indTokens:'Tokens par carte livrée', indDelivered:'Cartes livrées', indApprovals:'Validations manuelles', indCorrection:'Taux de correction', indBlocked:'Bloqué sans autre travail', indRelaunch:'Délai de relance médian', indCost:'Coût par carte terminée', indOf:'{n} sur {total} cartes', indCompleted:'{completed} terminées, questions comprises · {abandoned} abandonnées', indTasks:'chats et tâches planifiées compris', indPrice:'équivalent au tarif API', indRequestCount:'Demandes', indRequestOne:'{count} demande', indRequestOther:'{count} demandes', indFollowOne:'{count} message de suivi', indFollowOther:'{count} messages de suivi', indWaitOne:'{count} attente de toi', indWaitOther:'{count} attentes de toi', indRelaunchOne:'{count} relance', indRelaunchOther:'{count} relances', indUnanswered:'{count} sans réponse', indDenied:'{count} de refus', indSince:'mesuré depuis le {date}', indComputed:'calculé à {time}', indUpdating:'mise à jour en cours', indBefore:'avant : {value}', indGoal:'objectif {op} {value}', indProject:'Projet', indCards:'Cartes', indCard:'Carte', indResult:'Résultat', indWhen:'Quand', indRuns:'Essais', indAgentTime:'Temps agent', indTokenLabel:'Tokens', indCostLabel:'Coût', indDeliveredResult:'Livrée', indQuestion:'Question', indAbandoned:'Abandonnée', indShowAll:'Tout voir ({count})', indShowLatest:'Voir les {count} dernières', indRepeated:'Validations que tu répètes', indNoRepeated:'Aucune validation répétée.', indRule:'Règle', indChoice:'Choix', indTimes:'Fois', indLast:'Dernière', indIndicator:'Indicateur', indPeriod:'Période', indPrevious:'Avant', indGoalLabel:'Objectif', indStatus:'État', indReached:'Atteint', indImprove:'À améliorer', indNotMeasured:'Non mesuré', indGoalConfig:'Les objectifs sont définis dans pilotage.yaml, section goals.', indErrors:'Une partie des données n’a pas pu être lue : {errors}.', indHowDelivery:'Une carte livrée est une carte terminée qui n’est pas une question pour toi.|Sans toi : la carte ne t’a jamais attendu et ne porte aucun commentaire de toi.|Tokens par carte : tous les tokens de la période, chats et tâches planifiées compris, divisés par les cartes livrées.|Coût : ce que les essais de la carte coûteraient au tarif API, abonnements compris, en moyenne sur toutes les cartes terminées, questions comprises.', indHowAutonomy:'Une demande est sans intervention quand l’agent ne t’a posé aucune question ni demandé de validation.|Une validation restée sans réponse jusqu’à son expiration ne compte pas comme une validation.|Taux de correction : la part de tes messages de suivi qui corrigent l’agent (« non », « il manque », « erreur »…).|Seuls la date, la règle et ton choix sont enregistrés, jamais la commande.', indHowFlow:'Parallélisme : le nombre moyen d’agents au travail, sur le temps où au moins un travaille.|Bloqué : une question ou une validation est ouverte alors qu’aucun agent ne travaille.|Délai de relance : le temps entre la fin d’une réponse et ton message suivant sur le même sujet, jusqu’à quatre heures.', indHowGoals:'Un objectif est atteint ou manqué sur la période choisie ; la période d’avant a la même durée.', indRequestsShort:'Sans intervention', indFailed:'Les indicateurs n’ont pas pu être calculés.', indErrorSessions:'sessions', indErrorBoards:'tableaux', indErrorEvents:'questions et validations', indErrorPricing:'tarifs',
       metricsErrorLabel:'Erreur des chiffres de rythme', indicatorErrorLabel:'Erreur des indicateurs', metricsStale:'Les derniers chiffres obtenus sont affichés et peuvent être périmés.',
@@ -221,7 +221,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       searchHint:'Quelques lettres d’un projet ou d’une carte', searchProject:'Projet', searchAction:'Action', searchNewThread:'Nouveau thread · {project}',
       searchNewCard:'Nouvelle carte · {project}', searchKeys:'↑ ↓ pour choisir · Entrée pour ouvrir · Échap pour fermer', paletteCommand:'Pilotage : rechercher un projet ou une carte', searchTitle:'Rechercher un projet ou une carte ({keys})',
       houseEnlarge:'Agrandir', houseReduce:'Réduire', houseLabelReady:'Prêtes · {count}', houseLabelScheduled:'Planifiées · {count}', houseLabelWork:'Au travail · {count}/{max}', houseLabelWorkOpen:'Au travail · {count}', houseLabelMine:'À toi · {count}', houseLabelBlocked:'Autres bloquées · {count}', houseLabelExit:'Sortie', houseMore:'{count} de plus, agrandis pour les voir', houseLater:'{count} autres planifiées plus tard', houseDo_write:'écrit', houseDo_run:'lance une commande', houseDo_read:'lit', houseDo_browse:'cherche sur le web', houseDo_delegate:'a délégué', houseDo_think:'réfléchit', houseDo_idle:'silencieux depuis un moment', houseStale:'sans nouvelles', houseMine:'à toi', houseMineSince:'à toi depuis {time}', houseBlocked:'bloquée', houseBlockedSince:'bloquée depuis {time}', houseScheduled:'planifiée', houseUntil:'prévue {date}', houseReady:'prête : {reason}', houseReadyBare:'prête', houseSlots:'Postes', houseSlotsLess:'Un poste de moins', houseSlotsMore:'Un poste de plus', houseSlotsEdit:'Taper un nombre, de 1 à 64', houseSlotsValue:'{count} postes. Taper un nombre', houseSlotsSet:'{from} → {to} postes. Hermes l’applique d’ici {seconds} s, sans redémarrage.', houseSlotsBack:'Retour à {to} postes.', houseSlotsFailed:'Hermes a refusé le changement. Le nombre de postes ne bouge pas.', housePaused:'Les lancements sont en pause dans Hermes (max_spawn = 0).', housePerProfile:'Chaque profil est limité à {cap} cartes à la fois : les {max} postes ne se remplissent qu’avec plusieurs profils.', houseAdvised:'Hermes conseille {count} postes au plus pour la mémoire de cette machine.',
-      queueUnknownLimit:'{agents} · limite globale inconnue · {queued}', queueTitle:'Forge', queueField:'{label} : ', queueSince:'depuis {time}', queueHeadline:'{agents} sur {max} · {queued}', queueFull:'{agents} sur {max} : limite atteinte · {queued}', queueAgentsOne:'{running} agent au travail', queueAgentsOther:'{running} agents au travail', queueQueuedZero:'aucune carte prête', queueQueuedOne:'{ready} carte prête', queueQueuedOther:'{ready} cartes prêtes', queueReady:'Prêtes sans agent', queueStale:'Sans nouvelles depuis {hours}\u00a0h', queueSeen:'dernier signe il y a {hours}\u00a0h', queueQuota:'En attente de quota', queueEmpty:'Aucune carte prête.', queueOther:'autre fournisseur : {alias}', queueAssignee:'Profil', queueCreated:'Créée', queueStarted:'Démarrée', queueHeartbeat:'Dernier signe', queueParents:'Cartes parentes', queueFailure:'Dernier échec', queueBody:'Description', queueComments:'Derniers commentaires', queueKanban:'Ouvrir le Kanban', sheetOpen:'Ouvrir la fiche « {title} »', sheetComments:'Commentaires', sheetNoComments:'Aucun commentaire.', sheetAttachments:'Pièces jointes', sheetHistory:'Historique', sheetCompleted:'Terminée', sheetDownload:'Télécharger {name}', sheetDownloadAll:'Tout télécharger', sheetPreparing:'Préparation…', sheetDownloadAllTitle:'Télécharger les {count} pièces jointes (zip)', sheetZoomClose:'Fermer l’image', sheetZoomIn:'Zoomer', sheetZoomOut:'Dézoomer', sheetZoomFit:'Ajuster à l’écran',                 pluginDescription:"Ça en est où ? Produits publics, ce qui est à toi, les projets et leur frise.",
+      queueUnknownLimit:'{agents} · limite globale inconnue · {queued}', queueTitle:'File', queueField:'{label} : ', queueSince:'depuis {time}', queueHeadline:'{agents} sur {max} · {queued}', queueFull:'{agents} sur {max} : limite atteinte · {queued}', queueAgentsOne:'{running} agent au travail', queueAgentsOther:'{running} agents au travail', queueQueuedZero:'aucune carte en file', queueQueuedOne:'{ready} carte en file', queueQueuedOther:'{ready} cartes en file', queueReady:'Prêtes sans agent', queueStale:'Sans nouvelles depuis {hours}\u00a0h', queueSeen:'dernier signe il y a {hours}\u00a0h', queueQuota:'En attente de quota', queueEmpty:'Aucune carte en file.', queueOther:'autre fournisseur : {alias}', queueAssignee:'Profil', queueCreated:'Créée', queueStarted:'Démarrée', queueHeartbeat:'Dernier signe', queueParents:'Cartes parentes', queueFailure:'Dernier échec', queueBody:'Description', queueComments:'Derniers commentaires', queueKanban:'Ouvrir le Kanban', sheetOpen:'Ouvrir la fiche « {title} »', sheetComments:'Commentaires', sheetNoComments:'Aucun commentaire.', sheetAttachments:'Pièces jointes', sheetHistory:'Historique', sheetCompleted:'Terminée', sheetDownload:'Télécharger {name}', sheetDownloadAll:'Tout télécharger', sheetPreparing:'Préparation…', sheetDownloadAllTitle:'Télécharger les {count} pièces jointes (zip)', sheetZoomClose:'Fermer l’image', sheetZoomIn:'Zoomer', sheetZoomOut:'Dézoomer', sheetZoomFit:'Ajuster à l’écran',                 pluginDescription:"Ça en est où ? Produits publics, ce qui est à toi, les projets et leur frise.",
       listEmpty:"Rien ici.", listNoProject:"Des cartes sans projet.", listSteward:"{who} les rattache.", listIdeas:"Des idées restées sans suite. Reprendre, mettre de côté ou abandonner.", listUntil:"jusqu’au {date}", listWaitingOne:"{count} question en attente", listWaitingOther:"{count} questions en attente", countWaiting:"à toi", countDeliveredOne:"livrée aujourd’hui", countDeliveredOther:"livrées aujourd’hui", countSort:"à trier",
       offSite:"Pas de site branché", offAdmin:"Pas d’admin déclarée", offAnalytics:"Pas d’analytics branché", offLogs:"Pas de logs déclarés", offDatabase:"Pas de base déclarée", offUsers:"Pas de page utilisateurs déclarée", offRepo:"Pas de dépôt distant", linkDatabase:"Base de données", linkUsers:"Utilisateurs", linkRepo:"Dépôt", statusWaiting:"À toi", statusProgress:"Avance", statusNone:"Rien de prévu", projectNothing:"Rien.", newThread:"Nouveau thread", newThreadTitle:"Nouvelle session Hermes dans {folder}", newThreadFailed:"Impossible d'ouvrir une session : {error}", goal:"Objectif", goalUndefined:"Objectif à définir", recentThreads:"Threads récents", noThreads:"Aucun thread dans ce projet pour l’instant.", threadsFailed:"Threads indisponibles : {error}", threadUntitled:"Thread sans titre", newCard:"Nouvelle carte", cardTitle:"Titre", cardText:"Texte (facultatif)", cardCreate:"Créer la carte", cardCreating:"Création…", cardCreated:"Carte créée :", projectCardCreated:"Carte créée en triage sur {board}. Rien n’est assigné ni lancé.", cancel2:"Annuler", comTodoOne:"1 post à valider", comTodoOther:"{count} posts à valider", projectWaitingHere:"À toi sur ce projet ", projectNoWaiting:"Rien n’attend de toi sur ce projet.", projectWork:"Le travail", projectOthers:"Attend quelqu’un d’autre", projectCheckpoints:"Les points de contrôle", projectCheckpointsAria:"Points de contrôle", figuresHow:"Comment c’est calculé", figuresEmpty:"Rien de mesuré pour l’instant.", figuresEmptyMany:"Rien de mesuré sur {count} produits.", projectRetry:"Réessayer", projectTimeline:"La frise", projectPark:"Mettre ce projet de côté", projectParkHelp:"Il quitte les Dernières nouvelles ; ses questions restent dans « À toi ».", projectUnavailable:"{label} indisponible : {reason}", projectMissingSentinel:"Pas encore renseigné",
       overviewNext:"Choisir une carte", overviewNews:"Dernières nouvelles", overviewHistory:"Voir l’historique",
@@ -1559,87 +1559,71 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
               (card.attachments || []).length >= 2 && h('button',{type:'button',className:'sheet-icon sheet-download-all',disabled:zipBusy,'aria-busy':zipBusy,'aria-label':zipBusy ? t('sheetPreparing') : t('sheetDownloadAllTitle',{count:card.attachments.length}),title:zipBusy ? t('sheetPreparing') : t('sheetDownloadAllTitle',{count:card.attachments.length}),onClick:downloadAll},icon('download')),true))),
         zoom && h(ZoomViewer,{zoom,close:()=>setZoom(null)})));
   }
-  // The Forge: the queue as a pixel-art factory built in a cave, seen from the side. Two scenes, wide and tall; every
-  // zone below is a strip of their floor, in pixels of the original picture: x from–to, back edge and front edge (left,
-  // right). `parts` and what follows are in art pixels (`px` of them across). Running cards work at a bench on the two
-  // decks, cards waiting on you stand on the cliff ledge, delivered ones leap out.
+  // The queue as a house seen from above. A straight corridor runs from the entrance to the exit: ready cards wait
+  // outside, running cards sit at a desk, blocked cards wait in the two rooms next to the exit, delivered cards leave.
+  // houseLayout is pure: (width, desks, robots per room, enlarged) → rooms, desks and the way from any spot to the
+  // corridor. Wide: entrance on the left, exit on the right. Narrow: entrance on top, exit at the bottom.
   const HOUSE_KINDS = ['ready','scheduled','work','mine','blocked'];
-  const HOUSE_SIZES = [62,48,38,30]; // heights an android is drawn in, in art pixels: never scaled in between
-  const HOUSE_SCENES = {
-    large:{art:'decor-large',px:640,w:1671,h:941,top:110,bottom:0,decks:['up','low'],lane:{up:x => 500 - x * .025,low:() => 885},links:[[[1165,478],[1335,748]]],
-      zones:{scheduled:{deck:'up',x:[14,215],back:[352,350],front:[508,505]},up:{deck:'up',x:[235,1150],back:[350,340],front:[500,475]},mine:{deck:'up',x:[1200,1510],back:[374,405],front:[458,474]},
-        ready:{deck:'low',x:[14,235],back:[768,760],front:[893,893]},low:{deck:'low',x:[300,1130],back:[760,705],front:[893,880]},blocked:{deck:'low',x:[1160,1420],back:[778,768],front:[893,893]}},
-      enter:[-90,885],exit:['low',[1440,840]],leap:[1820,800],
-      labels:{scheduled:[14,524],work:[470,512],ready:[14,900],mine:[1215,490],blocked:[1165,900],exit:[1500,620]},
-      parts:[['fall',609,224,31,83,0,360,8,105,8],['giant',303,13,73,77,0,443,8,420,8],['hook',423,3,43,70,0,520,8,240,8],['fall',566,219,41,67,0,590,8,105,8],['gear',222,213,45,45,0,657,10,120,10],['fall',609,161,14,42,450,657,8,105,8],['gear',218,33,41,41,0,702,10,120,10],['fire',153,63,60,36,0,743,8,95,8],['pour',350,209,50,35,0,779,8,110,8],['fall',586,102,29,31,400,779,8,105,8],['fall',549,120,18,30,0,814,8,105,8],['molten',69,245,218,26,0,844,8,110,2],['gear',233,77,15,15,0,948,10,120,10],['screen',288,228,21,15,150,948,8,130,8],['fall',153,0,24,12,318,948,8,105,8],['gauge',252,67,11,11,510,948,8,190,8],['gauge',263,231,11,11,0,963,8,190,8]],
-      tubes:[[120,73,7,27],[269,57,7,42],[393,63,6,35],[18,220,5,29],[39,249,6,19],[87,249,7,33],[326,234,6,21],[409,234,6,17]],fire:[153,63,60],cauldron:[374,228],steam:[[147,32],[105,75],[196,33],[235,214]],
-      mist:[[625,300],[586,282],[600,134],[560,148]],sky:[532,28,90,30],rail:[170,455],drones:[[260,215,94,46,2],[215,190,232,37,1]]},
-    tall:{art:'decor-tall',px:360,w:941,h:1672,top:150,bottom:34,decks:['up','low','ledge'],lane:{up:x => 540 - x * .025,low:x => 1055 - x * .1,ledge:() => 1450},links:[[[900,520],[925,470],[900,840]],[[640,985],[650,950],[590,1400]]],
-      zones:{scheduled:{deck:'up',x:[34,195],back:[398,394],front:[542,536]},up:{deck:'up',x:[200,906],back:[394,386],front:[534,514]},
-        ready:{deck:'low',x:[34,195],back:[905,888],front:[1064,1048]},low:{deck:'low',x:[200,906],back:[888,818],front:[1046,962]},
-        mine:{deck:'ledge',x:[30,370],back:[1350,1352],front:[1562,1548]},blocked:{deck:'ledge',x:[385,650],back:[1366,1385],front:[1540,1462]}},
-      enter:[-90,1055],exit:['ledge',[700,1405]],leap:[1060,1420],
-      labels:{scheduled:[14,556],work:[540,548],ready:[14,1082],mine:[14,1572],blocked:[385,1572],exit:[760,1085]},
-      parts:[['giant',183,47,68,78,0,640,8,420,5],['hook',267,38,39,63,0,796,8,240,8],['fall',318,535,16,59,0,859,8,105,8],['fall',282,595,44,45,0,918,8,105,8],['gear',147,248,45,45,0,963,10,120,8],['fall',269,493,17,41,0,1053,8,105,8],['pour',268,234,53,38,0,1094,8,110,6],['fall',331,603,29,37,0,1170,8,105,8],['gear',123,72,37,37,0,1207,10,120,9],['fire',85,100,43,27,0,1281,8,95,8],['fall',114,20,24,25,0,1308,8,105,8],['molten',72,281,141,24,0,1333,8,110,2],['screen',213,257,21,15,0,1429,8,130,8],['gear',136,113,13,13,168,1429,10,120,10],['fall',306,491,18,11,0,1444,8,105,8],['gauge',150,102,11,11,144,1444,8,190,8],['gauge',190,264,11,11,232,1444,8,190,8]],
-      tubes:[[61,109,5,27],[168,88,5,46],[263,90,6,48],[17,287,10,19],[46,276,5,22],[132,275,8,27],[251,263,7,26],[340,253,5,25]],fire:[85,100,43],cauldron:[297,262],steam:[[92,72],[132,96],[118,250],[250,262]],
-      mist:[[302,634],[326,592],[278,532],[345,634]],sky:[285,408,67,32],rail:[90,285],drones:[[185,125,92,38,2],[175,140,264,31,1]]}
-  };
-  // n places in a strip of floor: the number of staggered rows that gives the biggest androids. `wide`: height an
-  // android may take for one unit of pitch (a bench beside it needs more room than someone waiting).
-  function houseRows(zone, n, {s, wide, tallest, least}) {
-    const W = zone.x[1] - zone.x[0], depth = Math.min(zone.front[0] - zone.back[0],zone.front[1] - zone.back[1]), make = (rows,cols) => {
-      const pitch = W / (cols + (rows > 1 ? .5 : 0)), row = rows > 1 ? depth / (rows - 1) : tallest;
-      return {rows,cols,pitch,row,art:Math.min(pitch * wide,row * 2,tallest)};
-    };
-    let best = make(1,Math.max(1,n));
-    for (let rows = 2; rows <= 5; rows++) { const v = make(rows,Math.ceil(Math.max(1,n) / rows)); if (v.row * s >= 20 && v.art > best.art * 1.04) best = v; }
-    if (best.art * s < least || best.pitch * s < 20) {
-      const rows = 1 + Math.max(0,Math.floor(depth * s / 20)), cols = Math.max(1,Math.floor(W * s / Math.max(20,least / wide) - .5)), v = make(rows,cols);
-      if (rows * cols < n) best = v;
-    }
-    const at = i => {
-      const r = best.rows - 1 - i % best.rows, x = zone.x[0] + best.pitch * (Math.floor(i / best.rows) + .5 + (r % 2 ? .5 : 0)), u = (x - zone.x[0]) / W, side = edge => edge[0] + (edge[1] - edge[0]) * u;
-      return {x,y:side(zone.back) + (side(zone.front) - side(zone.back)) * (best.rows > 1 ? r / (best.rows - 1) : .7)};
-    };
-    return Object.assign(best,{cap:best.rows * best.cols,at});
-  }
-  // Pure: (width, benches, androids per zone, enlarged, wished height) → scene, benches, places and ways, in screen pixels.
   function houseLayout({width, max, counts = {}, big = false, tall = 0}) {
-    const W = Math.max(300,Math.round(width)), scene = HOUSE_SCENES[!big && W < 640 ? 'tall' : 'large'], rest = ['ready','scheduled','mine','blocked'], zones = scene.zones;
-    const unit = scene.w / scene.px, snap = v => Object.assign(v,{art:unit * (HOUSE_SIZES.find(n => n * unit <= v.art * 1.1) || 30)});
-    let s = W / scene.w, up, low, fits;
-    if (big && W < 900) s = Math.max(s,tall / scene.h);
-    const half = [Math.ceil(max / 2),Math.floor(max / 2)];
-    const fill = () => {
-      // An android and its bench stand side by side, so their pitch is wide.
-      const o = {s,wide:.875,tallest:62 * unit,least:0};
-      up = snap(houseRows(zones.up,half[0],o)); low = snap(houseRows(zones.low,half[1],o));
-      // Everyone at work has the same height; those who wait are never much taller than them.
-      const art = Math.min(up.art,low.art), tallest = Math.max(art,48 * unit); up.art = low.art = art;
-      fits = Object.fromEntries(rest.map(kind => [kind,snap(houseRows(zones[kind],counts[kind] || 0,{s,wide:1.7,tallest,least:big ? 0 : 32}))]));
-    };
-    const boxW = v => Math.min(v.pitch,v.art * .8) * s, boxH = v => Math.min(v.row * .94,v.art) * s;
-    // Enlarged, the scene grows until every card is as big as a finger.
-    for (fill(); big && [up,low,...Object.values(fits)].some(v => Math.min(boxW(v),boxH(v)) < 44); fill()) s *= 1.04;
-    const natural = scene.h * s, below = big ? 0 : scene.bottom * s, above = big ? 0 : Math.max(0,Math.min(natural - below - tall,Math.min(scene.top,zones.up.back[1] - up.art - 12) * s));
-    const px = ([x,y]) => ({x:x * s,y:y * s - above});
-    const spotOf = (v,zone,p) => Object.assign(px([p.x,p.y]),{deck:zone.deck,w:boxW(v),h:boxH(v),art:v.art * s,room:v.pitch * s});
-    const desks = Array.from({length:max},(_,i) => {
-      const v = i % 2 ? low : up, zone = zones[i % 2 ? 'low' : 'up'], p = v.at(i >> 1), z = v.art / 62;
-      return Object.assign(spotOf(v,zone,{x:p.x - 20 * z,y:p.y}),{bench:Object.assign(px([p.x + 10 * z,p.y]),{size:46 * z * s})});
-    });
-    const places = Object.fromEntries(rest.map(kind => { const v = fits[kind], n = counts[kind] || 0; return [kind,{shown:n <= v.cap ? n : v.cap - 1,at:i => spotOf(v,zones[kind],v.at(i))}]; }));
-    // Ways: down to the front lane of the deck, through the stairs or a jump, along the other lane, to the place.
-    const source = p => p.x / s, lane = p => Object.assign(px([source(p),scene.lane[p.deck](source(p))]),{deck:p.deck});
-    const way = (a,b) => {
-      const from = scene.decks.indexOf(a.deck), to = scene.decks.indexOf(b.deck), points = [a,lane(a)];
-      for (let d = from; d < to; d++) points.push(...scene.links[d].map(px));
-      for (let d = from; d > to; d--) points.push(...scene.links[d - 1].slice().reverse().map(px));
-      return points.concat([lane(b),b]).map(p => ({x:p.x,y:p.y}));
-    };
-    const enter = Object.assign(px(scene.enter),{deck:'low'}), exit = Object.assign(px(scene.exit[1]),{deck:scene.exit[0]});
-    return {scene,pixel:unit * s,width:scene.w * s,height:natural - above - below,above,natural,tall:scene === HOUSE_SCENES.tall,desks,places,spot:(kind,i) => kind === 'work' ? desks[i] : places[kind].at(i),lane,way,enter,exit,leap:px(scene.leap),
-      labels:Object.fromEntries(Object.entries(scene.labels).map(([k,p]) => [k,px(p)]))};
+    const W = Math.max(300,Math.round(width)), vertical = W < (big ? 900 : 640), hall = big ? 20 : 13, label = big ? 30 : 24, half = Math.ceil(Math.max(1,max) / 2);
+    const count = kind => counts[kind] || 0, step = vertical ? 70 : 84;
+    const perRow = w => Math.max(1,Math.floor((w - 12) / step)), needs = (kind,w) => label + Math.ceil(Math.max(1,count(kind)) / perRow(w)) * 88 + 8;
+    let height, mid, rooms, office, cols, rows, exitAt;
+    if (!vertical) {
+      const yard = Math.round(big ? Math.max(190,W * .19) : Math.min(210,Math.max(108,W * .17))), out = big ? 68 : 52;
+      const wait = Math.round(big ? Math.max(190,W * .22) : Math.min(230,Math.max(108,W * .19)));
+      const oW = W - yard - out - wait, inner = oW - 14;
+      // The number of rows that gives the biggest robots; enlarged, never under a finger's size (the house then grows).
+      const room = big ? Math.max(200,tall / 2 - hall - label - 6) : 88; let best = 0; cols = half; rows = 1;
+      for (let r = 1; r <= 6; r++) { const c = Math.ceil(half / r), size = big ? Math.min((room / r - 16) * .8,inner / c * .66,104) : Math.min(room / r * .94,inner / c * .66); if (size > best + .5) { best = size; cols = c; rows = r; } }
+      if (big && best < 56) { cols = Math.max(1,Math.min(half,Math.floor(inner / 92))); rows = Math.ceil(half / cols); }
+      const side = big ? Math.max(label + rows * 92 + 6,needs('ready',yard),needs('scheduled',yard),needs('mine',wait),needs('blocked',wait)) : 0;
+      height = big ? Math.max(tall,side * 2 + hall * 2) : 236; mid = Math.round(height / 2) + (big ? 0 : 7); exitAt = W - out;
+      office = {x:yard,y:0,w:oW,h:height};
+      rooms = {ready:{x:0,y:0,w:yard - 4,h:mid - hall},scheduled:{x:0,y:mid + hall,w:yard - 4,h:height - mid - hall},office,
+        mine:{x:yard + oW,y:0,w:wait,h:mid - hall},blocked:{x:yard + oW,y:mid + hall,w:wait,h:height - mid - hall},exit:{x:exitAt,y:0,w:out,h:height}};
+    } else {
+      const yard = big ? Math.max(needs('ready',W / 2 - 24),needs('scheduled',W / 2 - 24)) : 88, wait = big ? Math.max(needs('mine',W / 2 - 24),needs('blocked',W / 2 - 24)) : 86, out = big ? 44 : 28;
+      const inner = W / 2 - hall - 10;
+      if (big) { cols = Math.max(1,Math.min(half,Math.floor(inner / 70))); rows = Math.ceil(half / cols); }
+      else { cols = half <= 6 ? 2 : half <= 18 ? 3 : 4; cols = Math.min(half,cols); rows = Math.ceil(half / cols); }
+      const oH = big ? label + rows * 88 + 8 : label + Math.max(110,Math.min(half <= 8 ? 142 : half <= 18 ? 186 : 228,rows * 64)) + 4;
+      height = yard + oH + wait + out; mid = Math.round(W / 2); exitAt = height - out;
+      office = {x:0,y:yard,w:W,h:oH};
+      rooms = {ready:{x:0,y:0,w:mid - hall,h:yard - 4},scheduled:{x:mid + hall,y:0,w:W - mid - hall,h:yard - 4},office,
+        mine:{x:0,y:yard + oH,w:mid - hall,h:wait},blocked:{x:mid + hall,y:yard + oH,w:W - mid - hall,h:wait},exit:{x:0,y:exitAt,w:W,h:out}};
+    }
+    // Desks: two blocks on either side of the corridor, filled from the entrance.
+    const blocks = vertical ? [{x:7,y:office.y + label,w:mid - hall - 9,h:office.h - label - 4},{x:mid + hall + 2,y:office.y + label,w:W - mid - hall - 9,h:office.h - label - 4}]
+      : [{x:office.x + 7,y:label,w:office.w - 14,h:mid - hall - label},{x:office.x + 7,y:mid + hall + 2,w:office.w - 14,h:height - mid - hall - 8}];
+    const dx = blocks[0].w / cols, dy = Math.min(blocks[0].h,blocks[1].h) / rows, name = big ? 16 : 0;
+    const size = Math.floor(Math.min((dy - name) * (big ? .8 : .94),dx * .66,big ? 104 : 58)), desks = [];
+    for (let i = 0; i < max; i++) {
+      const b = blocks[i % 2], n = i >> 1, c = vertical ? n % cols : Math.floor(n / rows), r = vertical ? Math.floor(n / cols) : n % rows;
+      const x = b.x + dx * (c + .5), y = b.y + dy * (r + .5) - name / 2;
+      desks.push({x,y,gate:vertical ? b.y + dy * r + 2 : b.x + dx * c + 1});
+    }
+    // The other rooms: the biggest robots that all fit; past the smallest size, the last place shows « +N ».
+    const places = {};
+    for (const kind of ['ready','scheduled','mine','blocked']) {
+      const r = rooms[kind], n = count(kind), w = r.w - 12, hh = r.h - label - 4;
+      let s = big ? 56 : 44, per, lines;
+      if (big) { per = perRow(r.w); lines = Math.max(1,Math.ceil(n / per)); }
+      else for (;; s -= 4) { per = Math.max(1,Math.floor(w / (s + 6))); lines = Math.max(1,Math.floor(hh / (s + 2))); if (per * lines >= n || s <= 28) break; }
+      const pitchX = Math.min(big ? 96 : s + 14,w / per), pitchY = big ? 88 : Math.min(s + 8,hh / lines), cap = per * lines;
+      const near = kind === 'ready' && !vertical, x0 = near ? r.x + r.w - 6 : r.x + 6, dir = near ? -1 : 1;
+      // Ready cards queue at the door; people waiting sit along the corridor side.
+      places[kind] = {size:s,cap,shown:n <= cap ? n : cap - 1,at:i => {
+        const x = x0 + dir * pitchX * (i % per + .5), y = r.y + label + pitchY * (Math.floor(i / per) + .5) - name / 2;
+        return {x,y,gate:kind === 'ready' || kind === 'scheduled' ? (vertical ? y : x) : vertical ? r.y + r.h - 16 : r.x + r.w - 20};
+      }};
+    }
+    const spot = (kind,i) => kind === 'work' ? desks[i] : places[kind].at(i);
+    const length = vertical ? height : W, along = u => vertical ? {x:mid,y:u} : {x:u,y:mid};
+    // Way from a spot to the corridor, always through a door or an aisle.
+    const toHall = p => [{x:p.x,y:p.y},vertical ? {x:p.x,y:p.gate} : {x:p.gate,y:p.y},along(p.gate)];
+    const outside = {before:[along(-40)],after:[along(length + 40)]};
+    return {width:W,height,vertical,mid,hall,label,rooms,desks,size,cell:{w:dx,h:dy},places,spot,toHall,outside,entrance:vertical ? office.y : office.x,exit:exitAt};
   }
   const houseKey = item => item.board + '\u0000' + item.task_id;
   // What changed between two readings: who moved, who arrived, who left (delivered or not).
@@ -1666,266 +1650,162 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const used = new Set(houseDesks.values());
     work.forEach(item => { const key = houseKey(item), at = houseDesks.get(key); if (at != null && at < Math.max(work.length,seatDesks.max || 0)) return; used.delete(at); let n = 0; while (used.has(n)) n++; used.add(n); houseDesks.set(key,n); });
   }
-  // Eight androids, 64 drawings each in four sizes; benches, drone and moving parts of the forge on three more sheets
-  // (formats: dashboard/art/README.md). The pictures come from the API as text and are decoded once per page.
-  const HOUSE_LOOKS = ['smith','welder','scribe','weaver','ronin','scout','giant','monk'];
-  const artImages = new Map();
-  function loadArt(name) {
-    if (artImages.has(name)) return;
-    artImages.set(name,null);
-    SDK.fetchJSON(API + 'art/' + name).then(r => {
-      if (!r || !/^data:image\/webp;base64,[\w+/=]+$/.test(r.src)) throw new Error('art');
-      const img = new Image();
-      return new Promise((ok,no) => { img.onload = ok; img.onerror = no; img.src = r.src; }).then(() => artImages.set(name,img));
-    }).catch(() => artImages.delete(name));
+  const px = (x,y,w,ht,fill,extra) => h('rect',Object.assign({x,y,width:w,height:ht,fill},extra || {}));
+  // The robot, drawn on a 24 × 24 grid: four builds per project hash, tinted and dithered like the project's logo
+  // pattern, its logo or initials on the chest. All the drawing is here.
+  const BOT_SHADE = (() => { const bayer = [0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5]; let d = ''; for (let y = 0; y < 18; y++) for (let x = 0; x < 28; x++) if (bayer[(y % 4) * 4 + x % 4] < (x / 28 * 9 + y / 18 * 8 - 3)) d += `M${x / 2} ${y / 2}h.5v.5h-.5z`; return d; })();
+  function botArt(slug, name, logo, letters) {
+    const color = logoPattern(slug || name).color, dark = `color-mix(in srgb,${color} 38%,black)`, light = `color-mix(in srgb,${color} 55%,white)`;
+    let hash = 7; for (const c of Array.from(slug || name || '')) hash = Math.imul(hash ^ c.codePointAt(0),16777619) >>> 0;
+    const build = (hash >>> 9) % 4, eyes = 'white', glass = `color-mix(in srgb,${color} 12%,black)`;
+    const head = [[px(8,3,8,1,light),px(7,4,10,5,color),px(8,5,8,3,glass)],[px(6,3,12,1,light),px(6,4,12,5,color),px(7,5,10,3,glass)],[px(8,1,8,1,light),px(8,2,8,7,color),px(9,4,6,3,glass)],[px(5,4,14,1,light),px(5,5,14,4,color),px(6,5,12,3,glass)]][build];
+    const crest = [[px(11.5,0,1,3,dark),px(11,0,2,1,light)],[px(6,0,1,2,light),px(7,1,1,2,color),px(17,0,1,2,light),px(16,1,1,2,color)],[px(6,2,2,3,dark),px(16,2,2,3,dark),px(11,0,2,1,light)],[px(10,1,4,1,light),px(9,2,6,2,color),px(11,0,2,1,light)]][build];
+    const top = [5,5,4.5,5.5][build], look = build === 3 ? [8,14] : [9,13];
+    const text = projectInitials(name);
+    return h('svg',{viewBox:'0 0 24 24',shapeRendering:'crispEdges','aria-hidden':true},
+      px(5,22.5,14,1.5,'black',{fillOpacity:.28}),
+      h('g',{className:'b-wheels'},px(5,20,4,3,dark),px(15,20,4,3,dark),px(6,21,1,1,light,{className:'b-hub'}),px(16,21,1,1,light,{className:'b-hub'})),
+      h('g',{className:'b-body'},
+        px(5,10,14,10,color),px(4,11,1,8,dark),px(19,11,1,8,dark),px(5,10,14,1,light),
+        h('path',{d:BOT_SHADE,transform:'translate(5 11)',fill:dark,fillOpacity:.75}),
+        h('g',{className:'b-arm b-left'},px(1,10,3,3,color),px(1,10,3,1,light),px(1.5,13,2,4,dark),px(1,17,3,2,color)),
+        h('g',{className:'b-arm b-right'},px(20,10,3,3,color),px(20,10,3,1,light),px(20.5,13,2,4,dark),px(20,17,3,2,color)),
+        px(5.5,10.5,13,9,dark),px(6,11,12,8,'var(--bg)'),
+        logo ? h('image',{href:logo.src,x:6.5,y:11.25,width:11,height:7.5,preserveAspectRatio:'xMidYMid meet',style:{imageRendering:'auto'}})
+          : letters ? h('text',{x:12,y:15.3,textAnchor:'middle',dominantBaseline:'central',className:'bot-letters',fontSize:7},text)
+          : h('path',{d:BOT_SHADE,transform:'translate(6 11) scale(.857 .888)',fill:color})),
+      h('g',{className:'b-head'},...crest,...head,h('g',{className:'b-eyes'},px(look[0],top + 1,2,1.5,eyes),px(look[1],top + 1,2,1.5,eyes))));
   }
-  // Sheet geometry per size of HOUSE_SIZES: android cell, bench cell, top of the size's block.
-  const HOUSE_CELLS = [{w:56,h:72,y:0,bench:46,by:0},{w:43,h:56,y:288,bench:36,by:368},{w:34,h:44,y:512,bench:28,by:656},{w:27,h:35,y:688,bench:22,by:880}];
-  // Row, first column, drawings, milliseconds each (0: driven by the distance walked, so feet never slide).
-  const HOUSE_CLIPS = {walk:[0,0,8,0],carry:[0,8,8,0],strike:[1,0,8,95],panel:[1,8,8,140],weld:[2,0,8,110],wait:[2,8,8,260],read:[3,0,8,240],wave:[3,8,4,200],sleep:[3,12,4,700]};
-  const HOUSE_WORK = {write:'strike',run:'weld',read:'read',browse:'panel',delegate:'panel',think:'wait',idle:'sleep'};
-  const HOUSE_BENCH = {idle:[0,400],write:[1,250],run:[2,110],read:[3,300],browse:[4,260],delegate:[5,320],think:[6,180]};
-  // The living scene, drawn in art pixels on one canvas. It does not follow « reduce motion »: movement is what this
-  // block shows, it is slow and never flashes. It rests while the page or the block is out of sight.
-  function forgeStage(root, canvas) {
-    const out = canvas.getContext('2d'), low = document.createElement('canvas'), g = low.getContext('2d'), actors = new Map(), bits = [];
-    let layout = null, scene = null, benches = [], frame = 0, last = 0, seen = true, held = null, puff = 0;
-    const px = p => ({x:p.x / layout.pixel,y:(p.y + layout.above) / layout.pixel,deck:p.deck}), css = p => ({x:p.x * layout.pixel,y:p.y * layout.pixel - layout.above,deck:p.deck});
-    const between = (a,b) => a + Math.random() * (b - a);
-    const route = (points,speed,more) => {
-      const pts = points.map(p => ({x:p.x,y:p.y})).filter((p,i,all) => !i || Math.hypot(p.x - all[i-1].x,p.y - all[i-1].y) > .5), at = [0];
-      for (let i = 1; i < pts.length; i++) at.push(at[i-1] + Math.hypot(pts[i].x - pts[i-1].x,pts[i].y - pts[i-1].y));
-      return Object.assign({pts,at,length:at[at.length-1],gone:0,speed},more);
-    };
-    const pose = (a,clip,now,ms) => { a.clip = clip; a.since = now; a.next = now + ms; };
-    // A real move: brisk, and over before the next readings.
-    const travel = (a,way,more) => { const z = Math.max(.7,a.size / 62), r = route(way.map(px),0,Object.assign({real:true},more)); r.speed = Math.max(95 * z,r.length / 7); a.path = r; a.away = false; };
-    const settle = (a,now) => { a.path = null; a.away = false; a.face = a.kind === 'work' ? 1 : a.face; pose(a,a.kind === 'work' ? HOUSE_WORK[a.act] : a.kind === 'scheduled' ? 'sleep' : 'wait',now,a.kind === 'work' ? between(14000,40000) : between(1500,8000)); };
-
-    // What someone does next, once the current gesture has lasted. None of it says anything about the card.
-    function decide(a, now) {
-      const z = a.size / 62, calm = a === held;
-      if (Math.hypot(a.x - a.home.x,a.y - a.home.y) > 1) { if (!calm) a.path = route([a,a.home],38 * z); else a.next = now + 500; return; }
-      if (a.kind === 'scheduled' || a.act === 'idle') return pose(a,'sleep',now,60000);
-      if (a.kind === 'work') {
-        const base = HOUSE_WORK[a.act], team = Array.from(actors.values()).filter(o => o.kind === 'work' && o.act !== 'idle');
-        if (a.clip !== base) return pose(a,base,now,between(14000,40000));
-        if (calm) return void (a.next = now + 2000);
-        if ((a.act === 'think' || a.act === 'delegate') && Math.random() < .5) return pose(a,a.act === 'think' ? 'read' : 'wave',now,between(2400,4200));
-        if (team.filter(o => o.away).length >= Math.max(1,Math.ceil(team.length / 6))) return void (a.next = now + between(3000,9000));
-        // An errand along the deck: to another bench or a machine, and back with a crate.
-        const deck = benches.filter(b => b.deck === a.home.deck), goal = deck[Math.floor(Math.random() * deck.length)], x = Math.max(10,Math.abs(goal.x - a.x) > 24 ? goal.x - 14 * z : a.x + (a.x > scene.px / 3 ? -70 : 70));
-        const stand = X => css({x:X,y:a.y,deck:a.home.deck}), there = [stand(a.x),layout.lane(stand(a.x)),layout.lane(stand(x))].map(px);
-        a.away = true; a.path = route(there,60 * z,{then:t => { pose(a,'wait',t,0); a.path = route([a,a],1,{pause:1200,then:() => { a.path = route(there.slice().reverse(),52 * z,{carry:true}); }}); }}); return;
-      }
-      const room = Math.min(44,a.room / 2 - 9 * z);
-      if (a.kind === 'mine' && a.clip !== 'wave' && Math.random() < .6) return pose(a,'wave',now,2400);
-      if (calm || room < 5 || Math.random() < .35) { if (!calm) a.face = Math.random() < .5 ? -1 : 1; return pose(a,a.kind === 'ready' && Math.random() < .3 ? 'read' : 'wait',now,between(2500,7000)); }
-      const side = Math.random() < .5 ? -1 : 1, away = {x:a.home.x + side * between(room * .5,room),y:a.home.y};
-      a.path = route([a,away],34 * z,{then:t => { pose(a,'wait',t,0); a.path = route([a,a],1,{pause:between(700,2600),then:() => { a.path = route([a,a.home],34 * z); }}); }});
-    }
-    function advance(a, now, dt) {
-      const p = a.path;
-      if (!p) { if (now >= a.next) decide(a,now); return; }
-      if (a === held && !p.real) { a.path = null; a.away = false; a.face = 1; pose(a,'wait',now,500); return; }
-      if (p.pause) { if (!p.end) p.end = now + p.pause; if (now < p.end) return; }
-      else {
-        p.gone = Math.min(p.length,p.gone + p.speed * dt / 1000); a.steps += p.speed * dt / 1000;
-        let i = 1; while (i < p.pts.length - 1 && p.at[i] < p.gone) i++;
-        const from = p.pts[i-1], to = p.pts[i] || from, part = p.pts.length > 1 ? (p.gone - p.at[i-1]) / (p.at[i] - p.at[i-1]) : 1;
-        a.x = from.x + (to.x - from.x) * part; a.y = from.y + (to.y - from.y) * part; if (Math.abs(to.x - from.x) > 1) a.face = to.x < from.x ? -1 : 1;
-        a.clip = p.carry ? 'carry' : 'walk';
-        if (p.gone < p.length) return;
-      }
-      if (p.then) { a.path = null; p.then(now); } else settle(a,now);
-    }
-    // Out through the cave mouth with the crate; `done` once outside.
-    function leap(a, now) {
-      const u = Math.min(1,(now - a.leap.start) / 900), {from,to} = a.leap, top = Math.min(from.y,to.y) - 34; if (!a.leap.told) { a.leap.told = true; a.el.classList.add('leap'); }
-      a.x = from.x + (to.x - from.x) * u; a.y = (1 - u) * (1 - u) * from.y + 2 * u * (1 - u) * top + u * u * to.y; a.face = 1; a.clip = 'carry';
-      if (u === 1) { actors.delete(a.key); a.done(); }
-    }
-
-    function emit(kind, x, y, vx, vy, life) { if (bits.length < 160) bits.push({kind,x,y,vx,vy,life,age:0}); }
-    function weather(now) {
-      if (now < puff) return; puff = now + 240;
-      const s = scene.steam[Math.floor(Math.random() * scene.steam.length)], m = scene.mist[Math.floor(Math.random() * scene.mist.length)], [fx,fy,fw] = scene.fire;
-      if (Math.random() < .55) for (let i = 0; i < 3; i++) emit('steam',s[0] + between(-1,1),s[1] - i,between(-2,3),between(-13,-7),between(900,1700));
-      if (Math.random() < .5) emit('mist',m[0] + between(-8,8),m[1] + between(-3,3),between(-4,4),between(-2,0),between(1800,3200));
-      emit('ember',fx + between(4,fw - 4),fy + between(4,16),between(-5,5),between(-20,-9),between(900,2000));
-      emit('ember',scene.cauldron[0] + between(-9,9),scene.cauldron[1],between(-7,7),between(-24,-12),between(600,1300));
-    }
-    const dot = (colour,x,y,w = 1,h = 1,alpha = 1) => { g.globalAlpha = alpha; g.fillStyle = colour; g.fillRect(Math.round(x),Math.round(y),w,h); };
-    function drawBits(dt) {
-      for (let i = bits.length - 1; i >= 0; i--) {
-        const b = bits[i], u = (b.age += dt) / b.life; if (u >= 1) { bits.splice(i,1); continue; }
-        b.x += b.vx * dt / 1000; b.y += b.vy * dt / 1000;
-        if (b.kind === 'spark' || b.kind === 'weld') { b.vy += 170 * dt / 1000; dot(b.kind === 'weld' ? (u < .5 ? 'white' : 'mediumpurple') : u < .4 ? 'lightyellow' : u < .75 ? 'gold' : 'darkorange',b.x,b.y); }
-        else if (b.kind === 'ember') dot(u < .35 ? 'khaki' : u < .7 ? 'orange' : 'orangered',b.x + Math.sin(b.age / 180) * 1.5,b.y,1,1,u > .8 ? .6 : 1);
-        else if (b.kind === 'steam') { const n = 1 + Math.floor(u * 4); dot('thistle',b.x - n / 2,b.y - n / 2,n,n,u < .35 ? .5 : u < .7 ? .33 : .16); }
-        else dot('aliceblue',b.x,b.y,7,2,u < .25 || u > .75 ? .14 : .26);
-      }
-      g.globalAlpha = 1;
-    }
-    function drawPart([kind,x,y,w,h,sx,sy,frames,ms,across], now, img) {
-      let X = x, i = Math.floor(now / ms) % frames;
-      if (kind === 'hook') {                                                        // the crane trolley: goes, waits, comes back
-        const [a,b] = scene.rail, u = now / 36000 % 1, go = v => { v = Math.max(0,Math.min(1,v)); return v * v * (3 - 2 * v); }, far = go((u - .08) / .32) - go((u - .58) / .32);
-        X = Math.round(a + (b - a) * far); if (u > .5 && u < .92) { dot('black',X + w / 2 - 7,y + h - 2,14,11); dot('dimgray',X + w / 2 - 6,y + h - 1,12,9); dot('gray',X + w / 2 - 6,y + h - 1,12,2); dot('black',X + w / 2 - 1,y + h + 1,2,7); }
-      }
-      g.drawImage(img,sx + i % across * w,sy + Math.floor(i / across) * h,w,h,X,y,w,h);
-    }
-    function drawDrone([mid,reach,y,seconds,size], now) {
-      const img = artImages.get('props'), c = HOUSE_CELLS[size].bench, t = now / 1000 * 2 * Math.PI / seconds, x = Math.round(mid + reach * Math.sin(t)), Y = Math.round(y + Math.sin(now / 420) * 1.6); if (!img) return;
-      g.drawImage(img,Math.floor(now / 80) % 4 * c,HOUSE_CELLS[size].by + 7 * c,c,c,x - (c >> 1),Y - (c >> 1),c,c);
-    }
-    function drawBench(b, now) {
-      const img = artImages.get('props'), c = HOUSE_CELLS[b.size], owner = b.key && actors.get(b.key), there = owner && !owner.path, [row,ms] = HOUSE_BENCH[b.act], X = Math.round(b.x - c.bench / 2), Y = Math.round(b.y) - c.bench; if (!img) return;
-      g.drawImage(img,(!owner || there ? Math.floor(now / ms + b.phase) % 4 : 0) * c.bench,c.by + row * c.bench,c.bench,c.bench,X,Y,c.bench,c.bench);
-      if (b.over) { g.strokeStyle = 'orange'; g.setLineDash([2,2]); g.strokeRect(X + .5,Y + .5,c.bench - 1,c.bench - 1); g.setLineDash([]); }
-    }
-    function drawActor(a, now) {
-      const img = artImages.get(HOUSE_LOOKS[a.look]), n = HOUSE_SIZES.indexOf(a.size), c = HOUSE_CELLS[n], z = a.size / 62, [row,col,frames,ms] = HOUSE_CLIPS[a.clip], X = Math.round(a.x), Y = Math.round(a.y);
-      const i = a.leap ? 4 : ms ? Math.floor((now - a.since) / ms + (a.clip === 'wave' ? 0 : a.phase)) % frames : Math.floor(a.steps / (4.78 * z)) % frames;
-      if (!a.leap) { dot('black',X - 9 * z,Y - 2,18 * z,3,.35); g.globalAlpha = 1; }
-      if (img) {
-        if (a.face < 0) g.setTransform(-1,0,0,1,2 * X,0);
-        g.drawImage(img,(col + i) * c.w,c.y + row * c.h,c.w,c.h,X - Math.round(22.3 * z),Y - c.h + 1,c.w,c.h);
-        g.setTransform(1,0,0,1,0,0);
-      }
-      if (a.clip === 'strike' && i === 5 && a.drawn !== 5) for (let k = 0; k < 11; k++) emit('spark',X + 30 * z + between(-3,3),Y - 27 * z,between(-46,46),between(-75,-20),between(260,620));
-      if (a.clip === 'weld' && Math.random() < .5) emit('weld',X + 29 * z + between(-1,1),Y - 29 * z,between(-34,34),between(-52,4),between(140,340));
-      a.drawn = i;
-      if (a === held) { const top = Y - a.size * (a.clip === 'sleep' ? .62 : 1.12) - 5 + Math.round(Math.sin(now / 160)); for (let k = 0; k < 3; k++) dot('greenyellow',X - 2 + k,top + k,5 - 2 * k,1); }
-    }
-    function draw(now, dt) {
-      const back = artImages.get(scene.art); g.clearRect(0,0,low.width,low.height);
-      if (back) {
-        g.drawImage(back,0,0,low.width,low.height,0,0,low.width,low.height); scene.parts.forEach(p => drawPart(p,now,back));
-        scene.tubes.forEach(([x,y,w,h],i) => { dot('greenyellow',x,y,w,h,.09 + .08 * Math.sin(now / 780 + i * 1.9)); for (let k = 0; k < 2; k++) dot('ivory',x + 1 + (i + k * 2) % Math.max(1,w - 2),y + h - 2 - (now / (90 + 25 * k) + i * 9 + k * h / 2) % (h - 3),1,1,.85); });
-        const [sx,sy,sw,sh] = scene.sky; for (let i = 0; i < 3; i++) { const x = sx + (now / 260 + i * 37) % sw, y = sy + sh * (.25 + .22 * i) + Math.sin(now / 900 + i) * 2, up = Math.floor(now / 190 + i) % 2 ? 1 : -1; dot('indigo',x,y); dot('indigo',x - 1,y + (up > 0 ? 0 : -1)); dot('indigo',x + 1,y + (up > 0 ? 0 : -1)); dot('indigo',x - 2,y - up); dot('indigo',x + 2,y - up); }
-        g.globalAlpha = 1; drawDrone(scene.drones[0],now); weather(now);
-      }
-      const floor = benches.map(b => [b.y - .5,drawBench,b]).concat(Array.from(actors.values(),a => [a.y,drawActor,a])).sort((a,b) => a[0] - b[0]);
-      floor.forEach(([,paint,who]) => paint(who,now)); drawBits(dt); if (back) drawDrone(scene.drones[1],now);
-      out.clearRect(0,0,canvas.width,canvas.height); out.imageSmoothingEnabled = false; out.drawImage(low,0,0,canvas.width,canvas.height);
-    }
-    // The button follows its android: same click target, name and focus wherever it walks.
-    function follow(a) {
-      const p = css({x:Math.round(a.x),y:Math.round(a.y)}), move = `translate(-50%,-100%) translate(${(p.x - a.at.x).toFixed(1)}px,${(p.y - a.at.y).toFixed(1)}px)`, moving = !!(a.leap || a.path && a.path.real);
-      if (a.move !== move) a.el.style.transform = a.move = move;
-      if (a.el.classList.contains('moving') !== moving) a.el.classList.toggle('moving',moving);
-    }
-    function tick(now) {
-      frame = requestAnimationFrame(tick); const dt = now - last; if (dt < 40) return; last = now;
-      const step = Math.min(100,dt); Array.from(actors.values()).forEach(a => { if (a.leap) leap(a,now); else advance(a,now,step); follow(a); }); draw(now,step);
-    }
-    const run = () => { const on = !!layout && seen && !document.hidden; if (on && !frame) { last = performance.now() - 41; frame = requestAnimationFrame(tick); } if (!on && frame) { cancelAnimationFrame(frame); frame = 0; } };
-    const watch = new IntersectionObserver(list => { seen = list[list.length-1].isIntersecting; run(); }); watch.observe(canvas); document.addEventListener('visibilitychange',run);
-    const hold = e => { const el = e.target.closest && e.target.closest('.house-bot'); held = el && e.type !== 'pointerout' && e.type !== 'focusout' ? actors.get(el.dataset.key) || null : null; };
-    const holds = ['pointerover','pointerout','focusin','focusout']; holds.forEach(type => root.addEventListener(type,hold));
-    const actor = (key,el,look,size,at) => { const seed = Array.from(key).reduce((n,c) => (n * 31 + c.charCodeAt(0)) % 9973,7); return {key,el,look,size,at,phase:seed % 8,steps:seed % 30,face:seed % 2 ? 1 : -1,clip:'wait',since:0,next:0}; };
-    return {
-      where: key => { const a = actors.get(key); return a && css({x:a.x,y:a.y,deck:a.home.deck}); },
-      // The new reading: who is where. `still`: first drawing or resize, everyone is simply in place.
-      sync(next, cards, desks, still) {
-        layout = next; scene = next.scene; const now = performance.now(), wide = scene.px, tall = Math.round(scene.px * scene.h / scene.w), k = Math.max(1,Math.min(4,Math.ceil(layout.width * (window.devicePixelRatio || 1) / wide - .01)));
-        if (low.width !== wide || low.height !== tall) { low.width = wide; low.height = tall; bits.length = 0; } if (canvas.width !== wide * k || canvas.height !== tall * k) { canvas.width = wide * k; canvas.height = tall * k; }
-        const here = new Set(cards.map(c => c.key)); actors.forEach((a,key) => { if (!a.done && !here.has(key)) actors.delete(key); });
-        const els = new Map(Array.from(root.querySelectorAll('button.house-bot'),el => [el.dataset.key,el]));
-        cards.forEach(c => {
-          let a = actors.get(c.key); const fresh = !a, home = px(c.at), size = Math.round(c.at.art / layout.pixel);
-          if (fresh) { a = actor(c.key,null,c.look,size,c.at); actors.set(c.key,a); const from = still ? home : px(layout.enter); a.x = from.x; a.y = from.y; }
-          const moved = fresh || a.kind !== c.kind || Math.hypot(a.home.x - home.x,a.home.y - home.y) > .5, start = fresh ? layout.enter : css({x:a.x,y:a.y,deck:a.home.deck}), shift = !fresh && a.kind === c.kind, act = a.act;
-          Object.assign(a,{el:els.get(c.key),look:c.look,size,at:c.at,home,kind:c.kind,act:c.act,room:c.at.room / layout.pixel,move:null});
-          if (still) { a.x = home.x; a.y = home.y; settle(a,now); a.next = now + between(1500,a.kind === 'work' ? 26000 : 7000); }
-          else if (moved) travel(a,shift ? [start,c.at] : layout.way(start,c.at));
-          else if (act !== a.act && !a.path) settle(a,now);
-        });
-        benches = desks.map((d,i) => Object.assign(px(d.bench),{deck:d.deck,size:HOUSE_SIZES.indexOf(Math.round(d.art / layout.pixel)),key:d.key,act:d.act || 'idle',over:d.over,phase:i % 4}));
-        // Drawn now, so a resized canvas never shows blank.
-        actors.forEach(follow); draw(now,0); run();
-      },
-      leave(gone, el, done) {
-        const a = actor('gone' + gone.key,el,gone.look,Math.round(gone.at.art / layout.pixel),{x:0,y:0}), from = gone.start || gone.at, out_ = gone.to !== 'away', p = px(from); Object.assign(a,{x:p.x,y:p.y,home:p,kind:'gone',done});
-        travel(a,layout.way(from,out_ ? layout.exit : layout.enter),{carry:out_,then:now => { if (!out_) { actors.delete(a.key); done(); return; } const end = px(layout.leap); a.leap = {start:now,from:{x:a.x,y:a.y},to:end}; }}); actors.set(a.key,a); follow(a);
-      },
-      forget: key => actors.delete('gone' + key),
-      stop() { cancelAnimationFrame(frame); frame = 0; layout = null; watch.disconnect(); document.removeEventListener('visibilitychange',run); holds.forEach(type => root.removeEventListener(type,hold)); }
-    };
+  // What the worker does now, on its screen (24 × 16 grid).
+  function screenArt(activity) {
+    const ink = 'var(--amber)', soft = 'var(--muted)', bars = widths => widths.map((w,i) => px(3,2 + i * 3,w,1.5,i % 2 ? soft : ink,{key:i,className:'s-line',style:{animationDelay:i * .35 + 's'}}));
+    if (activity === 'write') return bars([14,18,10,16]);
+    if (activity === 'run') return h('g',{className:'s-scroll'},...bars([8,14,6,17,11,15,7,13,9,16]));
+    if (activity === 'read') return h('g',null,px(5,1,14,14,'white'),...[3,5.5,8,10.5].map((y,i) => px(7,y,i === 3 ? 6 : 10,1,'black',{key:y})),px(5,3,14,2,ink,{className:'s-read',fillOpacity:.45}));
+    if (activity === 'browse') return h('g',null,px(2,1,20,2.5,soft),px(3,1.75,1,1,ink),h('circle',{cx:12,cy:9.5,r:4.5,fill:'none',stroke:ink,strokeWidth:1.2}),h('ellipse',{cx:12,cy:9.5,rx:2,ry:4.5,fill:'none',stroke:ink,strokeWidth:.9,className:'s-globe'}),px(7.5,9,9,1,ink));
+    if (activity === 'delegate') return h('g',null,px(10,6,4,4,ink),...[[3,2],[17,2],[3,11],[17,11]].map(([x,y],i) => px(x,y,4,3,soft,{key:i,className:'s-blink',style:{animationDelay:i * .3 + 's'}})));
+    if (activity === 'think') return h('g',null,...[6,11,16].map((x,i) => px(x,7,2.5,2.5,ink,{key:x,className:'s-blink',style:{animationDelay:i * .3 + 's'}})));
+    return null;
   }
-  const dropArt = () => artImages.clear();
-  // One look per project while it is on screen; two projects share one only when the eight are taken.
-  const houseLooks = new Map();
-  function dressProjects(slugs) {
-    const here = new Set(slugs); houseLooks.forEach((_,slug) => { if (!here.has(slug)) houseLooks.delete(slug); });
-    here.forEach(slug => {
-      if (houseLooks.has(slug)) return;
-      const used = new Set(houseLooks.values()); let hash = 7, look;
-      for (const c of Array.from(slug)) hash = Math.imul(hash ^ c.codePointAt(0),16777619) >>> 0;
-      look = (hash >>> 9) % 8; if (used.size < 8) while (used.has(look)) look = (look + 1) % 8;
-      houseLooks.set(slug,look);
+  // The building, as one drawing under the robots: ground, rooms, walls with their doors, desks and furniture.
+  function HousePlan({layout, work, seats, max, wait}) {
+    const {width:W,height:H,vertical,mid,hall,rooms,desks,size,cell,places,entrance,exit} = layout, id = 'house' + W + (size | 0), out = [];
+    const o = rooms.office, m = rooms.mine, b = rooms.blocked, k = {fill:'none',className:'plan-wall'};
+    const box = (x,y,w,ht,cls) => out.push(h('rect',{key:out.length,x,y,width:w,height:ht,className:cls})), wall = d => out.push(h('path',Object.assign({key:out.length,d},k)));
+    const fill = (r,pattern) => out.push(h('rect',{key:out.length,x:r.x,y:r.y,width:r.w,height:r.h,fill:`url(#${id + pattern})`}));
+    box(0,0,W,H,'plan-ground'); fill({x:0,y:0,w:W,h:H},'g');
+    if (vertical) {
+      box(2,entrance,W - 4,exit - entrance,'plan-floor'); fill({x:2,y:entrance,w:W - 4,h:exit - entrance},'f');
+      box(mid - hall,0,hall * 2,H,'plan-hall'); fill({x:mid - hall,y:0,w:hall * 2,h:H},'h');
+      if (wait) box(m.x + 2,m.y,m.w - 2,m.h,'plan-yours');
+      const a = entrance, c = m.y, e = exit, L = 2, R = W - 2, d = e - 30;
+      wall(`M${mid - hall} ${a}H${L}V${e}H${mid - hall}M${mid + hall} ${a}H${R}V${e}H${mid + hall}`);
+      wall(`M${L} ${c}H${mid - hall}V${d}M${R} ${c}H${mid + hall}V${d}`);
+    } else {
+      box(entrance,2,exit - entrance,H - 4,'plan-floor'); fill({x:entrance,y:2,w:exit - entrance,h:H - 4},'f');
+      box(0,mid - hall,W,hall * 2,'plan-hall'); fill({x:0,y:mid - hall,w:W,h:hall * 2},'h');
+      if (wait) box(m.x,2,m.w,m.h - 2,'plan-yours');
+      const a = entrance, c = m.x, e = exit, T = 2, B = H - 2, d = e - 34;
+      wall(`M${a} ${mid - hall}V${T}H${e}V${mid - hall}M${a} ${mid + hall}V${B}H${e}V${mid + hall}`);
+      wall(`M${c} ${T}V${mid - hall}H${d}M${c} ${B}V${mid + hall}H${d}`);
+    }
+    // Doormats at the entrance and at the exit.
+    [entrance,exit].forEach((u,i) => { const s = i ? 'plan-mat out' : 'plan-mat'; vertical ? box(mid - hall + 3,u - 3,hall * 2 - 6,6,s) : box(u - 3,mid - hall + 3,6,hall * 2 - 6,s); });
+    // One desk per real slot; the ones past the limit (it was just lowered) are dashed.
+    const by = new Map(work.map((item,i) => [seats[i],item]));
+    desks.forEach((p,i) => {
+      const item = by.get(i), s = size, wide = Math.min(cell.w * .94,s * 1.62), x = p.x - wide / 2, act = item ? item.stale ? 'idle' : item.activity || 'think' : null, sw = Math.max(9,wide - s * .74), sh = sw * .7, sx = p.x + wide / 2 - sw - 1, sy = p.y - s * .4;
+      out.push(h('g',{key:'d' + i,className:'plan-desk' + (item ? ' on act-' + act : '') + (i >= max ? ' over' : ''),shapeRendering:'crispEdges'},
+        h('rect',{x,y:p.y - s * .02,width:wide,height:s * .3,rx:1.5,className:'desk-top'}),h('rect',{x,y:p.y + s * .28,width:wide,height:Math.max(2,s * .1),className:'desk-side'}),
+        h('rect',{x:sx,y:sy,width:sw,height:sh,rx:1,className:'desk-screen'}),h('rect',{x:sx + sw * .4,y:sy + sh,width:sw * .2,height:Math.max(1,p.y - sy - sh + s * .04),className:'desk-side'}),
+        item && h('svg',{x:sx + 1,y:sy + 1,width:Math.max(1,sw - 2),height:Math.max(1,sh - 2),viewBox:'0 0 24 16',preserveAspectRatio:'xMidYMid slice'},screenArt(act)),
+        !item && s > 30 && h('rect',{x:p.x - s * .36,y:p.y + s * .08,width:s * .3,height:s * .28,rx:2,className:'desk-chair'})));
     });
+    // Seats in the waiting rooms, benches outside.
+    ['mine','blocked','scheduled'].forEach(kind => { const place = places[kind]; for (let i = 0; i < Math.max(place.shown,kind === 'scheduled' ? 0 : Math.min(place.cap,3)); i++) { const p = place.at(i), s = place.size; out.push(h('g',{key:kind + i,shapeRendering:'crispEdges'},h('rect',{x:p.x - s * .5,y:p.y + s * .1,width:s,height:s * .22,rx:1.5,className:'plan-seat'}),h('rect',{x:p.x - s * .42,y:p.y + s * .32,width:3,height:s * .16,className:'desk-side'}),h('rect',{x:p.x + s * .42 - 3,y:p.y + s * .32,width:3,height:s * .16,className:'desk-side'}))); } });
+    const plant = (x,y) => out.push(h('g',{key:'p' + x + y,transform:`translate(${x} ${y})`,shapeRendering:'crispEdges'},px(-5,-7,10,8,'color-mix(in srgb,var(--ok) 70%,black)'),px(-3,-9,6,2,'var(--ok)'),px(-7,-5,2,4,'var(--ok)'),px(5,-5,2,4,'var(--ok)'),px(-3,-6,3,2,'var(--ok)'),px(1,-3,3,2,'var(--ok)'),px(-4,1,8,2,'color-mix(in srgb,var(--ui-yellow,var(--amber)) 70%,black)'),px(-3,3,6,4,'color-mix(in srgb,var(--ui-yellow,var(--amber)) 50%,black)')));
+    if (vertical) { plant(W - 12,o.y + 12); } else { plant(o.x + o.w - 11,14); plant(exit + (W - exit) / 2,H - 14); plant(exit + (W - exit) / 2 - 8,H - 24); }
+    const dots = (cells,step,cls) => h('path',{className:cls,d:cells.map(([x,y]) => `M${x * step} ${y * step}h${step}v${step}h-${step}z`).join('')});
+    return h('svg',{className:'house-plan',width:W,height:H,viewBox:`0 0 ${W} ${H}`,'aria-hidden':true},
+      h('defs',null,h('pattern',{id:id + 'g',width:16,height:16,patternUnits:'userSpaceOnUse'},dots([[0,0],[5,1],[2,4],[7,5],[4,7]],2,'dot-ground')),
+        h('pattern',{id:id + 'f',width:24,height:24,patternUnits:'userSpaceOnUse'},h('path',{d:'M0 .5H24M.5 0V24',className:'floor-line'})),
+        h('pattern',{id:id + 'h',width:8,height:8,patternUnits:'userSpaceOnUse'},dots([[0,0],[2,2]],2,'dot-hall'))),...out);
   }
-  const houseSlug = item => item.project_slug || item.project || '';
-  const houseAct = item => item.stale ? 'idle' : item.activity || 'think';
   const houseState = (item,kind) => kind === 'work' ? t(item.stale ? 'houseStale' : 'houseDo_' + (item.activity || 'think')) : kind === 'mine' ? t(item.since ? 'houseMineSince' : 'houseMine',{time:when(item.since)}) : kind === 'blocked' ? t(item.since ? 'houseBlockedSince' : 'houseBlocked',{time:when(item.since)})
     : kind === 'scheduled' ? t(item.until ? 'houseUntil' : 'houseScheduled',{date:when(item.until)}) : item.reason ? t('houseReady',{reason:item.reason}) : t('houseReadyBare');
-  function HouseBot({item, kind, at, big, onPick}) {
-    const small = at.art < 60; // no room for a bubble that only repeats the label
-    const slug = item.project_slug, label = text(item.title) + ' — ' + text(item.project) + ' · ' + houseState(item,kind), act = kind === 'work' ? houseAct(item) : '';
+  function HouseBot({item, kind, at, size, big, onPick, delay}) {
+    const slug = item.project_slug, logo = useLogo(slug), label = text(item.title) + ' — ' + text(item.project) + ' · ' + houseState(item,kind), act = kind === 'work' ? item.stale ? 'idle' : item.activity || 'think' : '';
     const go = () => item.anonymous ? slug && onPick && onPick(slug) : cardOpener && cardOpener({board:item.board,task_id:item.task_id,title:item.title});
     return h('button',{type:'button',className:'house-bot is-' + kind + (act ? ' act-' + act : '') + (item.stale ? ' stale' : ''),'data-key':houseKey(item),title:label,'aria-label':label,onClick:go,
-      style:{left:at.x,top:at.y,width:at.w,height:at.h,zIndex:Math.round(at.y),'--art':at.art + 'px'}},
-      kind === 'mine' ? h('i',{className:'bot-sign mine'},'!') : small && (kind === 'blocked' || act === 'think') && !item.stale ? null : kind === 'blocked' ? h('i',{className:'bot-sign'},'…') : kind === 'scheduled' ? h('i',{className:'bot-sign z'},'z') : item.stale ? h('i',{className:'bot-sign mine'},'?') : act === 'think' ? h('i',{className:'bot-sign dots'},h('b'),h('b'),h('b')) : act === 'delegate' ? h('i',{className:'bot-waves'},h('b'),h('b')) : null,
-      h('span',{className:'bot-tag'},h(ProjectLogo,{slug,name:item.project,size:Math.round(Math.max(14,Math.min(24,at.art * .19)))}),big && at.room >= (kind === 'work' || kind === 'mine' ? 72 : 140) && h('span',{className:'bot-name',style:{maxWidth:Math.min(110,at.room - 34)}},text(item.project))));
+      style:{left:at.x,top:at.y,width:size,height:size,'--delay':-delay + 's'}},
+      h('span',{className:'bot-art'},botArt(slug,item.project,logo,size >= 24)),
+      kind === 'mine' ? h('i',{className:'bot-sign mine'},'!') : kind === 'blocked' ? h('i',{className:'bot-sign'},'…') : kind === 'scheduled' ? h('i',{className:'bot-sign z'},'z') : item.stale ? h('i',{className:'bot-sign mine'},'?') : act === 'think' ? h('i',{className:'bot-sign dots'},h('b'),h('b'),h('b')) : act === 'delegate' ? h('i',{className:'bot-waves'},h('b'),h('b')) : null,
+      h('i',{className:'bot-parcel','aria-hidden':true}),
+      big && h('span',{className:'bot-name'},text(item.project)));
   }
+  const HOUSE_MS = 2600;
   function House({data, onPick, big, onEnlarge}) {
-    const root = useRef(null), canvas = useRef(null), stage = useRef(null), last = useRef(null), [width,setWidth] = useState(0), [tall,setTall] = useState(0), [leaving,setLeaving] = useState([]);
-    useEffect(() => { const el = root.current; if (!el) return; const fit = () => { setWidth(el.clientWidth); setTall(Math.max(0,big ? window.innerHeight - 130 : Math.round(window.innerHeight * .6))); }; fit(); const watch = new ResizeObserver(fit); watch.observe(el); window.addEventListener('resize',fit); return () => { watch.disconnect(); window.removeEventListener('resize',fit); }; },[]);
+    const root = useRef(null), last = useRef(null), [width,setWidth] = useState(0), [tall,setTall] = useState(0), [leaving,setLeaving] = useState([]);
+    useEffect(() => { const el = root.current; if (!el) return; const fit = () => { setWidth(el.clientWidth); if (big) setTall(Math.max(0,window.innerHeight - 130)); }; fit(); const watch = new ResizeObserver(fit); watch.observe(el); return () => watch.disconnect(); },[]);
     const house = houseOf(data), max = data.limit.max == null ? house.work.length : data.limit.max;
     seatDesks.max = max; seatDesks(house.work);
     const seats = house.work.map(item => houseDesks.get(houseKey(item))), total = Math.max(max,...seats.map(n => n + 1));
     const counts = {ready:house.ready.length,scheduled:house.scheduled.length,mine:house.mine.length,blocked:house.blocked.length};
     const layout = houseLayout({width:width || 800,max:total,counts,big,tall}), placed = new Map();
-    HOUSE_KINDS.forEach(kind => house[kind].forEach((item,i) => { if (kind !== 'work' && i >= layout.places[kind].shown) return; placed.set(houseKey(item),{item,kind,at:layout.spot(kind,kind === 'work' ? seats[i] : i)}); }));
-    dressProjects(Array.from(placed.values(),p => houseSlug(p.item)).concat(leaving.map(g => houseSlug(g.item))));
-    useEffect(() => { if (width) ['props',layout.scene.art,...Array.from(houseLooks.values(),n => HOUSE_LOOKS[n])].forEach(loadArt); });
-    // Before the browser paints: the canvas and the buttons over it always show the same reading.
-    useLayoutEffect(() => {
-      if (!width) return;
+    HOUSE_KINDS.forEach(kind => house[kind].forEach((item,i) => { if (kind !== 'work' && i >= layout.places[kind].shown) return; placed.set(houseKey(item),{item,kind,at:layout.spot(kind,kind === 'work' ? seats[i] : i),size:kind === 'work' ? layout.size : layout.places[kind].size}); }));
+    useEffect(() => {
       const before = last.current; last.current = {house,placed,layout,width};
-      if (!stage.current) stage.current = forgeStage(root.current,canvas.current);
       // First drawing, resize or hidden page: everyone is simply in place.
-      const still = !before || before.width !== width || before.layout.height !== layout.height || document.hidden, gone = [];
-      if (!still) houseMoves(before.house,house).forEach(move => { const from = before.placed.get(move.key); if (from && !placed.has(move.key) && !HOUSE_KINDS.includes(move.to)) gone.push(Object.assign({},from,{key:move.key,to:move.to,look:houseLooks.get(houseSlug(move.item)) || 0,start:stage.current.where(move.key)})); });
-      const by = new Map(house.work.map((item,i) => [seats[i],item]));
-      stage.current.sync(layout,Array.from(placed,([key,p]) => ({key,kind:p.kind,at:p.at,act:p.kind === 'work' ? houseAct(p.item) : '',look:houseLooks.get(houseSlug(p.item)) || 0})),
-        layout.desks.map((d,i) => { const item = by.get(i); return Object.assign({over:i >= max},d,item && {key:houseKey(item),act:houseAct(item)}); }),still);
-      if (gone.length) setLeaving(old => old.filter(x => !gone.some(g => g.key === x.key)).concat(gone));
+      if (!before || !before.width || before.width !== width || before.layout.height !== layout.height || document.hidden || !root.current || !root.current.animate) return;
+      const bot = key => Array.from(root.current.querySelectorAll('.house-bot')).find(el => el.dataset.key === key);
+      const moves = houseMoves(before.house,house), moved = new Set(moves.map(m => m.key)), gone = [];
+      const travel = (el,way,end,ms) => {
+        const steps = way.filter((p,i) => !i || Math.abs(p.x - way[i-1].x) + Math.abs(p.y - way[i-1].y) > 1), lengths = steps.map((p,i) => i ? Math.hypot(p.x - steps[i-1].x,p.y - steps[i-1].y) : 0), sum = lengths.reduce((a,c) => a + c,0) || 1; let run = 0;
+        el.classList.add('moving');
+        const motion = el.animate(steps.map((p,i) => { run += lengths[i]; return {offset:Math.min(1,run / sum),transform:`translate(-50%,-50%) translate(${p.x - end.x}px,${p.y - end.y}px)`}; }),{duration:ms,easing:'linear'});
+        motion.onfinish = motion.oncancel = () => el.classList.remove('moving');
+      };
+      const flip = list => list.slice().reverse();
+      moves.forEach(move => {
+        const from = before.placed.get(move.key), to = placed.get(move.key);
+        if (to) {
+          const el = bot(move.key); if (!el) return;
+          const start = from ? layout.toHall(from.at) : layout.outside.before;
+          travel(el,start.concat(flip(layout.toHall(to.at))),to.at,HOUSE_MS);
+        } else if (from && !HOUSE_KINDS.includes(move.to)) gone.push(Object.assign({},from,{key:move.key,to:move.to}));
+      });
+      // Someone slid along the queue or the bench.
+      placed.forEach((to,key) => { const from = before.placed.get(key); if (moved.has(key) || !from || from.kind !== to.kind || Math.hypot(from.at.x - to.at.x,from.at.y - to.at.y) < 1) return; const el = bot(key); if (el) travel(el,[from.at,to.at],to.at,700); });
+      if (gone.length) { setLeaving(old => old.filter(x => !gone.some(g => g.key === x.key)).concat(gone)); }
     });
-    useEffect(() => () => { if (stage.current) stage.current.stop(); stage.current = null; last.current = null; },[]);
     const drop = key => setLeaving(old => old.filter(x => x.key !== key));
-    const room = (kind,label,more) => h('span',{key:'l' + kind,className:'house-label label-' + kind + (kind === 'mine' && counts.mine ? ' on' : ''),style:{left:layout.labels[kind].x,top:layout.labels[kind].y}},label,more);
-    const chips = ['ready','mine','blocked','scheduled'].map(kind => { const p = layout.places[kind], extra = counts[kind] - p.shown; if (extra <= 0) return null; const at = p.at(p.shown), side = Math.max(26,Math.min(at.w,40)); return h('button',{key:'m' + kind,type:'button',className:'house-more',style:{left:at.x,top:at.y,width:side,height:side},title:t('houseMore',{count:extra}),'aria-label':t('houseMore',{count:extra}),onClick:onEnlarge},'+' + extra); });
-    return h('div',{ref:root,className:'house' + (big ? ' big' : '')},width > 0 && h('div',{className:'house-scene',style:{width:big ? layout.width : '100%',height:layout.height}},
-      h('canvas',{key:'scene',ref:canvas,className:'house-canvas','aria-hidden':true,'data-desks':total,style:{top:-layout.above,width:layout.width,height:layout.natural}}),
-      room('ready',t('houseLabelReady',{count:house.ready.length})),
-      room('scheduled',t('houseLabelScheduled',{count:house.scheduled.length}),house.more > 0 && h('b',{title:t('houseLater',{count:house.more})},' +' + house.more)),
-      room('work',data.limit.max == null ? t('houseLabelWorkOpen',{count:house.work.length}) : t('houseLabelWork',{count:house.work.length,max:data.limit.max})),
-      room('mine',t('houseLabelMine',{count:house.mine.length})),
-      room('blocked',t('houseLabelBlocked',{count:house.blocked.length})),
-      room('exit',t('houseLabelExit')),
-      ...Array.from(placed,([key,p]) => h(HouseBot,{key,item:p.item,kind:p.kind,at:p.at,big,onPick})),
-      ...leaving.map(g => h(HouseLeaver,{key:'gone' + g.key,gone:g,stage,done:() => drop(g.key)})),
-      ...chips));
+    const mineOn = house.mine.length > 0, room = (kind,r,label,more) => h('span',{key:'l' + kind,className:'house-label label-' + kind,style:{left:r.x + 7,top:r.y + (big ? 8 : 5),maxWidth:r.w - 9}},label,more);
+    const chips = ['ready','mine','blocked','scheduled'].map(kind => { const p = layout.places[kind], extra = counts[kind] - p.shown; if (extra <= 0) return null; const at = p.at(p.shown); return h('button',{key:'m' + kind,type:'button',className:'house-more',style:{left:at.x,top:at.y,width:p.size,height:p.size},title:t('houseMore',{count:extra}),'aria-label':t('houseMore',{count:extra}),onClick:onEnlarge},'+' + extra); });
+    const r = layout.rooms, exitAt = layout.vertical ? {x:layout.mid,y:layout.exit} : {x:layout.exit,y:layout.mid};
+    return h('div',{ref:root,className:'house' + (big ? ' big' : '') + (layout.vertical ? ' tight' : ''),style:{height:layout.height}},width > 0 && [
+      h(HousePlan,{key:'plan',layout,work:house.work,seats,max,wait:mineOn}),
+      room('ready',r.ready,t('houseLabelReady',{count:house.ready.length})),
+      room('scheduled',r.scheduled,t('houseLabelScheduled',{count:house.scheduled.length}),house.more > 0 && h('b',{title:t('houseLater',{count:house.more})},' +' + house.more)),
+      room('office',r.office,data.limit.max == null ? t('houseLabelWorkOpen',{count:house.work.length}) : t('houseLabelWork',{count:house.work.length,max:data.limit.max})),
+      room('mine',r.mine,t('houseLabelMine',{count:house.mine.length})),
+      room('blocked',r.blocked,t('houseLabelBlocked',{count:house.blocked.length})),
+      h('span',{key:'lexit',className:'house-label label-exit',style:layout.vertical ? {left:layout.mid + layout.hall + 8,top:layout.exit + (big ? 14 : 7)} : {left:layout.exit + 7,top:layout.mid - layout.hall - 20}},t('houseLabelExit')),
+      ...Array.from(placed,([key,p],i) => h(HouseBot,{key,item:p.item,kind:p.kind,at:p.at,size:p.size,big,onPick,delay:(Array.from(key).reduce((n,c) => n + c.charCodeAt(0),0) % 23) / 10})),
+      ...leaving.map(g => h(HouseLeaver,{key:'gone' + g.key,gone:g,layout,exitAt,done:() => drop(g.key)})),
+      ...chips]);
   }
-  // A card that left: delivered, it carries its crate to the edge and leaps out; otherwise it walks back out.
-  function HouseLeaver({gone, stage, done}) {
-    const ref = useRef(null);
-    useEffect(() => { stage.current.leave(gone,ref.current,done); return () => { if (stage.current) stage.current.forget(gone.key); }; },[]);
-    return h('span',{ref,'aria-hidden':true,className:'house-bot house-leaver' + (gone.to === 'delivered' ? ' delivered' : ''),style:{left:0,top:0,width:gone.at.w,height:gone.at.h,'--art':gone.at.art + 'px'}},
-      h('span',{className:'bot-tag'},h(ProjectLogo,{slug:gone.item.project_slug,name:gone.item.project,size:16})));
+  // A card that left: delivered with its parcel through the exit, or simply gone. Removed once outside.
+  function HouseLeaver({gone, layout, exitAt, done}) {
+    const ref = useRef(null), delivered = gone.to === 'delivered', logo = useLogo(gone.item.project_slug);
+    useEffect(() => {
+      const way = layout.toHall(gone.at).concat(gone.to === 'away' ? layout.outside.before : layout.outside.after);
+      const lengths = way.map((p,i) => i ? Math.hypot(p.x - way[i-1].x,p.y - way[i-1].y) : 0), sum = lengths.reduce((a,c) => a + c,0) || 1; let run = 0;
+      ref.current.animate(way.map((p,i) => { run += lengths[i]; return {offset:Math.min(1,run / sum),transform:`translate(-50%,-50%) translate(${p.x}px,${p.y}px)`}; }),{duration:HOUSE_MS + 600,easing:'linear',fill:'forwards'});
+      const timer = setTimeout(done,HOUSE_MS + 1900); return () => clearTimeout(timer);
+    },[]);
+    return h('span',{'aria-hidden':true},
+      h('span',{ref,className:'house-bot house-leaver moving' + (delivered ? ' delivered' : ''),style:{left:0,top:0,width:gone.size,height:gone.size,transform:`translate(-50%,-50%) translate(${gone.at.x}px,${gone.at.y}px)`}},h('span',{className:'bot-art'},botArt(gone.item.project_slug,gone.item.project,logo,gone.size >= 24)),h('i',{className:'bot-parcel'})),
+      delivered && h('span',{className:'house-confetti',style:{left:exitAt.x,top:exitAt.y}},...Array.from({length:14},(_,i) => h('i',{key:i,style:{'--x':Math.round(Math.cos(i * 2.4) * (12 + i * 1.6)) + 'px','--y':Math.round(Math.sin(i * 2.4) * (12 + i * 1.6)) + 'px',background:['var(--amber)','var(--ui-green,var(--ok))','var(--ui-blue,var(--ink))','var(--ui-purple,var(--ink))'][i % 4]}}))));
   }
   // The number of desks is Hermes's own limit. Presses are grouped, then written once; « Undo » puts the old values back.
   function HouseSlots({limit, onLimit}) {
@@ -2870,18 +2750,30 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 .pilotage .ind-range{display:flex;align-items:center;gap:8px;flex:1 0 100%;flex-wrap:wrap;min-width:0}.pilotage .ind-range input,.pilotage .ind-range button{min-height:44px;max-width:100%;padding:6px 9px;border:1px solid var(--line);border-radius:var(--r-control);background:var(--panel);color:var(--ink);font:inherit}.pilotage .ind-range button{cursor:pointer}.pilotage .ind-range button:hover{background:var(--hover)}
 .pilotage .house-head{display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px}.pilotage .house-head h2{margin:0}.pilotage .house-head>p{margin:0;flex:1 1 200px;min-width:0;color:var(--muted)}.pilotage .house-note{margin:4px 0 0;color:var(--muted);font-size:13px}
 .pilotage .house-slots{display:contents}.pilotage .slots-set{display:flex;align-items:center;gap:8px}.pilotage .slots-name{color:var(--muted);font-size:13px}.pilotage .slots-step{display:inline-flex;border:1px solid var(--line-strong);border-radius:var(--r-control);overflow:hidden}.pilotage .slots-step button,.pilotage .slots-step input{width:34px;min-width:34px;height:32px;min-height:32px;padding:0;border:0;background:none;color:var(--ink);font:600 14px var(--mono);text-align:center;cursor:pointer}.pilotage .slots-step input{width:48px;cursor:text;outline-offset:-2px;-moz-appearance:textfield}.pilotage .slots-step button:hover:not(:disabled){background:var(--hover)}.pilotage .slots-step button:focus-visible{outline-offset:-2px}.pilotage .slots-step button:disabled{opacity:.4;cursor:default}.pilotage .slots-step .slots-value{border-inline:1px solid var(--line);width:42px}.pilotage .house-head>.slots-note{margin:0;font-size:13px;color:var(--muted);flex:1 0 100%;order:3}.pilotage .slots-note[role=alert]{color:var(--red-text)}.pilotage .slots-undo{border:0;background:none;padding:0 4px;color:var(--ink);text-decoration:underline;cursor:pointer;font:inherit}
-.pilotage .house{--acid:color-mix(in srgb,chartreuse 72%,yellow);--cave:color-mix(in srgb,rebeccapurple 34%,black);--ember:color-mix(in srgb,orange 82%,yellow);position:relative;width:100%;margin:10px 0 8px;overflow:hidden;border-radius:var(--r-control);background:var(--cave)}.pilotage .house.big{margin:0;overflow:visible}.pilotage .house-scene{position:relative;overflow:hidden;isolation:isolate;background:var(--cave)}.pilotage .house-canvas{position:absolute;left:0;display:block;image-rendering:pixelated}.pilotage .house-wait{display:block;height:60vh;border-radius:var(--r-control)}
-.pilotage .house-label{position:absolute;z-index:1500;padding:1px 7px;font-size:12px;line-height:18px;font-weight:600;white-space:nowrap;color:white;background:var(--cave);border:1px solid color-mix(in srgb,var(--acid) 45%,black);border-radius:3px;pointer-events:none}.pilotage .house-label b{pointer-events:auto}.pilotage .house-label.label-work{border-color:var(--acid);color:var(--acid)}.pilotage .house-label.label-mine.on{background:var(--ember);border-color:black;color:black}.pilotage .house.big .house-label{font-size:14px;line-height:22px}
-.pilotage .house button.house-bot,.pilotage .house .house-leaver{position:absolute;box-sizing:border-box;min-width:0 !important;min-height:0 !important;padding:0;border:0;border-radius:var(--r-chip);background:none;transform:translate(-50%,-100%);cursor:pointer;overflow:visible}.pilotage .house button.house-bot:focus-visible{outline:2px solid var(--acid);outline-offset:2px}.pilotage .house button.house-bot:hover,.pilotage .house button.house-bot:focus-visible{z-index:1400 !important}.pilotage .house .house-bot.moving{z-index:1300 !important}
-.pilotage .bot-tag{position:absolute;left:50%;bottom:-3px;display:flex;align-items:center;gap:4px;transform:translateX(-50%) translateX(calc(var(--art) * -.27));pointer-events:none}.pilotage .bot-tag .project-logo{border:1px solid black;border-radius:3px;background:var(--bg)}.pilotage .big .bot-tag{transform:translateX(-50%);padding:1px 5px 1px 1px;background:var(--cave);border-radius:3px}.pilotage .bot-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:16px;color:white}
-.pilotage .bot-sign{position:absolute;left:calc(50% + var(--art) * .16);bottom:calc(var(--art) * 1.04);min-width:16px;height:16px;padding:0 3px;box-sizing:border-box;border:1px solid black;border-radius:3px;background:white;color:black;font:800 12px/14px var(--mono);text-align:center;font-style:normal}.pilotage :is(.is-scheduled,.act-idle) .bot-sign{bottom:calc(var(--art) * .62)}.pilotage .bot-sign.mine{background:var(--ember);animation:bot-call 2.4s ease-in-out infinite !important}.pilotage .bot-sign.z{border:0;background:none;color:white;text-shadow:0 0 3px black;animation:bot-z 3.6s ease-in-out infinite !important}.pilotage .bot-sign.dots{display:flex;align-items:center;justify-content:center;gap:2px}.pilotage .bot-sign.dots b{width:3px;height:3px;border-radius:50%;background:black;animation:bot-dot 1.8s ease-in-out infinite !important}.pilotage .bot-sign.dots b:nth-child(2){animation-delay:.3s !important}.pilotage .bot-sign.dots b:nth-child(3){animation-delay:.6s !important}
-.pilotage .bot-waves{position:absolute;left:50%;bottom:calc(var(--art) * 1.06)}.pilotage .bot-waves b{position:absolute;left:-8px;top:-8px;width:16px;height:16px;box-sizing:border-box;border:2px solid var(--acid);border-radius:50%;clip-path:inset(0 0 50% 0);animation:bot-wave 2.4s linear infinite !important}.pilotage .bot-waves b+b{animation-delay:-1.2s !important}.pilotage .moving .bot-sign,.pilotage .moving .bot-waves{display:none}
-.pilotage .house button.house-more{position:absolute;z-index:1450;transform:translate(-50%,-100%);min-width:0 !important;min-height:0 !important;padding:0;border:1px solid var(--acid);border-radius:3px;background:var(--cave);color:white;font:700 12px var(--mono);cursor:pointer}
+.pilotage .house{position:relative;width:100%;margin:10px 0 8px;overflow:hidden;border-radius:var(--r-control)}.pilotage .house.big{margin:0}.pilotage .house-plan{position:absolute;left:0;top:0;display:block}.pilotage .house-wait{display:block;height:236px;border-radius:var(--r-control)}
+.pilotage .plan-ground{fill:color-mix(in srgb,var(--ok) 9%,var(--bg))}.pilotage .dot-ground{fill:color-mix(in srgb,var(--ok) 20%,transparent)}.pilotage .plan-floor{fill:color-mix(in srgb,var(--ink) 4%,var(--bg))}.pilotage .floor-line{stroke:var(--line);stroke-width:1;fill:none}.pilotage .plan-hall{fill:color-mix(in srgb,var(--ink) 9%,var(--bg))}.pilotage .dot-hall{fill:color-mix(in srgb,var(--ink) 9%,transparent)}.pilotage .plan-yours{fill:color-mix(in srgb,var(--amber) 20%,transparent)}.pilotage .plan-wall{stroke:color-mix(in srgb,var(--ink) 62%,var(--bg));stroke-width:4;stroke-linecap:square}.pilotage .plan-mat{fill:var(--muted)}.pilotage .plan-mat.out{fill:var(--ok)}
+.pilotage .desk-top,.pilotage .plan-seat{fill:color-mix(in srgb,var(--ui-yellow,var(--amber)) 46%,var(--bg))}.pilotage .desk-side{fill:color-mix(in srgb,var(--ui-yellow,var(--amber)) 26%,var(--bg))}.pilotage .desk-screen{fill:color-mix(in srgb,var(--muted) 55%,var(--bg));stroke:color-mix(in srgb,var(--ink) 45%,var(--bg));stroke-width:1}.pilotage .on .desk-screen{fill:black;stroke:color-mix(in srgb,var(--amber) 60%,var(--ink))}.pilotage .on.act-idle .desk-screen{fill:color-mix(in srgb,var(--muted) 55%,var(--bg));stroke:var(--line-strong)}.pilotage .desk-chair{fill:color-mix(in srgb,var(--ink) 28%,var(--bg))}.pilotage .plan-desk:not(.on) .desk-top{fill:color-mix(in srgb,var(--ui-yellow,var(--amber)) 26%,var(--bg))}.pilotage .plan-desk:not(.on) .desk-side{fill:color-mix(in srgb,var(--ui-yellow,var(--amber)) 16%,var(--bg))}.pilotage .plan-desk:not(.on) .desk-screen{fill:color-mix(in srgb,var(--muted) 30%,var(--bg));stroke:none}.pilotage .plan-desk:not(.on) .desk-chair{fill:color-mix(in srgb,var(--ink) 16%,var(--bg))}.pilotage .plan-desk.over .desk-top{stroke:var(--amber);stroke-dasharray:3 2}
+.pilotage .house-label{position:absolute;z-index:3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:16px;font-weight:600;letter-spacing:-.02em;color:var(--ink);pointer-events:none}.pilotage .house-label b{pointer-events:auto}.pilotage .house-label.label-exit{color:var(--muted)}.pilotage .house.big .house-label{font-size:14px;line-height:18px}
+.pilotage .house button.house-bot,.pilotage .house .house-leaver{position:absolute;z-index:2;box-sizing:border-box;min-width:0 !important;min-height:0 !important;padding:0;border:0;border-radius:var(--r-chip);background:none;transform:translate(-50%,-50%);cursor:pointer;overflow:visible}.pilotage .house button.house-bot:hover,.pilotage .house button.house-bot:focus-visible{z-index:5;background:color-mix(in srgb,var(--ink) 14%,transparent)}.pilotage .house .house-bot.moving{z-index:4}.pilotage .bot-art,.pilotage .bot-art svg{display:block;width:100%;height:100%;overflow:visible}.pilotage .bot-letters{font-family:var(--mono);font-weight:800;fill:var(--ink)}
+.pilotage .bot-name{position:absolute;left:50%;top:100%;transform:translateX(-50%);max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:16px;color:var(--ink)}
+.pilotage .bot-sign{position:absolute;right:-5px;top:-5px;min-width:14px;height:14px;padding:0 2px;box-sizing:border-box;border:1px solid var(--line-strong);border-radius:var(--r-chip);background:var(--bg);color:var(--ink);font:800 12px/11px var(--mono);text-align:center;font-style:normal}.pilotage .bot-sign.mine{background:var(--amber);border-color:var(--amber);color:var(--bg);animation:bot-call 2.4s ease-in-out var(--delay) infinite}.pilotage .bot-sign.z{border:0;background:none;color:var(--ink);animation:bot-z 3.6s ease-in-out var(--delay) infinite}.pilotage .bot-sign.dots{display:flex;align-items:center;gap:1px;padding:0 2px}.pilotage .bot-sign.dots b{width:2px;height:2px;background:var(--ink);animation:s-blink 1.6s steps(2,jump-none) infinite}.pilotage .bot-sign.dots b:nth-child(2){animation-delay:.3s}.pilotage .bot-sign.dots b:nth-child(3){animation-delay:.6s}
+.pilotage .bot-waves{position:absolute;left:50%;top:0}.pilotage .bot-waves b{position:absolute;left:-7px;top:-9px;width:14px;height:14px;box-sizing:border-box;border:2px solid var(--amber);border-radius:50%;clip-path:inset(0 0 50% 0);animation:bot-wave 2s linear infinite}.pilotage .bot-waves b+b{animation-delay:-1s}
+.pilotage .bot-parcel{display:none}.pilotage .delivered .bot-parcel{display:block;position:absolute;left:26%;top:58%;width:48%;height:34%;border:1px solid color-mix(in srgb,var(--ui-yellow,var(--amber)) 40%,black);background:linear-gradient(90deg,transparent 42%,white 42% 58%,transparent 58%),color-mix(in srgb,var(--ui-yellow,var(--amber)) 80%,white)}
+.pilotage .house-bot :is(.b-head,.b-arm,.b-eyes,.b-body,.b-hub){transform-box:fill-box;transform-origin:center}.pilotage .house-bot .b-arm{transform-origin:50% 0}
+.pilotage .is-work .b-head,.pilotage .is-ready .b-head{animation:bot-breathe 2.8s steps(2,jump-none) var(--delay) infinite}.pilotage .is-ready .b-eyes,.pilotage .is-mine .b-eyes{animation:bot-look 5s steps(1) var(--delay) infinite}
+.pilotage .act-write .b-arm{animation:bot-type .5s steps(2,jump-none) var(--delay) infinite alternate}.pilotage .act-write .b-right{animation-direction:alternate-reverse}.pilotage .act-run .b-right{animation:bot-type .8s steps(2,jump-none) var(--delay) infinite alternate}.pilotage .act-read .b-head{animation:bot-scan 3s ease-in-out var(--delay) infinite}.pilotage .act-browse .b-right{animation:bot-mouse 2.2s ease-in-out var(--delay) infinite}.pilotage .act-browse .b-eyes{animation:bot-look 3s steps(1) var(--delay) infinite}.pilotage .act-think .b-head{animation:bot-tilt 4s ease-in-out var(--delay) infinite}
+.pilotage .act-idle .b-head,.pilotage .is-scheduled .b-head{animation:none;transform:translateY(8%) rotate(7deg)}.pilotage .act-idle .b-eyes,.pilotage .is-scheduled .b-eyes{transform:scaleY(.3)}.pilotage .is-scheduled .bot-art{filter:saturate(.45)}.pilotage .is-mine .b-right{animation:bot-raise 2.4s ease-in-out var(--delay) infinite}.pilotage .is-blocked .b-head{animation:bot-tilt 6s ease-in-out var(--delay) infinite}
+.pilotage .moving .bot-art{animation:bot-roll .36s steps(2,jump-none) infinite}.pilotage .moving .b-hub{animation:bot-spin .3s steps(4) infinite}.pilotage .moving .bot-sign,.pilotage .moving .bot-waves{display:none}
+.pilotage .s-line{transform-box:fill-box;transform-origin:left;animation:s-grow 2.4s steps(6) infinite}.pilotage .s-scroll{animation:s-scroll 2s steps(5) infinite}.pilotage .s-scroll .s-line{animation:none}.pilotage .s-read{animation:s-read 3s steps(4) infinite}.pilotage .s-globe{transform-box:fill-box;transform-origin:center;animation:s-globe 2.4s steps(6) infinite alternate}.pilotage .s-blink{animation:s-blink 1.6s steps(2,jump-none) infinite}
+.pilotage .house-confetti{position:absolute;z-index:4;pointer-events:none}.pilotage .house-confetti i{position:absolute;width:4px;height:4px;opacity:0;animation:house-pop 1.3s cubic-bezier(.2,.7,.4,1) 2.7s}
+.pilotage .house.tight .bot-name{max-width:68px}
+.pilotage .house button.house-more{position:absolute;z-index:2;transform:translate(-50%,-50%);min-width:0 !important;min-height:0 !important;padding:0;border:1px dashed var(--line-strong);border-radius:var(--r-chip);background:var(--bg);color:var(--ink);font:700 12px var(--mono);cursor:pointer}
 .pilotage .house-overlay{z-index:950}.pilotage .house-dialog{display:flex;flex-direction:column;gap:10px;box-sizing:border-box;width:min(1500px,100%);max-height:100%;padding:14px 16px 16px;border:1px solid var(--line-strong);border-radius:var(--r-floating);background:var(--bg);outline:none}.pilotage .house-dialog .house-head{flex:none;justify-content:space-between}.pilotage .house-scroll{min-height:0;overflow:auto}
-@keyframes bot-call{0%,70%,to{transform:none}82%{transform:translateY(-4px)}}@keyframes bot-z{0%,to{transform:none;opacity:0}50%{transform:translate(3px,-6px);opacity:1}}@keyframes bot-dot{50%{transform:scale(.4)}}@keyframes bot-wave{from{transform:scale(.4);opacity:1}to{transform:scale(1.8);opacity:0}}
+@keyframes bot-breathe{50%{transform:translateY(5%)}}@keyframes bot-look{0%,60%{transform:none}66%{transform:translateX(-14%)}80%{transform:translateX(14%)}94%{transform:none}97%{transform:scaleY(.2)}}@keyframes bot-type{from{transform:translateY(-22%)}to{transform:none}}@keyframes bot-scan{0%,100%{transform:translateX(-9%)}50%{transform:translateX(9%)}}@keyframes bot-mouse{0%,100%{transform:none}30%{transform:translate(35%,-10%)}65%{transform:translate(-15%,6%)}}@keyframes bot-tilt{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}@keyframes bot-raise{0%,100%{transform:translateY(-62%)}50%{transform:translateY(-84%)}}@keyframes bot-call{0%,70%,100%{transform:none}82%{transform:translateY(-3px)}}@keyframes bot-z{0%,100%{transform:none;opacity:0}50%{transform:translate(2px,-4px);opacity:1}}@keyframes bot-wave{from{transform:scale(.4);opacity:1}to{transform:scale(1.7);opacity:0}}@keyframes bot-roll{50%{transform:translateY(-3%)}}@keyframes bot-spin{to{transform:rotate(360deg)}}
+@keyframes s-grow{from{transform:scaleX(.1)}60%,to{transform:none}}@keyframes s-scroll{to{transform:translateY(-15px)}}@keyframes s-read{to{transform:translateY(8px)}}@keyframes s-globe{from{transform:scaleX(1)}to{transform:scaleX(.15)}}@keyframes s-blink{50%{opacity:0}}@keyframes house-pop{0%{opacity:1;transform:none}70%{opacity:1}to{opacity:0;transform:translate(var(--x),var(--y))}}
 ` + CSS_TOUCH;
     document.head.appendChild(style);
-    ctx.onDispose(() => { style.remove(); dropArt(); });
+    ctx.onDispose(() => style.remove());
     ctx.registerMany([
       {id:'page', area:ROUTES_AREA, title:'Pilotage', data:{path:'/pilotage'}, render:() => h(Page)},
       {id:'nav', area:SIDEBAR_NAV_AREA, order:40, data:{codicon:'pulse', label:'Pilotage', path:'/pilotage'}}

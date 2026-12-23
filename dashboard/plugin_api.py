@@ -687,20 +687,6 @@ def project_logos(conn):
     return out
 
 
-ART_NAMES = frozenset(('smith', 'welder', 'scribe', 'weaver', 'ronin', 'scout', 'giant', 'monk', 'props', 'decor-large', 'decor-tall'))
-
-
-@router.get('/art/{name}')
-def art(name: str):
-    if name not in ART_NAMES:
-        raise HTTPException(404, 'Art not found')
-    try:
-        data = (_here / 'art' / (name + '.webp')).read_bytes()
-    except FileNotFoundError:
-        raise HTTPException(404, 'Art not found')
-    return {'src': 'data:image/webp;base64,' + base64.b64encode(data).decode('ascii')}
-
-
 @router.get('/logos')
 def logos():
     path = projects_db.projects_db_path()

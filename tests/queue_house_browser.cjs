@@ -15,7 +15,6 @@ if(opt?.method==='POST'){const body=typeof opt.body==='string'?JSON.parse(opt.bo
 if(key==='/config')return {language:'en',timezone:'UTC',modules:{products:false,requests:false}};
 if(key==='/overview')return {generated_at:now,projets:[],a_toi:[],a_trier:[],hors_projet:[],de_cote:[],projects:[],boards:{},profiles:[]};
 if(key==='/queue')return queue();
-if(key.startsWith('/art/')){(window.art=window.art||[]).push(key.slice(5));return {src:'data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA'};}
 if(key==='/card')return {...card(0),body:'Description',task:{status:'running'},comments:[],attachments:[],links:{parents:[],children:[]}};
 if(key==='/metrics')return {window:{livraisons:0,attentes:0,essais:0},days:7,curve:[],projects:[]};
 return {};}});createRoot(document.getElementById('root')).render(React.createElement(Body));`;
@@ -32,37 +31,30 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
     for (const [width, max] of [[390, 12], [390, 64], [1280, 12], [1280, 64]]) {
       const p = await open(width, 'max=' + max);
       assert.equal(await p.locator('button.house-bot.is-work').count(), 7);
-      assert.equal(await p.locator('.house .house-bench').count(), max);
+      assert.equal(await p.locator('.house .plan-desk').count(), max);
       assert(await p.evaluate(() => { const e = document.querySelector('.queue-section'); return e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().right <= innerWidth; }), 'overflow ' + width);
-      assert((await p.locator('.label-work').innerText()).includes('7/' + max));
+      assert((await p.locator('.label-office').innerText()).includes('7/' + max));
       await p.locator('.house-size').click(); await p.locator('.house-dialog').waitFor();
       assert(await p.locator('.house-dialog button.house-bot').evaluateAll(l => l.every(e => e.offsetWidth >= 44 && e.offsetHeight >= 44)), 'finger size');
-      const art = await p.evaluate(() => window.art); assert.equal(new Set(art).size, art.length, 'each picture is read once'); assert(art.includes(width < 640 ? 'decor-tall' : 'decor-large') && art.includes('props'));
-      const looks = await p.locator('.house-scene').first().evaluate(e => [...e.querySelectorAll('button.house-bot')].map(b => b.querySelector('.pose').className.split('art-')[1])); assert.equal(new Set(looks).size, 4, 'one look per project');
       await p.keyboard.press('Escape'); assert.equal(await p.locator('.house-dialog').count(), 0); assert(await p.locator('.house-size').evaluate(e => e === document.activeElement));
       assert.deepEqual(p.errors, []); await p.close();
     }
     const p = await open(1280);
-    // The Hermes app cuts every CSS animation under « reduce motion » (its styles.css); the Forge keeps its gestures.
-    await p.evaluate(() => { const host = document.createElement('style'); host.textContent = '@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important}}'; document.head.prepend(host); });
-    await p.waitForTimeout(400);
-    const still = await p.evaluate(() => { const alive = new Set(document.querySelector('.house').getAnimations({subtree:true}).filter(a => a.playState === 'running').map(a => a.effect.target.closest('.house-bot'))); return [...document.querySelectorAll('.house button.house-bot.is-work,.house button.house-bot.is-mine')].filter(b => !b.matches('.act-idle,.stale') && !alive.has(b)).map(b => b.className); });
-    assert.deepEqual(still, [], 'androids frozen under reduce motion');
     await p.locator('button.house-bot.is-work').first().click(); await p.locator('.card-sheet').waitFor(); await p.keyboard.press('Escape'); await p.locator('.card-sheet').waitFor({state:'detached'});
-    // A delivery: the android runs to the edge, leaps out with its crate, then is gone. An answer: back to a bench.
+    // A delivery: the robot travels to the exit with its parcel, then is gone. An answer: back to a desk.
     await p.evaluate(() => { const [first, ...rest] = house.work; house.work = [...rest, {...house.mine[0], activity:'think'}]; house.mine = house.mine.slice(1); house.done = [first]; });
     await poll(p); await p.locator('.house-leaver.delivered').waitFor(); assert.equal(await p.locator('button.house-bot.is-work.moving').count(), 1);
-    const x = () => p.locator('.house-leaver').evaluate(e => e.getBoundingClientRect().x), start = await x(); await p.waitForTimeout(1500); assert(await x() > start + 100, 'the delivered android runs');
-    await p.locator('.house-leaver.leap').waitFor(); await p.locator('.house-leaver').waitFor({state:'detached', timeout:8000}); assert.equal(await p.locator('button.house-bot.moving').count(), 0); assert.equal(await p.locator('button.house-bot.is-mine').count(), 1);
+    const x = () => p.locator('.house-leaver').evaluate(e => e.getBoundingClientRect().x), start = await x(); await p.waitForTimeout(1500); assert(await x() > start + 100, 'the delivered robot moves');
+    await p.locator('.house-leaver').waitFor({state:'detached', timeout:8000}); assert.equal(await p.locator('button.house-bot.moving').count(), 0); assert.equal(await p.locator('button.house-bot.is-mine').count(), 1);
     // Desks: presses are grouped in one write, « Undo » restores, a refusal keeps the old number.
     const more = p.locator('.slots-step button').last(), value = () => p.locator('.slots-value').innerText();
-    for (let i = 0; i < 4; i++) await more.click(); await p.locator('.slots-undo').waitFor(); assert.equal(await value(), '16'); assert.equal(await p.locator('.house .house-bench').count(), 16);
+    for (let i = 0; i < 4; i++) await more.click(); await p.locator('.slots-undo').waitFor(); assert.equal(await value(), '16'); assert.equal(await p.locator('.house .plan-desk').count(), 16);
     assert.deepEqual(await p.evaluate(() => posts.map(x => x.body)), [{max:16}]);
     await p.locator('.slots-undo').click(); await p.waitForFunction(() => posts.length === 2); assert.deepEqual(await p.evaluate(() => posts[1].body), {restore:{max_in_progress:12, max_spawn:12}}); await p.waitForFunction(() => document.querySelector('.slots-value').innerText === '12');
     await p.evaluate(() => { window.refuse = true; }); await p.locator('.slots-value').click(); await p.keyboard.type('30'); await p.keyboard.press('Enter'); await p.locator('.slots-note[role=alert]').waitFor(); assert.equal(await value(), '12');
     assert.deepEqual(p.errors, []); await p.close();
     // An API that has not restarted yet: the desks still fill from the old answer.
     const old = await open(1280, 'old=1'); assert.equal(await old.locator('button.house-bot.is-work').count(), 3); assert.deepEqual(old.errors, []); await old.close();
-    console.log('forge in the browser: ok');
+    console.log('house in the browser: ok');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
