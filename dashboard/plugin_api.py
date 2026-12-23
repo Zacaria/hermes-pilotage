@@ -38,7 +38,7 @@ for _name, _module in list(sys.modules.items()):
     if _name.startswith('pilotage_') and _name != __name__ and Path(getattr(_module, '__file__', None) or '/').parent == _here:
         del sys.modules[_name]
 sys.path.insert(0, str(_here))
-from pilotage_config import load_config, timezone_name, home as config_home, state_dir, communications_dir
+from pilotage_config import load_config, queue_view, timezone_name, home as config_home, state_dir, communications_dir
 import pilotage_events
 import pilotage_indicators
 import pilotage_queue
@@ -70,7 +70,7 @@ def config_endpoint():
     settings, warnings = load_config()
     return {'version': deployed_version(), 'language': settings['language'],
             'timezone': timezone_name(settings), 'owner': settings['owner']['name'],
-            'queue_view': settings['queue']['view'], 'slots_controller': settings['queue']['controller'],
+            'queue_view': queue_view(), 'slots_controller': settings['queue']['controller'],
             'modules': {name: settings[name]['enabled'] for name in ('requests', 'products', 'communications')},
             'steward': settings['products']['strategy_assignee'] if settings['products']['enabled'] else None,
             'warnings': warnings}

@@ -19,7 +19,7 @@ const items = [
 ];
 const data = {ready:items, stale:[{...items[0], task_id:'stale', hours:3}], quota:[{...items[0], task_id:'quota'}],
   running:{total:0,by_project:[]}, limit:{max:1}, counts:{ready:4}, stale_hours:2};
-const ctx = {config:{},host:null,desksOf:()=>({}),queueHeadline:()=>'queueHeadline',DeskNote:'DeskNote',houseOf:()=>({work:[]}),data, snapshot:{get:()=>data,set:()=>{}}, useState: v => [typeof v === 'function' ? v() : v, ()=>{}], useEffect:()=>{}, useRef:v=>({current:v}),
+const ctx = {readAddress:()=>null,config:{},host:null,desksOf:()=>({}),queueHeadline:()=>'queueHeadline',DeskNote:'DeskNote',houseOf:()=>({work:[]}),data, snapshot:{get:()=>data,set:()=>{}}, useState: v => [typeof v === 'function' ? v() : v, ()=>{}], useEffect:()=>{}, useRef:v=>({current:v}),
   h:(type, props, ...kids)=>({type,props:props||{},kids}), icon:(name,cls)=>({type:'icon',name,cls}),
   text:x=>x, t:key=>key, plural:()=> 'Other', House:()=>{}, HouseDialog:()=>{}, cardOpener:null, CopyButton:()=>{}, CardModels:()=>{}};
 vm.createContext(ctx); vm.runInContext(queue + '\nthis.render=Queue;', ctx);

@@ -12,7 +12,7 @@ DEFAULTS = {
     'language': 'en', 'timezone': None,
     'goals': {'without_owner': None, 'autonomy': 97, 'correction': 10,
               'parallelism': 1.5, 'relaunch_minutes': 2, 'tokens_per_card': None},
-    'queue': {'stale_hours': 2, 'view': 'slots', 'controller': None},
+    'queue': {'stale_hours': 2, 'controller': None},
     'router': {'provider': None, 'receipts': None, 'session_prefix': ''},
     'owner': {'name': 'user', 'authors': ['user', 'desktop']},
     'requests': {'enabled': False, 'board': 'default', 'assignee': None,
@@ -127,9 +127,6 @@ def _read(path):
     if controller is not None and not re.fullmatch(r'[a-z0-9_-]{1,64}', controller):
         config['queue']['controller'] = None
         warnings.append('queue.controller: expected a lowercase plugin name')
-    if config['queue']['view'] not in ('slots', 'forge'):
-        config['queue']['view'] = 'slots'
-        warnings.append('queue.view: expected slots or forge')
     if config['language'] not in ('en', 'fr'):
         config['language'] = 'en'
         warnings.append('language: expected en or fr')
@@ -146,6 +143,15 @@ def _read(path):
             section['enabled'] = False
             warnings.append(f'{module}: required settings are missing')
     return config, warnings
+
+
+def queue_view():
+    """``queue_view`` of plugin.yaml's ``config_schema``, as Hermes's plugin settings store it."""
+    from hermes_cli import config
+    value = config.load_config_readonly()
+    for key in ('plugins', 'entries', 'pilotage', 'settings', 'queue_view'):
+        value = value.get(key) if isinstance(value, dict) else None
+    return 'Forge' if value == 'Forge' else 'Queue'
 
 
 def timezone_name(config):

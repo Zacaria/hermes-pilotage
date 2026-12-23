@@ -1,23 +1,33 @@
 """Optional queue scene configuration and art route."""
 import base64
+from pathlib import Path
+
 import pytest
 from test_pilotage_api import env
 
+PKG = Path(__file__).resolve().parents[1]
 
-@pytest.mark.parametrize('value,expected,warning', [
-    ('', 'slots', None),
-    ('queue:\n  view: forge\n', 'forge', None),
-    ('queue:\n  view: other\n', 'slots', 'queue.view: expected slots or forge'),
-])
-def test_queue_view_config(env, monkeypatch, tmp_path, value, expected, warning):
-    path = tmp_path / 'settings.yaml'
-    path.write_text(value, encoding='utf-8')
-    monkeypatch.setenv('PILOTAGE_CONFIG', str(path))
-    result = env[0].get('/config')
-    assert result.status_code == 200
-    assert result.json()['queue_view'] == expected
-    if warning:
-        assert warning in result.json()['warnings']
+
+def test_queue_view_is_chosen_in_the_plugin_settings(env):
+    """What Hermes's settings form writes is what the page reads: Queue until Forge is chosen."""
+    from hermes_cli.plugins_settings import plugin_settings_fields, save_plugin_settings
+    field, = plugin_settings_fields('pilotage', PKG)
+    assert (field['key'], field['type'], field['choices'], field['value']) == ('queue_view', 'enum', ['Queue', 'Forge'], 'Queue')
+    assert field['label'] != field['key'] and field['description']
+    assert env[0].get('/config').json()['queue_view'] == 'Queue'
+    for choice in ('Forge', 'Queue'):
+        save_plugin_settings('pilotage', PKG, {'queue_view': choice})
+        assert env[0].get('/config').json()['queue_view'] == choice
+    with pytest.raises(ValueError):
+        save_plugin_settings('pilotage', PKG, {'queue_view': 'Other'})
+
+
+@pytest.mark.parametrize('settings', ['Forge', {'queue_view': 'Other'}, {'queue_view': ['Forge']}, None])
+def test_an_unreadable_choice_shows_the_queue(env, monkeypatch, settings):
+    import hermes_cli.config
+    monkeypatch.setattr(hermes_cli.config, 'load_config_readonly',
+                        lambda: {'plugins': {'entries': {'pilotage': {'settings': settings}}}})
+    assert env[0].get('/config').json()['queue_view'] == 'Queue'
 
 
 @pytest.mark.parametrize('value,expected,warning', [

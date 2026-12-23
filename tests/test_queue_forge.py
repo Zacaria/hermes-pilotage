@@ -1,4 +1,4 @@
-"""The optional forge view of the queue (queue.view: forge) in a real browser."""
+"""The optional forge view of the queue in a real browser."""
 import os
 import shutil
 import subprocess

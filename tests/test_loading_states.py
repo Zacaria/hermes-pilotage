@@ -16,7 +16,7 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const src=fs.readFileSync(process.argv[1],'utf8');
 let slots=[],idx=0,effects=[],resolve,reject; const effect=()=>effects.forEach(fn=>fn());
 const loadingBox=(label,cls,...kids)=>({type:'div',props:{className:cls,role:'status','aria-busy':true,'aria-label':label},kids}); const sk=(width,cls)=>({type:'i',props:{className:'sk '+(cls||''),width},kids:[]});
-const ctx={config:{},host:null,desksOf:()=>({}),queueHeadline:()=>'queueHeadline',DeskNote:'DeskNote',houseOf:()=>({work:[]}),loadingBox,sk,Promise, Math, API:'/', t:k=>k, text:x=>x, plural:n=>n===1?'One':'Other', icon:()=>null,
+const ctx={readAddress:()=>null,window:{addEventListener(){},removeEventListener(){}},config:{},host:null,desksOf:()=>({}),queueHeadline:()=>'queueHeadline',DeskNote:'DeskNote',houseOf:()=>({work:[]}),loadingBox,sk,Promise, Math, API:'/', t:k=>k, text:x=>x, plural:n=>n===1?'One':'Other', icon:()=>null,
   h:(type,props,...kids)=>({type,props:props||{},kids}),
   useState:init=>{const i=idx++; if(!(i in slots)) slots[i]=typeof init==='function'?init():init; return [slots[i],v=>{slots[i]=v}];},
   useRef:v=>{const i=idx++; return slots[i]||(slots[i]={current:v});}, snapshot:{get:()=>null,set:()=>{}},

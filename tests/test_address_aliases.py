@@ -12,7 +12,7 @@ const ctx = {URLSearchParams, location};
 vm.runInNewContext(fragment + '\nthis.readAddress=readAddress; this.writeAddress=writeAddress;', ctx);
 for (const query of ['projet=x&carte=b~t_1', 'project=x&card=b~t_1']) {
   location.hash = '#/pilotage?' + query;
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.readAddress())), {projet:'x',vue:'',carte:'b~t_1',historique:'',point:'',start_date:'',end_date:''});
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.readAddress())), {projet:'x',vue:'',carte:'b~t_1',historique:'',point:'',file:'',start_date:'',end_date:''});
   ctx.writeAddress(ctx.readAddress());
   assert.equal(location.hash, '#/pilotage?project=x&card=b~t_1');
 }

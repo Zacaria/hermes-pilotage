@@ -10,7 +10,6 @@ goals:                       # targets of the indicators; null removes one
   tokens_per_card: null      # tokens per delivered card, at most
 queue:
   stale_hours: 2             # hours without heartbeat before a running worker is silent
-  view: slots                # slots (the animated house, default) or forge (pixel-art workshop)
   controller: null           # plugin offering automatic desks and restarts (docs/configuration.md)
 router:
   provider: null             # billing provider identifying routed calls
