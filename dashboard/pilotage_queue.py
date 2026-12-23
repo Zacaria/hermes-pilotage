@@ -201,7 +201,7 @@ def activities(sessions, ro, now):
     return result
 
 
-def build(ro, mapping, readable, tr, config, is_me):
+def build(ro, mapping, readable, tr, config, is_me, aside, event_map, block_reason):
     now = int(time.time())
     limit, cfg = settings()
     projects = get_projects(ro)
@@ -224,12 +224,16 @@ def build(ro, mapping, readable, tr, config, is_me):
                 base = base_for(task, board)
                 base.pop('assignee')
                 done.append(dict(base, completed_at=epoch(task.completed_at)))
+            block_events = event_map(conn, 'blocked')
             tasks = [(status, task) for status in ('running', 'ready', 'blocked', 'scheduled') for task in kb.list_tasks(conn, status=status, include_archived=False)]
             for status, task in tasks:
                 base = base_for(task, board)
                 if status == 'blocked':
-                    event = conn.execute("SELECT created_at FROM task_events WHERE task_id=? AND kind='blocked' ORDER BY id DESC LIMIT 1", (task.id,)).fetchone()
-                    (mine if is_me(task) else blocked).append(dict(base, since=epoch(event['created_at']) if event else None))
+                    reason, since = block_events.get(task.id, ('', None))
+                    project = mapping(task, board, projects)
+                    owner_wait = is_me(task) and not (project and project.id in aside)
+                    reason = block_reason(reason)
+                    (mine if owner_wait else blocked).append(dict(base, since=epoch(since), **({'reason': reason} if not owner_wait and reason else {})))
                     continue
                 if status == 'scheduled':
                     scheduled.append(dict(base, until=epoch(getattr(task, 'scheduled_until', None))))

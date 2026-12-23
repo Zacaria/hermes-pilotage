@@ -7,7 +7,7 @@
 **Your agents work. You answer.**
 A control page for the [Hermes Agent](https://hermes-agent.nousresearch.com/docs) Kanban: what waits on you, what is moving, what shipped. It reads your boards and native projects and keeps no tracker of its own.
 
-![version](https://img.shields.io/badge/version-3.41.0-a6a6ff?labelColor=121212)
+![version](https://img.shields.io/badge/version-3.42.0-a6a6ff?labelColor=121212)
 ![Hermes](https://img.shields.io/badge/Hermes-%E2%89%A51.0.4-a6a6ff?labelColor=121212)
 ![platforms](https://img.shields.io/badge/Linux%20%C2%B7%20macOS-a6a6ff?labelColor=121212)
 ![licence](https://img.shields.io/badge/licence-MIT-a6a6ff?labelColor=121212)
@@ -30,7 +30,7 @@ Open the Hermes dashboard or desktop app: Pilotage appears as its own tab. Updat
 
 ### Answer your agents one question at a time
 
-Blocked cards that need you come one at a time, with reply, park and abandon. An empty reply reads « OK ». Every reply has five seconds to undo, then shows sending, sent or not sent while the rest of the page stays usable. Text and images return on undo or failure; text drafts survive a reload.
+Blocked cards that need you come one at a time, with reply, park and abandon. Cards where an agent is stuck (`capability`, `dependency` or `transient`) appear with their reason in the Queue's blocked room and the project's other cards; cards of set-aside projects also go to the blocked room. An empty reply reads « OK ». Every reply has five seconds to undo, then shows sending, sent or not sent while the rest of the page stays usable. Text and images return on undo or failure; text drafts survive a reload.
 
 ### Every project on one page
 

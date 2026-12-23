@@ -315,7 +315,7 @@
   }
   function pill(status) { const statuses = {toi:t('statusWaiting'),avance:t('statusProgress'),rien:t('statusNone')}; return h('span',{className:'status s-' + status},statuses[status] || statuses.rien); }
   function field(label, children) { return h('div',{className:'field'},h('div',{className:'label'},label),children); }
-  function lines(items, empty) { return items.length ? items.map((s,i)=>h('p',{key:i,className:s.me ? 'me' : ''},text(typeof s === 'string' ? s : s.text))) : h('p',{className:'none'},empty); }
+  function lines(items, empty) { return items.length ? items.map((s,i)=>h('p',{key:i,className:s.me ? 'me' : ''},text(typeof s === 'string' ? s : s.text),s.reason && h('small',{className:'block-reason'},text(s.reason)))) : h('p',{className:'none'},empty); }
   function Project({p}) {
     const [open,setOpen] = useState(false);
     const toggle = label => h('button',{type:'button',className:label === 'mobile' ? 'frise-bar' : 'toggle','aria-expanded':open,onClick:()=>setOpen(!open)},open ? t('webCloseTimeline') : label === 'mobile' ? t('webTimelineDays') : t('webTimeline'));

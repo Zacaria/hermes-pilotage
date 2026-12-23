@@ -156,8 +156,17 @@ def essential(title):
     return re.sub(r'[\s,;:—-]*(?:(?:(?:et|puis)\s+)?dire oui ou quoi changer|(?:(?:and|then)\s+)?say yes or what to change)\W*$', '', readable(title), flags=re.I) or readable(title)
 
 
+NOT_ON_OWNER = ('dependency', 'transient', 'capability')
+
+
+def block_reason(reason):
+    """Display the latest block reason, except the synthetic initial status."""
+    return readable(reason) if reason and reason != 'initial_status' else ''
+
+
 def is_me(t):
-    return t.status == 'blocked' and t.block_kind not in ('dependency', 'transient')
+    """Whether a blocked card needs the owner's input."""
+    return t.status == 'blocked' and t.block_kind not in NOT_ON_OWNER
 
 
 def primary_folder(project):
@@ -233,7 +242,7 @@ def changes(items, since):
 
 @router.get('/queue')
 def queue_endpoint():
-    return pilotage_queue.build(ro, mapping, readable, _tr, config(), is_me)
+    return pilotage_queue.build(ro, mapping, readable, _tr, config(), is_me, set_aside(datetime.now(local_zone()).date()), event_map, block_reason)
 
 
 @router.post('/queue/slots')
@@ -405,7 +414,8 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7, since: Annotate
         for t in tasks:
             p = mapping(t, slug, projects)
             item = {'task': t, 'board': slug, 'summary': summaries.get(t.id), 'profiles': profiles.get(t.id, set()),
-                    'blocked_at': blocked.get(t.id, ('', t.created_at or 0))[1] or 0}
+                    'blocked_at': blocked.get(t.id, ('', t.created_at or 0))[1] or 0,
+                    'reason': block_reason(blocked.get(t.id, ('',))[0])}
             if p:
                 groups[p.id].append(item)
             elif t.status in OPEN:
@@ -445,7 +455,7 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7, since: Annotate
                 'en_cours':[card(i) for i in items if i['task'].status == 'running'],
                 'review':[card(i) for i in items if i['task'].status == 'review'],
                 'ensuite':[card(i) for i in ordered if i['task'].status in ('todo','ready')][:3],
-                'attend':[{**card(i), 'me':is_me(i['task'])} for i in items if i['task'].status == 'blocked'], 'frise':frise(completed, yesterday_start),
+                'attend':[{**card(i), 'me':is_me(i['task']), **({'reason': i['reason']} if not is_me(i['task']) and i['reason'] else {})} for i in items if i['task'].status == 'blocked'], 'frise':frise(completed, yesterday_start),
                 'counts':state_counts(items, now - done_days*86400)}))
         elif last_activity >= now - 30*86400:
             others.append((last_activity, {'id':p.id, 'slug':p.slug, 'name':p.name, 'text':latest['text'] if latest else '', 'at':latest['at'] if latest else last_activity, 'status':status}))
@@ -492,8 +502,8 @@ def approval(text):
 
 
 def human_waits(conn):
-    """Spans a card spent blocked on the owner (any kind but dependency/transient, cards created
-    blocked included), each as (task_id, start, end) with end None while still waiting."""
+    """Owner-wait spans, excluding dependency, transient and capability blocks.
+    Cards created blocked are included; end is None while still waiting."""
     spans, open_ = [], {}
     for r in conn.execute("SELECT task_id, kind, payload, created_at FROM task_events WHERE kind IN ('blocked',%s) ORDER BY id"
                           % ','.join('?' * len(HUMAN_BLOCK_END)), HUMAN_BLOCK_END):
@@ -503,7 +513,7 @@ def human_waits(conn):
                 kind = (json.loads(r['payload'] or '{}') or {}).get('kind')
             except (ValueError, TypeError, AttributeError):
                 kind = None
-            if tid not in open_ and kind not in ('dependency', 'transient'):
+            if tid not in open_ and kind not in NOT_ON_OWNER:
                 open_[tid] = r['created_at']
         elif tid in open_:
             spans.append((tid, open_.pop(tid), r['created_at']))
@@ -1652,6 +1662,18 @@ def aspects(entry, cards, endpoints, home, paths, extra, urls, crm):
     p = entry['product']; m = dict(entry['manifest'] or {}); row = entry['row']; html = home[1]; headers = home[2]
     m['legal'] = [path for path in (m.get('legal') if isinstance(m.get('legal'), list) else []) if isinstance(path, str)]
     k = p['kpis']; all_cards = list(cards)
+    reasons = {}
+    def aspect_card(board, task):
+        item = dict(board=board, task_id=task.id, title=readable(task.title), status=task.status)
+        if task.status == 'blocked':
+            if board not in reasons:
+                path = kb.kanban_home() / 'kanban.db' if board == 'default' else kb.board_dir(board) / 'kanban.db'
+                with closing(ro(path)) as conn:
+                    reasons[board] = event_map(conn, 'blocked')
+            reason = block_reason(reasons[board].get(task.id, ('',))[0])
+            item['me'] = is_me(task)
+            if reason: item['reason'] = reason
+        return item
     if crm and not any(b == crm[0] and t.id == crm[1].id for b,t in all_cards): all_cards.append(crm)
     beacon = any(x in html.lower() for x in ('cloudflareinsights.com/beacon','/_vercel/insights','posthog'))
     widget = bool(entry['feedback_slug'] and re.search(r'data-project\s*=\s*["\']'+re.escape(entry['feedback_slug'])+r'["\']',html,re.I))
@@ -1708,7 +1730,7 @@ def aspects(entry, cards, endpoints, home, paths, extra, urls, crm):
             revenue=entry.get('revenus');
             if revenue: metric(_tr('aspect_text_56'),revenue)
             state='ok' if revenue and (revenue.get('total') or 0)>0 else 'encours' if opened else 'na' if not revenue and not matches else 'manque'; summary=_tr('aspect_text_57') if state == 'na' else _tr('aspect_text_58') if state == 'ok' else _tr('aspect_text_59'); addlink(_tr('aspect_text_60'),(m.get('links') or {}).get('payments'))
-        item = dict(key=key,label=label,state=state,summary=summary,numbers=numbers,checks=checks,cards=[dict(board=b,task_id=t.id,title=readable(t.title),status=t.status) for b,t in display],links=links,create={'title':title,'assignee':assignee} if not opened and state != 'ok' and entry['native'] else None)
+        item = dict(key=key,label=label,state=state,summary=summary,numbers=numbers,checks=checks,cards=[aspect_card(b,t) for b,t in display],links=links,create={'title':title,'assignee':assignee} if not opened and state != 'ok' and entry['native'] else None)
         if key == 'usage':
             item['about'] = k['actions'].get('about', {})
         out.append(item)
