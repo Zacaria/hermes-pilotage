@@ -6,11 +6,11 @@ var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDes
 // /api/plugins/pilotage/* (dashboard/plugin_api.py) through ctx.rest, like the Kanban plugin.
 // Loaded uncompiled: no JSX; imports only @hermes/plugin-sdk and react.
 import * as sdk from '@hermes/plugin-sdk'
-import { createElement as h, useCallback, useEffect, useRef, useState } from 'react'
+import { createElement as h, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.36.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.36.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -1559,24 +1559,30 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
               (card.attachments || []).length >= 2 && h('button',{type:'button',className:'sheet-icon sheet-download-all',disabled:zipBusy,'aria-busy':zipBusy,'aria-label':zipBusy ? t('sheetPreparing') : t('sheetDownloadAllTitle',{count:card.attachments.length}),title:zipBusy ? t('sheetPreparing') : t('sheetDownloadAllTitle',{count:card.attachments.length}),onClick:downloadAll},icon('download')),true))),
         zoom && h(ZoomViewer,{zoom,close:()=>setZoom(null)})));
   }
-  // The Forge: the queue as a factory built in a cave, seen from the side. Two painted scenes, wide and tall; every
-  // zone below is a strip of their floor, in pixels of the picture: x from–to, back edge and front edge (left, right).
-  // Running cards work at a bench on the two decks, cards waiting on you stand on the cliff ledge, delivered ones leap out.
+  // The Forge: the queue as a pixel-art factory built in a cave, seen from the side. Two scenes, wide and tall; every
+  // zone below is a strip of their floor, in pixels of the original picture: x from–to, back edge and front edge (left,
+  // right). `parts` and what follows are in art pixels (`px` of them across). Running cards work at a bench on the two
+  // decks, cards waiting on you stand on the cliff ledge, delivered ones leap out.
   const HOUSE_KINDS = ['ready','scheduled','work','mine','blocked'];
+  const HOUSE_SIZES = [62,48,38,30]; // heights an android is drawn in, in art pixels: never scaled in between
   const HOUSE_SCENES = {
-    large:{w:1671,h:941,top:110,bottom:0,decks:['up','low'],lane:{up:x => 500 - x * .025,low:() => 885},links:[[[1165,478],[1335,748]]],
+    large:{art:'decor-large',px:640,w:1671,h:941,top:110,bottom:0,decks:['up','low'],lane:{up:x => 500 - x * .025,low:() => 885},links:[[[1165,478],[1335,748]]],
       zones:{scheduled:{deck:'up',x:[14,215],back:[352,350],front:[508,505]},up:{deck:'up',x:[235,1150],back:[350,340],front:[500,475]},mine:{deck:'up',x:[1200,1510],back:[374,405],front:[458,474]},
         ready:{deck:'low',x:[14,235],back:[768,760],front:[893,893]},low:{deck:'low',x:[300,1130],back:[760,705],front:[893,880]},blocked:{deck:'low',x:[1160,1420],back:[778,768],front:[893,893]}},
-      enter:[-90,885],exit:['low',[1440,840]],leap:[[1580,690],[1820,800]],
+      enter:[-90,885],exit:['low',[1440,840]],leap:[1820,800],
       labels:{scheduled:[14,524],work:[470,512],ready:[14,900],mine:[1215,490],blocked:[1165,900],exit:[1500,620]},
-      falls:[[562,0,46,150],[446,130,30,78],[1545,275,48,130],[1590,590,70,110]],glows:[[688,150,26,160],[1020,155,26,95],[222,645,28,95],[848,598,24,62],[312,220,20,100]]},
-    tall:{w:941,h:1672,top:150,bottom:34,decks:['up','low','ledge'],lane:{up:x => 540 - x * .025,low:x => 1055 - x * .1,ledge:() => 1450},links:[[[900,520],[925,470],[900,840]],[[640,985],[650,950],[590,1400]]],
+      parts:[['fall',609,224,31,83,0,360,8,105,8],['giant',303,13,73,77,0,443,8,420,8],['hook',423,3,43,70,0,520,8,240,8],['fall',566,219,41,67,0,590,8,105,8],['gear',222,213,45,45,0,657,10,120,10],['fall',609,161,14,42,450,657,8,105,8],['gear',218,33,41,41,0,702,10,120,10],['fire',153,63,60,36,0,743,8,95,8],['pour',350,209,50,35,0,779,8,110,8],['fall',586,102,29,31,400,779,8,105,8],['fall',549,120,18,30,0,814,8,105,8],['molten',69,245,218,26,0,844,8,110,2],['gear',233,77,15,15,0,948,10,120,10],['screen',288,228,21,15,150,948,8,130,8],['fall',153,0,24,12,318,948,8,105,8],['gauge',252,67,11,11,510,948,8,190,8],['gauge',263,231,11,11,0,963,8,190,8]],
+      tubes:[[120,73,7,27],[269,57,7,42],[393,63,6,35],[18,220,5,29],[39,249,6,19],[87,249,7,33],[326,234,6,21],[409,234,6,17]],fire:[153,63,60],cauldron:[374,228],steam:[[147,32],[105,75],[196,33],[235,214]],
+      mist:[[625,300],[586,282],[600,134],[560,148]],sky:[532,28,90,30],rail:[170,455],drones:[[260,215,94,46,2],[215,190,232,37,1]]},
+    tall:{art:'decor-tall',px:360,w:941,h:1672,top:150,bottom:34,decks:['up','low','ledge'],lane:{up:x => 540 - x * .025,low:x => 1055 - x * .1,ledge:() => 1450},links:[[[900,520],[925,470],[900,840]],[[640,985],[650,950],[590,1400]]],
       zones:{scheduled:{deck:'up',x:[34,195],back:[398,394],front:[542,536]},up:{deck:'up',x:[200,906],back:[394,386],front:[534,514]},
         ready:{deck:'low',x:[34,195],back:[905,888],front:[1064,1048]},low:{deck:'low',x:[200,906],back:[888,818],front:[1046,962]},
         mine:{deck:'ledge',x:[30,370],back:[1350,1352],front:[1562,1548]},blocked:{deck:'ledge',x:[385,650],back:[1366,1385],front:[1540,1462]}},
-      enter:[-90,1055],exit:['ledge',[700,1405]],leap:[[820,1290],[1060,1420]],
+      enter:[-90,1055],exit:['ledge',[700,1405]],leap:[1060,1420],
       labels:{scheduled:[14,556],work:[540,548],ready:[14,1082],mine:[14,1572],blocked:[385,1572],exit:[760,1085]},
-      falls:[[262,60,54,150],[708,1290,34,130],[820,1410,34,150],[750,1570,70,100]],glows:[[386,235,24,110],[684,235,24,110],[42,750,30,75],[340,715,30,75],[646,680,28,75],[882,645,26,70]]}
+      parts:[['giant',183,47,68,78,0,640,8,420,5],['hook',267,38,39,63,0,796,8,240,8],['fall',318,535,16,59,0,859,8,105,8],['fall',282,595,44,45,0,918,8,105,8],['gear',147,248,45,45,0,963,10,120,8],['fall',269,493,17,41,0,1053,8,105,8],['pour',268,234,53,38,0,1094,8,110,6],['fall',331,603,29,37,0,1170,8,105,8],['gear',123,72,37,37,0,1207,10,120,9],['fire',85,100,43,27,0,1281,8,95,8],['fall',114,20,24,25,0,1308,8,105,8],['molten',72,281,141,24,0,1333,8,110,2],['screen',213,257,21,15,0,1429,8,130,8],['gear',136,113,13,13,168,1429,10,120,10],['fall',306,491,18,11,0,1444,8,105,8],['gauge',150,102,11,11,144,1444,8,190,8],['gauge',190,264,11,11,232,1444,8,190,8]],
+      tubes:[[61,109,5,27],[168,88,5,46],[263,90,6,48],[17,287,10,19],[46,276,5,22],[132,275,8,27],[251,263,7,26],[340,253,5,25]],fire:[85,100,43],cauldron:[297,262],steam:[[92,72],[132,96],[118,250],[250,262]],
+      mist:[[302,634],[326,592],[278,532],[345,634]],sky:[285,408,67,32],rail:[90,285],drones:[[185,125,92,38,2],[175,140,264,31,1]]}
   };
   // n places in a strip of floor: the number of staggered rows that gives the biggest androids. `wide`: height an
   // android may take for one unit of pitch (a bench beside it needs more room than someone waiting).
@@ -1600,15 +1606,17 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   // Pure: (width, benches, androids per zone, enlarged, wished height) → scene, benches, places and ways, in screen pixels.
   function houseLayout({width, max, counts = {}, big = false, tall = 0}) {
     const W = Math.max(300,Math.round(width)), scene = HOUSE_SCENES[!big && W < 640 ? 'tall' : 'large'], rest = ['ready','scheduled','mine','blocked'], zones = scene.zones;
+    const unit = scene.w / scene.px, snap = v => Object.assign(v,{art:unit * (HOUSE_SIZES.find(n => n * unit <= v.art * 1.1) || 30)});
     let s = W / scene.w, up, low, fits;
     if (big && W < 900) s = Math.max(s,tall / scene.h);
     const half = [Math.ceil(max / 2),Math.floor(max / 2)];
     const fill = () => {
-      const o = {s,wide:max > 24 ? 1.3 : 1.04,tallest:205,least:0};
-      up = houseRows(zones.up,half[0],o); low = houseRows(zones.low,half[1],o);
+      // An android and its bench stand side by side, so their pitch is wide.
+      const o = {s,wide:.875,tallest:62 * unit,least:0};
+      up = snap(houseRows(zones.up,half[0],o)); low = snap(houseRows(zones.low,half[1],o));
       // Everyone at work has the same height; those who wait are never much taller than them.
-      const art = Math.min(up.art,low.art), tallest = Math.min(190,Math.max(art,60 / s)); up.art = low.art = art;
-      fits = Object.fromEntries(rest.map(kind => [kind,houseRows(zones[kind],counts[kind] || 0,{s,wide:1.7,tallest:kind === 'mine' ? Math.max(tallest,130) : tallest,least:big ? 0 : 32})]));
+      const art = Math.min(up.art,low.art), tallest = Math.max(art,48 * unit); up.art = low.art = art;
+      fits = Object.fromEntries(rest.map(kind => [kind,snap(houseRows(zones[kind],counts[kind] || 0,{s,wide:1.7,tallest,least:big ? 0 : 32}))]));
     };
     const boxW = v => Math.min(v.pitch,v.art * .8) * s, boxH = v => Math.min(v.row * .94,v.art) * s;
     // Enlarged, the scene grows until every card is as big as a finger.
@@ -1617,8 +1625,8 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const px = ([x,y]) => ({x:x * s,y:y * s - above});
     const spotOf = (v,zone,p) => Object.assign(px([p.x,p.y]),{deck:zone.deck,w:boxW(v),h:boxH(v),art:v.art * s,room:v.pitch * s});
     const desks = Array.from({length:max},(_,i) => {
-      const v = i % 2 ? low : up, zone = zones[i % 2 ? 'low' : 'up'], p = v.at(i >> 1), bench = v.art * .66;
-      return Object.assign(spotOf(v,zone,{x:p.x - bench * .36,y:p.y}),{bench:Object.assign(px([p.x + bench * .5,p.y]),{size:bench * s})});
+      const v = i % 2 ? low : up, zone = zones[i % 2 ? 'low' : 'up'], p = v.at(i >> 1), z = v.art / 62;
+      return Object.assign(spotOf(v,zone,{x:p.x - 20 * z,y:p.y}),{bench:Object.assign(px([p.x + 10 * z,p.y]),{size:46 * z * s})});
     });
     const places = Object.fromEntries(rest.map(kind => { const v = fits[kind], n = counts[kind] || 0; return [kind,{shown:n <= v.cap ? n : v.cap - 1,at:i => spotOf(v,zones[kind],v.at(i))}]; }));
     // Ways: down to the front lane of the deck, through the stairs or a jump, along the other lane, to the place.
@@ -1630,9 +1638,8 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       return points.concat([lane(b),b]).map(p => ({x:p.x,y:p.y}));
     };
     const enter = Object.assign(px(scene.enter),{deck:'low'}), exit = Object.assign(px(scene.exit[1]),{deck:scene.exit[0]});
-    const box = ([x,y,w,h]) => Object.assign(px([x,y]),{w:w * s,h:h * s});
-    return {width:scene.w * s,height:natural - above - below,above,natural,tall:scene === HOUSE_SCENES.tall,desks,places,spot:(kind,i) => kind === 'work' ? desks[i] : places[kind].at(i),way,enter,exit,leap:scene.leap.map(px),
-      labels:Object.fromEntries(Object.entries(scene.labels).map(([k,p]) => [k,px(p)])),falls:scene.falls.map(box),glows:scene.glows.map(box)};
+    return {scene,pixel:unit * s,width:scene.w * s,height:natural - above - below,above,natural,tall:scene === HOUSE_SCENES.tall,desks,places,spot:(kind,i) => kind === 'work' ? desks[i] : places[kind].at(i),lane,way,enter,exit,leap:px(scene.leap),
+      labels:Object.fromEntries(Object.entries(scene.labels).map(([k,p]) => [k,px(p)]))};
   }
   const houseKey = item => item.board + '\u0000' + item.task_id;
   // What changed between two readings: who moved, who arrived, who left (delivered or not).
@@ -1659,20 +1666,195 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const used = new Set(houseDesks.values());
     work.forEach(item => { const key = houseKey(item), at = houseDesks.get(key); if (at != null && at < Math.max(work.length,seatDesks.max || 0)) return; used.delete(at); let n = 0; while (used.has(n)) n++; used.add(n); houseDesks.set(key,n); });
   }
-  // Eight androids, twelve poses each on one sheet (4 × 3); six benches on another. The pictures come from the API as
-  // text and are written once in one style sheet, so 64 androids share the same few pictures.
+  // Eight androids, 64 drawings each in four sizes; benches, drone and moving parts of the forge on three more sheets
+  // (formats: dashboard/art/README.md). The pictures come from the API as text and are decoded once per page.
   const HOUSE_LOOKS = ['smith','welder','scribe','weaver','ronin','scout','giant','monk'];
-  const artAsked = new Set(); let artSheet = null;
+  const artImages = new Map();
   function loadArt(name) {
-    if (artAsked.has(name)) return;
-    artAsked.add(name);
+    if (artImages.has(name)) return;
+    artImages.set(name,null);
     SDK.fetchJSON(API + 'art/' + name).then(r => {
       if (!r || !/^data:image\/webp;base64,[\w+/=]+$/.test(r.src)) throw new Error('art');
-      if (!artSheet) { artSheet = document.createElement('style'); document.head.appendChild(artSheet); }
-      artSheet.append(`.pilotage .art-${name}{background-image:url(${r.src})}`);
-    }).catch(() => artAsked.delete(name));
+      const img = new Image();
+      return new Promise((ok,no) => { img.onload = ok; img.onerror = no; img.src = r.src; }).then(() => artImages.set(name,img));
+    }).catch(() => artImages.delete(name));
   }
-  function dropArt() { if (artSheet) artSheet.remove(); artSheet = null; artAsked.clear(); }
+  // Sheet geometry per size of HOUSE_SIZES: android cell, bench cell, top of the size's block.
+  const HOUSE_CELLS = [{w:56,h:72,y:0,bench:46,by:0},{w:43,h:56,y:288,bench:36,by:368},{w:34,h:44,y:512,bench:28,by:656},{w:27,h:35,y:688,bench:22,by:880}];
+  // Row, first column, drawings, milliseconds each (0: driven by the distance walked, so feet never slide).
+  const HOUSE_CLIPS = {walk:[0,0,8,0],carry:[0,8,8,0],strike:[1,0,8,95],panel:[1,8,8,140],weld:[2,0,8,110],wait:[2,8,8,260],read:[3,0,8,240],wave:[3,8,4,200],sleep:[3,12,4,700]};
+  const HOUSE_WORK = {write:'strike',run:'weld',read:'read',browse:'panel',delegate:'panel',think:'wait',idle:'sleep'};
+  const HOUSE_BENCH = {idle:[0,400],write:[1,250],run:[2,110],read:[3,300],browse:[4,260],delegate:[5,320],think:[6,180]};
+  // The living scene, drawn in art pixels on one canvas. It does not follow « reduce motion »: movement is what this
+  // block shows, it is slow and never flashes. It rests while the page or the block is out of sight.
+  function forgeStage(root, canvas) {
+    const out = canvas.getContext('2d'), low = document.createElement('canvas'), g = low.getContext('2d'), actors = new Map(), bits = [];
+    let layout = null, scene = null, benches = [], frame = 0, last = 0, seen = true, held = null, puff = 0;
+    const px = p => ({x:p.x / layout.pixel,y:(p.y + layout.above) / layout.pixel,deck:p.deck}), css = p => ({x:p.x * layout.pixel,y:p.y * layout.pixel - layout.above,deck:p.deck});
+    const between = (a,b) => a + Math.random() * (b - a);
+    const route = (points,speed,more) => {
+      const pts = points.map(p => ({x:p.x,y:p.y})).filter((p,i,all) => !i || Math.hypot(p.x - all[i-1].x,p.y - all[i-1].y) > .5), at = [0];
+      for (let i = 1; i < pts.length; i++) at.push(at[i-1] + Math.hypot(pts[i].x - pts[i-1].x,pts[i].y - pts[i-1].y));
+      return Object.assign({pts,at,length:at[at.length-1],gone:0,speed},more);
+    };
+    const pose = (a,clip,now,ms) => { a.clip = clip; a.since = now; a.next = now + ms; };
+    // A real move: brisk, and over before the next readings.
+    const travel = (a,way,more) => { const z = Math.max(.7,a.size / 62), r = route(way.map(px),0,Object.assign({real:true},more)); r.speed = Math.max(95 * z,r.length / 7); a.path = r; a.away = false; };
+    const settle = (a,now) => { a.path = null; a.away = false; a.face = a.kind === 'work' ? 1 : a.face; pose(a,a.kind === 'work' ? HOUSE_WORK[a.act] : a.kind === 'scheduled' ? 'sleep' : 'wait',now,a.kind === 'work' ? between(14000,40000) : between(1500,8000)); };
+
+    // What someone does next, once the current gesture has lasted. None of it says anything about the card.
+    function decide(a, now) {
+      const z = a.size / 62, calm = a === held;
+      if (Math.hypot(a.x - a.home.x,a.y - a.home.y) > 1) { if (!calm) a.path = route([a,a.home],38 * z); else a.next = now + 500; return; }
+      if (a.kind === 'scheduled' || a.act === 'idle') return pose(a,'sleep',now,60000);
+      if (a.kind === 'work') {
+        const base = HOUSE_WORK[a.act], team = Array.from(actors.values()).filter(o => o.kind === 'work' && o.act !== 'idle');
+        if (a.clip !== base) return pose(a,base,now,between(14000,40000));
+        if (calm) return void (a.next = now + 2000);
+        if ((a.act === 'think' || a.act === 'delegate') && Math.random() < .5) return pose(a,a.act === 'think' ? 'read' : 'wave',now,between(2400,4200));
+        if (team.filter(o => o.away).length >= Math.max(1,Math.ceil(team.length / 6))) return void (a.next = now + between(3000,9000));
+        // An errand along the deck: to another bench or a machine, and back with a crate.
+        const deck = benches.filter(b => b.deck === a.home.deck), goal = deck[Math.floor(Math.random() * deck.length)], x = Math.max(10,Math.abs(goal.x - a.x) > 24 ? goal.x - 14 * z : a.x + (a.x > scene.px / 3 ? -70 : 70));
+        const stand = X => css({x:X,y:a.y,deck:a.home.deck}), there = [stand(a.x),layout.lane(stand(a.x)),layout.lane(stand(x))].map(px);
+        a.away = true; a.path = route(there,60 * z,{then:t => { pose(a,'wait',t,0); a.path = route([a,a],1,{pause:1200,then:() => { a.path = route(there.slice().reverse(),52 * z,{carry:true}); }}); }}); return;
+      }
+      const room = Math.min(44,a.room / 2 - 9 * z);
+      if (a.kind === 'mine' && a.clip !== 'wave' && Math.random() < .6) return pose(a,'wave',now,2400);
+      if (calm || room < 5 || Math.random() < .35) { if (!calm) a.face = Math.random() < .5 ? -1 : 1; return pose(a,a.kind === 'ready' && Math.random() < .3 ? 'read' : 'wait',now,between(2500,7000)); }
+      const side = Math.random() < .5 ? -1 : 1, away = {x:a.home.x + side * between(room * .5,room),y:a.home.y};
+      a.path = route([a,away],34 * z,{then:t => { pose(a,'wait',t,0); a.path = route([a,a],1,{pause:between(700,2600),then:() => { a.path = route([a,a.home],34 * z); }}); }});
+    }
+    function advance(a, now, dt) {
+      const p = a.path;
+      if (!p) { if (now >= a.next) decide(a,now); return; }
+      if (a === held && !p.real) { a.path = null; a.away = false; a.face = 1; pose(a,'wait',now,500); return; }
+      if (p.pause) { if (!p.end) p.end = now + p.pause; if (now < p.end) return; }
+      else {
+        p.gone = Math.min(p.length,p.gone + p.speed * dt / 1000); a.steps += p.speed * dt / 1000;
+        let i = 1; while (i < p.pts.length - 1 && p.at[i] < p.gone) i++;
+        const from = p.pts[i-1], to = p.pts[i] || from, part = p.pts.length > 1 ? (p.gone - p.at[i-1]) / (p.at[i] - p.at[i-1]) : 1;
+        a.x = from.x + (to.x - from.x) * part; a.y = from.y + (to.y - from.y) * part; if (Math.abs(to.x - from.x) > 1) a.face = to.x < from.x ? -1 : 1;
+        a.clip = p.carry ? 'carry' : 'walk';
+        if (p.gone < p.length) return;
+      }
+      if (p.then) { a.path = null; p.then(now); } else settle(a,now);
+    }
+    // Out through the cave mouth with the crate; `done` once outside.
+    function leap(a, now) {
+      const u = Math.min(1,(now - a.leap.start) / 900), {from,to} = a.leap, top = Math.min(from.y,to.y) - 34; if (!a.leap.told) { a.leap.told = true; a.el.classList.add('leap'); }
+      a.x = from.x + (to.x - from.x) * u; a.y = (1 - u) * (1 - u) * from.y + 2 * u * (1 - u) * top + u * u * to.y; a.face = 1; a.clip = 'carry';
+      if (u === 1) { actors.delete(a.key); a.done(); }
+    }
+
+    function emit(kind, x, y, vx, vy, life) { if (bits.length < 160) bits.push({kind,x,y,vx,vy,life,age:0}); }
+    function weather(now) {
+      if (now < puff) return; puff = now + 240;
+      const s = scene.steam[Math.floor(Math.random() * scene.steam.length)], m = scene.mist[Math.floor(Math.random() * scene.mist.length)], [fx,fy,fw] = scene.fire;
+      if (Math.random() < .55) for (let i = 0; i < 3; i++) emit('steam',s[0] + between(-1,1),s[1] - i,between(-2,3),between(-13,-7),between(900,1700));
+      if (Math.random() < .5) emit('mist',m[0] + between(-8,8),m[1] + between(-3,3),between(-4,4),between(-2,0),between(1800,3200));
+      emit('ember',fx + between(4,fw - 4),fy + between(4,16),between(-5,5),between(-20,-9),between(900,2000));
+      emit('ember',scene.cauldron[0] + between(-9,9),scene.cauldron[1],between(-7,7),between(-24,-12),between(600,1300));
+    }
+    const dot = (colour,x,y,w = 1,h = 1,alpha = 1) => { g.globalAlpha = alpha; g.fillStyle = colour; g.fillRect(Math.round(x),Math.round(y),w,h); };
+    function drawBits(dt) {
+      for (let i = bits.length - 1; i >= 0; i--) {
+        const b = bits[i], u = (b.age += dt) / b.life; if (u >= 1) { bits.splice(i,1); continue; }
+        b.x += b.vx * dt / 1000; b.y += b.vy * dt / 1000;
+        if (b.kind === 'spark' || b.kind === 'weld') { b.vy += 170 * dt / 1000; dot(b.kind === 'weld' ? (u < .5 ? 'white' : 'mediumpurple') : u < .4 ? 'lightyellow' : u < .75 ? 'gold' : 'darkorange',b.x,b.y); }
+        else if (b.kind === 'ember') dot(u < .35 ? 'khaki' : u < .7 ? 'orange' : 'orangered',b.x + Math.sin(b.age / 180) * 1.5,b.y,1,1,u > .8 ? .6 : 1);
+        else if (b.kind === 'steam') { const n = 1 + Math.floor(u * 4); dot('thistle',b.x - n / 2,b.y - n / 2,n,n,u < .35 ? .5 : u < .7 ? .33 : .16); }
+        else dot('aliceblue',b.x,b.y,7,2,u < .25 || u > .75 ? .14 : .26);
+      }
+      g.globalAlpha = 1;
+    }
+    function drawPart([kind,x,y,w,h,sx,sy,frames,ms,across], now, img) {
+      let X = x, i = Math.floor(now / ms) % frames;
+      if (kind === 'hook') {                                                        // the crane trolley: goes, waits, comes back
+        const [a,b] = scene.rail, u = now / 36000 % 1, go = v => { v = Math.max(0,Math.min(1,v)); return v * v * (3 - 2 * v); }, far = go((u - .08) / .32) - go((u - .58) / .32);
+        X = Math.round(a + (b - a) * far); if (u > .5 && u < .92) { dot('black',X + w / 2 - 7,y + h - 2,14,11); dot('dimgray',X + w / 2 - 6,y + h - 1,12,9); dot('gray',X + w / 2 - 6,y + h - 1,12,2); dot('black',X + w / 2 - 1,y + h + 1,2,7); }
+      }
+      g.drawImage(img,sx + i % across * w,sy + Math.floor(i / across) * h,w,h,X,y,w,h);
+    }
+    function drawDrone([mid,reach,y,seconds,size], now) {
+      const img = artImages.get('props'), c = HOUSE_CELLS[size].bench, t = now / 1000 * 2 * Math.PI / seconds, x = Math.round(mid + reach * Math.sin(t)), Y = Math.round(y + Math.sin(now / 420) * 1.6); if (!img) return;
+      g.drawImage(img,Math.floor(now / 80) % 4 * c,HOUSE_CELLS[size].by + 7 * c,c,c,x - (c >> 1),Y - (c >> 1),c,c);
+    }
+    function drawBench(b, now) {
+      const img = artImages.get('props'), c = HOUSE_CELLS[b.size], owner = b.key && actors.get(b.key), there = owner && !owner.path, [row,ms] = HOUSE_BENCH[b.act], X = Math.round(b.x - c.bench / 2), Y = Math.round(b.y) - c.bench; if (!img) return;
+      g.drawImage(img,(!owner || there ? Math.floor(now / ms + b.phase) % 4 : 0) * c.bench,c.by + row * c.bench,c.bench,c.bench,X,Y,c.bench,c.bench);
+      if (b.over) { g.strokeStyle = 'orange'; g.setLineDash([2,2]); g.strokeRect(X + .5,Y + .5,c.bench - 1,c.bench - 1); g.setLineDash([]); }
+    }
+    function drawActor(a, now) {
+      const img = artImages.get(HOUSE_LOOKS[a.look]), n = HOUSE_SIZES.indexOf(a.size), c = HOUSE_CELLS[n], z = a.size / 62, [row,col,frames,ms] = HOUSE_CLIPS[a.clip], X = Math.round(a.x), Y = Math.round(a.y);
+      const i = a.leap ? 4 : ms ? Math.floor((now - a.since) / ms + (a.clip === 'wave' ? 0 : a.phase)) % frames : Math.floor(a.steps / (4.78 * z)) % frames;
+      if (!a.leap) { dot('black',X - 9 * z,Y - 2,18 * z,3,.35); g.globalAlpha = 1; }
+      if (img) {
+        if (a.face < 0) g.setTransform(-1,0,0,1,2 * X,0);
+        g.drawImage(img,(col + i) * c.w,c.y + row * c.h,c.w,c.h,X - Math.round(22.3 * z),Y - c.h + 1,c.w,c.h);
+        g.setTransform(1,0,0,1,0,0);
+      }
+      if (a.clip === 'strike' && i === 5 && a.drawn !== 5) for (let k = 0; k < 11; k++) emit('spark',X + 30 * z + between(-3,3),Y - 27 * z,between(-46,46),between(-75,-20),between(260,620));
+      if (a.clip === 'weld' && Math.random() < .5) emit('weld',X + 29 * z + between(-1,1),Y - 29 * z,between(-34,34),between(-52,4),between(140,340));
+      a.drawn = i;
+      if (a === held) { const top = Y - a.size * (a.clip === 'sleep' ? .62 : 1.12) - 5 + Math.round(Math.sin(now / 160)); for (let k = 0; k < 3; k++) dot('greenyellow',X - 2 + k,top + k,5 - 2 * k,1); }
+    }
+    function draw(now, dt) {
+      const back = artImages.get(scene.art); g.clearRect(0,0,low.width,low.height);
+      if (back) {
+        g.drawImage(back,0,0,low.width,low.height,0,0,low.width,low.height); scene.parts.forEach(p => drawPart(p,now,back));
+        scene.tubes.forEach(([x,y,w,h],i) => { dot('greenyellow',x,y,w,h,.09 + .08 * Math.sin(now / 780 + i * 1.9)); for (let k = 0; k < 2; k++) dot('ivory',x + 1 + (i + k * 2) % Math.max(1,w - 2),y + h - 2 - (now / (90 + 25 * k) + i * 9 + k * h / 2) % (h - 3),1,1,.85); });
+        const [sx,sy,sw,sh] = scene.sky; for (let i = 0; i < 3; i++) { const x = sx + (now / 260 + i * 37) % sw, y = sy + sh * (.25 + .22 * i) + Math.sin(now / 900 + i) * 2, up = Math.floor(now / 190 + i) % 2 ? 1 : -1; dot('indigo',x,y); dot('indigo',x - 1,y + (up > 0 ? 0 : -1)); dot('indigo',x + 1,y + (up > 0 ? 0 : -1)); dot('indigo',x - 2,y - up); dot('indigo',x + 2,y - up); }
+        g.globalAlpha = 1; drawDrone(scene.drones[0],now); weather(now);
+      }
+      const floor = benches.map(b => [b.y - .5,drawBench,b]).concat(Array.from(actors.values(),a => [a.y,drawActor,a])).sort((a,b) => a[0] - b[0]);
+      floor.forEach(([,paint,who]) => paint(who,now)); drawBits(dt); if (back) drawDrone(scene.drones[1],now);
+      out.clearRect(0,0,canvas.width,canvas.height); out.imageSmoothingEnabled = false; out.drawImage(low,0,0,canvas.width,canvas.height);
+    }
+    // The button follows its android: same click target, name and focus wherever it walks.
+    function follow(a) {
+      const p = css({x:Math.round(a.x),y:Math.round(a.y)}), move = `translate(-50%,-100%) translate(${(p.x - a.at.x).toFixed(1)}px,${(p.y - a.at.y).toFixed(1)}px)`, moving = !!(a.leap || a.path && a.path.real);
+      if (a.move !== move) a.el.style.transform = a.move = move;
+      if (a.el.classList.contains('moving') !== moving) a.el.classList.toggle('moving',moving);
+    }
+    function tick(now) {
+      frame = requestAnimationFrame(tick); const dt = now - last; if (dt < 40) return; last = now;
+      const step = Math.min(100,dt); Array.from(actors.values()).forEach(a => { if (a.leap) leap(a,now); else advance(a,now,step); follow(a); }); draw(now,step);
+    }
+    const run = () => { const on = !!layout && seen && !document.hidden; if (on && !frame) { last = performance.now() - 41; frame = requestAnimationFrame(tick); } if (!on && frame) { cancelAnimationFrame(frame); frame = 0; } };
+    const watch = new IntersectionObserver(list => { seen = list[list.length-1].isIntersecting; run(); }); watch.observe(canvas); document.addEventListener('visibilitychange',run);
+    const hold = e => { const el = e.target.closest && e.target.closest('.house-bot'); held = el && e.type !== 'pointerout' && e.type !== 'focusout' ? actors.get(el.dataset.key) || null : null; };
+    const holds = ['pointerover','pointerout','focusin','focusout']; holds.forEach(type => root.addEventListener(type,hold));
+    const actor = (key,el,look,size,at) => { const seed = Array.from(key).reduce((n,c) => (n * 31 + c.charCodeAt(0)) % 9973,7); return {key,el,look,size,at,phase:seed % 8,steps:seed % 30,face:seed % 2 ? 1 : -1,clip:'wait',since:0,next:0}; };
+    return {
+      where: key => { const a = actors.get(key); return a && css({x:a.x,y:a.y,deck:a.home.deck}); },
+      // The new reading: who is where. `still`: first drawing or resize, everyone is simply in place.
+      sync(next, cards, desks, still) {
+        layout = next; scene = next.scene; const now = performance.now(), wide = scene.px, tall = Math.round(scene.px * scene.h / scene.w), k = Math.max(1,Math.min(4,Math.ceil(layout.width * (window.devicePixelRatio || 1) / wide - .01)));
+        if (low.width !== wide || low.height !== tall) { low.width = wide; low.height = tall; bits.length = 0; } if (canvas.width !== wide * k || canvas.height !== tall * k) { canvas.width = wide * k; canvas.height = tall * k; }
+        const here = new Set(cards.map(c => c.key)); actors.forEach((a,key) => { if (!a.done && !here.has(key)) actors.delete(key); });
+        const els = new Map(Array.from(root.querySelectorAll('button.house-bot'),el => [el.dataset.key,el]));
+        cards.forEach(c => {
+          let a = actors.get(c.key); const fresh = !a, home = px(c.at), size = Math.round(c.at.art / layout.pixel);
+          if (fresh) { a = actor(c.key,null,c.look,size,c.at); actors.set(c.key,a); const from = still ? home : px(layout.enter); a.x = from.x; a.y = from.y; }
+          const moved = fresh || a.kind !== c.kind || Math.hypot(a.home.x - home.x,a.home.y - home.y) > .5, start = fresh ? layout.enter : css({x:a.x,y:a.y,deck:a.home.deck}), shift = !fresh && a.kind === c.kind, act = a.act;
+          Object.assign(a,{el:els.get(c.key),look:c.look,size,at:c.at,home,kind:c.kind,act:c.act,room:c.at.room / layout.pixel,move:null});
+          if (still) { a.x = home.x; a.y = home.y; settle(a,now); a.next = now + between(1500,a.kind === 'work' ? 26000 : 7000); }
+          else if (moved) travel(a,shift ? [start,c.at] : layout.way(start,c.at));
+          else if (act !== a.act && !a.path) settle(a,now);
+        });
+        benches = desks.map((d,i) => Object.assign(px(d.bench),{deck:d.deck,size:HOUSE_SIZES.indexOf(Math.round(d.art / layout.pixel)),key:d.key,act:d.act || 'idle',over:d.over,phase:i % 4}));
+        // Drawn now, so a resized canvas never shows blank.
+        actors.forEach(follow); draw(now,0); run();
+      },
+      leave(gone, el, done) {
+        const a = actor('gone' + gone.key,el,gone.look,Math.round(gone.at.art / layout.pixel),{x:0,y:0}), from = gone.start || gone.at, out_ = gone.to !== 'away', p = px(from); Object.assign(a,{x:p.x,y:p.y,home:p,kind:'gone',done});
+        travel(a,layout.way(from,out_ ? layout.exit : layout.enter),{carry:out_,then:now => { if (!out_) { actors.delete(a.key); done(); return; } const end = px(layout.leap); a.leap = {start:now,from:{x:a.x,y:a.y},to:end}; }}); actors.set(a.key,a); follow(a);
+      },
+      forget: key => actors.delete('gone' + key),
+      stop() { cancelAnimationFrame(frame); frame = 0; layout = null; watch.disconnect(); document.removeEventListener('visibilitychange',run); holds.forEach(type => root.removeEventListener(type,hold)); }
+    };
+  }
+  const dropArt = () => artImages.clear();
   // One look per project while it is on screen; two projects share one only when the eight are taken.
   const houseLooks = new Map();
   function dressProjects(slugs) {
@@ -1686,24 +1868,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     });
   }
   const houseSlug = item => item.project_slug || item.project || '';
-  // Poses per state: the first, then the one it alternates with. Benches: 0 empty, 1 anvil, 2 welding, 3 plans, 4 screen, 5 crates.
-  const HOUSE_POSES = {write:[0,1],run:[2],read:[3],browse:[4],delegate:[8,9],think:[5],idle:[10],ready:[9],scheduled:[10],mine:[8,9],blocked:[5,9]};
-  const HOUSE_BENCH = {write:1,run:2,read:3,browse:4,delegate:5};
   const houseAct = item => item.stale ? 'idle' : item.activity || 'think';
-  function Android({look, poses, leaving}) {
-    const pose = (n,cls) => h('i',{key:cls,className:'pose ' + cls + ' art-' + HOUSE_LOOKS[look],style:{backgroundPosition:`${n % 4 * 100 / 3}% ${(n >> 2) * 50}%`}});
-    return h('span',{className:'bot-art','aria-hidden':true},h('span',{className:'bot-turn'},!leaving && h('span',{className:'bot-still' + (poses.length > 1 ? ' two' : '')},poses.map((n,i) => pose(n,'p' + i))),h('span',{className:'bot-run'},pose(6,'p0'),pose(7,'p1')),leaving && h('span',{className:'bot-leap'},pose(11,'p0'))));
-  }
-  // The cave behind them: the painting, falling water, breathing lamps, one bench per real slot.
-  function HouseScene({layout, work, seats, max}) {
-    const by = new Map(work.map((item,i) => [seats[i],item])), box = r => ({left:r.x,top:r.y,width:r.w,height:r.h}), decor = 'decor-' + (layout.tall ? 'tall' : 'large');
-    return h('div',{className:'house-decor art-' + decor,'aria-hidden':true,style:{backgroundSize:`${layout.width}px ${layout.natural}px`,backgroundPosition:`0 ${-layout.above}px`}},
-      ...layout.falls.map((r,i) => h('i',{key:'f' + i,className:'house-fall',style:Object.assign(box(r),{'--delay':-i * .7 + 's'})})),
-      ...layout.glows.map((r,i) => h('i',{key:'g' + i,className:'house-glow',style:Object.assign(box(r),{'--delay':-i * 1.3 + 's'})})),
-      ...layout.desks.map((d,i) => { const item = by.get(i), act = item && houseAct(item), b = d.bench; return h('i',{key:'d' + i,className:'house-bench art-props' + (act ? ' on do-' + act : '') + (i >= max ? ' over' : ''),
-        style:{left:b.x,top:b.y,width:b.size,height:b.size,zIndex:Math.round(b.y) - 6,backgroundPosition:(HOUSE_BENCH[act] || 0) * 20 + '% 0','--delay':item ? -houseDelay(item) + 's' : '0s'}},(act === 'write' || act === 'run') && h('b')); }));
-  }
-  const houseDelay = item => (Array.from(houseKey(item)).reduce((n,c) => n + c.charCodeAt(0),0) % 23) / 10;
   const houseState = (item,kind) => kind === 'work' ? t(item.stale ? 'houseStale' : 'houseDo_' + (item.activity || 'think')) : kind === 'mine' ? t(item.since ? 'houseMineSince' : 'houseMine',{time:when(item.since)}) : kind === 'blocked' ? t(item.since ? 'houseBlockedSince' : 'houseBlocked',{time:when(item.since)})
     : kind === 'scheduled' ? t(item.until ? 'houseUntil' : 'houseScheduled',{date:when(item.until)}) : item.reason ? t('houseReady',{reason:item.reason}) : t('houseReadyBare');
   function HouseBot({item, kind, at, big, onPick}) {
@@ -1711,21 +1876,12 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const slug = item.project_slug, label = text(item.title) + ' — ' + text(item.project) + ' · ' + houseState(item,kind), act = kind === 'work' ? houseAct(item) : '';
     const go = () => item.anonymous ? slug && onPick && onPick(slug) : cardOpener && cardOpener({board:item.board,task_id:item.task_id,title:item.title});
     return h('button',{type:'button',className:'house-bot is-' + kind + (act ? ' act-' + act : '') + (item.stale ? ' stale' : ''),'data-key':houseKey(item),title:label,'aria-label':label,onClick:go,
-      style:{left:at.x,top:at.y,width:at.w,height:at.h,zIndex:Math.round(at.y),'--art':at.art + 'px','--delay':-houseDelay(item) + 's'}},
-      h(Android,{look:houseLooks.get(houseSlug(item)) || 0,poses:HOUSE_POSES[act || kind]}),
+      style:{left:at.x,top:at.y,width:at.w,height:at.h,zIndex:Math.round(at.y),'--art':at.art + 'px'}},
       kind === 'mine' ? h('i',{className:'bot-sign mine'},'!') : small && (kind === 'blocked' || act === 'think') && !item.stale ? null : kind === 'blocked' ? h('i',{className:'bot-sign'},'…') : kind === 'scheduled' ? h('i',{className:'bot-sign z'},'z') : item.stale ? h('i',{className:'bot-sign mine'},'?') : act === 'think' ? h('i',{className:'bot-sign dots'},h('b'),h('b'),h('b')) : act === 'delegate' ? h('i',{className:'bot-waves'},h('b'),h('b')) : null,
-      h('span',{className:'bot-tag'},h(ProjectLogo,{slug,name:item.project,size:Math.round(Math.max(14,Math.min(24,at.art * .19)))}),big && at.room >= 72 && h('span',{className:'bot-name',style:{maxWidth:Math.min(110,at.room - 34)}},text(item.project))));
+      h('span',{className:'bot-tag'},h(ProjectLogo,{slug,name:item.project,size:Math.round(Math.max(14,Math.min(24,at.art * .19)))}),big && at.room >= (kind === 'work' || kind === 'mine' ? 72 : 140) && h('span',{className:'bot-name',style:{maxWidth:Math.min(110,at.room - 34)}},text(item.project))));
   }
-  // Runs along the way, facing where it goes. `end`: where the element already stands.
-  function houseRun(el, way, end, options) {
-    const steps = way.filter((p,i) => !i || Math.abs(p.x - way[i-1].x) + Math.abs(p.y - way[i-1].y) > 1), lengths = steps.map((p,i) => i ? Math.hypot(p.x - steps[i-1].x,p.y - steps[i-1].y) : 0), sum = lengths.reduce((a,c) => a + c,0) || 1; let run = 0, turn = 1;
-    const at = lengths.map(n => { run += n; return Math.min(1,run / sum); });
-    el.querySelector('.bot-turn').animate(steps.map((p,i) => { const next = steps[i+1]; if (next && Math.abs(next.x - p.x) > 2) turn = next.x < p.x ? -1 : 1; return {offset:at[i],transform:`scaleX(${turn})`,easing:'step-end'}; }),{duration:options.duration});
-    return el.animate(steps.map((p,i) => ({offset:at[i],transform:`translate(-50%,-100%) translate(${p.x - end.x}px,${p.y - end.y}px)`})),options);
-  }
-  const HOUSE_MS = 2600;
   function House({data, onPick, big, onEnlarge}) {
-    const root = useRef(null), last = useRef(null), [width,setWidth] = useState(0), [tall,setTall] = useState(0), [leaving,setLeaving] = useState([]);
+    const root = useRef(null), canvas = useRef(null), stage = useRef(null), last = useRef(null), [width,setWidth] = useState(0), [tall,setTall] = useState(0), [leaving,setLeaving] = useState([]);
     useEffect(() => { const el = root.current; if (!el) return; const fit = () => { setWidth(el.clientWidth); setTall(Math.max(0,big ? window.innerHeight - 130 : Math.round(window.innerHeight * .6))); }; fit(); const watch = new ResizeObserver(fit); watch.observe(el); window.addEventListener('resize',fit); return () => { watch.disconnect(); window.removeEventListener('resize',fit); }; },[]);
     const house = houseOf(data), max = data.limit.max == null ? house.work.length : data.limit.max;
     seatDesks.max = max; seatDesks(house.work);
@@ -1734,28 +1890,26 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const layout = houseLayout({width:width || 800,max:total,counts,big,tall}), placed = new Map();
     HOUSE_KINDS.forEach(kind => house[kind].forEach((item,i) => { if (kind !== 'work' && i >= layout.places[kind].shown) return; placed.set(houseKey(item),{item,kind,at:layout.spot(kind,kind === 'work' ? seats[i] : i)}); }));
     dressProjects(Array.from(placed.values(),p => houseSlug(p.item)).concat(leaving.map(g => houseSlug(g.item))));
-    useEffect(() => { if (width) ['props','decor-' + (layout.tall ? 'tall' : 'large'),...Array.from(houseLooks.values(),n => HOUSE_LOOKS[n])].forEach(loadArt); });
-    useEffect(() => {
+    useEffect(() => { if (width) ['props',layout.scene.art,...Array.from(houseLooks.values(),n => HOUSE_LOOKS[n])].forEach(loadArt); });
+    // Before the browser paints: the canvas and the buttons over it always show the same reading.
+    useLayoutEffect(() => {
+      if (!width) return;
       const before = last.current; last.current = {house,placed,layout,width};
+      if (!stage.current) stage.current = forgeStage(root.current,canvas.current);
       // First drawing, resize or hidden page: everyone is simply in place.
-      if (!before || !before.width || before.width !== width || before.layout.height !== layout.height || document.hidden || !root.current || !root.current.animate) return;
-      const bot = key => Array.from(root.current.querySelectorAll('.house-bot')).find(el => el.dataset.key === key);
-      const moves = houseMoves(before.house,house), moved = new Set(moves.map(m => m.key)), gone = [];
-      const travel = (el,way,end,ms) => { el.classList.add('moving'); const motion = houseRun(el,way,end,{duration:ms,easing:'linear'}); motion.onfinish = motion.oncancel = () => el.classList.remove('moving'); };
-      moves.forEach(move => {
-        const from = before.placed.get(move.key), to = placed.get(move.key);
-        if (to) { const el = bot(move.key); if (el) travel(el,layout.way(from ? from.at : layout.enter,to.at),to.at,HOUSE_MS); }
-        else if (from && !HOUSE_KINDS.includes(move.to)) gone.push(Object.assign({},from,{key:move.key,to:move.to}));
-      });
-      // Someone slid along the queue or the ledge.
-      placed.forEach((to,key) => { const from = before.placed.get(key); if (moved.has(key) || !from || from.kind !== to.kind || Math.hypot(from.at.x - to.at.x,from.at.y - to.at.y) < 1) return; const el = bot(key); if (el) travel(el,[from.at,to.at],to.at,700); });
-      if (gone.length) { setLeaving(old => old.filter(x => !gone.some(g => g.key === x.key)).concat(gone)); }
+      const still = !before || before.width !== width || before.layout.height !== layout.height || document.hidden, gone = [];
+      if (!still) houseMoves(before.house,house).forEach(move => { const from = before.placed.get(move.key); if (from && !placed.has(move.key) && !HOUSE_KINDS.includes(move.to)) gone.push(Object.assign({},from,{key:move.key,to:move.to,look:houseLooks.get(houseSlug(move.item)) || 0,start:stage.current.where(move.key)})); });
+      const by = new Map(house.work.map((item,i) => [seats[i],item]));
+      stage.current.sync(layout,Array.from(placed,([key,p]) => ({key,kind:p.kind,at:p.at,act:p.kind === 'work' ? houseAct(p.item) : '',look:houseLooks.get(houseSlug(p.item)) || 0})),
+        layout.desks.map((d,i) => { const item = by.get(i); return Object.assign({over:i >= max},d,item && {key:houseKey(item),act:houseAct(item)}); }),still);
+      if (gone.length) setLeaving(old => old.filter(x => !gone.some(g => g.key === x.key)).concat(gone));
     });
+    useEffect(() => () => { if (stage.current) stage.current.stop(); stage.current = null; last.current = null; },[]);
     const drop = key => setLeaving(old => old.filter(x => x.key !== key));
     const room = (kind,label,more) => h('span',{key:'l' + kind,className:'house-label label-' + kind + (kind === 'mine' && counts.mine ? ' on' : ''),style:{left:layout.labels[kind].x,top:layout.labels[kind].y}},label,more);
     const chips = ['ready','mine','blocked','scheduled'].map(kind => { const p = layout.places[kind], extra = counts[kind] - p.shown; if (extra <= 0) return null; const at = p.at(p.shown), side = Math.max(26,Math.min(at.w,40)); return h('button',{key:'m' + kind,type:'button',className:'house-more',style:{left:at.x,top:at.y,width:side,height:side},title:t('houseMore',{count:extra}),'aria-label':t('houseMore',{count:extra}),onClick:onEnlarge},'+' + extra); });
     return h('div',{ref:root,className:'house' + (big ? ' big' : '')},width > 0 && h('div',{className:'house-scene',style:{width:big ? layout.width : '100%',height:layout.height}},
-      h(HouseScene,{key:'scene',layout,work:house.work,seats,max}),
+      h('canvas',{key:'scene',ref:canvas,className:'house-canvas','aria-hidden':true,'data-desks':total,style:{top:-layout.above,width:layout.width,height:layout.natural}}),
       room('ready',t('houseLabelReady',{count:house.ready.length})),
       room('scheduled',t('houseLabelScheduled',{count:house.scheduled.length}),house.more > 0 && h('b',{title:t('houseLater',{count:house.more})},' +' + house.more)),
       room('work',data.limit.max == null ? t('houseLabelWorkOpen',{count:house.work.length}) : t('houseLabelWork',{count:house.work.length,max:data.limit.max})),
@@ -1763,20 +1917,15 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       room('blocked',t('houseLabelBlocked',{count:house.blocked.length})),
       room('exit',t('houseLabelExit')),
       ...Array.from(placed,([key,p]) => h(HouseBot,{key,item:p.item,kind:p.kind,at:p.at,big,onPick})),
-      ...leaving.map(g => h(HouseLeaver,{key:'gone' + g.key,gone:g,layout,done:() => drop(g.key)})),
+      ...leaving.map(g => h(HouseLeaver,{key:'gone' + g.key,gone:g,stage,done:() => drop(g.key)})),
       ...chips));
   }
-  // A card that left: delivered, it runs to the edge and leaps out with its crate; otherwise it goes back out. Removed once outside.
-  function HouseLeaver({gone, layout, done}) {
-    const ref = useRef(null), [leap,setLeap] = useState(false), delivered = gone.to !== 'away';
-    useEffect(() => {
-      const el = ref.current, way = layout.way(gone.at,delivered ? layout.exit : layout.enter), end = way[way.length - 1], stay = {x:0,y:0};
-      houseRun(el,way,stay,{duration:HOUSE_MS,easing:'linear',fill:'forwards'});
-      const jump = delivered && setTimeout(() => { setLeap(true); el.animate([end,...layout.leap].map((p,i) => ({transform:`translate(-50%,-100%) translate(${p.x}px,${p.y}px)`,easing:i ? 'ease-in' : 'ease-out'})),{duration:900,fill:'forwards'}); },HOUSE_MS);
-      const timer = setTimeout(done,HOUSE_MS + (delivered ? 950 : 50)); return () => { clearTimeout(timer); clearTimeout(jump); };
-    },[]);
-    return h('span',{ref,'aria-hidden':true,className:'house-bot house-leaver moving' + (gone.to === 'delivered' ? ' delivered' : '') + (leap ? ' leap' : ''),style:{left:0,top:0,width:gone.at.w,height:gone.at.h,'--art':gone.at.art + 'px',transform:`translate(-50%,-100%) translate(${gone.at.x}px,${gone.at.y}px)`}},
-      h(Android,{look:houseLooks.get(houseSlug(gone.item)) || 0,poses:[],leaving:true}),h('span',{className:'bot-tag'},h(ProjectLogo,{slug:gone.item.project_slug,name:gone.item.project,size:16})));
+  // A card that left: delivered, it carries its crate to the edge and leaps out; otherwise it walks back out.
+  function HouseLeaver({gone, stage, done}) {
+    const ref = useRef(null);
+    useEffect(() => { stage.current.leave(gone,ref.current,done); return () => { if (stage.current) stage.current.forget(gone.key); }; },[]);
+    return h('span',{ref,'aria-hidden':true,className:'house-bot house-leaver' + (gone.to === 'delivered' ? ' delivered' : ''),style:{left:0,top:0,width:gone.at.w,height:gone.at.h,'--art':gone.at.art + 'px'}},
+      h('span',{className:'bot-tag'},h(ProjectLogo,{slug:gone.item.project_slug,name:gone.item.project,size:16})));
   }
   // The number of desks is Hermes's own limit. Presses are grouped, then written once; « Undo » puts the old values back.
   function HouseSlots({limit, onLimit}) {
@@ -2721,21 +2870,15 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 .pilotage .ind-range{display:flex;align-items:center;gap:8px;flex:1 0 100%;flex-wrap:wrap;min-width:0}.pilotage .ind-range input,.pilotage .ind-range button{min-height:44px;max-width:100%;padding:6px 9px;border:1px solid var(--line);border-radius:var(--r-control);background:var(--panel);color:var(--ink);font:inherit}.pilotage .ind-range button{cursor:pointer}.pilotage .ind-range button:hover{background:var(--hover)}
 .pilotage .house-head{display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px}.pilotage .house-head h2{margin:0}.pilotage .house-head>p{margin:0;flex:1 1 200px;min-width:0;color:var(--muted)}.pilotage .house-note{margin:4px 0 0;color:var(--muted);font-size:13px}
 .pilotage .house-slots{display:contents}.pilotage .slots-set{display:flex;align-items:center;gap:8px}.pilotage .slots-name{color:var(--muted);font-size:13px}.pilotage .slots-step{display:inline-flex;border:1px solid var(--line-strong);border-radius:var(--r-control);overflow:hidden}.pilotage .slots-step button,.pilotage .slots-step input{width:34px;min-width:34px;height:32px;min-height:32px;padding:0;border:0;background:none;color:var(--ink);font:600 14px var(--mono);text-align:center;cursor:pointer}.pilotage .slots-step input{width:48px;cursor:text;outline-offset:-2px;-moz-appearance:textfield}.pilotage .slots-step button:hover:not(:disabled){background:var(--hover)}.pilotage .slots-step button:focus-visible{outline-offset:-2px}.pilotage .slots-step button:disabled{opacity:.4;cursor:default}.pilotage .slots-step .slots-value{border-inline:1px solid var(--line);width:42px}.pilotage .house-head>.slots-note{margin:0;font-size:13px;color:var(--muted);flex:1 0 100%;order:3}.pilotage .slots-note[role=alert]{color:var(--red-text)}.pilotage .slots-undo{border:0;background:none;padding:0 4px;color:var(--ink);text-decoration:underline;cursor:pointer;font:inherit}
-.pilotage .house{--acid:color-mix(in srgb,chartreuse 72%,yellow);--cave:color-mix(in srgb,rebeccapurple 34%,black);--ember:color-mix(in srgb,orange 82%,yellow);position:relative;width:100%;margin:10px 0 8px;overflow:hidden;border-radius:var(--r-control);background:var(--cave)}.pilotage .house.big{margin:0;overflow:visible}.pilotage .house-scene{position:relative;overflow:hidden;isolation:isolate}.pilotage .house-decor{position:absolute;inset:0;background-repeat:no-repeat;background-color:var(--cave)}.pilotage .house-wait{display:block;height:60vh;border-radius:var(--r-control)}
-.pilotage .house-fall{position:absolute;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,black 20% 75%,transparent);mask-image:linear-gradient(transparent,black 20% 75%,transparent)}.pilotage .house-fall::before{content:'';position:absolute;inset:-100% 0 0;background:repeating-linear-gradient(91deg,transparent 0 5px,color-mix(in srgb,white 42%,transparent) 5px 6px,transparent 6px 13px);-webkit-mask-image:repeating-linear-gradient(transparent 0,black 12.5%,transparent 25%);mask-image:repeating-linear-gradient(transparent 0,black 12.5%,transparent 25%);animation:house-pour 2.6s linear var(--delay) infinite}.pilotage .house-glow{position:absolute;border-radius:40%;background:color-mix(in srgb,var(--acid) 34%,transparent);filter:blur(9px);animation:house-lamp 5s ease-in-out var(--delay) infinite}
-.pilotage .house-bench{position:absolute;transform:translate(-50%,-94%);background-size:600% 100%;background-repeat:no-repeat}.pilotage .house-bench:not(.on){filter:brightness(.62) saturate(.7)}.pilotage .house-bench.over{outline:2px dashed var(--ember);outline-offset:-2px}.pilotage .house-bench b{position:absolute;left:34%;top:30%;width:4px;height:4px;border-radius:50%;background:var(--ember);box-shadow:-9px -5px 0 -1px var(--ember),8px -8px 0 -1px yellow,13px -1px 0 -1px var(--ember),-5px -12px 0 -1px yellow}.pilotage .do-write b{animation:house-strike 1.1s linear var(--delay) infinite}.pilotage .do-run b{animation:house-weld .7s steps(3) var(--delay) infinite}
+.pilotage .house{--acid:color-mix(in srgb,chartreuse 72%,yellow);--cave:color-mix(in srgb,rebeccapurple 34%,black);--ember:color-mix(in srgb,orange 82%,yellow);position:relative;width:100%;margin:10px 0 8px;overflow:hidden;border-radius:var(--r-control);background:var(--cave)}.pilotage .house.big{margin:0;overflow:visible}.pilotage .house-scene{position:relative;overflow:hidden;isolation:isolate;background:var(--cave)}.pilotage .house-canvas{position:absolute;left:0;display:block;image-rendering:pixelated}.pilotage .house-wait{display:block;height:60vh;border-radius:var(--r-control)}
 .pilotage .house-label{position:absolute;z-index:1500;padding:1px 7px;font-size:12px;line-height:18px;font-weight:600;white-space:nowrap;color:white;background:var(--cave);border:1px solid color-mix(in srgb,var(--acid) 45%,black);border-radius:3px;pointer-events:none}.pilotage .house-label b{pointer-events:auto}.pilotage .house-label.label-work{border-color:var(--acid);color:var(--acid)}.pilotage .house-label.label-mine.on{background:var(--ember);border-color:black;color:black}.pilotage .house.big .house-label{font-size:14px;line-height:22px}
-.pilotage .house button.house-bot,.pilotage .house .house-leaver{position:absolute;box-sizing:border-box;min-width:0 !important;min-height:0 !important;padding:0;border:0;border-radius:var(--r-chip);background:none;transform:translate(-50%,-100%);cursor:pointer;overflow:visible}.pilotage .house button.house-bot:focus-visible{outline:2px solid var(--acid);outline-offset:2px}.pilotage .house button.house-bot:hover,.pilotage .house button.house-bot:focus-visible{z-index:1400 !important}.pilotage .house button.house-bot:hover .bot-art,.pilotage .house button.house-bot:focus-visible .bot-art{filter:drop-shadow(0 0 4px var(--acid))}.pilotage .house .house-bot.moving{z-index:1300 !important}
-.pilotage .bot-art{position:absolute;left:50%;bottom:0;width:calc(var(--art) * .8485);height:var(--art);margin-left:calc(var(--art) * -.4242)}.pilotage .bot-art::before{content:'';position:absolute;left:22%;right:22%;bottom:-2%;height:9%;border-radius:50%;background:color-mix(in srgb,black 45%,transparent)}.pilotage .bot-art span{position:absolute;inset:0}.pilotage .pose{position:absolute;inset:0;background-size:400% 300%;background-repeat:no-repeat}.pilotage .bot-run,.pilotage .bot-leap,.pilotage .moving .bot-still,.pilotage .leap .bot-run{display:none}.pilotage .moving:not(.leap) .bot-run,.pilotage .leap .bot-leap{display:block}
-.pilotage .two .p0{animation:bot-one 1.1s step-end var(--delay) infinite}.pilotage .two .p1{animation:bot-two 1.1s step-end var(--delay) infinite}.pilotage :is(.act-delegate,.is-mine) .two .pose{animation-duration:2.6s}.pilotage .is-blocked .two .pose{animation-duration:6s}.pilotage .bot-run .p0{animation:bot-one .32s step-end infinite}.pilotage .bot-run .p1{animation:bot-two .32s step-end infinite}
-.pilotage :is(.is-ready,.is-blocked,.is-mine,.act-think,.act-delegate) .bot-still{transform-origin:50% 100%;animation:bot-breathe 3.2s ease-in-out var(--delay) infinite}.pilotage .act-run .bot-still{animation:bot-shake .36s steps(2,jump-none) var(--delay) infinite alternate}.pilotage .act-read .bot-still{transform-origin:50% 100%;animation:bot-sway 4.4s ease-in-out var(--delay) infinite}.pilotage .act-browse .bot-still{animation:bot-reach 2.8s ease-in-out var(--delay) infinite}.pilotage :is(.is-scheduled,.act-idle) .bot-art{filter:saturate(.55) brightness(.8)}
+.pilotage .house button.house-bot,.pilotage .house .house-leaver{position:absolute;box-sizing:border-box;min-width:0 !important;min-height:0 !important;padding:0;border:0;border-radius:var(--r-chip);background:none;transform:translate(-50%,-100%);cursor:pointer;overflow:visible}.pilotage .house button.house-bot:focus-visible{outline:2px solid var(--acid);outline-offset:2px}.pilotage .house button.house-bot:hover,.pilotage .house button.house-bot:focus-visible{z-index:1400 !important}.pilotage .house .house-bot.moving{z-index:1300 !important}
 .pilotage .bot-tag{position:absolute;left:50%;bottom:-3px;display:flex;align-items:center;gap:4px;transform:translateX(-50%) translateX(calc(var(--art) * -.27));pointer-events:none}.pilotage .bot-tag .project-logo{border:1px solid black;border-radius:3px;background:var(--bg)}.pilotage .big .bot-tag{transform:translateX(-50%);padding:1px 5px 1px 1px;background:var(--cave);border-radius:3px}.pilotage .bot-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:16px;color:white}
-.pilotage .bot-sign{position:absolute;left:calc(50% + var(--art) * .16);bottom:calc(var(--art) * .74);min-width:16px;height:16px;padding:0 3px;box-sizing:border-box;border:1px solid black;border-radius:3px;background:white;color:black;font:800 12px/14px var(--mono);text-align:center;font-style:normal}.pilotage :is(.is-scheduled,.act-idle) .bot-sign{bottom:calc(var(--art) * .5)}.pilotage .bot-sign.mine{background:var(--ember);animation:bot-call 2.4s ease-in-out var(--delay) infinite}.pilotage .bot-sign.z{border:0;background:none;color:white;text-shadow:0 0 3px black;animation:bot-z 3.6s ease-in-out var(--delay) infinite}.pilotage .bot-sign.dots{display:flex;align-items:center;justify-content:center;gap:2px}.pilotage .bot-sign.dots b{width:3px;height:3px;border-radius:50%;background:black;animation:bot-dot 1.8s ease-in-out infinite}.pilotage .bot-sign.dots b:nth-child(2){animation-delay:.3s}.pilotage .bot-sign.dots b:nth-child(3){animation-delay:.6s}
-.pilotage .bot-waves{position:absolute;left:50%;bottom:calc(var(--art) * .84)}.pilotage .bot-waves b{position:absolute;left:-8px;top:-8px;width:16px;height:16px;box-sizing:border-box;border:2px solid var(--acid);border-radius:50%;clip-path:inset(0 0 50% 0);animation:bot-wave 2.4s linear infinite}.pilotage .bot-waves b+b{animation-delay:-1.2s}.pilotage .moving .bot-sign,.pilotage .moving .bot-waves{display:none}
+.pilotage .bot-sign{position:absolute;left:calc(50% + var(--art) * .16);bottom:calc(var(--art) * 1.04);min-width:16px;height:16px;padding:0 3px;box-sizing:border-box;border:1px solid black;border-radius:3px;background:white;color:black;font:800 12px/14px var(--mono);text-align:center;font-style:normal}.pilotage :is(.is-scheduled,.act-idle) .bot-sign{bottom:calc(var(--art) * .62)}.pilotage .bot-sign.mine{background:var(--ember);animation:bot-call 2.4s ease-in-out infinite !important}.pilotage .bot-sign.z{border:0;background:none;color:white;text-shadow:0 0 3px black;animation:bot-z 3.6s ease-in-out infinite !important}.pilotage .bot-sign.dots{display:flex;align-items:center;justify-content:center;gap:2px}.pilotage .bot-sign.dots b{width:3px;height:3px;border-radius:50%;background:black;animation:bot-dot 1.8s ease-in-out infinite !important}.pilotage .bot-sign.dots b:nth-child(2){animation-delay:.3s !important}.pilotage .bot-sign.dots b:nth-child(3){animation-delay:.6s !important}
+.pilotage .bot-waves{position:absolute;left:50%;bottom:calc(var(--art) * 1.06)}.pilotage .bot-waves b{position:absolute;left:-8px;top:-8px;width:16px;height:16px;box-sizing:border-box;border:2px solid var(--acid);border-radius:50%;clip-path:inset(0 0 50% 0);animation:bot-wave 2.4s linear infinite !important}.pilotage .bot-waves b+b{animation-delay:-1.2s !important}.pilotage .moving .bot-sign,.pilotage .moving .bot-waves{display:none}
 .pilotage .house button.house-more{position:absolute;z-index:1450;transform:translate(-50%,-100%);min-width:0 !important;min-height:0 !important;padding:0;border:1px solid var(--acid);border-radius:3px;background:var(--cave);color:white;font:700 12px var(--mono);cursor:pointer}
 .pilotage .house-overlay{z-index:950}.pilotage .house-dialog{display:flex;flex-direction:column;gap:10px;box-sizing:border-box;width:min(1500px,100%);max-height:100%;padding:14px 16px 16px;border:1px solid var(--line-strong);border-radius:var(--r-floating);background:var(--bg);outline:none}.pilotage .house-dialog .house-head{flex:none;justify-content:space-between}.pilotage .house-scroll{min-height:0;overflow:auto}
-@keyframes bot-one{0%{opacity:1}55%,to{opacity:0}}@keyframes bot-two{0%{opacity:0}55%,to{opacity:1}}@keyframes bot-breathe{50%{transform:scaleY(1.018)}}@keyframes bot-shake{from{transform:none}to{transform:translateX(1px)}}@keyframes bot-sway{0%,to{transform:rotate(-1.2deg)}50%{transform:rotate(1.2deg)}}@keyframes bot-reach{0%,to{transform:none}45%{transform:translateX(3%)}}@keyframes bot-call{0%,70%,to{transform:none}82%{transform:translateY(-4px)}}@keyframes bot-z{0%,to{transform:none;opacity:0}50%{transform:translate(3px,-6px);opacity:1}}@keyframes bot-dot{50%{transform:scale(.4)}}@keyframes bot-wave{from{transform:scale(.4);opacity:1}to{transform:scale(1.8);opacity:0}}
-@keyframes house-pour{from{transform:none}to{transform:translateY(50%)}}@keyframes house-lamp{0%,to{opacity:0}50%{opacity:1}}@keyframes house-strike{0%,54%{transform:scale(.2);opacity:0}56%{transform:scale(.7);opacity:1}85%,to{transform:translateY(-6px) scale(1.5);opacity:0}}@keyframes house-weld{from{transform:scale(.8)}to{transform:scale(1.1) rotate(40deg)}}
+@keyframes bot-call{0%,70%,to{transform:none}82%{transform:translateY(-4px)}}@keyframes bot-z{0%,to{transform:none;opacity:0}50%{transform:translate(3px,-6px);opacity:1}}@keyframes bot-dot{50%{transform:scale(.4)}}@keyframes bot-wave{from{transform:scale(.4);opacity:1}to{transform:scale(1.8);opacity:0}}
 ` + CSS_TOUCH;
     document.head.appendChild(style);
     ctx.onDispose(() => { style.remove(); dropArt(); });

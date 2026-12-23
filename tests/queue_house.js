@@ -15,6 +15,8 @@ for (const width of [336, 342, 640, 900, 1200]) for (const max of [1, 12, 16, 64
   }));
   assert(max < 2 || new Set(l.desks.map(d => d.deck)).size === 2, at);
   spots.forEach((d, i) => {
+    const pixel = l.width / (l.tall ? 360 : 640);
+    assert([62,48,38,30].some(size => Math.abs(d.art / pixel - size) < 1e-6), 'sprite size ' + d.art / pixel + at);
     assert(d.x - d.w / 2 >= -d.w / 2 && d.x + d.w / 2 <= l.width + 1 && d.y <= l.height + 1 && d.y - d.h >= -1, 'outside ' + JSON.stringify(d) + at);
     assert(!big || Math.min(d.w, d.h) >= 44, 'finger ' + at);
     spots.slice(i + 1).forEach(o => assert(Math.abs(o.x - d.x) >= (o.w + d.w) / 2 - 1 || (o.y > d.y ? o.y - d.y >= o.h - 1 : d.y - o.y >= d.h - 1), 'overlap ' + JSON.stringify([d, o]) + at));

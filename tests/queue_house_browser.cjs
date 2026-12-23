@@ -43,6 +43,11 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
       assert.deepEqual(p.errors, []); await p.close();
     }
     const p = await open(1280);
+    // The Hermes app cuts every CSS animation under « reduce motion » (its styles.css); the Forge keeps its gestures.
+    await p.evaluate(() => { const host = document.createElement('style'); host.textContent = '@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important}}'; document.head.prepend(host); });
+    await p.waitForTimeout(400);
+    const still = await p.evaluate(() => { const alive = new Set(document.querySelector('.house').getAnimations({subtree:true}).filter(a => a.playState === 'running').map(a => a.effect.target.closest('.house-bot'))); return [...document.querySelectorAll('.house button.house-bot.is-work,.house button.house-bot.is-mine')].filter(b => !b.matches('.act-idle,.stale') && !alive.has(b)).map(b => b.className); });
+    assert.deepEqual(still, [], 'androids frozen under reduce motion');
     await p.locator('button.house-bot.is-work').first().click(); await p.locator('.card-sheet').waitFor(); await p.keyboard.press('Escape'); await p.locator('.card-sheet').waitFor({state:'detached'});
     // A delivery: the android runs to the edge, leaps out with its crate, then is gone. An answer: back to a bench.
     await p.evaluate(() => { const [first, ...rest] = house.work; house.work = [...rest, {...house.mine[0], activity:'think'}]; house.mine = house.mine.slice(1); house.done = [first]; });
