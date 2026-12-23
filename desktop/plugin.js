@@ -1867,7 +1867,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   const slotsNow = status => { const plan = status.block && status.block.restart; return JSON.stringify(status.mode === 'blocked' && plan ? {mode:'blocked',restart:{target:plan.target,resume:plan.resume}} : slotsPayload(slotsDraft(status))); };
   const slotsButton = status => status.mode === 'blocked' ? t('slotsBlocked') : status.limit == null ? t('slotsUnknown')
     : status.mode === 'auto' && status.auto ? t('slotsAutoNow',{count:status.limit,min:status.auto.min,max:status.auto.max}) : t('slotsFixed',{count:status.limit});
-  const slotsResume = block => { const b = block.before; return b.mode === 'auto' ? t('slotsResumeAuto') : b.limit == null ? t('slotsResume') : t('slotsResumeFixed',{count:b.limit}); };
+  const slotsResume = block => { const b = block.before || {}; return b.mode === 'auto' ? t('slotsResumeAuto') : b.limit == null ? t('slotsResume') : t('slotsResumeFixed',{count:b.limit}); };
   function SlotsPanel({status, missing, sending, error, onSave, onClose}) {
     const [draft,setDraft] = useState(() => slotsDraft(status)), form = useRef(null), set = values => setDraft(d => Object.assign({},d,values));
     useEffect(() => { const on = form.current.querySelector('input[type=radio]:checked'); if (on) on.focus(); },[]);
