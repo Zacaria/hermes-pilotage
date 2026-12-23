@@ -17,8 +17,6 @@ def test_goal_values_validation(tmp_path):
 
 
 # --- figures, from a small installation counted by hand ---------------------------------------------
-import json
-import os
 import sqlite3
 import sys
 import time
@@ -163,7 +161,7 @@ def test_every_figure_from_a_small_installation(home, tmp_path):
 
 
 def test_daily_calendar_and_wider_read_preserves_periods(home, monkeypatch):
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
     from zoneinfo import ZoneInfo
     api = load_api()
     zone = ZoneInfo('Europe/Paris')

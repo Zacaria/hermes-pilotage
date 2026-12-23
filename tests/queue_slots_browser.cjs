@@ -19,11 +19,10 @@ const change = (action,params) => { sent.push({action,...structuredClone(params)
 window.answer = async (method,params) => { if (!method.startsWith('plugin.loads.slots.')) return {}; if (q.has('missing')) throw Object.assign(new Error('no method'),{code:-32601}); if (gone) throw new Error('Hermes gateway unavailable'); const name = method.slice(19); return name === 'status' ? structuredClone(desk) : change(name,params); };
 plugin.register({onDispose(){},registerMany(){},storage:{get:(k,d)=>d,set(){}},rest:async(p,opt)=>{const key=p.split('?')[0];
 if(key==='/queue/slots'){const {action,...params}=opt.body;return change(action,params);}
-if(key==='/config')return {language:q.get('lang')||'en',timezone:'UTC',slots_controller:q.has('builtin')?null:'loads',modules:{products:false,requests:false}};
+if(key==='/config')return {language:q.get('lang')||'en',timezone:'UTC',queue_view:'Queue',slots_controller:q.has('builtin')?null:'loads',modules:{products:false,requests:false}};
 if(key==='/overview')return {generated_at:now,counts:{running:7,review:2},projets:[],a_toi:[],a_trier:[],hors_projet:[],de_cote:[],projects:[],boards:{},profiles:[]};
 if(key==='/queue'){const work=Array.from({length:desk.running},(_,i)=>card(i));return {house:{work,ready:[card(30)],mine:[],blocked:[],scheduled:{next:[],more:0},done:[]},limit:{max:desk.limit,max_spawn:desk.block?0:desk.limit,per_profile:null,advised:null,interval:60,editable:!q.has('managed')},...(q.has('builtin')||q.has('missing')?{slots:{...structuredClone(desk),auto:null,reading:null,targets:[]}}:{slots:{mode:'fixed',limit:12,running:7,auto:null,reading:null,block:null,targets:[],revision:'x'}}),running:{total:work.length,by_project:[]},counts:{running:work.length,ready:1},ready:[],stale:[],quota:[]};}
 if(key==='/metrics')return {window:{livraisons:0,attentes:0,essais:0},days:7,curve:[],projects:[]};
-if(key.startsWith('/art/'))throw Error('404');
 return {};}});createRoot(document.getElementById('root')).render(React.createElement(Body));`;
 (async () => {
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium', args:['--no-sandbox']});

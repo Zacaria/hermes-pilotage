@@ -10,7 +10,7 @@ import { createElement as h, Fragment, useCallback, useEffect, useRef, useState 
 const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.41.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.42.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -146,14 +146,14 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   const loadingBox = (label, cls, ...kids) => h('div',{className:cls,role:'status','aria-busy':true,'aria-label':label},...kids);
   // ctx.rest takes the path under /api/plugins/pilotage and an object body; it throws `Error("409: …")`.
   const SDK = {fetchJSON: (url, opts) => rest(url.slice(API.length - 1), opts && opts.body ? {method: opts.method, body: JSON.parse(opts.body)} : {})};
-  const defaultConfig = () => ({language:'en', timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', owner:'user', queue_view:'Queue', slots_controller:null, modules:{requests:false,products:false,communications:false}, steward:null, warnings:[]});
+  const defaultConfig = () => ({language:'en', timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', owner:'user', queue_view:'Line', slots_controller:null, modules:{requests:false,products:false,communications:false}, steward:null, warnings:[]});
   function normalizeConfig(value) {
     const defaults = defaultConfig(), raw = value && typeof value === 'object' ? value : {};
     let timezone = typeof raw.timezone === 'string' ? raw.timezone : defaults.timezone;
     try { new Intl.DateTimeFormat('en-GB',{timeZone:timezone}); } catch (_) { timezone = defaults.timezone; }
     const modules = raw.modules && typeof raw.modules === 'object' ? raw.modules : {};
     return {language:raw.language === 'fr' ? 'fr' : 'en', timezone, owner:typeof raw.owner === 'string' ? raw.owner : defaults.owner,
-      queue_view:['Queue','Forge','Line'].includes(raw.queue_view) ? raw.queue_view : 'Queue', slots_controller:typeof raw.slots_controller === 'string' ? raw.slots_controller : null,
+      queue_view:raw.queue_view === 'Queue' ? 'Queue' : 'Line', slots_controller:typeof raw.slots_controller === 'string' ? raw.slots_controller : null,
       modules:{requests:modules.requests === true,products:modules.products === true,communications:modules.communications === true},
       steward:typeof raw.steward === 'string' && raw.steward ? raw.steward : null,
       warnings:Array.isArray(raw.warnings) ? raw.warnings.filter(w => typeof w === 'string') : []};
@@ -183,8 +183,8 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       searchHint:'A few letters of a project or a card', searchProject:'Project', searchAction:'Action', searchNewThread:'New thread · {project}',
       searchNewCard:'New card · {project}', searchKeys:'↑ ↓ to move · Enter to open · Esc to close', paletteCommand:'Pilotage: search a project or a card', searchTitle:'Search a project or a card ({keys})',
       slotsFixed:'Desks: {count}', slotsAutoNow:'Desks: {count} · Auto', slotsBlocked:'Desks: blocked', slotsUnknown:'Desks', slotsTitle:'Number of desks', slotsModeFixed:'Fixed', slotsModeAuto:'Auto', slotsModeBlocked:'Blocked', slotsFixedHelp:'Always the same number of cards at once.', slotsAutoHelp:'The number follows the load of the machine.', slotsBlockedHelp:'Nothing new starts, running cards finish.', slotsCount:'Number of desks', slotsMinus:'{label}: less', slotsPlus:'{label}: more', slotsRange:'From {min} to {max}.', slotsMin:'Minimum', slotsMax:'Maximum', slotsAutoNone:'Auto needs a plugin that measures the load (queue.controller in pilotage.yaml).', slotsAutoMissing:'Auto is unavailable: the plugin « {name} » does not answer.', slotsReading:'Now: load {load}, overflow memory {swap}, read at {time}.', slotsPercent:'{value} %', slotsNotMeasured:'not measured', slotsUnread:'The load cannot be read: the number stays at {count}.', slotsBusyMin:'Machine under heavy load: already at the minimum.', slotsBusy:'Machine under heavy load: desks close, down to {min}.', slotsCalmMax:'Machine calm: every desk is open.', slotsCalmUp:'Machine calm: desks reopen, up to {max}.', slotsSteady:'Normal load: nothing to change.', slotsRules:'When desks close and reopen', slotsRulesNow:'Close {drop} from {high} % load. Reopen {rise} after {calm} calm min.', slotsClose:'Close desks', slotsReopen:'Reopen desks', slotsHigh:'Load above', slotsSwap:'Overflow memory above', slotsDrop:'Desks closed at a time', slotsLow:'Load below', slotsCalm:'Calm for', slotsRise:'Desks reopened at a time', slotsMinutes:'min', slotsRulesHelp:'100 % load: every processor is busy. Overflow memory: what spills to disk when memory is full.', slotsIdle:'Each change applies at once. Running cards are never stopped.', slotsSending:'Applying…', slotsSetFixedOne:'{count} desk, within {seconds} s.', slotsSetFixedOther:'{count} desks, within {seconds} s.', slotsSetAuto:'Auto, from {min} to {max} desks.', slotsRuleSet:'Auto rule changed.', slotsResumed:'Cards start again within {seconds} s.', slotsBack:'Back to the setting of before.', slotsErrChanged:'The setting was changed elsewhere: here is the current one.', slotsErrRestarting:'The restart has already started. Wait for it to finish.', slotsErrInvalid:'This setting was refused. Check the values.', slotsErrFailed:'Hermes refused the change. Nothing has changed.', slotsReadFailed:'The setting of the desks could not be read.', slotsReconnect:'{target} is restarting. This page reconnects by itself.', slotsBlockedSince:'Desks blocked since {time}', slotsBlockedBare:'Desks blocked', slotsLeftZero:'No card is running.', slotsLeftOne:'{count} card is finishing.', slotsLeftOther:'{count} cards are finishing.', slotsLeftUnknown:'Running cards: not measured.', slotsNothingNew:'Nothing new starts until you resume.', slotsWillResume:'{target} restarts once nothing runs, then cards start again.', slotsWillStay:'{target} restarts within two minutes. The desks stay blocked afterwards.', slotsWillStayLater:'{target} restarts once nothing runs. The desks stay blocked afterwards.', slotsRestoring:'The setting of before is not back yet. A new try is under way.', slotsNoRestart:'{target} did not restart. The desks stay blocked.', slotsRestartedAt:'Restarted at {time}.', slotsAskRestart:'Restart…', slotsRetry:'Try again…', slotsKeepRunning:'Do not restart', slotsRestartNow:'Restart now?', slotsRestartLater:'Restart when running cards are done?', slotsChats:'Chats in progress are cut: the restart does not wait for them.', slotsTarget:'What to restart', slotsTargetHermes:'Hermes', slotsTargetVm:'The whole machine', slotsThenResume:'Start cards again afterwards', slotsRestartHermes:'Restart Hermes', slotsRestartVm:'Restart the machine', slotsResumeFixed:'Resume ({count} desks)', slotsResumeAuto:'Resume (Auto)', slotsResume:'Resume', deskCloses:'closes after this card', desksCloseOne:'{count} desk closes after its card', desksCloseOther:'{count} desks close after their card', desksClosedOne:'{count} desk closed', desksClosedOther:'{count} desks closed', queueBlocked:'{agents} · blocked · {queued}', rackReviewOne:'in review', rackReviewOther:'in review',
-      forgeFailed:'The Forge could not load: the usual view stays.', houseEnlarge:'Enlarge', houseReduce:'Reduce', houseLabelReady:'Ready · {count}', houseLabelScheduled:'Scheduled · {count}', houseLabelWork:'At work · {count}/{max}', houseLabelWorkOpen:'At work · {count}', houseLabelMine:'Waiting on you · {count}', houseLabelBlocked:'Other blocked · {count}', houseLabelExit:'Exit', houseMore:'{count} more, enlarge to see them', houseLater:'{count} more scheduled later', houseDo_write:'writing', houseDo_run:'running a command', houseDo_read:'reading', houseDo_browse:'browsing the web', houseDo_delegate:'has delegated', houseDo_think:'thinking', houseDo_idle:'silent for a while', houseStale:'no news', houseMine:'waiting on you', houseMineSince:'waiting on you since {time}', houseBlocked:'blocked', houseBlockedSince:'blocked since {time}', houseScheduled:'scheduled', houseUntil:'scheduled: {date}', houseReady:'ready: {reason}', houseReadyBare:'ready', housePerProfile:'Each profile is limited to {cap} cards at a time: the {max} desks fill up only with several profiles.', houseAdvised:'Hermes advises at most {count} desks for this machine’s memory.',
-      queueUnknownLimit:'{agents} · global limit unknown · {queued}', queueTitle:'Queue', queueField:'{label}: ', queueSince:'since {time}', queueHeadline:'{agents} out of {max} · {queued}', queueFull:'{agents} out of {max}: limit reached · {queued}', queueAgentsOne:'{running} agent at work', queueAgentsOther:'{running} agents at work', queueQueuedZero:'no cards queued', queueQueuedOne:'{ready} card queued', queueQueuedOther:'{ready} cards queued', queueReady:'Ready without an agent', queueStale:'No news for {hours}\u00a0h', queueSeen:'last seen {hours}\u00a0h ago', queueQuota:'Waiting for quota', queueEmpty:'No cards queued.', queueOther:'other provider: {alias}', queueAssignee:'Profile', queueCreated:'Created', queueStarted:'Started', queueHeartbeat:'Last heartbeat', queueParents:'Parents', queueFailure:'Last failure', queueBody:'Description', queueComments:'Last comments', queueKanban:'Open Kanban', sheetOpen:'Open the card « {title} »', sheetComments:'Comments', sheetNoComments:'No comments yet.', sheetAttachments:'Attachments', sheetHistory:'History', sheetCompleted:'Completed', sheetDownload:'Download {name}', sheetDownloadAll:'Download all', sheetPreparing:'Preparing…', sheetDownloadAllTitle:'Download the {count} attachments (zip)', sheetZoomClose:'Close the image', sheetZoomIn:'Zoom in', sheetZoomOut:'Zoom out', sheetZoomFit:'Fit to screen',                 pluginDescription:"Project status, public products, questions and timelines.",
+      houseEnlarge:'Enlarge', houseReduce:'Reduce', houseLabelReady:'Ready · {count}', houseLabelScheduled:'Scheduled · {count}', houseLabelWork:'At work · {count}/{max}', houseLabelWorkOpen:'At work · {count}', houseLabelMine:'Waiting on you · {count}', houseLabelBlocked:'Other blocked · {count}', houseLabelExit:'Exit', houseMore:'{count} more, enlarge to see them', houseLater:'{count} more scheduled later', houseDo_write:'writing', houseDo_run:'running a command', houseDo_read:'reading', houseDo_browse:'browsing the web', houseDo_delegate:'has delegated', houseDo_think:'thinking', houseDo_idle:'silent for a while', houseStale:'no news', houseMine:'waiting on you', houseMineSince:'waiting on you since {time}', houseBlocked:'blocked', houseBlockedSince:'blocked since {time}', houseScheduled:'scheduled', houseUntil:'scheduled: {date}', houseReady:'ready: {reason}', houseReadyBare:'ready', housePerProfile:'Each profile is limited to {cap} cards at a time: the {max} desks fill up only with several profiles.', houseAdvised:'Hermes advises at most {count} desks for this machine’s memory.',
+      queueUnknownLimit:'{agents} · global limit unknown · {queued}', queueTitle:'Queue', queueField:'{label}: ', queueSince:'since {time}', queueHeadline:'{agents} out of {max} · {queued}', queueFull:'{agents} out of {max}: limit reached · {queued}', queueAgentsOne:'{running} agent at work', queueAgentsOther:'{running} agents at work', queueQueuedZero:'no cards queued', queueQueuedOne:'{ready} card queued', queueQueuedOther:'{ready} cards queued', queueReady:'Ready without an agent', queueStale:'No news for {hours}\u00a0h', queueSeen:'last seen {hours}\u00a0h ago', queueQuota:'Waiting for quota', queueOther:'other provider: {alias}', queueAssignee:'Profile', queueCreated:'Created', queueStarted:'Started', queueHeartbeat:'Last heartbeat', queueParents:'Parents', queueFailure:'Last failure', queueBody:'Description', queueComments:'Last comments', queueKanban:'Open Kanban', sheetOpen:'Open the card « {title} »', sheetComments:'Comments', sheetNoComments:'No comments yet.', sheetAttachments:'Attachments', sheetHistory:'History', sheetCompleted:'Completed', sheetDownload:'Download {name}', sheetDownloadAll:'Download all', sheetPreparing:'Preparing…', sheetDownloadAllTitle:'Download the {count} attachments (zip)', sheetZoomClose:'Close the image', sheetZoomIn:'Zoom in', sheetZoomOut:'Zoom out', sheetZoomFit:'Fit to screen',                 pluginDescription:"Project status, public products, questions and timelines.",
       listEmpty:"Nothing here.", listNoProject:"Cards without a project.", listSteward:"{who} attaches them.", listIdeas:"Ideas left without a follow-up. Resume, set aside or abandon.", listUntil:"until {date}", listWaitingOne:"{count} question waiting", listWaitingOther:"{count} questions waiting", countWaiting:"Waiting on you", countDeliveredOne:"delivered today", countDeliveredOther:"delivered today", countSort:"to sort",
       offSite:"No site connected", offAdmin:"No admin page specified", offAnalytics:"No analytics connected", offLogs:"No logs specified", offDatabase:"No database specified", offUsers:"No users page specified", offRepo:"No remote repository", linkDatabase:"Database", linkUsers:"Users", linkRepo:"Repository", statusWaiting:"Waiting on you", statusProgress:"Moving", statusNone:"Nothing planned", projectNothing:"Nothing.", newThread:"New thread", newThreadTitle:"New Hermes session in {folder}", newThreadFailed:"Could not open a session: {error}", goal:"Objective", goalUndefined:"Objective to be defined", recentThreads:"Recent threads", noThreads:"No thread in this project yet.", threadsFailed:"Threads unavailable: {error}", threadUntitled:"Untitled thread", newCard:"New card", cardTitle:"Title", cardText:"Text (optional)", cardCreate:"Create the card", cardCreating:"Creating…", cardCreated:"Card created:", projectCardCreated:"Card created in triage on {board}. Nothing is assigned or started.", cancel2:"Cancel", comTodoOne:"1 post to approve", comTodoOther:"{count} posts to approve", projectWaitingHere:"Waiting on you ", projectNoWaiting:"Nothing is waiting on you on this project.", projectWork:"Work", projectOthers:"Waiting on someone else", projectCheckpoints:"Checkpoints", projectCheckpointsAria:"Checkpoints", figuresHow:"How it is calculated", figuresEmpty:"Nothing measured yet.", figuresEmptyMany:"Nothing measured across {count} products.", projectRetry:"Retry", projectTimeline:"Timeline", projectPark:"Set this project aside", projectParkHelp:"It leaves Latest news; its questions remain in Waiting on you.", projectUnavailable:"{label} unavailable: {reason}", projectMissingSentinel:"Not yet specified",
       overviewNext:"Pick a card", overviewNews:"Latest news", overviewHistory:"See history",
@@ -193,7 +193,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       timelineEmpty:"Nothing delivered yesterday or today.", deliveriesOne:"{count} delivery", deliveriesOther:"{count} deliveries",
       comPlanned:"Planned communications", comSynchronize:"Sync", comNotSynced:"Not yet checked in Buffer", comSyncFailed:"Sync failed.", comEmpty:"No planned communications.", comFirst:"Already first", comLast:"Already last", comApprovedShort:"Approved · scheduled 7 days before", comNoDate:"no date", comRemove:"Remove", comSyncLater:"The sync could not start now. Queued changes will be applied at the next hourly check.", comSyncContinues:"Sync continues in the background.", comSyncAt:"Sync completed at {time}", comCheckedAt:"Checked in Buffer at {time}", comTodoOne:"{count} to review", comTodoOther:"{count} to review", comReviewCount:"To review ({count})", comMoveBefore:"Move before “{hook}”", comMoveAfter:"Move after “{hook}”", comRead:"Read “{hook}”", comRemoveConfirm:"Remove this post from {channel}? It becomes a draft in Buffer; nothing is deleted.",
       comScheduled:"Scheduled", comApprovedFull:"Approved · scheduled 7 days before its date", comReview:"To review", comImage:"Post image", comText:"Post text", comSync:"Syncing with Buffer…", comEdited:"Updated in Buffer. ", comValidated:"Approved: Buffer will schedule it 7 days before its date.", comSave:"Save to Buffer", comSaveApprove:"Save and approve", comApprove:"Approve", comCharactersOne:"{count} character", comCharactersOther:"{count} characters", comDiscard:"Set aside", comDiscardAsk:"Set this post aside?", comRestore:"Put back", comDiscardedCount:"Set aside ({count})", comDiscardedShort:"Set aside", comDiscardHelp:"Leaves the review list; the draft stays in Buffer.",
-      rackRunningOne:'in progress', rackRunningOther:'in progress', rackReadyOne:'ready', rackReadyOther:'ready', rackBlockedOne:'blocked', rackBlockedOther:'blocked', rackDoneOne:'delivered', rackDoneOther:'delivered', rackInDays:' in {days} days', rackDelivered:'delivered {time}', rackNoDelivery:'no deliveries', rackQuestionOne:'1 question for you', rackQuestionOther:'{count} questions for you', rackSort:'To sort', rackUnassigned:'No project', rackParked:'Set aside', rackProjects:'Projects', forgeAll:'Show every project', rackAsOf:'status at {time}', configWarnings:'pilotage.yaml ignored:', rackOverview:'Overview', rackNews:'Departure board · Latest news →', rackDeliveredIn:'delivered in', rackPeriod:'Period counted for delivered cards', rackDays:'{days} d', rackWaiting:'Waiting on you', rackInProgress:'In progress', rackRecent:'Recently delivered', rackGrounded:'On the ground',
+      rackRunningOne:'in progress', rackRunningOther:'in progress', rackReadyOne:'ready', rackReadyOther:'ready', rackBlockedOne:'blocked', rackBlockedOther:'blocked', rackDoneOne:'delivered', rackDoneOther:'delivered', rackInDays:' in {days} days', rackDelivered:'delivered {time}', rackNoDelivery:'no deliveries', rackQuestionOne:'1 question for you', rackQuestionOther:'{count} questions for you', rackSort:'To sort', rackUnassigned:'No project', rackParked:'Set aside', rackProjects:'Projects', rackAsOf:'status at {time}', configWarnings:'pilotage.yaml ignored:', rackOverview:'Overview', rackNews:'Departure board · Latest news →', rackDeliveredIn:'delivered in', rackPeriod:'Period counted for delivered cards', rackDays:'{days} d', rackWaiting:'Waiting on you', rackInProgress:'In progress', rackRecent:'Recently delivered', rackGrounded:'On the ground',
       visitToday:'Since your visit today {time}', visitYesterday:'Since your visit yesterday {time}', visitDay:'Since your visit on {date}, {time}', visitDoneOne:'{count} delivered', visitDoneOther:'{count} delivered', visitMeOne:'{count} waiting on you', visitMeOther:'{count} waiting on you', visitBlockedOne:'{count} blocked', visitBlockedOther:'{count} blocked', visitNewOne:'{count} new', visitNewOther:'{count} new', visitSeen:'Mark all as seen', visitPill:'{parts} since your visit', visitOnly:'Only what changed', visitNothing:'Nothing changed since your visit.',
       todayAt:'today, {time}', yesterday:'yesterday', today:'Today', Yesterday:'Yesterday', timeSeparator:':',
       copy:'Copy "{value}"', copied:'Copied', copyFailed:'Could not copy', copyCard:'Copy {ref} (paste into Kanban)',
@@ -201,7 +201,6 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       doneMessage:'Done.', parkMenu:'Set aside ▾', month1:'1 month', month3:'3 months', never:'Never', undated:'No date', resume:'Resume', abandon:'Abandon', restart:'Restart', reassign:'Reassign', park:'Set aside', since:'since {time}',
       replyPlaceholder:'Your reply goes back with the card', abandonPlaceholder:'Why abandon?', sendUnblock:'Send and unblock', replyOk:'Reply OK and unblock', confirmAbandon:'Confirm abandonment', chooseProfile:'Choose a profile',
       request:'A request', requestQuestion:'A request?', requestOpen:'A request?', close:'Close', cancel:'Cancel', requestSent:'Request sent.', requestFollowup:'If more detail is needed, the question will appear in Waiting on you.', cardPrefix:'Card ', another:'Another', requestPlaceholder:'What would you like to change, in your own words', project:'Project', noProject:'No project', sending:'Sending…', send:'Send',
-      searchProjects:'Search projects',
       visits:'Visits', actions:'Usage', signups:'Sign-ups', prospects:'Prospects', feedback:'Feedback', aspectDone:'Done', aspectProgress:'In progress', missing:'Missing', notApplicable:'Not applicable', previousWeek:'last week: {value}', check:'To check', yes:'Yes', no:'No', next:'Next up', createCard:'Create card: {title}', cardCreated:'Card created · ',
       replySent:'Reply sent, the card is moving again.', waitingReply:'Waiting on you', cancel:'Cancel', restartRequired:'This section will appear after Hermes restarts.', readFailed:'Could not load.', oneAtATime:'ONE AT A TIME', waitingOnYou:'Waiting on you ', seeOne:'One at a time', seeAll:'See all', noneWaiting:'Nothing is waiting on you.', previous:'← Previous', nextCard:'Next →',
       versionAvailable:'Version {deployed} available (this page: {current}).', macTerminal:'In a Mac terminal:', commandCopied:'Command copied', copyCommand:'Copy command', thenReload:'then Cmd+R.', reloadPage:'Reload the page.', unmeasured:'not measured', figures:'Its figures', departures:'Departure board', lastSeven:'Last 7 days · compared with the previous 7', legend:' · – – : not measured', refresh:'Refresh', product:'Product', setAside:'set aside', nothingMeasured:'nothing measured', beforeUnmeasured:'before: not measured', before:' before'
@@ -224,8 +223,8 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       searchHint:'Quelques lettres d’un projet ou d’une carte', searchProject:'Projet', searchAction:'Action', searchNewThread:'Nouveau thread · {project}',
       searchNewCard:'Nouvelle carte · {project}', searchKeys:'↑ ↓ pour choisir · Entrée pour ouvrir · Échap pour fermer', paletteCommand:'Pilotage : rechercher un projet ou une carte', searchTitle:'Rechercher un projet ou une carte ({keys})',
       slotsFixed:'Postes : {count}', slotsAutoNow:'Postes : {count} · Auto', slotsBlocked:'Postes : bloqués', slotsUnknown:'Postes', slotsTitle:'Nombre de postes', slotsModeFixed:'Fixe', slotsModeAuto:'Auto', slotsModeBlocked:'Bloqué', slotsFixedHelp:'Toujours le même nombre de cartes en même temps.', slotsAutoHelp:'Le nombre suit la charge de la machine.', slotsBlockedHelp:'Rien de nouveau ne démarre, les cartes en cours finissent.', slotsCount:'Nombre de postes', slotsMinus:'{label} : moins', slotsPlus:'{label} : plus', slotsRange:'De {min} à {max}.', slotsMin:'Minimum', slotsMax:'Maximum', slotsAutoNone:'Auto demande un plugin qui mesure la charge (queue.controller dans pilotage.yaml).', slotsAutoMissing:'Auto est indisponible : le plugin « {name} » ne répond pas.', slotsReading:'Maintenant : charge {load}, mémoire de secours {swap}, relevé à {time}.', slotsPercent:'{value}\u00a0%', slotsNotMeasured:'non mesuré', slotsUnread:'Charge illisible : le nombre reste à {count}.', slotsBusyMin:'Machine très chargée : déjà au minimum.', slotsBusy:'Machine très chargée : des postes ferment, jusqu’à {min}.', slotsCalmMax:'Machine calme : tous les postes sont ouverts.', slotsCalmUp:'Machine calme : des postes rouvrent, jusqu’à {max}.', slotsSteady:'Charge normale : rien à changer.', slotsRules:'Quand fermer et rouvrir des postes', slotsRulesNow:'Fermer : {drop} dès {high}\u00a0% de charge. Rouvrir : {rise} après {calm} min de calme.', slotsClose:'Fermer des postes', slotsReopen:'Rouvrir des postes', slotsHigh:'Charge au-dessus de', slotsSwap:'Mémoire de secours au-dessus de', slotsDrop:'Postes fermés à la fois', slotsLow:'Charge en dessous de', slotsCalm:'Calme pendant', slotsRise:'Postes rouverts à la fois', slotsMinutes:'min', slotsRulesHelp:'100\u00a0% de charge : tous les processeurs sont occupés. Mémoire de secours : ce qui déborde sur le disque quand la mémoire est pleine.', slotsIdle:'Chaque changement s’applique tout de suite. Les cartes en cours ne sont jamais arrêtées.', slotsSending:'Application…', slotsSetFixedOne:'{count} poste, d’ici {seconds} s.', slotsSetFixedOther:'{count} postes, d’ici {seconds} s.', slotsSetAuto:'Auto, de {min} à {max} postes.', slotsRuleSet:'Règle d’Auto modifiée.', slotsResumed:'Les cartes repartent d’ici {seconds} s.', slotsBack:'Réglage d’avant remis.', slotsErrChanged:'Le réglage a été changé ailleurs : voici celui en place.', slotsErrRestarting:'Le redémarrage est déjà parti. Attends qu’il se termine.', slotsErrInvalid:'Ce réglage est refusé. Vérifie les valeurs.', slotsErrFailed:'Hermes a refusé le changement. Rien n’a changé.', slotsReadFailed:'Le réglage des postes n’a pas pu être lu.', slotsReconnect:'{target} redémarre. Cette page se reconnecte toute seule.', slotsBlockedSince:'Postes bloqués depuis {time}', slotsBlockedBare:'Postes bloqués', slotsLeftZero:'Aucune carte ne tourne.', slotsLeftOne:'{count} carte finit.', slotsLeftOther:'{count} cartes finissent.', slotsLeftUnknown:'Cartes en cours : non mesuré.', slotsNothingNew:'Rien de nouveau ne démarre tant que tu ne reprends pas.', slotsWillResume:'{target} redémarre dès que plus rien ne tourne, puis les cartes repartent.', slotsWillStay:'{target} redémarre d’ici deux minutes. Les postes restent bloqués ensuite.', slotsWillStayLater:'{target} redémarre dès que plus rien ne tourne. Les postes restent bloqués ensuite.', slotsRestoring:'Le réglage d’avant n’est pas encore remis. Un nouvel essai est en cours.', slotsNoRestart:'{target} n’a pas redémarré. Les postes restent bloqués.', slotsRestartedAt:'Redémarré à {time}.', slotsAskRestart:'Redémarrer…', slotsRetry:'Réessayer…', slotsKeepRunning:'Ne plus redémarrer', slotsRestartNow:'Redémarrer maintenant ?', slotsRestartLater:'Redémarrer quand les cartes auront fini ?', slotsChats:'Les discussions en cours seront coupées : le redémarrage ne les attend pas.', slotsTarget:'Quoi redémarrer', slotsTargetHermes:'Hermes', slotsTargetVm:'Toute la machine', slotsThenResume:'Relancer les cartes ensuite', slotsRestartHermes:'Redémarrer Hermes', slotsRestartVm:'Redémarrer la machine', slotsResumeFixed:'Reprendre ({count} postes)', slotsResumeAuto:'Reprendre (Auto)', slotsResume:'Reprendre', deskCloses:'ferme après cette carte', desksCloseOne:'{count} poste ferme après sa carte', desksCloseOther:'{count} postes ferment après leur carte', desksClosedOne:'{count} poste fermé', desksClosedOther:'{count} postes fermés', queueBlocked:'{agents} · bloqué · {queued}', rackReviewOne:'en revue', rackReviewOther:'en revue',
-      forgeFailed:'La Forge n’a pas pu se charger : la vue habituelle reste affichée.', houseEnlarge:'Agrandir', houseReduce:'Réduire', houseLabelReady:'Prêtes · {count}', houseLabelScheduled:'Planifiées · {count}', houseLabelWork:'Au travail · {count}/{max}', houseLabelWorkOpen:'Au travail · {count}', houseLabelMine:'À toi · {count}', houseLabelBlocked:'Autres bloquées · {count}', houseLabelExit:'Sortie', houseMore:'{count} de plus, agrandis pour les voir', houseLater:'{count} autres planifiées plus tard', houseDo_write:'écrit', houseDo_run:'lance une commande', houseDo_read:'lit', houseDo_browse:'cherche sur le web', houseDo_delegate:'a délégué', houseDo_think:'réfléchit', houseDo_idle:'silencieux depuis un moment', houseStale:'sans nouvelles', houseMine:'à toi', houseMineSince:'à toi depuis {time}', houseBlocked:'bloquée', houseBlockedSince:'bloquée depuis {time}', houseScheduled:'planifiée', houseUntil:'prévue {date}', houseReady:'prête : {reason}', houseReadyBare:'prête', housePerProfile:'Chaque profil est limité à {cap} cartes à la fois : les {max} postes ne se remplissent qu’avec plusieurs profils.', houseAdvised:'Hermes conseille {count} postes au plus pour la mémoire de cette machine.',
-      queueUnknownLimit:'{agents} · limite globale inconnue · {queued}', queueTitle:'File', queueField:'{label} : ', queueSince:'depuis {time}', queueHeadline:'{agents} sur {max} · {queued}', queueFull:'{agents} sur {max} : limite atteinte · {queued}', queueAgentsOne:'{running} agent au travail', queueAgentsOther:'{running} agents au travail', queueQueuedZero:'aucune carte en file', queueQueuedOne:'{ready} carte en file', queueQueuedOther:'{ready} cartes en file', queueReady:'Prêtes sans agent', queueStale:'Sans nouvelles depuis {hours}\u00a0h', queueSeen:'dernier signe il y a {hours}\u00a0h', queueQuota:'En attente de quota', queueEmpty:'Aucune carte en file.', queueOther:'autre fournisseur : {alias}', queueAssignee:'Profil', queueCreated:'Créée', queueStarted:'Démarrée', queueHeartbeat:'Dernier signe', queueParents:'Cartes parentes', queueFailure:'Dernier échec', queueBody:'Description', queueComments:'Derniers commentaires', queueKanban:'Ouvrir le Kanban', sheetOpen:'Ouvrir la fiche « {title} »', sheetComments:'Commentaires', sheetNoComments:'Aucun commentaire.', sheetAttachments:'Pièces jointes', sheetHistory:'Historique', sheetCompleted:'Terminée', sheetDownload:'Télécharger {name}', sheetDownloadAll:'Tout télécharger', sheetPreparing:'Préparation…', sheetDownloadAllTitle:'Télécharger les {count} pièces jointes (zip)', sheetZoomClose:'Fermer l’image', sheetZoomIn:'Zoomer', sheetZoomOut:'Dézoomer', sheetZoomFit:'Ajuster à l’écran',                 pluginDescription:"Ça en est où ? Produits publics, ce qui est à toi, les projets et leur frise.",
+      houseEnlarge:'Agrandir', houseReduce:'Réduire', houseLabelReady:'Prêtes · {count}', houseLabelScheduled:'Planifiées · {count}', houseLabelWork:'Au travail · {count}/{max}', houseLabelWorkOpen:'Au travail · {count}', houseLabelMine:'À toi · {count}', houseLabelBlocked:'Autres bloquées · {count}', houseLabelExit:'Sortie', houseMore:'{count} de plus, agrandis pour les voir', houseLater:'{count} autres planifiées plus tard', houseDo_write:'écrit', houseDo_run:'lance une commande', houseDo_read:'lit', houseDo_browse:'cherche sur le web', houseDo_delegate:'a délégué', houseDo_think:'réfléchit', houseDo_idle:'silencieux depuis un moment', houseStale:'sans nouvelles', houseMine:'à toi', houseMineSince:'à toi depuis {time}', houseBlocked:'bloquée', houseBlockedSince:'bloquée depuis {time}', houseScheduled:'planifiée', houseUntil:'prévue {date}', houseReady:'prête : {reason}', houseReadyBare:'prête', housePerProfile:'Chaque profil est limité à {cap} cartes à la fois : les {max} postes ne se remplissent qu’avec plusieurs profils.', houseAdvised:'Hermes conseille {count} postes au plus pour la mémoire de cette machine.',
+      queueUnknownLimit:'{agents} · limite globale inconnue · {queued}', queueTitle:'File', queueField:'{label} : ', queueSince:'depuis {time}', queueHeadline:'{agents} sur {max} · {queued}', queueFull:'{agents} sur {max} : limite atteinte · {queued}', queueAgentsOne:'{running} agent au travail', queueAgentsOther:'{running} agents au travail', queueQueuedZero:'aucune carte en file', queueQueuedOne:'{ready} carte en file', queueQueuedOther:'{ready} cartes en file', queueReady:'Prêtes sans agent', queueStale:'Sans nouvelles depuis {hours}\u00a0h', queueSeen:'dernier signe il y a {hours}\u00a0h', queueQuota:'En attente de quota', queueOther:'autre fournisseur : {alias}', queueAssignee:'Profil', queueCreated:'Créée', queueStarted:'Démarrée', queueHeartbeat:'Dernier signe', queueParents:'Cartes parentes', queueFailure:'Dernier échec', queueBody:'Description', queueComments:'Derniers commentaires', queueKanban:'Ouvrir le Kanban', sheetOpen:'Ouvrir la fiche « {title} »', sheetComments:'Commentaires', sheetNoComments:'Aucun commentaire.', sheetAttachments:'Pièces jointes', sheetHistory:'Historique', sheetCompleted:'Terminée', sheetDownload:'Télécharger {name}', sheetDownloadAll:'Tout télécharger', sheetPreparing:'Préparation…', sheetDownloadAllTitle:'Télécharger les {count} pièces jointes (zip)', sheetZoomClose:'Fermer l’image', sheetZoomIn:'Zoomer', sheetZoomOut:'Dézoomer', sheetZoomFit:'Ajuster à l’écran',                 pluginDescription:"Ça en est où ? Produits publics, ce qui est à toi, les projets et leur frise.",
       listEmpty:"Rien ici.", listNoProject:"Des cartes sans projet.", listSteward:"{who} les rattache.", listIdeas:"Des idées restées sans suite. Reprendre, mettre de côté ou abandonner.", listUntil:"jusqu’au {date}", listWaitingOne:"{count} question en attente", listWaitingOther:"{count} questions en attente", countWaiting:"à toi", countDeliveredOne:"livrée aujourd’hui", countDeliveredOther:"livrées aujourd’hui", countSort:"à trier",
       offSite:"Pas de site branché", offAdmin:"Pas d’admin déclarée", offAnalytics:"Pas d’analytics branché", offLogs:"Pas de logs déclarés", offDatabase:"Pas de base déclarée", offUsers:"Pas de page utilisateurs déclarée", offRepo:"Pas de dépôt distant", linkDatabase:"Base de données", linkUsers:"Utilisateurs", linkRepo:"Dépôt", statusWaiting:"À toi", statusProgress:"Avance", statusNone:"Rien de prévu", projectNothing:"Rien.", newThread:"Nouveau thread", newThreadTitle:"Nouvelle session Hermes dans {folder}", newThreadFailed:"Impossible d'ouvrir une session : {error}", goal:"Objectif", goalUndefined:"Objectif à définir", recentThreads:"Threads récents", noThreads:"Aucun thread dans ce projet pour l’instant.", threadsFailed:"Threads indisponibles : {error}", threadUntitled:"Thread sans titre", newCard:"Nouvelle carte", cardTitle:"Titre", cardText:"Texte (facultatif)", cardCreate:"Créer la carte", cardCreating:"Création…", cardCreated:"Carte créée :", projectCardCreated:"Carte créée en triage sur {board}. Rien n’est assigné ni lancé.", cancel2:"Annuler", comTodoOne:"1 post à valider", comTodoOther:"{count} posts à valider", projectWaitingHere:"À toi sur ce projet ", projectNoWaiting:"Rien n’attend de toi sur ce projet.", projectWork:"Le travail", projectOthers:"Attend quelqu’un d’autre", projectCheckpoints:"Les points de contrôle", projectCheckpointsAria:"Points de contrôle", figuresHow:"Comment c’est calculé", figuresEmpty:"Rien de mesuré pour l’instant.", figuresEmptyMany:"Rien de mesuré sur {count} produits.", projectRetry:"Réessayer", projectTimeline:"La frise", projectPark:"Mettre ce projet de côté", projectParkHelp:"Il quitte les Dernières nouvelles ; ses questions restent dans « À toi ».", projectUnavailable:"{label} indisponible : {reason}", projectMissingSentinel:"Pas encore renseigné",
       overviewNext:"Choisir une carte", overviewNews:"Dernières nouvelles", overviewHistory:"Voir l’historique",
@@ -234,7 +233,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       timelineEmpty:"Rien de livré hier ni aujourd’hui.", deliveriesOne:"{count} livraison", deliveriesOther:"{count} livraisons",
       comPlanned:"Communications prévues", comSynchronize:"Synchroniser", comNotSynced:"Pas encore relu dans Buffer", comSyncFailed:"Synchronisation impossible.", comEmpty:"Aucune communication prévue.", comFirst:"Déjà en premier", comLast:"Déjà en dernier", comApprovedShort:"Validé · part 7 j avant", comNoDate:"sans date", comRemove:"Retirer", comSyncLater:"Synchronisation impossible à lancer maintenant. Les changements en attente seront appliqués à la prochaine vérification horaire.", comSyncContinues:"La synchro continue en arrière-plan.", comSyncAt:"Synchro terminée à {time}", comCheckedAt:"Relu dans Buffer à {time}", comTodoOne:"{count} à valider", comTodoOther:"{count} à valider", comReviewCount:"À valider ({count})", comMoveBefore:"Passer avant « {hook} »", comMoveAfter:"Passer après « {hook} »", comRead:"Lire « {hook} »", comRemoveConfirm:"Retirer ce post de {channel} ? Il redevient un brouillon dans Buffer, rien n’est supprimé.",
       comScheduled:"Programmé", comApprovedFull:"Validé · part 7 j avant sa date", comReview:"À valider", comImage:"Visuel du post", comText:"Texte du post", comSync:"Synchro Buffer…", comEdited:"Corrigé dans Buffer. ", comValidated:"Validé : Buffer le programmera 7 jours avant sa date.", comSave:"Enregistrer dans Buffer", comSaveApprove:"Enregistrer et valider", comApprove:"Valider", comCharactersOne:"{count} caractère", comCharactersOther:"{count} caractères", comDiscard:"Écarter", comDiscardAsk:"Écarter ce post ?", comRestore:"Remettre", comDiscardedCount:"Écartés ({count})", comDiscardedShort:"Écarté", comDiscardHelp:"Sort de « À valider » ; le brouillon reste dans Buffer.",
-      rackRunningOne:'en cours', rackRunningOther:'en cours', rackReadyOne:'prête', rackReadyOther:'prêtes', rackBlockedOne:'bloquée', rackBlockedOther:'bloquées', rackDoneOne:'livrée', rackDoneOther:'livrées', rackInDays:' en {days} j', rackDelivered:'livré {time}', rackNoDelivery:'aucune livraison', rackQuestionOne:'1 question pour toi', rackQuestionOther:'{count} questions pour toi', rackSort:'À trier', rackUnassigned:'Hors projet', rackParked:'De côté', rackProjects:'Projets', forgeAll:'Montrer tous les projets', rackAsOf:'situation à {time}', configWarnings:'pilotage.yaml ignoré :', rackOverview:'Vue d’ensemble', rackNews:'Tableau des départs · Dernières nouvelles →', rackDeliveredIn:'livrées en', rackPeriod:'Période comptée pour les cartes livrées', rackDays:'{days} j', rackWaiting:'À toi', rackInProgress:'En cours', rackRecent:'Livré récemment', rackGrounded:'Au sol',
+      rackRunningOne:'en cours', rackRunningOther:'en cours', rackReadyOne:'prête', rackReadyOther:'prêtes', rackBlockedOne:'bloquée', rackBlockedOther:'bloquées', rackDoneOne:'livrée', rackDoneOther:'livrées', rackInDays:' en {days} j', rackDelivered:'livré {time}', rackNoDelivery:'aucune livraison', rackQuestionOne:'1 question pour toi', rackQuestionOther:'{count} questions pour toi', rackSort:'À trier', rackUnassigned:'Hors projet', rackParked:'De côté', rackProjects:'Projets', rackAsOf:'situation à {time}', configWarnings:'pilotage.yaml ignoré :', rackOverview:'Vue d’ensemble', rackNews:'Tableau des départs · Dernières nouvelles →', rackDeliveredIn:'livrées en', rackPeriod:'Période comptée pour les cartes livrées', rackDays:'{days} j', rackWaiting:'À toi', rackInProgress:'En cours', rackRecent:'Livré récemment', rackGrounded:'Au sol',
       visitToday:'Depuis ta visite d’aujourd’hui {time}', visitYesterday:'Depuis ta visite d’hier {time}', visitDay:'Depuis ta visite du {date}, {time}', visitDoneOne:'{count} livrée', visitDoneOther:'{count} livrées', visitMeOne:'{count} en attente de toi', visitMeOther:'{count} en attente de toi', visitBlockedOne:'{count} bloquée', visitBlockedOther:'{count} bloquées', visitNewOne:'{count} nouvelle', visitNewOther:'{count} nouvelles', visitSeen:'Tout marquer comme vu', visitPill:'{parts} depuis ta visite', visitOnly:'Seulement ce qui a changé', visitNothing:'Rien n’a changé depuis ta visite.',
       todayAt:'aujourd’hui, {time}', yesterday:'hier', today:'Aujourd’hui', Yesterday:'Hier', timeSeparator:' h ',
       copy:'Copier « {value} »', copied:'Copié', copyFailed:'Copie impossible', copyCard:'Copier {ref} (à coller dans le Kanban)',
@@ -242,7 +241,6 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       doneMessage:'C’est fait.', parkMenu:'Mettre de côté ▾', month1:'1 mois', month3:'3 mois', never:'Jamais', undated:'Sans date', resume:'Reprendre', abandon:'Abandonner', restart:'Relancer', reassign:'Réaffecter', park:'Mettre de côté', since:'depuis {time}',
       replyPlaceholder:'Ta réponse, elle repart avec la carte', abandonPlaceholder:'Pourquoi abandonner ?', sendUnblock:'Envoyer et débloquer', replyOk:'Répondre OK et débloquer', confirmAbandon:'Confirmer l’abandon', chooseProfile:'Choisir un profil',
       request:'Une demande', requestQuestion:'Une demande\u00a0?', requestOpen:'Une demande ?', close:'Fermer', cancel:'Annuler', requestSent:'Demande envoyée.', requestFollowup:'Si une précision est nécessaire, la question arrivera dans « À toi ».', cardPrefix:'Carte ', another:'Une autre', requestPlaceholder:'Ce que tu veux voir changer, avec tes mots', project:'Projet', noProject:'Sans projet', sending:'Envoi…', send:'Envoyer',
-      searchProjects:'Rechercher un projet',
       visits:'Visites', actions:'Usages', signups:'Inscrits', prospects:'Prospects', feedback:'Retours', aspectDone:'Fait', aspectProgress:'En cours', missing:'Manque', notApplicable:'Sans objet', previousWeek:'sem. passée : {value}', check:'À vérifier', yes:'Oui', no:'Non', next:'Ensuite', createCard:'Créer la carte : {title}', cardCreated:'Carte créée · ',
       replySent:'Réponse envoyée, la carte repart.', waitingReply:'À toi', cancel:'Annuler', restartRequired:'Cette partie s’affichera au prochain redémarrage de Hermes.', readFailed:'Lecture impossible.', oneAtATime:'UNE CHOSE À LA FOIS', waitingOnYou:'À toi ', seeOne:'Une à la fois', seeAll:'Tout voir', noneWaiting:'Rien n’attend de toi.', previous:'← Précédente', nextCard:'Suivante →',
       versionAvailable:'Version {deployed} disponible (cette page : {current}).', macTerminal:'Dans un terminal du Mac :', commandCopied:'Commande copiée', copyCommand:'Copier la commande', thenReload:'puis Cmd+R.', reloadPage:'Recharge la page.', unmeasured:'non mesuré', figures:'Ses chiffres', departures:'Tableau des départs', lastSeven:'7 derniers jours · comparés aux 7 précédents', legend:' · – – : non mesuré', refresh:'Actualiser', product:'Produit', setAside:'de côté', nothingMeasured:'rien de mesuré', beforeUnmeasured:'avant : non mesuré', before:' avant'
@@ -1711,7 +1709,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   // The building, as one drawing under the robots: ground, rooms, walls with their doors, desks and furniture.
   function HousePlan({layout, work, seats, max, closing, wait}) {
     const {width:W,height:H,vertical,mid,hall,rooms,desks,size,cell,places,entrance,exit} = layout, id = 'house' + W + (size | 0), out = [];
-    const o = rooms.office, m = rooms.mine, b = rooms.blocked, k = {fill:'none',className:'plan-wall'};
+    const o = rooms.office, m = rooms.mine, k = {fill:'none',className:'plan-wall'};
     const box = (x,y,w,ht,cls) => out.push(h('rect',{key:out.length,x,y,width:w,height:ht,className:cls})), wall = d => out.push(h('path',Object.assign({key:out.length,d},k)));
     const fill = (r,pattern) => out.push(h('rect',{key:out.length,x:r.x,y:r.y,width:r.w,height:r.h,fill:`url(#${id + pattern})`}));
     box(0,0,W,H,'plan-ground'); fill({x:0,y:0,w:W,h:H},'g');
@@ -1775,10 +1773,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     return {max, blocked, open:blocked ? 0 : max, drawn:Math.max(max || 0,(status && status.auto && status.auto.max) || 0)};
   }
   // The running cards whose desk closes behind them: those past the open number, highest desks first.
-  function closingCards(work, seatOf, open) {
-    if (open == null) return new Set();
-    return new Set(work.map(item => [houseKey(item),seatOf(item)]).sort((a,b) => (b[1] == null ? 1e9 : b[1]) - (a[1] == null ? 1e9 : a[1])).slice(0,Math.max(0,work.length - open)).map(([key]) => key));
-  }
+  const closingCards = (work, open) => new Set(work.map(houseKey).sort((a,b) => houseDesks.get(b) - houseDesks.get(a)).slice(0,Math.max(0,work.length - open)));
   function DeskNote({desks, running}) {
     if (desks.max == null) return null;
     const closing = Math.max(0,running - desks.open), closed = Math.max(0,Math.max(desks.drawn,running) - Math.max(desks.open,running));
@@ -1790,7 +1785,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     const max = desks.max == null ? house.work.length : desks.open;
     // Blocked, nobody changes desk; lowered, a card past the open desks takes a lower one if there is one.
     seatDesks.max = desks.blocked ? 1e9 : max; seatDesks(house.work);
-    const seats = house.work.map(item => houseDesks.get(houseKey(item))), total = Math.max(1,desks.drawn,max,...seats.map(n => n + 1)), closing = closingCards(house.work,item => houseDesks.get(houseKey(item)),max);
+    const seats = house.work.map(item => houseDesks.get(houseKey(item))), total = Math.max(1,desks.drawn,max,...seats.map(n => n + 1)), closing = closingCards(house.work,max);
     return {max,seats,total,closing};
   }
   function Rooms({data, onPick, big, onEnlarge}) {
@@ -1837,7 +1832,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       room('mine',r.mine,t('houseLabelMine',{count:house.mine.length})),
       room('blocked',r.blocked,t('houseLabelBlocked',{count:house.blocked.length})),
       h('span',{key:'lexit',className:'house-label label-exit',style:layout.vertical ? {left:layout.mid + layout.hall + 8,top:layout.exit + (big ? 14 : 7)} : {left:layout.exit + 7,top:layout.mid - layout.hall - 20}},t('houseLabelExit')),
-      ...Array.from(placed,([key,p],i) => h(HouseBot,{key,item:p.item,kind:p.kind,at:p.at,size:p.size,big,onPick,closes:closing.has(key),delay:(Array.from(key).reduce((n,c) => n + c.charCodeAt(0),0) % 23) / 10})),
+      ...Array.from(placed,([key,p]) => h(HouseBot,{key,item:p.item,kind:p.kind,at:p.at,size:p.size,big,onPick,closes:closing.has(key),delay:(Array.from(key).reduce((n,c) => n + c.charCodeAt(0),0) % 23) / 10})),
       ...leaving.map(g => h(HouseLeaver,{key:'gone' + g.key,gone:g,layout,exitAt,done:() => drop(g.key)})),
       ...chips]);
   }
@@ -1974,366 +1969,6 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       h('div',{className:'comms-dialog-actions'},h('button',{type:'button',className:'btn',ref:first,onClick:onCancel},t('cancel')),
         h('button',{type:'button',className:'btn primary',onClick:() => onConfirm({target,resume})},t(target === 'vm' ? 'slotsRestartVm' : 'slotsRestartHermes')))));
   }
-  // The optional « forge » view of the same queue: a pixel-art workshop on one
-  // 640 × 400 canvas, one android per card. Counts, logos and card buttons are HTML.
-  // forgeLayout is pure; forgeStage draws and moves.
-  // Where each kind waits, in art pixels (x, y are the feet). `cap` androids at most, else the last place is « +N ».
-  const FORGE_ROWS = {ready:{x:196,step:-34,y:372,cap:6}, mine:{x:250,step:36,y:372,cap:4}, blocked:{x:412,step:36,y:372,cap:3}};
-  // On a phone, further apart: the logos keep a readable size without touching.
-  const FORGE_NARROW = {ready:{x:196,step:-52,y:372,cap:4}, mine:{x:248,step:52,y:372,cap:3}, blocked:{x:422,step:52,y:372,cap:2}};
-  // The sixteen work stations: two rows of eight, the first eight taken in a checkerboard so a small team spreads out;
-  // far enough apart that a logo at someone's feet hides neither the head in front nor a « ! ».
-  const FORGE_SEATS = Array.from({length:16},(_,i) => { const col = i % 8, row = (col + (i >> 3)) % 2; return {col,row,x:28 + col * 56,y:row ? 260 : 170}; });
-  const FORGE_CAST = ['smith','hologram','courier','welder','grinder','drafter','painter'];
-  // Per character: the machine it works at and where that stands, left of or beyond its feet; the work row's speed.
-  const FORGE_POST = [[0,-20],[2,0],null,[1,-20],[4,-18],[5,-20],[6,-14]], FORGE_FPS = [10,6,11,6,8,5,6];
-  const FORGE_COLOURS = ['#e8565c','#3fb4ec','#8fd92a','#ec7fc0','#f0902c','#b48cff','#3fe0c0','#c2905a','#f2f2f8','#7c8cff'];
-  const forgeHash = s => { let n = 2166136261; for (const c of s) n = Math.imul(n ^ c.codePointAt(0),16777619) >>> 0; return n; };
-  const forgeProject = item => item.project_slug || item.project || '';
-  // A project keeps its colour; one that shows up takes a colour nobody holds, while there are free ones.
-  const forgeColours = new Map();
-  function forgeColour(projects) {
-    Array.from(new Set(projects)).sort().forEach(project => {
-      if (forgeColours.has(project)) return;
-      const held = new Set(forgeColours.values()), near = new Set(projects.map(p => forgeColours.get(p)));
-      const taken = held.size < FORGE_COLOURS.length ? held : near, start = forgeHash(project) % FORGE_COLOURS.length;
-      const order = FORGE_COLOURS.map((_,i) => FORGE_COLOURS[(start + i) % FORGE_COLOURS.length]);
-      forgeColours.set(project,order.find(c => !taken.has(c)) || order[0]);
-    });
-    return forgeColours;
-  }
-  // A card keeps its station between readings; a freed one goes to a card still without.
-  const forgeSeats = new Map();
-  function forgeLayout(house, narrow) {
-    const placed = new Map(), chips = [], here = new Set(house.work.map(houseKey));
-    forgeSeats.forEach((_,key) => { if (!here.has(key)) forgeSeats.delete(key); });
-    const used = new Set(forgeSeats.values()), rest = [];
-    house.work.forEach(item => {
-      const key = houseKey(item);
-      let seat = forgeSeats.get(key);
-      if (seat == null) { seat = 0; while (used.has(seat)) seat++; if (seat >= FORGE_SEATS.length) return rest.push(item); used.add(seat); forgeSeats.set(key,seat); }
-      placed.set(key,{key,item,kind:'work',seat,x:FORGE_SEATS[seat].x,y:FORGE_SEATS[seat].y});
-    });
-    if (rest.length) chips.push({kind:'work',x:456,y:80,items:rest});
-    for (const kind of ['ready','mine','blocked']) {
-      const row = (narrow ? FORGE_NARROW : FORGE_ROWS)[kind], list = house[kind], shown = list.length > row.cap ? row.cap - 1 : list.length;
-      list.slice(0,shown).forEach((item,i) => placed.set(houseKey(item),{key:houseKey(item),item,kind,x:row.x + row.step * i,y:row.y}));
-      // Above the heads, where a phone's wider-than-a-slot chip covers no android.
-      if (shown < list.length) chips.push({kind,x:Math.min(458,Math.max(32,row.x + row.step * shown)),y:row.y - 88,items:list.slice(shown)});
-    }
-    return {placed,chips};
-  }
-  // The sprites (960 × 240, frames of 80 px; rows walk, work, rest, the courier's second row runs), read once.
-  let forgeArt = null;
-  const loadForgeArt = () => forgeArt || (forgeArt = Promise.all(FORGE_CAST.map(name => SDK.fetchJSON(API + 'art/' + name).then(reply => new Promise((done,fail) => {
-    const image = new Image(); image.onload = () => done(image); image.onerror = fail; image.src = reply.src;
-  })))).catch(error => { forgeArt = null; throw error; }));
-  const forgeRnd = i => (Math.sin(i * 127.1) * 43758.5453 % 1 + 1) % 1;
-  // The drawing and the movement: androids walk from where they are to where the last reading puts them.
-  function forgeStage(canvas, root) {
-    const main = canvas.getContext('2d'), actors = new Map(), tints = new Map(), rnd = forgeRnd;
-    let g = main, art = null, picked = null, colours = forgeColours, previous = null, chips = [], frame = 0, last = 0, seen = true;
-    const R = (x,y,w,ht,fill) => { g.fillStyle = fill; g.fillRect(Math.round(x),Math.round(y),w,ht); };
-    const O = (x,y,r,fill) => { for (let j = -r; j <= r; j++) { const w = Math.round(Math.sqrt(r * r - j * j)); R(x - w,y + j,w * 2,1,fill); } };
-    // The decor that never moves, drawn once.
-    function paintDecor() {
-      R(0,0,640,400,'#140f22');
-      for (let ty = 96; ty < 400; ty += 32) for (let tx = 0; tx < 640; tx += 32) {
-        const k = rnd(tx * 7 + ty);
-        R(tx,ty,32,32,['#2c2250','#2f2454','#2a204c'][k * 3 | 0]); R(tx,ty,32,1,'#41326e'); R(tx,ty,1,32,'#3a2c63'); R(tx + 31,ty,1,32,'#1d1638'); R(tx,ty + 31,32,1,'#1d1638');
-        for (const [a,d] of [[3,3],[27,3],[3,27],[27,27]]) { R(tx + a,ty + d,2,2,'#1d1638'); R(tx + a,ty + d,1,1,'#584694'); }
-        if (k > .8) { R(tx + 9,ty + 12,8,1,'#1d1638'); R(tx + 16,ty + 13,5,1,'#1d1638'); R(tx + 20,ty + 14,1,5,'#1d1638'); }
-        for (let s = 0; s < 6; s++) R(tx + rnd(tx + ty + s) * 30,ty + rnd(tx * 3 + s) * 30,1,1,'#3d2f6b');
-      }
-      for (let x = 0; x < 640; x += 8) {
-        const ht = 84 + rnd(x) * 20 | 0;
-        R(x,0,8,ht,'#1c1434'); R(x,ht - 10,8,7,'#3a2b62'); R(x + 1,ht - 12,6,2,'#55408a'); R(x,ht - 3,8,4,'#120d24');
-        for (let s = 0; s < 9; s++) R(x + rnd(x + s) * 7,rnd(x * 5 + s) * (ht - 14),2 + rnd(s + x) * 4 | 0,2,['#261b46','#2e2254','#150f2a'][s % 3]);
-      }
-      for (const [x,y] of [[20,70],[178,62],[332,74],[470,58]]) for (const [dx,ht] of [[0,26],[7,38],[15,22]]) {
-        R(x + dx,y + 24 - ht,7,ht,'#5d8f1e'); R(x + dx + 1,y + 21 - ht,4,3,'#b6ff3b'); R(x + dx + 1,y + 24 - ht,2,ht,'#d9ff8a'); R(x + dx + 5,y + 24 - ht,2,ht,'#3d6312');
-      }
-      R(0,30,480,9,'#4a4368'); R(0,30,480,2,'#8a83ad'); R(0,37,480,2,'#2a2542');
-      for (let x = 14; x < 480; x += 56) { R(x,28,7,13,'#6c648f'); R(x + 1,28,2,13,'#aaa3c9'); }
-      // The furnace.
-      R(222,20,76,84,'#4a2c3a'); R(226,16,68,6,'#6a4050');
-      for (let ry = 24; ry < 100; ry += 10) for (let rx = 224; rx < 280; rx += 18) { const o = ((ry / 10) % 2) * 9; R(rx + o,ry,16,8,'#5c3646'); R(rx + o,ry,16,2,'#7a4a5a'); }
-      R(238,58,44,46,'#160a10'); R(234,54,52,6,'#8a8fa8');
-      // Outside: the cave mouth, the sky, the mountains and the cliff the water falls from.
-      g.save(); g.beginPath(); g.moveTo(496,400); g.lineTo(496,150); g.quadraticCurveTo(505,30,590,16); g.lineTo(640,12); g.lineTo(640,400); g.clip();
-      ['#4a3f86','#6a4a8e','#9a5f8c','#d17f70','#eea65e','#f8cc75','#fbe39a'].forEach((f,i) => R(490,i * 30,150,31,f)); O(604,150,16,'#fff3c4');
-      for (const [x,y] of [[540,70],[600,50]]) { O(x,y,6,'#fbe3c4'); O(x + 9,y + 2,5,'#fbe3c4'); O(x - 9,y + 3,4,'#fbe3c4'); }
-      for (let x = 490; x < 640; x++) { R(x,186 - Math.abs((x % 80) - 40),1,220,'#8a5a86'); R(x,226 - Math.abs(((x + 30) % 56) - 28),1,180,'#5c3d72'); }
-      for (let x = 490; x < 640; x += 7) { const ht = 10 + rnd(x) * 14 | 0; for (let j = 0; j < ht; j += 3) R(x - j / 4,262 - ht + j,1 + j / 2,3,'#2f4a3a'); }
-      R(490,262,150,140,'#33285a');
-      R(586,150,54,200,'#4d3a6e'); for (let s = 0; s < 90; s++) R(588 + rnd(s) * 48,156 + rnd(s + 9) * 190,8,3,s % 3 ? '#65508a' : '#33264f');
-      R(584,144,56,10,'#5f9a2a'); for (let x = 586; x < 640; x += 5) R(x,150,3,4 + rnd(x) * 8,'#5f9a2a'); R(584,144,56,3,'#8fd92a');
-      g.restore();
-      g.strokeStyle = '#120d24'; g.lineWidth = 22; g.beginPath(); g.moveTo(492,286); g.lineTo(494,150); g.quadraticCurveTo(505,30,590,14); g.lineTo(650,8); g.stroke();
-      g.strokeStyle = '#3a2b62'; g.lineWidth = 12; g.stroke();
-      for (let s = 0; s < 34; s++) { const u = s / 34, x = u < .4 ? 492 + u * 5 : 494 + (u - .4) * 240, y = u < .4 ? 286 - u * 340 : 150 - Math.sin((u - .4) * 2.6) * 136; O(x + (rnd(s) - .5) * 10,y + (rnd(s + 3) - .5) * 8,3 + rnd(s + 7) * 4 | 0,s % 2 ? '#4d3a7c' : '#2a1f4a'); }
-      // The bridge out.
-      R(472,296,168,26,'#5a4470'); for (let x = 472; x < 640; x += 14) { R(x,296,12,26,'#7a5a6a'); R(x,296,12,3,'#a8808a'); R(x + 5,302,2,2,'#2a1f3a'); R(x + 5,314,2,2,'#2a1f3a'); }
-      for (let x = 478; x < 640; x += 28) { R(x,274,4,24,'#3a2b4a'); R(x,274,4,2,'#a8808a'); R(x,318,4,16,'#3a2b4a'); }
-      R(472,278,168,3,'#c2905a'); R(472,322,168,6,'#2a1f3a');
-      // Waiting for a desk: the rope at the entrance. Waiting for the owner: the yellow floor. Stopped: the dull mat.
-      R(8,368,208,6,'#201840'); for (let x = 10; x < 216; x += 40) { R(x,366,4,18,'#8a83ad'); R(x - 1,364,6,4,'#ffd45a'); } R(12,370,200,3,'#c2455a');
-      R(232,330,156,48,'#7a5a18'); R(235,333,150,42,'#a57c1e'); for (let x = 240; x < 380; x += 12) R(x,337,6,34,'#b98d28');
-      R(394,336,112,42,'#1d1638'); R(397,339,106,36,'#3a3160'); for (let x = 402; x < 498; x += 16) R(x,342,2,30,'#2a2247');
-    }
-    const pose = Object.assign(document.createElement('canvas'),{width:96,height:88}).getContext('2d');
-    const decor = document.createElement('canvas'); decor.width = 640; decor.height = 400;
-    g = decor.getContext('2d'); paintDecor(); g = main;
-    // The machine of a station; t stands still when nobody works there.
-    function station(x, y, job, t) {
-      R(x + 24,y + 52,44,6,'rgba(0,0,0,.35)');
-      if (job === 0) {
-        R(x + 34,y + 36,26,7,'#aab0c8'); R(x + 34,y + 36,26,2,'#e4e8f8'); R(x + 28,y + 37,8,4,'#8a90a8'); R(x + 40,y + 43,14,9,'#666c86'); R(x + 36,y + 50,22,6,'#8a90a8');
-        R(x + 44,y + 33,10,3,(t * 4 | 0) % 2 ? '#ffd45a' : '#ff7a2b');
-        const hit = (t * 10) % 12;
-        if (hit >= 6 && hit < 9.5) for (let k = 0; k < 14; k++) { const a = (hit - 6) / 3.5, d = rnd(k) * 3.14; R(x + 48 + Math.cos(d) * a * 24,y + 33 - Math.sin(d) * a * 20,2,2,k % 2 ? '#fff2b0' : '#ffa23b'); }
-      } else if (job === 1) {
-        R(x + 30,y + 40,38,14,'#4a4368'); R(x + 30,y + 40,38,3,'#8a83ad'); R(x + 34,y + 32,30,8,'#7d86a8'); R(x + 36,y + 34,4,4,'#3b415c'); R(x + 56,y + 34,4,4,'#3b415c');
-        O(x + 42,y + 30,(t * 20 | 0) % 3 + 2,'rgba(150,235,255,.55)');
-        for (let k = 0; k < 16; k++) { const a = (t * 1.6 + k / 16) % 1; R(x + 42 + (rnd(k) - .5) * 40 * a,y + 30 - Math.sin(a * 3.14) * 20 * rnd(k + 3) + a * 14,2,2,a < .5 ? '#f0ffff' : '#5fd4f5'); }
-      } else if (job === 2) {
-        R(x + 32,y + 44,36,10,'#3a3160'); R(x + 32,y + 44,36,3,'#6c5aa8'); R(x + 44,y + 52,12,6,'#2a2247');
-        R(x + 34,y + 10,32,34,'rgba(110,255,190,.14)'); R(x + 34,y + 10,32,1,'#7dffc0');
-        for (let k = 0; k < 6; k++) R(x + 37,y + 14 + k * 5,6 + ((k * 7 + (t * 5 | 0)) % 20),2,'#7dffc0');
-        R(x + 34,y + 10 + (t * 30 % 34),32,1,'#e0fff0');
-      } else if (job === 4) {
-        R(x + 36,y + 40,24,14,'#4a4368'); R(x + 36,y + 40,24,2,'#8a83ad'); O(x + 48,y + 34,11,'#8a83ad'); O(x + 48,y + 34,8,'#c9cbe0');
-        for (let k = 0; k < 4; k++) { const a = t * 9 + k * 1.57; R(x + 47 + Math.cos(a) * 6,y + 33 + Math.sin(a) * 6,2,2,'#6c648f'); }
-        O(x + 48,y + 34,2,'#2a2247');
-        for (let k = 0; k < 16; k++) { const u = (t * 2.2 + rnd(k)) % 1; R(x + 38 - u * 22 * rnd(k + 2),y + 28 - Math.sin(u * 2.6) * 18 * rnd(k + 4) + u * 12,2,2,u < .4 ? '#fff2b0' : '#ff9a2b'); }
-      } else if (job === 5) {
-        R(x + 38,y + 18,34,28,'#1d3f7a'); R(x + 38,y + 18,34,2,'#7fb4ff'); R(x + 42,y + 24,14,1,'#a9d0ff'); R(x + 42,y + 24,1,14,'#a9d0ff'); R(x + 42,y + 38,24,1,'#a9d0ff'); O(x + 62,y + 30,5,'#a9d0ff'); O(x + 62,y + 30,4,'#1d3f7a');
-        R(x + 42 + (t * 9 % 26),y + 21,2,22,'#e0f0ff'); R(x + 42,y + 46,3,10,'#3a3160'); R(x + 65,y + 46,3,10,'#3a3160');
-      } else {
-        const paint = FORGE_COLOURS[(t / 4 | 0) % 6], old = FORGE_COLOURS[((t / 4 | 0) + 5) % 6], u = (t / 4) % 1;
-        R(x + 34,y - 2,36,58,'rgba(140,210,255,.16)'); R(x + 34,y - 2,36,2,'#aaa3c9'); R(x + 34,y - 2,2,58,'#6c648f'); R(x + 68,y - 2,2,58,'#6c648f'); R(x + 51,y,2,12,'#8a90a8');
-        R(x + 45,y + 12,14,26,'#140f22'); R(x + 46,y + 13,12,24,old); R(x + 46,y + 13,12,24 * u | 0,paint); R(x + 48,y + 14,2,22,'rgba(255,255,255,.5)');
-        g.save(); g.globalAlpha *= .5; for (let k = 0; k < 14; k++) { const q = (t * 1.5 + k / 14) % 1; O(x + 30 + q * 18,y + 24 + (rnd(k) - .5) * 22 * q,1 + q * 3 | 0,paint); } g.restore();
-      }
-    }
-    function gear(x, y, r, a, fill) { for (let k = 0; k < 8; k++) { const b = a + k * .785; R(x + Math.cos(b) * r - 3,y + Math.sin(b) * r - 3,6,6,fill); } O(x,y,r,fill); O(x,y,r * .55 | 0,'#2a2247'); O(x,y,3,'#aaa3c9'); }
-    // Gears, fire, smoke, waterfall, birds, conveyor and drone.
-    function scenery(t) {
-      gear(112,58,18,t,'#6c648f'); gear(140,80,11,-t * 1.6 + .4,'#8a83ad'); gear(404,66,16,-t,'#6c648f');
-      for (let k = 0; k < 22; k++) { const u = (t * 1.4 + rnd(k)) % 1, ht = 28 * (1 - u); R(242 + rnd(k + 5) * 34 + Math.sin(t * 6 + k) * 2,104 - u * 38 - ht / 4,4,ht / 3 + 2,u < .35 ? '#fff0a8' : u < .65 ? '#ffa23b' : '#e0453a'); }
-      g.fillStyle = `rgba(255,140,50,${.1 + Math.sin(t * 9) * .02 + Math.sin(t * 5) * .02})`; g.beginPath(); g.ellipse(260,112,74,30,0,0,7); g.fill();
-      for (let k = 0; k < 10; k++) { const u = (t * .35 + k / 10) % 1; O(452 + Math.sin(k + t) * 6,96 - u * 62,3 + u * 9 | 0,`rgba(220,215,240,${.28 * (1 - u)})`); }
-      for (let x = 0; x < 18; x++) { R(592 + x,152,1,208,x % 4 ? '#4aa8d8' : '#7cc8ea'); for (let k = 0; k < 5; k++) R(592 + x,152 + (k * 43 + t * 120 + rnd(x) * 60) % 200,1,7 + rnd(x + k) * 8,'#e8f8ff'); }
-      R(590,150,22,4,'#e8f8ff'); R(512,362,128,38,'#2f7fb4');
-      for (let k = 0; k < 16; k++) { const u = (t * .5 + rnd(k)) % 1; R(601 + (k % 2 ? 1 : -1) * u * 70,366 + rnd(k + 2) * 30,10 * (1 - u) + 2 | 0,2,'#bfe8fa'); }
-      for (let k = 0; k < 20; k++) { const u = (t * .9 + rnd(k)) % 1; O(601 + (rnd(k + 7) - .5) * 40,364 - u * 22,2 + (1 - u) * 4 | 0,`rgba(235,250,255,${.75 * (1 - u)})`); }
-      g.drawImage(decor,472,272,168,62,472,272,168,62);
-      for (let x = 0; x < 18; x += 3) R(592 + x,328 + (t * 90 + x * 7) % 28,2,6,'#e8f8ff');
-      for (let k = 0; k < 3; k++) { const x = 520 + ((t * 14 + k * 40) % 120), y = 60 + k * 22 + Math.sin(t + k) * 5, flap = (t * 5 + k | 0) % 2 ? -3 : 3; R(x,y,3,2,'#3a2b52'); R(x - 4,y + flap,4,2,'#3a2b52'); R(x + 3,y + flap,4,2,'#3a2b52'); }
-      R(0,286,470,12,'#161128'); R(0,286,470,2,'#6c648f'); R(0,296,470,2,'#4a4368');
-      for (let x = 0; x < 466; x += 14) { const p = x + (t * 22 % 14); R(p,289,3,6,'#8fd92a'); R(p + 3,291,2,2,'#8fd92a'); }
-      const x = (t * 40 % 720) - 40, y = 108 + Math.sin(t * 3) * 6 | 0;
-      R(x,y,20,10,'#c9cbe0'); R(x,y,20,3,'#f0f2ff'); R(x + 13,y + 4,5,4,(t * 3 | 0) % 2 ? '#ff6b6b' : '#7a2a36'); R(x + 5,y + 10,10,6,'#8fd92a');
-      for (const o of [-6,16]) { const blade = (t * 20 | 0) % 2 ? 12 : 5; R(x + o + 5 - blade / 2,y - 4,blade,2,'#fff'); R(x + o + 4,y - 3,2,4,'#666a8c'); }
-    }
-    // The sheet filled with one colour, drawn one pixel around the sprite: the outline of its project.
-    function tint(cast, colour) {
-      const key = cast + colour;
-      if (!tints.has(key)) {
-        const sheet = art[cast], copy = document.createElement('canvas'); copy.width = sheet.width; copy.height = sheet.height;
-        const z = copy.getContext('2d'); z.drawImage(sheet,0,0); z.globalCompositeOperation = 'source-in'; z.fillStyle = colour; z.fillRect(0,0,copy.width,copy.height);
-        tints.set(key,copy);
-      }
-      return tints.get(key);
-    }
-    const alphaOf = a => (picked != null && a.project !== picked ? .18 : 1) * (a.kind === 'blocked' && !a.path.length ? .55 : 1);
-    const busy = a => a.kind === 'work' && !a.item.stale && a.item.activity !== 'idle';
-    function android(a, t) {
-      const here = !a.path.length, colour = colours.get(a.project) || FORGE_COLOURS[0], courier = a.cast === 2, working = here && busy(a), pacing = working && courier;
-      let row = 2, fps = 5, flip = a.kind === 'mine' || a.kind === 'blocked', load = false;
-      if (!here) { row = a.run && courier ? 1 : 0; fps = a.run ? 20 : 13; flip = a.left; load = a.run; }
-      else if (pacing) { row = 0; fps = 11; flip = a.back; load = !a.back; }
-      else if (working) { row = 1; fps = FORGE_FPS[a.cast]; }
-      const cx = Math.round(a.x), fy = Math.round(a.y), f = ((t + a.phase) * fps | 0) % 12;
-      g.save(); g.globalAlpha = alphaOf(a);
-      g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.ellipse(cx,fy,17,5,0,0,7); g.fill();
-      g.strokeStyle = colour; g.lineWidth = 2; g.beginPath(); g.ellipse(cx,fy,16,5,0,0,7); g.stroke();
-      if (working && (a.cast === 1 || a.cast === 5)) { R(cx - 13,fy - 24,20,5,'#6c5aa8'); R(cx - 9,fy - 19,4,17,'#3a3160'); R(cx + 1,fy - 19,4,17,'#3a3160'); }
-      // Body and outline are put together first, so a faded android does not turn into its project's colour.
-      const scene = g; g = pose; g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,96,88); g.translate(48,8); if (flip) g.scale(-1,1);
-      if (art) {
-        const outline = tint(a.cast,colour);
-        for (const [ox,oy] of [[1,0],[-1,0],[0,1],[0,-1]]) g.drawImage(outline,f * 80,row * 80,80,80,-40 + ox,oy,80,80);
-        g.drawImage(art[a.cast],f * 80,row * 80,80,80,-40,0,80,80);
-      }
-      // The crate carried out.
-      if (load) { R(-15,22,9,17,'#140f22'); R(-14,23,7,15,'#8fd92a'); R(-13,25,2,11,'#d9ff8a'); R(-15,22,9,2,'#aab0c8'); }
-      g = scene; g.drawImage(pose.canvas,cx - 48,fy - 81);
-      g.restore();
-      // Only the owner's cards call, with the bouncing « ! ».
-      if (a.kind === 'mine' && here && !a.vanish) {
-        const b = Math.sin(t * 4 + a.phase * 7) * 3 | 0;
-        g.save(); g.globalAlpha = alphaOf(a);
-        R(cx - 8,fy - 94 + b,16,20,'#140f22'); R(cx - 6,fy - 92 + b,12,16,'#ffd45a'); R(cx - 1,fy - 89 + b,3,7,'#140f22'); R(cx - 1,fy - 80 + b,3,3,'#140f22');
-        g.restore();
-      }
-    }
-    function draw(t) {
-      g.drawImage(decor,0,0); scenery(t);
-      const floor = [];
-      actors.forEach(a => {
-        const post = a.kind === 'work' && !a.vanish && FORGE_POST[a.cast];
-        if (post) { const seat = FORGE_SEATS[a.seat]; floor.push([seat.y,0,() => { g.save(); g.globalAlpha = alphaOf(a); station(seat.x + post[1],seat.y - 52,post[0],busy(a) && !a.path.length ? t + a.phase : 0); g.restore(); }]); }
-        floor.push([a.y,1,() => android(a,t)]);
-      });
-      floor.sort((a,b) => a[0] - b[0] || a[1] - b[1]).forEach(part => part[2]());
-      // Fireflies, above everyone.
-      for (let k = 0; k < 44; k++) { const s = 8 + k % 5 * 5; R((rnd(k) * 480 + t * 7 + Math.sin(t + k) * 6) % 480,400 - (rnd(k + 1) * 400 + t * s) % 390,k % 7 ? 1 : 2,k % 7 ? 1 : 2,k % 3 ? '#b6ff3b' : '#ffd45a'); }
-    }
-    // Along the floor when the height does not change, else through the aisle above the conveyor.
-    const way = (from, to) => Math.abs(from.y - to.y) < 2 ? [{x:to.x,y:to.y}] : [{x:from.x,y:282},{x:to.x,y:282},{x:to.x,y:to.y}];
-    const length = (from, path) => path.reduce((sum,p,i) => sum + Math.hypot(p.x - (i ? path[i - 1] : from).x,p.y - (i ? path[i - 1] : from).y),0);
-    function send(a, path, speed, run) { a.path = path; a.speed = Math.max(speed,length(a,path) / 5); a.run = !!run; a.pace = 0; a.back = false; }
-    // A new reading. The first one puts everybody in place; afterwards nobody jumps.
-    function update(house, layout, pick, palette) {
-      picked = pick; colours = palette; chips = layout.chips;
-      const first = !previous, moves = new Map((previous ? houseMoves(previous,house) : []).map(m => [m.key,m]));
-      previous = house;
-      layout.placed.forEach((to,key) => {
-        let a = actors.get(key);
-        if (!a) {
-          const hash = forgeHash(key);
-          // Someone new comes in by the entrance, on the left.
-          a = {key,cast:hash % FORGE_CAST.length,phase:(hash % 97) / 40,x:first ? to.x : -30,y:to.y,home:null,path:[],pace:0};
-          actors.set(key,a);
-        }
-        const moved = !a.home || a.home.x !== to.x || a.home.y !== to.y;
-        Object.assign(a,{item:to.item,kind:to.kind,seat:to.seat,project:forgeProject(to.item),home:{x:to.x,y:to.y}});
-        if (a.vanish || moved) { a.vanish = false; if (first) { a.x = to.x; a.y = to.y; } else send(a,a.x < 0 && to.y < 282 ? [{x:8,y:282},{x:to.x,y:282},{x:to.x,y:to.y}] : way(a,to),90); }
-      });
-      actors.forEach((a,key) => {
-        if (layout.placed.has(key) || a.vanish) return;
-        a.vanish = true;
-        const move = moves.get(key), to = move && move.to;
-        // Still waiting, only past the last place: to the « +N ».
-        const hidden = chips.find(chip => chip.items.some(item => houseKey(item) === key));
-        if (hidden) { a.kind = hidden.kind; send(a,way(a,{x:hidden.x,y:hidden.kind === 'work' ? FORGE_SEATS[0].y : FORGE_ROWS[hidden.kind].y}),90); }
-        else if (to === 'away' || to === 'scheduled') send(a,way(a,{x:-40,y:a.y}),90);
-        // Out over the bridge; a delivery runs, its crate in its arms.
-        else send(a,[{x:a.x,y:282},{x:462,y:282},{x:492,y:318},{x:680,y:318}],to === 'delivered' ? 150 : 90,to === 'delivered');
-      });
-    }
-    function step(dt) {
-      actors.forEach((a,key) => {
-        let left = a.speed * dt;
-        while (a.path.length && left > 0) {
-          const p = a.path[0], d = Math.hypot(p.x - a.x,p.y - a.y);
-          if (Math.abs(p.x - a.x) > .5) a.left = p.x < a.x;
-          if (d <= left) { a.x = p.x; a.y = p.y; left -= d; a.path.shift(); } else { a.x += (p.x - a.x) * left / d; a.y += (p.y - a.y) * left / d; left = 0; }
-        }
-        if (a.path.length) return;
-        a.run = false;
-        if (a.vanish) return void actors.delete(key);
-        // The courier works on foot: to and fro in front of its station, shorter when the next one is taken.
-        if (a.cast === 2 && busy(a)) {
-          const seat = FORGE_SEATS[a.seat], next = Array.from(actors.values()).some(o => o !== a && o.kind === 'work' && FORGE_SEATS[o.seat] && FORGE_SEATS[o.seat].row === seat.row && FORGE_SEATS[o.seat].col === seat.col + 1);
-          const reach = next ? (canvas.clientWidth < 560 ? 4 : 20) : 40;
-          a.pace = Math.max(0,a.pace + (a.back ? -1 : 1) * 30 * dt);
-          if (a.pace >= reach) { a.back = true; a.pace = Math.max(reach,a.pace - 60 * dt); } else if (a.pace <= 0) a.back = false;
-          a.x = a.home.x + a.pace;
-        } else if (Math.abs(a.x - a.home.x) > .5) send(a,[{x:a.home.x,y:a.home.y}],40);
-      });
-    }
-    // Buttons and logos follow their android's feet.
-    function follow() {
-      let leaving = 0, walking = 0;
-      actors.forEach(a => { if (a.vanish) leaving++; else if (a.path.length) walking++; });
-      root.querySelectorAll('.forge-bot, .forge-logo').forEach(el => {
-        const a = actors.get(el.dataset.key); if (!a) return;
-        const left = (a.x / 6.4).toFixed(2) + '%', top = (a.y / 4).toFixed(2) + '%';
-        if (el.style.left !== left) el.style.left = left;
-        if (el.style.top !== top) el.style.top = top;
-      });
-      if (root.dataset.leaving !== String(leaving)) root.dataset.leaving = leaving;
-      if (root.dataset.walking !== String(walking)) root.dataset.walking = walking;
-    }
-    const tick = now => {
-      frame = requestAnimationFrame(tick);
-      const dt = now - last; if (dt < 33) return; last = now;
-      step(Math.min(dt,100) / 1000); draw(now / 1000); follow();
-    };
-    // The loop runs only while the drawing is on screen and the page visible.
-    const run = () => {
-      const on = seen && !document.hidden;
-      if (on && !frame) { last = performance.now() - 34; frame = requestAnimationFrame(tick); }
-      if (!on && frame) { cancelAnimationFrame(frame); frame = 0; }
-    };
-    const watch = new IntersectionObserver(list => { seen = list[list.length - 1].isIntersecting; run(); });
-    watch.observe(canvas); document.addEventListener('visibilitychange',run); run();
-    return {
-      update:(...reading) => { update(...reading); follow(); },
-      art:images => { art = images; },
-      stop:() => { cancelAnimationFrame(frame); frame = 0; seen = false; watch.disconnect(); document.removeEventListener('visibilitychange',run); }
-    };
-  }
-  // The swatch of each kind, the colour of its place in the drawing.
-  const FORGE_KEY = {work:'#8fd92a',ready:'#c2455a',mine:'#ffd45a',blocked:'#6c5aa8'};
-  const forgeSwatch = colour => h('i',{className:'forge-swatch',style:{background:colour},'aria-hidden':true});
-  function Forge(props) {
-    const {data,onPick,big,onEnlarge} = props, house = houseOf(data);
-    const stage = useRef(null), canvas = useRef(null), engine = useRef(null), [picked,setPicked] = useState(null), [failed,setFailed] = useState(false), [narrow,setNarrow] = useState(() => window.innerWidth < 600);
-    const layout = forgeLayout(house,!big && narrow);
-    const projects = new Map();
-    ['work','ready','mine','blocked'].forEach(kind => house[kind].forEach(item => {
-      const key = forgeProject(item);
-      if (!projects.has(key)) projects.set(key,{key,name:item.project,work:0,ready:0,mine:0,blocked:0});
-      projects.get(key)[kind]++;
-    }));
-    const colours = forgeColour(Array.from(projects.keys())), pick = projects.has(picked) ? picked : null;
-    useEffect(() => {
-      if (failed) return;
-      let alive = true; const scene = forgeStage(canvas.current,stage.current); engine.current = scene;
-      loadForgeArt().then(images => { if (alive) scene.art(images); }, () => { if (alive) setFailed(true); });
-      return () => { alive = false; engine.current = null; scene.stop(); };
-    },[failed]);
-    useEffect(() => {
-      if (failed || !stage.current) return;
-      const observer = new ResizeObserver(entries => setNarrow(entries[0].contentRect.width < 560));
-      observer.observe(stage.current); return () => observer.disconnect();
-    },[failed]);
-    useEffect(() => { if (engine.current) engine.current.update(house,layout,pick,colours); });
-    // Without its sprites the forge shows nobody: the house says the same things.
-    if (failed) return h(Fragment,null,h('p',{className:'house-note',role:'alert'},t('forgeFailed'),' ',h('button',{type:'button',className:'slots-undo',onClick:() => setFailed(false)},t('readRetry'))),h(Rooms,props));
-    const open = item => () => openItem(item,onPick);
-    const desks = data.desks, seatOf = item => (layout.placed.get(houseKey(item)) || {}).seat, closing = closingCards(house.work,seatOf,desks.open), taken = new Set(house.work.map(seatOf));
-    const shut = FORGE_SEATS.map((at,i) => Object.assign({i},at)).filter(({i}) => desks.open != null && i >= desks.open && i < desks.drawn && !taken.has(i));
-    const label = (item,kind) => itemLabel(item,kind,closing.has(houseKey(item)));
-    const total = kind => kind === 'work' ? workLabel(house.work.length,desks)
-      : t({ready:'houseLabelReady',mine:'houseLabelMine',blocked:'houseLabelBlocked',scheduled:'houseLabelScheduled'}[kind],{count:house[kind].length});
-    const counts = p => [['work',t('houseLabelWorkOpen',{count:p.work})],['ready',t('houseLabelReady',{count:p.ready})],['mine',t('houseLabelMine',{count:p.mine})]];
-    const hidden = big ? layout.chips : [], seenProjects = new Set(), selected = projects.get(pick);
-    const projectLabel = p => [text(p.name),...counts(p).map(c => c[1])].join(', ');
-    const clear = () => { const first = Array.from(stage.current.querySelectorAll('.forge-logo')).find(el => el.tabIndex === 0 && el.getAttribute('aria-pressed') === 'true'); setPicked(null); if (first) first.focus(); };
-    return h('div',{className:'forge' + (big ? ' big' : '')},
-      h('ul',{className:'forge-legend'},...['work','ready','mine','blocked','scheduled'].map(kind => h('li',{key:kind,className:'forge-total-' + kind},FORGE_KEY[kind] && forgeSwatch(FORGE_KEY[kind]),total(kind),
-        kind === 'scheduled' && house.more > 0 && h('b',{title:t('houseLater',{count:house.more})},' +' + house.more)))),
-      h('div',{className:'forge-view'},h('div',{className:'forge-stage' + (!big && narrow ? ' narrow' : ''),ref:stage},
-        h('canvas',{ref:canvas,width:640,height:400,'aria-hidden':true}),
-        selected && h('div',{className:'forge-status',role:'status'},h('span',{className:'forge-status-text'},projectLabel(selected)),h('button',{type:'button',className:'forge-picked',title:t('forgeAll'),'aria-label':t('forgeAll'),onClick:clear},
-          h('b',null,text(selected.name)),...counts(selected).map(([kind,label]) => h('span',{key:kind,title:label},forgeSwatch(FORGE_KEY[kind]),selected[kind])),icon('xmark'))),
-        ...shut.map(({i,x,y}) => h('i',{key:'off' + i,className:'forge-off','aria-hidden':true,style:{left:(x / 6.4) + '%',top:(y / 4) + '%'}})),
-        ...Array.from(layout.placed.values(),({key,item,kind}) => h('button',{key,type:'button',className:'forge-bot is-' + kind + (closing.has(key) ? ' closes' : ''),'data-key':key,title:label(item,kind),'aria-label':label(item,kind),onClick:open(item)})),
-        h('div',{className:'forge-logos',role:'group','aria-label':t('rackProjects')},...Array.from(layout.placed.values(),({key,item}) => {
-          const project = forgeProject(item), p = projects.get(project), first = !seenProjects.has(project); seenProjects.add(project);
-          return h('button',{key,type:'button',className:'forge-logo' + (pick != null && pick !== project ? ' off' : ''),'data-key':key,style:{borderColor:colours.get(project)},tabIndex:first ? 0 : -1,'aria-pressed':pick === project,title:projectLabel(p),'aria-label':projectLabel(p),onClick:() => setPicked(pick === project ? null : project)},h(ProjectLogo,{slug:item.project_slug,name:item.project,size:'100%'}));
-        })),
-        ...layout.chips.map(chip => { const count = chip.items.length, at = {left:(chip.x / 6.4) + '%',top:(chip.y / 4) + '%'};
-          // Enlarged, the cards past the last place are listed under the drawing.
-          return big ? h('span',{key:'m' + chip.kind,className:'forge-more more-' + chip.kind,style:at},'+' + count)
-            : h('button',{key:'m' + chip.kind,type:'button',className:'forge-more more-' + chip.kind,style:at,title:t('houseMore',{count}),'aria-label':t('houseMore',{count}),onClick:onEnlarge},'+' + count); }))),
-      houseRest(hidden,total,label,open));
-  }
-  // Enlarged, the cards listed by state under the drawing.
   function houseRest(chips, total, label, open) {
     return chips.length > 0 && h('div',{className:'house-rest'},...chips.map(chip => h('section',{key:chip.kind},
       h('h3',null,total(chip.kind)),h('ul',null,...chip.items.map(item => h('li',{key:houseKey(item)},h('button',{type:'button',title:label(item,chip.kind),'aria-label':label(item,chip.kind),onClick:open(item)},
@@ -2353,7 +1988,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     })),houseRest(chips,heading,label,open));
   }
   // The drawing chosen in the plugin's settings (plugin.yaml, config_schema).
-  const House = props => h(config.queue_view === 'Forge' ? Forge : config.queue_view === 'Line' ? Line : Rooms,props);
+  const House = props => h(config.queue_view === 'Queue' ? Rooms : Line,props);
   function HouseDialog({data, onPick, close}) {
     const panel = useRef(null);
     useEffect(() => { const before = document.activeElement; panel.current.focus(); return () => { if (before && before.isConnected) before.focus(); }; },[]);
@@ -2683,7 +2318,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
       h('div',{className:'op-index',role:'tablist','aria-label':t('projectCheckpointsAria')},...aspects.map((a,i) => h('button',{type:'button',key:a.key,id:'tab-'+a.key,role:'tab','aria-selected':!!current && current.key === a.key,'aria-controls':'aspect-'+a.key,tabIndex:current && current.key === a.key ? 0 : -1,className:'op-chip op-'+a.state,onClick:()=>choose(a.key),onKeyDown:e=>onKeyDown(e,i)},text(a.label),h('span',{className:'tab-state'},stateIcon(a.state),states[a.state])))),
       current && h('div',{className:'op-grid'},h(Aspect,{key:current.key,item:current,slug,reload,outbox})));
   }
-  function LogoPicker({slug,name,notice,setNotice,error,setError}) {
+  function LogoPicker({slug,name,setNotice,setError}) {
     const logo = useLogo(slug), [menu,setMenu] = useState(false), [busy,setBusy] = useState(false);
     const wrap = useRef(null), button = useRef(null), input = useRef(null), timer = useRef(null);
     useEffect(()=>()=>clearTimeout(timer.current),[]);
@@ -2752,7 +2387,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
     return h('div',{className:'project-pane'},
       h('header',{className:'pane-bar'},
         h('button',{type:'button',className:'pane-back','aria-label':t('historyProjects'),onClick:onBack},'←'),
-        h(LogoPicker,{key:slug,slug,name,notice:logoNotice,setNotice:setLogoNotice,error:logoError,setError:setLogoError}),h('h1',null,text(name)),
+        h(LogoPicker,{key:slug,slug,name,setNotice:setLogoNotice,setError:setLogoError}),h('h1',null,text(name)),
         h('span',{className:'pane-status is-' + status},stateIcon(status),parked ? t('rackParked') : STATUS[status]),
         h('span',{className:'pane-actions'},
           h(NewThread,{folder:native.path}),
@@ -3156,8 +2791,6 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
   const CSS_FOOT = `
 .pilotage .queue-row-button .queue-unassigned-warning{display:inline-flex;vertical-align:middle;color:var(--amber-text);margin-inline-start:4px}
 .pilotage .queue-unassigned-warning .ico{width:16px;height:16px}
-.pilotage .ask-project{display:grid;gap:6px;flex:1;min-width:0}
-.pilotage .ask-project input,.pilotage .ask-project select{width:100%;min-width:0}
 .pilotage .ask-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px}
 .pilotage .ask-card .card-id:not(.sheet-number-copy){justify-content:flex-start;gap:6px}
 .pilotage .ask-card .card-id:not(.sheet-number-copy)>span{position:static;width:auto;height:auto;min-width:0;overflow:visible;clip-path:none}
@@ -3278,7 +2911,7 @@ const { host, ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk;
 .pilotage .ind-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}.pilotage .ind-table th,.pilotage .ind-table td{padding:10px 6px;border-bottom:1px solid var(--line);text-align:left;overflow-wrap:anywhere;vertical-align:top}.pilotage .ind-table th{color:var(--muted)}.pilotage .ind-table .ind-num{text-align:right;font-variant-numeric:tabular-nums}.pilotage .ind-panel h2{font-size:16px}.pilotage .ind-panel .figures-how{padding:12px;border:1px solid var(--line);border-radius:var(--r-control)}
 .pilotage .ind-rack-label{display:inline-flex;align-items:center;gap:8px;min-width:0}.pilotage .ind-rack-label .ico,.pilotage .ind-badge .ico{flex:none;margin:0}
 .pilotage .ind-table .news-project{white-space:normal;text-align:inherit}.pilotage .ind-more{margin-top:12px}
-@media(max-width:599px){.pilotage .ind-range>*{order:1}.pilotage .ind-range>:first-child{order:0}.pilotage .ind-range .ind-undo{order:0}.pilotage .ind-trend-head{flex-direction:column;gap:2px}.pilotage .ind-band .ind-band-tiles,.pilotage .ind-band .eyebrow{display:none}.pilotage .ind-band .pulse-head{display:block}.pilotage .ind-view{padding:0}.pilotage .ind-figures{grid-template-columns:repeat(2,minmax(0,1fr))}.pilotage .ind-table,.pilotage .ind-table tbody,.pilotage .ind-table tr,.pilotage .ind-table td{display:block;width:100%;box-sizing:border-box}.pilotage .ind-table thead{display:none}.pilotage .ind-table tr{border:1px solid var(--line);border-radius:var(--r-card);margin-bottom:10px;padding:8px}.pilotage .ind-table td,.pilotage .ind-table td.ind-num{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:right;border:0}.pilotage .ind-table td:before{content:attr(data-label);color:var(--muted);text-align:left}.pilotage .ind-table td>*{min-width:0}}
+@media(max-width:599px){.pilotage .ind-range>*{order:1}.pilotage .ind-range>:first-child{order:0}.pilotage .ind-range .ind-undo{order:0}.pilotage .ind-trend-head{flex-direction:column;gap:2px}.pilotage .ind-view{padding:0}.pilotage .ind-figures{grid-template-columns:repeat(2,minmax(0,1fr))}.pilotage .ind-table,.pilotage .ind-table tbody,.pilotage .ind-table tr,.pilotage .ind-table td{display:block;width:100%;box-sizing:border-box}.pilotage .ind-table thead{display:none}.pilotage .ind-table tr{border:1px solid var(--line);border-radius:var(--r-card);margin-bottom:10px;padding:8px}.pilotage .ind-table td,.pilotage .ind-table td.ind-num{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:right;border:0}.pilotage .ind-table td:before{content:attr(data-label);color:var(--muted);text-align:left}.pilotage .ind-table td>*{min-width:0}}
 .pilotage .card-title-with-models{display:block;min-width:0}.pilotage .card-models{display:block;min-height:16px;line-height:16px;font-size:12px;color:var(--muted);white-space:normal;overflow-wrap:anywhere}.pilotage .card-models-skeleton{display:inline-block;width:90px;height:10px;border-radius:4px;background:var(--line);vertical-align:middle}.pilotage .timeline-line,.pilotage .card-line{align-items:start}.pilotage .timeline-line:has(.news-project) .timeline-text{display:block;overflow:visible}.pilotage .timeline-line:has(.news-project) .card-title-with-models>:first-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.pilotage .history-body .timeline-line:has(.news-project) .card-title-with-models>:first-child{-webkit-line-clamp:unset}.pilotage .sheet-model-runs{margin-top:5px}.pilotage .sheet-model-run{margin-top:5px;overflow-wrap:anywhere}
 .pilotage .ind-tabs .op-chip{flex-direction:row;align-items:center;gap:6px;white-space:nowrap}.pilotage .ind-badge{display:inline-flex;align-items:center}.pilotage .ind-trend-hover,.pilotage .ind-trend-brush{position:absolute;top:0;bottom:0;pointer-events:none;background:color-mix(in srgb,var(--amber) 22%,transparent)}.pilotage .ind-trend-brush{border-inline:2px solid var(--amber)}.pilotage .ind-trend-wait{position:absolute;inset:25% 15%;z-index:3;pointer-events:none}.pilotage .ind-trend-card{position:relative}.pilotage .ind-trend-dim{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--panel) 60%,transparent);pointer-events:none;z-index:1}.pilotage .ind-trend-dot.ind-trend-on{stroke-width:10px}.pilotage .ind-trend-bar.ind-trend-on{opacity:1;stroke:color-mix(in srgb,var(--amber) 65%,var(--ink))}.pilotage .ind-trend-tag{position:absolute;bottom:calc(100% + 4px);z-index:2;max-width:100%;white-space:nowrap;font-size:12px;color:var(--ink);background:var(--panel);padding:3px 6px;border-radius:var(--r-chip);pointer-events:none}
 `;
@@ -3335,7 +2968,7 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 .pilotage .sheet-main{gap:0;padding-top:4px}.pilotage .sheet-main>*+*{margin-top:28px}.pilotage .sheet-part-head{margin-bottom:14px}
 .pilotage .rich-body{display:grid;gap:14px;font-size:14px;line-height:1.6;color:var(--ink);overflow-wrap:anywhere}.pilotage .rich-field{display:grid;gap:8px}.pilotage .rich-field+.rich-field{padding-top:14px;border-top:1px solid var(--line-soft)}.pilotage .rich-label{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--amber-text)}.pilotage .rich-body p,.pilotage .rich-body h4,.pilotage .rich-body blockquote,.pilotage .rich-body ol,.pilotage .rich-body ul{margin:0}.pilotage .rich-body h4{font-size:14px;font-weight:600}.pilotage .rich-body ol,.pilotage .rich-body ul{display:grid;gap:6px;padding-left:22px}.pilotage .rich-body li::marker{color:var(--muted)}.pilotage .rich-body blockquote{padding:2px 0 2px 12px;border-left:2px solid var(--line-strong)}.pilotage .rich-body code{font-family:var(--mono);font-size:12px;padding:1px 4px;border-radius:var(--r-chip);background:var(--panel)}.pilotage .sheet-comments{gap:20px}.pilotage .sheet-comments>li{display:grid;gap:6px}.pilotage .sheet-comments .rich-body{font-size:13px}.pilotage .sheet-reply{margin-top:28px}
 .pilotage .sheet-update{padding:18px;border:1px solid var(--line-strong);border-radius:var(--r-card);background:var(--panel)}.pilotage .sheet-update-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}.pilotage .sheet-update-head strong{font-size:16px}.pilotage .sheet-update-byline{display:inline-block;margin-left:10px;font-size:12px;color:var(--muted)}.pilotage .sheet-update-state{font-size:12px;font-weight:600;color:var(--ink);background:var(--accent-soft);border:1px solid var(--line);border-radius:var(--r-chip);padding:4px 8px}.pilotage .sheet-update .sheet-update-body{font-size:15px}.pilotage .sheet-update-reply{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:12px}.pilotage .sheet-update .sheet-reply{margin-top:18px}
-.pilotage .sheet-main>.sheet-update+.sheet-fold{margin-top:12px}.pilotage .sheet-main>.sheet-fold+.sheet-fold{margin-top:0}.pilotage .sheet-main>.sheet-fold{border-bottom:1px solid var(--line)}.pilotage .sheet-fold-heading{display:flex;align-items:center;gap:4px}.pilotage .sheet-fold-heading h3{flex:1;min-width:0;margin:0}.pilotage .sheet-fold h3 .sheet-fold-button{width:100%;display:flex;align-items:center;gap:12px;text-align:left;min-height:52px;padding:12px 4px;background:none;border:0;color:var(--ink);font:inherit;cursor:pointer}.pilotage .sheet-fold-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.pilotage .sheet-fold-chevron{display:flex;color:var(--muted)}.pilotage .sheet-fold-chevron.closed{transform:rotate(-90deg)}.pilotage .sheet-fold-text{min-width:0;display:grid;gap:4px}.pilotage .sheet-fold-text strong{font-size:14px}.pilotage .sheet-fold-preview{font-size:12px;font-weight:400;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pilotage .sheet-fold-content{padding:8px 0 18px}.pilotage .sheet-fold-content[hidden]{display:none}.pilotage .sheet-fold-edit{display:flex;justify-content:flex-end;margin-bottom:8px}.pilotage .sheet-fold .sheet-comments{gap:0}.pilotage .sheet-fold .sheet-comments>li{padding:16px 0}.pilotage .sheet-fold .sheet-comments>li:first-child{padding-top:0}.pilotage .sheet-fold .sheet-comments>li+li{border-top:1px solid var(--line-soft)}
+.pilotage .sheet-main>.sheet-update+.sheet-fold{margin-top:12px}.pilotage .sheet-main>.sheet-fold+.sheet-fold{margin-top:0}.pilotage .sheet-main>.sheet-fold{border-bottom:1px solid var(--line)}.pilotage .sheet-fold-heading{display:flex;align-items:center;gap:4px}.pilotage .sheet-fold-heading h3{flex:1;min-width:0;margin:0}.pilotage .sheet-fold h3 .sheet-fold-button{width:100%;display:flex;align-items:center;gap:12px;text-align:left;min-height:52px;padding:12px 4px;background:none;border:0;color:var(--ink);font:inherit;cursor:pointer}.pilotage .sheet-fold-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.pilotage .sheet-fold-chevron{display:flex;color:var(--muted)}.pilotage .sheet-fold-chevron.closed{transform:rotate(-90deg)}.pilotage .sheet-fold-text{min-width:0;display:grid;gap:4px}.pilotage .sheet-fold-text strong{font-size:14px}.pilotage .sheet-fold-preview{font-size:12px;font-weight:400;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pilotage .sheet-fold-content{padding:8px 0 18px}.pilotage .sheet-fold-content[hidden]{display:none}.pilotage .sheet-fold .sheet-comments{gap:0}.pilotage .sheet-fold .sheet-comments>li{padding:16px 0}.pilotage .sheet-fold .sheet-comments>li:first-child{padding-top:0}.pilotage .sheet-fold .sheet-comments>li+li{border-top:1px solid var(--line-soft)}
 .pilotage .sheet-zoom{cursor:default;padding:0;flex-direction:column}.pilotage .sheet-zoom-stage{flex:1;width:100%;min-height:0;display:flex;align-items:center;justify-content:center;padding:56px 16px 72px;overflow:hidden;touch-action:none}.pilotage .sheet-zoom-stage img{max-width:100%;max-height:100%;object-fit:contain;transform-origin:center;cursor:zoom-in;user-select:none;-webkit-user-select:none}.pilotage .sheet-zoom-stage.zoomed img{cursor:grab}.pilotage .sheet-zoom-tools{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--line-strong);border-radius:var(--r-floating);background:var(--raised);box-shadow:var(--shadow)}.pilotage .sheet-zoom-tools .sheet-icon{width:44px;height:44px;min-height:44px;color:var(--ink)}.pilotage .sheet-zoom-tools .sheet-icon:nth-child(2){width:auto;min-width:64px;padding:0 8px;font:600 12px var(--mono)}.pilotage .sheet-zoom>.sheet-close{position:absolute;top:12px;right:12px;width:44px;height:44px;color:var(--ink)}
 @media(pointer:coarse),(max-width:899px){.pilotage .sheet-icon,.pilotage .card-sheet .sheet-id{min-height:44px}.pilotage .sheet-icon{height:44px}.pilotage .sheet-icon{width:44px}.pilotage .sheet-part-title .sheet-icon{margin:-12px 0}}
 .pilotage .ind-range{display:flex;align-items:center;gap:8px;flex:1 0 100%;flex-wrap:wrap;min-width:0}.pilotage .ind-range input,.pilotage .ind-range button{min-height:44px;max-width:100%;padding:6px 9px;border:1px solid var(--line);border-radius:var(--r-control);background:var(--panel);color:var(--ink);font:inherit}.pilotage .ind-range button{cursor:pointer}.pilotage .ind-range button:hover{background:var(--hover)}
@@ -3349,7 +2982,7 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 .pilotage .slots-actions{display:flex;flex-wrap:wrap;gap:8px}.pilotage .slots-actions .btn{min-height:44px}.pilotage .slots-block{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;margin:12px 0;padding:12px 14px;border:1px solid var(--amber);border-radius:var(--r-control)}.pilotage .slots-block.failed{border-color:var(--red-text)}.pilotage .slots-block>div:first-child{flex:1 1 280px;min-width:0}.pilotage .slots-block p{margin:2px 0 0}.pilotage .slots-note{margin:8px 0 0;font-size:13px;color:var(--red-text)}.pilotage .slots-undo{min-height:44px;border:0;background:none;padding:0 4px;color:var(--ink);text-decoration:underline;cursor:pointer;font:inherit}
 @media(max-width:600px){.pilotage .queue-section .house-head{display:flex}.pilotage .queue-section>.house-head h2,.pilotage .queue-section>.house-head>p{flex:1 0 100%;margin:0}.pilotage .queue-section>.house-head{gap:6px}.pilotage .queue-section>.house-head>.slots-open{flex:1 1 auto}.pilotage .queue-section>.house-head>.btn{min-width:0;gap:6px;padding:0 8px;font-size:14px}.pilotage .queue-section>.house-head>.house-size{width:44px;padding:0}.pilotage .queue-section>.house-head>.house-size span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
 .pilotage .slots-layer{position:fixed;inset:0;z-index:950;background:rgba(0,0,0,.65)}.pilotage .slots-panel{position:absolute;inset:auto 0 0;width:100%;max-height:85dvh;border-width:1px 0 0;border-radius:var(--r-floating) var(--r-floating) 0 0}.pilotage .slots-rules{margin-left:-24px}.pilotage .slots-foot{padding-bottom:calc(8px + env(safe-area-inset-bottom))}}
-.pilotage .house .plan-desk.off .desk-top,.pilotage .house .plan-desk.off .desk-side{fill:color-mix(in srgb,var(--ink) 9%,var(--bg))}.pilotage .house .plan-desk.off .desk-top{stroke:color-mix(in srgb,var(--ink) 26%,var(--bg));stroke-width:1}.pilotage .house .plan-desk.off .desk-screen{fill:var(--bg);stroke:color-mix(in srgb,var(--ink) 34%,var(--bg))}.pilotage .desk-cross{stroke:color-mix(in srgb,var(--ink) 34%,var(--bg));stroke-width:1;fill:none}.pilotage .bot-closes{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);width:max-content;max-width:88px;padding:0 4px;background:var(--bg);border:1px dashed var(--amber);border-radius:var(--r-chip);color:var(--ink);font-size:12px;line-height:14px;text-align:center}.pilotage .forge-off{position:absolute;z-index:1;width:6.6%;height:3.4%;transform:translate(-50%,-62%);box-sizing:border-box;border:2px solid color-mix(in srgb,white 34%,black);border-radius:50%;background:linear-gradient(to top right,transparent 45%,color-mix(in srgb,white 34%,black) 46% 54%,transparent 55%),color-mix(in srgb,black 82%,transparent)}.pilotage .forge-stage button.forge-bot.closes{outline:1px dashed var(--amber);outline-offset:-1px}
+.pilotage .house .plan-desk.off .desk-top,.pilotage .house .plan-desk.off .desk-side{fill:color-mix(in srgb,var(--ink) 9%,var(--bg))}.pilotage .house .plan-desk.off .desk-top{stroke:color-mix(in srgb,var(--ink) 26%,var(--bg));stroke-width:1}.pilotage .house .plan-desk.off .desk-screen{fill:var(--bg);stroke:color-mix(in srgb,var(--ink) 34%,var(--bg))}.pilotage .desk-cross{stroke:color-mix(in srgb,var(--ink) 34%,var(--bg));stroke-width:1;fill:none}.pilotage .bot-closes{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);width:max-content;max-width:88px;padding:0 4px;background:var(--bg);border:1px dashed var(--amber);border-radius:var(--r-chip);color:var(--ink);font-size:12px;line-height:14px;text-align:center}
 .pilotage .line-view{min-width:0;margin:10px 0 8px}.pilotage .queue-slots{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,36px);width:100%;min-width:0}.pilotage .queue-slot{display:flex;align-items:center;justify-content:center;min-width:0;width:100%;height:44px;padding:0;border:0;background:transparent;container-type:inline-size}.pilotage .line-view .queue-slots button.queue-slot{min-width:0 !important;cursor:pointer}.pilotage .queue-box{display:block;box-sizing:border-box;width:100%;max-width:36px;aspect-ratio:1;border:1px dashed var(--line-strong);border-radius:var(--r-chip);overflow:hidden}.pilotage .queue-slot.busy .queue-box{border-style:solid}.pilotage .queue-slot.closes .queue-box{border:1px dashed var(--amber)}.pilotage .queue-slot.off .queue-box{border:1px solid var(--line);background:repeating-linear-gradient(45deg,transparent 0 3px,var(--line-strong) 3px 4px)}.pilotage .queue-slot:focus-visible{outline:2px solid var(--amber);outline-offset:1px}.pilotage .house-wait.line-wait{height:44px}.pilotage .queue-box .logo-initials{font-size:15px}@container (max-width:27px){.pilotage .queue-box .logo-initials{font-size:26px;transform:scaleX(.6);transform-origin:16px 0}}@container (max-width:16px){.pilotage .queue-box{height:24px;aspect-ratio:auto;border-radius:0}.pilotage .queue-box .project-logo{display:none}.pilotage .queue-slot.busy .queue-box{background:var(--ink);border-color:var(--ink)}.pilotage .queue-slot.closes .queue-box{background:var(--amber)}}
 .pilotage .house{position:relative;width:100%;margin:10px 0 8px;overflow:hidden;border-radius:var(--r-control)}.pilotage .house.big{margin:0}.pilotage .house-plan{position:absolute;left:0;top:0;display:block}.pilotage .house-wait{display:block;height:236px;border-radius:var(--r-control)}
 .pilotage .plan-ground{fill:color-mix(in srgb,var(--ok) 9%,var(--bg))}.pilotage .dot-ground{fill:color-mix(in srgb,var(--ok) 20%,transparent)}.pilotage .plan-floor{fill:color-mix(in srgb,var(--ink) 4%,var(--bg))}.pilotage .floor-line{stroke:var(--line);stroke-width:1;fill:none}.pilotage .plan-hall{fill:color-mix(in srgb,var(--ink) 9%,var(--bg))}.pilotage .dot-hall{fill:color-mix(in srgb,var(--ink) 9%,transparent)}.pilotage .plan-yours{fill:color-mix(in srgb,var(--amber) 20%,transparent)}.pilotage .plan-wall{stroke:color-mix(in srgb,var(--ink) 62%,var(--bg));stroke-width:4;stroke-linecap:square}.pilotage .plan-mat{fill:var(--muted)}.pilotage .plan-mat.out{fill:var(--ok)}
@@ -3370,13 +3003,7 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 .pilotage .house.tight .bot-name{max-width:68px}
 .pilotage .house button.house-more{position:absolute;z-index:2;transform:translate(-50%,-50%);min-width:0 !important;min-height:0 !important;padding:0;border:1px dashed var(--line-strong);border-radius:var(--r-chip);background:var(--bg);color:var(--ink);font:700 12px var(--mono);cursor:pointer}
 .pilotage .house-overlay{z-index:950}.pilotage .house-dialog{display:flex;flex-direction:column;gap:10px;box-sizing:border-box;width:min(1500px,100%);max-height:100%;padding:14px 16px 16px;border:1px solid var(--line-strong);border-radius:var(--r-floating);background:var(--bg);outline:none}.pilotage .house-dialog .house-head{flex:none;justify-content:space-between}.pilotage .house-scroll{min-height:0;overflow:auto}
-.pilotage .forge{margin:10px 0 8px;min-width:0}.pilotage .forge.big{margin:0}.pilotage .forge-legend{display:flex;flex-wrap:wrap;gap:2px 16px;margin:0 0 8px;padding:0;list-style:none;font-size:13px;color:var(--ink)}.pilotage .forge-legend li{display:flex;align-items:center;gap:6px;margin:0}.pilotage .forge-swatch{flex:none;display:inline-block;width:9px;height:9px;border:1px solid var(--line-strong)}.pilotage .forge-view{overflow-x:auto;overflow-y:hidden}.pilotage .forge-stage{position:relative;width:100%}.pilotage .forge.big .forge-stage{width:max(832px,min(100%,calc((100vh - 270px) * 1.6)));margin:0 auto}.pilotage .forge-stage canvas{display:block;width:100%;height:auto;aspect-ratio:8/5;image-rendering:pixelated;border-radius:var(--r-control)}
-.pilotage .forge-stage button.forge-bot{position:absolute;z-index:2;box-sizing:border-box;width:5.3125%;height:17.5%;min-width:0 !important;min-height:0 !important;margin:0;padding:0;border:0;border-radius:var(--r-chip);background:transparent;box-shadow:none;transform:translate(-50%,-97%);cursor:pointer}.pilotage .forge-stage button.forge-bot:not([style]){visibility:hidden}.pilotage .forge-stage button.forge-bot:hover,.pilotage .forge-stage button.forge-bot:focus-visible{z-index:4;background:color-mix(in srgb,white 14%,transparent)}.pilotage .forge-stage button.forge-bot:focus-visible{outline:2px solid white;outline-offset:0}
-.pilotage .forge-stage .forge-more{position:absolute;z-index:3;transform:translate(-50%,-50%);min-width:0 !important;min-height:0 !important;margin:0;padding:1px 5px;border:1px dashed color-mix(in srgb,white 70%,transparent);border-radius:var(--r-chip);background:color-mix(in srgb,black 72%,transparent);color:white;font:700 12px/16px var(--mono);white-space:nowrap}.pilotage .forge-stage button.forge-more{cursor:pointer}.pilotage .forge.big .forge-stage .forge-more{font-size:14px;padding:4px 8px}
-.pilotage .forge-logos{display:contents}.pilotage .forge-stage button.forge-logo{position:absolute;z-index:3;box-sizing:border-box;width:max(3.6%,min(26px,8%));aspect-ratio:1;min-width:0 !important;min-height:0 !important;margin:2.8125% 0 0;padding:0;border:2px solid;border-radius:var(--r-chip);overflow:visible;background:var(--bg);transform:translate(-50%,-100%);cursor:pointer}.pilotage .forge-logo:not([style*=left]){visibility:hidden}.pilotage .forge-stage button.forge-logo:hover,.pilotage .forge-stage button.forge-logo:focus-visible{z-index:5}.pilotage .forge-logo:focus-visible{outline:2px solid white}.pilotage .forge-logo.off{filter:grayscale(1) brightness(.5)}.pilotage .forge.big .forge-logo::after{content:'';position:absolute;inset:-7px}.pilotage .forge .logo-initials{font-size:15px}.pilotage .forge-stage.narrow button.forge-bot{width:8%}.pilotage .forge-stage.narrow button.forge-picked{font-size:12px}
-.pilotage .forge-status{position:absolute;top:2px;left:2px;z-index:6;max-width:96%}.pilotage .forge-status-text{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.pilotage .forge-stage button.forge-picked{display:flex;align-items:center;gap:6px;max-width:100%;min-height:44px;padding:2px 6px;border:1px solid color-mix(in srgb,white 40%,transparent);border-radius:var(--r-chip);background:color-mix(in srgb,black 90%,transparent);color:white;font-size:14px;cursor:pointer}.pilotage .forge-picked b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pilotage .forge-picked span{display:inline-flex;align-items:center;gap:3px;flex:none}.pilotage .forge-picked svg{flex:none}
 .pilotage .house-rest h3{margin:12px 0 6px;font-size:13px}.pilotage .house-rest ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:4px;margin:0;padding:0;list-style:none}.pilotage .house-rest li{min-width:0;margin:0}.pilotage .house-rest button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:4px 10px;border:1px solid var(--line);border-radius:var(--r-control);background:none;color:var(--ink);text-align:left;cursor:pointer}.pilotage .house-rest button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media (max-width:599px){.pilotage .forge .forge-stage .forge-more{padding:0 2px;line-height:14px}}
 @media (prefers-reduced-motion:reduce){.pilotage .house *{animation-duration:var(--house-dur)!important;animation-iteration-count:var(--house-loop,infinite)!important}}
 @keyframes bot-breathe{50%{transform:translateY(5%)}}@keyframes bot-look{0%,60%{transform:none}66%{transform:translateX(-14%)}80%{transform:translateX(14%)}94%{transform:none}97%{transform:scaleY(.2)}}@keyframes bot-type{from{transform:translateY(-22%)}to{transform:none}}@keyframes bot-scan{0%,100%{transform:translateX(-9%)}50%{transform:translateX(9%)}}@keyframes bot-mouse{0%,100%{transform:none}30%{transform:translate(35%,-10%)}65%{transform:translate(-15%,6%)}}@keyframes bot-tilt{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}@keyframes bot-raise{0%,100%{transform:translateY(-62%)}50%{transform:translateY(-84%)}}@keyframes bot-call{0%,70%,100%{transform:none}82%{transform:translateY(-3px)}}@keyframes bot-z{0%,100%{transform:none;opacity:0}50%{transform:translate(2px,-4px);opacity:1}}@keyframes bot-wave{from{transform:scale(.4);opacity:1}to{transform:scale(1.7);opacity:0}}@keyframes bot-roll{50%{transform:translateY(-3%)}}@keyframes bot-spin{to{transform:rotate(360deg)}}
 @keyframes s-grow{from{transform:scaleX(.1)}60%,to{transform:none}}@keyframes s-scroll{to{transform:translateY(-15px)}}@keyframes s-read{to{transform:translateY(8px)}}@keyframes s-globe{from{transform:scaleX(1)}to{transform:scaleX(.15)}}@keyframes s-blink{50%{opacity:0}}@keyframes house-pop{0%{opacity:1;transform:none}70%{opacity:1}to{opacity:0;transform:translate(var(--x),var(--y))}}

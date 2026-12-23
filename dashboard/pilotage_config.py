@@ -151,7 +151,7 @@ def queue_view():
     value = config.load_config_readonly()
     for key in ('plugins', 'entries', 'pilotage', 'settings', 'queue_view'):
         value = value.get(key) if isinstance(value, dict) else None
-    return value if value in ('Queue', 'Forge', 'Line') else 'Queue'
+    return 'Queue' if value == 'Queue' else 'Line'
 
 
 def timezone_name(config):

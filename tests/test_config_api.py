@@ -16,7 +16,8 @@ def test_config_and_data_follow_context_home(tmp_path, monkeypatch):
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         return module
-    config, events = load('pilotage_config'), load('pilotage_events')
+    config = load('pilotage_config')
+    load('pilotage_events')
     for language in ('en', 'fr'):
         home = tmp_path / language
         home.mkdir()

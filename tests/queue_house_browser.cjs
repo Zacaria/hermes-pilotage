@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const {chromium} = require(process.env.PW_MODULE || 'playwright'), react = process.env.REACT_ESM_DIR;
 const source = fs.readFileSync(path.join(__dirname, '../desktop/plugin.js'), 'utf8') + '\nexport {Body};';
-const html = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0}</style><script type="importmap">{"imports":{"react":"/react.js","react-dom/client":"/react-dom.js","@hermes/plugin-sdk":"/sdk.js"}}</script><div id="root"></div><script type="module" src="/entry.js"></script>`;
+const html = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0}@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important}}</style><script type="importmap">{"imports":{"react":"/react.js","react-dom/client":"/react-dom.js","@hermes/plugin-sdk":"/sdk.js"}}</script><div id="root"></div><script type="module" src="/entry.js"></script>`;
 const entry = `import React from 'react'; import {createRoot} from 'react-dom/client'; import plugin,{Body} from './plugin.js';
 const now = Math.floor(Date.now()/1000), card = (i,x) => ({board:'default',task_id:'t_'+i,title:'Card '+i,project:'Example '+(i%4),project_slug:'example-'+(i%4),assignee:'coder',...x});
 const list = (from,n,x) => Array.from({length:n},(_,i) => card(from+i,x));
@@ -12,7 +12,7 @@ window.house = {work:list(0,7,{activity:'write',started_at:now}),ready:list(20,2
 const queue = () => ({...(window.old ? {} : {house:structuredClone(window.house)}),limit:{...window.limit},running:{total:window.house.work.length,by_project:[{project:'Example 0',slug:'example-0',count:3}]},counts:{running:7,ready:2},ready:window.house.ready,stale:[],quota:[]});
 plugin.register({onDispose(){},registerMany(){},storage:{get:(k,d)=>d,set(){}},rest:async(p,opt)=>{const key=p.split('?')[0];
 if(opt?.method==='POST'){const body=typeof opt.body==='string'?JSON.parse(opt.body):opt.body;posts.push({key,body});return {};}
-if(key==='/config')return {language:'en',timezone:'UTC',modules:{products:false,requests:false}};
+if(key==='/config')return {language:'en',timezone:'UTC',queue_view:'Queue',modules:{products:false,requests:false}};
 if(key==='/overview')return {generated_at:now,projets:[],a_toi:[],a_trier:[],hors_projet:[],de_cote:[],projects:[],boards:{},profiles:[]};
 if(key==='/queue')return queue();
 if(key==='/card')return {...card(0),body:'Description',task:{status:'running'},comments:[],attachments:[],links:{parents:[],children:[]}};
@@ -40,6 +40,9 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
       assert.deepEqual(p.errors, []); await p.close();
     }
     const p = await open(1280);
+    await p.waitForTimeout(300);
+    const gestures = await p.evaluate(() => Array.from(document.querySelectorAll('.house .b-arm, .house .b-head')).flatMap(e => e.getAnimations()).map(a => a.effect.getComputedTiming()).map(c => [c.duration, c.iterations === Infinity]));
+    assert(gestures.length > 10 && gestures.every(([ms, loops]) => ms >= 400 && loops));
     await p.locator('button.house-bot.is-work').first().click(); await p.locator('.card-sheet').waitFor(); await p.keyboard.press('Escape'); await p.locator('.card-sheet').waitFor({state:'detached'});
     // A delivery: the robot travels to the exit with its parcel, then is gone. An answer: back to a desk.
     await p.evaluate(() => { const [first, ...rest] = house.work; house.work = [...rest, {...house.mine[0], activity:'think'}]; house.mine = house.mine.slice(1); house.done = [first]; });

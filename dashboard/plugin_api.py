@@ -38,7 +38,7 @@ for _name, _module in list(sys.modules.items()):
     if _name.startswith('pilotage_') and _name != __name__ and Path(getattr(_module, '__file__', None) or '/').parent == _here:
         del sys.modules[_name]
 sys.path.insert(0, str(_here))
-from pilotage_config import load_config, queue_view, timezone_name, home as config_home, state_dir, communications_dir
+from pilotage_config import load_config, queue_view, timezone_name, state_dir, communications_dir
 import pilotage_events
 import pilotage_indicators
 import pilotage_queue
@@ -74,17 +74,6 @@ def config_endpoint():
             'modules': {name: settings[name]['enabled'] for name in ('requests', 'products', 'communications')},
             'steward': settings['products']['strategy_assignee'] if settings['products']['enabled'] else None,
             'warnings': warnings}
-
-_ART_NAMES = frozenset(('smith', 'hologram', 'courier', 'welder', 'grinder', 'drafter', 'painter'))
-
-
-@router.get('/art/{name}')
-def queue_art(name: str):
-    if name not in _ART_NAMES:
-        raise HTTPException(404, 'Not found')
-    data = (_here / 'art' / (name + '.webp')).read_bytes()
-    return {'src': 'data:image/webp;base64,' + base64.b64encode(data).decode('ascii')}
-
 
 OPEN = {'running', 'ready', 'todo', 'review', 'blocked', 'triage'}
 

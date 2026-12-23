@@ -2,7 +2,6 @@
 import json
 import sqlite3
 import time
-from pathlib import Path
 
 import pytest
 from hermes_cli import kanban_db as kb, kanban_db_connect as kbc

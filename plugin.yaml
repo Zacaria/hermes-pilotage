@@ -1,16 +1,16 @@
 name: pilotage
 label: Pilotage
-version: 3.41.0
+version: 3.42.0
 requires_hermes: ">=1.0.4"
 # The API and the Buffer sync lock files with fcntl, which Windows lacks.
 platforms: [linux, macos]
 config_schema:
   queue_view:
     type: str
-    choices: [Queue, Forge, Line]
-    default: Queue
+    choices: [Line, Queue]
+    default: Line
     label: Queue view
-    description: "How the page draws the cards at work. Queue: a plan with one desk per agent. Forge: the same cards as androids in a pixel-art workshop. Line: one row of squares, one per desk."
+    description: "How the page draws the cards at work. Line: one row of squares, one per desk. Queue: a plan of the house with one desk per agent."
 provides_hooks: [on_human_input_request, on_human_input_resolved, post_approval_response]
 author: Zacaria Chtatar
 homepage: https://github.com/Zacaria/hermes-pilotage

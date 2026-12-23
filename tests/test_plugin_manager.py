@@ -1,5 +1,4 @@
 """Pilotage loaded by the real Hermes plugin manager, in an empty home, against a fake Buffer MCP server."""
-import json
 import os
 import shutil
 import subprocess
