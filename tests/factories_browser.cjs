@@ -8,14 +8,13 @@ const params = new URLSearchParams(location.search), now = Math.floor(Date.now()
 if (params.has('noImages')) { window.RealImage = Image; window.Image = class { set src(_) { setTimeout(() => this.onerror(new Error('no image'))); } }; }
 if (params.has('broken')) { window.realContext = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = () => { throw new Error('no canvas'); }; }
 if (params.has('noSize')) { const seen = ResizeObserver.prototype.observe; ResizeObserver.prototype.observe = function (el) { if (!window.repaired && el.matches('.shop')) throw new Error('no size'); return seen.call(this,el); }; }
-const card = (i,x) => ({board:'default',task_id:'t_'+i,title:'Card '+i,project:'Example '+(i%4),project_slug:'example-'+(i%4),assignee:'coder',planned_model:'claude-haiku-4',...x});
+const card = (i,x) => ({board:'default',task_id:'t_'+i,title:i === 2 ? 'Move the recipe search to the new index and keep every saved filter, including those shared by link between two households' : 'Card '+i,project:'Example '+(i%4),project_slug:'example-'+(i%4),assignee:'coder',planned_model:'claude-haiku-4',...x});
 const list = (from,n,x) => Array.from({length:n},(_,i) => card(from+i,x)); window.reads = [];
 const house = {work:list(0,6,{activity:'write',started_at:now}),ready:list(20,2,{reason:'Waiting',reason_key:'next_tick'}),mine:list(30,2,{since:now}),blocked:list(40,1,{since:now,reason:'Tool unavailable'}),scheduled:{next:list(50,2,{until:now+86400}),more:3},done:[]};
 const models = {t_0:[['claude-opus-5',70],['claude-haiku-4',50]],t_1:[['gpt-6',55]],t_2:[['claude-sonnet-5[1m]',20]],t_3:[['some-local-model',3]]};
 plugin.register({onDispose(){},registerMany(){},storage:{get:(k,d)=>d,set(){}},rest:async p=>{const [key,query] = p.split('?'); reads.push(key);
 if(key==='/config')return {language:'en',timezone:'UTC',queue_view:params.get('view'),modules:{products:false,requests:false}};
 if(key==='/overview')return {generated_at:now,projets:[],a_toi:[],a_trier:[],hors_projet:[],de_cote:[],projects:[],boards:{},profiles:[]};
-if(key==='/project-links')return {links:Object.fromEntries(decodeURIComponent(query.slice(9)).split(',').map(s=>[s,s==='example-0'?[{kind:'site',url:'https://recipes.example'},{kind:'github',url:'https://github.com/Example/recipes'}]:s==='example-1'?[{kind:'github',url:'https://github.com/Example/recipes'}]:[]]))};
 if(key==='/card-models')return {cards:Object.fromEntries(decodeURIComponent(query.slice(6)).split(',').map(k=>[k,{models:(models[k.split(':')[1]]||[]).map(([model,turns])=>({model,turns})),unmeasured:0}]))};
 if(key==='/queue')return {house:structuredClone(house),limit:{max:8,max_spawn:8,per_profile:null,advised:null,interval:60,editable:true},running:{total:6,by_project:[]},counts:{running:6,ready:2},ready:[],stale:[],quota:[]};
 if(key==='/card')return {...card(0),body:'Description',task:{status:'running'},comments:[],attachments:[],links:{parents:[],children:[]}};
@@ -32,11 +31,13 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
   const fits = p => p.evaluate(() => { const e = document.querySelector('.queue-section'); return e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().right <= innerWidth; });
   try {
     for (const width of [1280,390]) for (const [view,selector] of [['Queue','.house-bot.is-work'],['Forge','.forge-bot.is-work'],['Workshop','.shop-bot.is-work']]) {
-      const p = await open(width,'view='+view); await p.locator(selector).first().waitFor(); await p.waitForFunction(() => reads.includes('/project-links'));
-      for (const [index,name,hrefs] of [[0,'Example 0',['https://recipes.example','https://github.com/Example/recipes']],[2,'Example 2',[]]]) {
-        await p.locator(selector).nth(index).hover(); const bubble = p.locator('.queue-section .hsf .about'); await bubble.waitFor();
-        assert((await bubble.innerText()).startsWith(name)); assert.deepEqual(await bubble.locator('a').evaluateAll(a=>a.map(x=>x.getAttribute('href'))),hrefs);
+      const p = await open(width,'view='+view); await p.locator(selector).first().waitFor();
+      for (const [index,title] of [[0,'Card 0'],[2,'Move the recipe search to the new index and keep every saved filter, including those shared by link between two households']]) {
+        const robot = p.locator(selector).nth(index); await robot.hover(); const bubble = p.locator('.queue-section .hsf .about'); await bubble.waitFor();
+        assert.equal(await bubble.innerText(),title,'the bubble holds the card title alone'); assert.equal(await bubble.locator('a').count(),0);
+        const label = await robot.getAttribute('aria-label'); assert.equal(label.split(title).length,2,'the title is read once'); assert(label.includes('Example '+index));
         const box = await bubble.boundingBox(), scene = await p.locator('.queue-section .hsf').boundingBox(); assert(box.x >= scene.x - 1 && box.x + box.width <= scene.x + scene.width + 1);
+        assert(await bubble.evaluate(e => { const name = e.querySelector('.about-name'), r = name.getBoundingClientRect(); return name.scrollWidth <= name.clientWidth && [[r.left+1,r.top+1],[r.right-1,r.bottom-1]].every(([x,y]) => e.contains(document.elementFromPoint(x,y))); }),'a long title is not cut');
       }
       await p.close();
     }
@@ -48,7 +49,7 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
       assert.deepEqual(await looks('work'), ['opus3', 'gpt2', 'sonnet1', 'other0', 'haiku0', 'haiku0']);
       assert.deepEqual(await looks('ready'), ['haiku0', 'haiku0'], 'a card without a turn shows its planned model');
       assert.match(await p.locator('.label-work').innerText(), /At work · 6\/8/); assert.match(await p.locator('.label-scheduled').innerText(), /\+3/);
-      assert.match(await p.locator('.forge-bot.is-blocked').getAttribute('aria-label'), /Card 40 — Example 0 · blocked since .* · Tool unavailable/);
+      assert.match(await p.locator('.forge-bot.is-blocked').getAttribute('aria-label'), /^Example 0 · blocked since .* · Tool unavailable · Card 40$/);
       await p.locator('.forge-logo').first().click(); await p.getByRole('button', {name:'Show every project'}).click();
       await p.locator('.forge-bot.is-work').first().click(); await p.locator('.card-sheet').waitFor(); await p.keyboard.press('Escape'); await p.locator('.card-sheet').waitFor({state:'detached'});
       await p.locator('.house-size').click(); await p.locator('.house-dialog canvas').waitFor(); assert.equal(await p.locator('.house-dialog .forge-bot').count(), 13);
@@ -78,12 +79,10 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
       await f.evaluate(() => { window.repaired = true; }); await f.getByRole('button', {name:'Retry', exact:true}).click(); await f.locator('.shop-bot').first().waitFor(); await f.close();
     }
     for (const [view,selector] of [['Queue','.house-bot.is-work'],['Forge','.forge-bot.is-work'],['Workshop','.shop-bot.is-work']]) {
-      const p = await open(390,'view='+view,true), card = p.locator(selector).first(); await card.waitFor(); await p.waitForFunction(() => reads.includes('/project-links'));
+      const p = await open(390,'view='+view,true), card = p.locator(selector).first(); await card.waitFor();
       await card.tap(); await p.locator('.queue-section .hsf .about').waitFor(); assert.equal(await p.locator('.card-sheet').count(),0);
       await card.tap(); await p.locator('.card-sheet').waitFor(); await p.close();
     }
-    const linePage = await open(390,'view=Line'); await linePage.locator('.line-desks .desk .line-card').first().waitFor();
-    await linePage.waitForFunction(() => reads.includes('/project-links')); assert((await linePage.evaluate(() => reads)).includes('/project-links'), 'Line reads project links'); await linePage.close();
     const queue = await open(1280, 'view=Queue'); await queue.locator('.house-bot').first().waitFor(); await queue.waitForTimeout(300);
     assert(!(await queue.evaluate(() => reads)).includes('/card-models'), 'Queue shows no model and asks for none'); assert.deepEqual(queue.errors, []); await queue.close();
     console.log('factories in the browser: ok');

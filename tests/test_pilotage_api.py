@@ -849,41 +849,6 @@ def public_fixture(env, monkeypatch):
     return api
 
 
-def test_project_links_public_and_cached(env, monkeypatch):
-    api = public_fixture(env, monkeypatch)
-    manifest = {'project':'recipe-box', 'site':'https://recipes.example', 'links':{'repo':'https://github.com/Example/recipes'}}
-    monkeypatch.setattr(api, 'read_manifest', lambda p:manifest)
-    calls = []
-    monkeypatch.setattr(api, 'http_fetch', lambda url:(calls.append(url) or (200, '', {})))
-    expected = {'links':{'recipe-box':[{'kind':'site','url':'https://recipes.example'}, {'kind':'github','url':'https://github.com/Example/recipes'}]}}
-    assert env[0].get('/project-links?projects=recipe-box,unknown').json() == expected
-    assert env[0].get('/project-links?projects=recipe-box').json() == expected
-    assert sorted(calls) == ['https://github.com/Example/recipes', 'https://recipes.example']
-    clock = [1000]; monkeypatch.setattr(api.time, 'monotonic', lambda:clock[0])
-    monkeypatch.setattr(api, 'http_fetch', lambda url:(calls.append(url) or (None, '', {})))
-    assert not api.answers_publicly('https://github.com/Example/private')
-    clock[0] += 599; assert not api.answers_publicly('https://github.com/Example/private')
-    assert calls.count('https://github.com/Example/private') == 1
-    clock[0] += 1; assert not api.answers_publicly('https://github.com/Example/private')
-    assert calls.count('https://github.com/Example/private') == 2
-
-
-def test_project_links_fallback_and_disabled(env, monkeypatch):
-    api = public_fixture(env, monkeypatch)
-    manifest = {'project':'recipe-box', 'links':{'repo':'https://github.com/Example/private'}}
-    monkeypatch.setattr(api, 'read_manifest', lambda p:manifest)
-    monkeypatch.setattr(api, 'd1_query', lambda *args:[{'hermes_project':'recipe-box','site_url':'https://recipes.example'}])
-    monkeypatch.setattr(api, 'http_fetch', lambda url:(None, '', {}) if url.endswith('/private') else (200, '', {}))
-    assert env[0].get('/project-links?projects=recipe-box').json() == {'links':{'recipe-box':[{'kind':'site','url':'https://recipes.example'}]}}
-    cfg = api.config(); cfg['products']['enabled'] = False
-    monkeypatch.setattr(api, 'config', lambda:cfg)
-    monkeypatch.setattr(api, 'd1_query', lambda *args:pytest.fail('products disabled'))
-    for remote in ('https://other.example/Example/recipes', 'ssh://other.example/Example/recipes', 'https://github.com/Example/recipes/extra'):
-        manifest['links'] = 'bad'
-        monkeypatch.setattr(api, 'remote_url', lambda p:remote)
-        assert env[0].get('/project-links?projects=recipe-box').json() == {'links':{'recipe-box':[]}}
-
-
 def test_manifest_urls_are_untrusted(env, monkeypatch):
     api = public_fixture(env, monkeypatch)
     manifest = {'project': 'recipe-box', 'site': 'javascript:alert(1)',

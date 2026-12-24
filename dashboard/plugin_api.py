@@ -1598,36 +1598,6 @@ def remote_url(p):
     except (OSError, subprocess.TimeoutExpired): return None
 
 
-_public_answers = {}
-
-
-def answers_publicly(url):
-    now = time.monotonic(); cached = _public_answers.get(url)
-    if cached and cached[0] > now: return cached[1]
-    ok = http_fetch(url)[0] == 200
-    _public_answers[url] = (time.monotonic() + (86400 if ok else 600), ok)
-    return ok
-
-
-@router.get('/project-links')
-def project_links(projects: str = ''):
-    asked = set(projects.split(',')); native = [p for p in native_projects() if p.slug in asked]
-    rows = []
-    if native and config()['products']['enabled']:
-        token = safely(lambda: get_secret(config()['products']['cloudflare']['token_env']), '') or ''
-        rows = safely(lambda: product_rows(token), []) or []
-    by_project = {row.get('hermes_project'):row for row in rows}
-    candidates = {}
-    for p in native:
-        m = read_manifest(p) or {}; links = m.get('links') if isinstance(m.get('links'), dict) else {}
-        site = web_url(m.get('site')) or web_url(by_project.get(p.slug, {}).get('site_url'))
-        repo = links.get('repo') or remote_url(p)
-        candidates[p.slug] = [(kind,url) for kind,url in [('site',site),('github',repo if isinstance(repo,str) and re.fullmatch(r'https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/?', repo) else None)] if url]
-    with ThreadPoolExecutor(max_workers=16) as pool:
-        jobs = {url:pool.submit(answers_publicly, url) for url in {url for items in candidates.values() for _,url in items}}
-        return {'links':{slug:[{'kind':kind,'url':url} for kind,url in items if jobs[url].result()] for slug,items in candidates.items()}}
-
-
 ASPECTS = {
     'strategie': ('aspect_strategie_label', r'objectif|lancement|strategie|launch|strategy|decision|point d.etape|continuer|concurren|\bnom\b|domaine', 'strategy', 'aspect_strategie_title', '1, 4, 19'),
     'acquisition': ('aspect_acquisition_label', r'campagne|campaign|acquisition|post|linkedin|reddit|communiquer|referencement|seo|trouvable|sitemap|llms', 'growth', 'aspect_acquisition_title', '12, 13'),

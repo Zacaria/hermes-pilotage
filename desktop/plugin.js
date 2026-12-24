@@ -2245,7 +2245,7 @@ const Factory = HavesomeFactories.withReact({createElement:h, Fragment, useEffec
 const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === name);
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.49.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.50.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -3988,11 +3988,16 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         h('button',{type:'button',className:'btn primary',onClick:() => onConfirm({target,resume})},t(target === 'vm' ? 'slotsRestartVm' : 'slotsRestartHermes')))));
   }
   const lineAct = item => item.stale ? 'stale' : item.activity || 'think';
+  // Model and turns, in words: the bubble and the button's label say the same.
+  function modelWords(item, kind) {
+    const read = (modelCache.get(item.board + ':' + item.task_id) || {}).value, {turns} = modelLook(item);
+    return [modelName(item),turns != null && modelTurns(turns),kind === 'work' && read && !(read.models || []).length && !read.unmeasured && t('modelNotMeasured')].filter(Boolean);
+  }
   function LineTip({item, kind, closes, button, onGone}) {
-    const tip = useRef(null), look = modelLook(item), label = modelName(item);
+    const tip = useRef(null);
     // In the top layer, so neither the enlarged view nor the page cuts it.
     useEffect(() => { if (tip.current.showPopover) tip.current.showPopover(); },[]);
-    // Placed again at each drawing: models and links arrive after it opens.
+    // Placed again at each drawing: models arrive after it opens.
     useEffect(() => {
       const el = tip.current, place = () => {
         if (!button.isConnected) return onGone();
@@ -4002,18 +4007,19 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       place(); window.addEventListener('scroll',place,true); window.addEventListener('resize',place);
       return () => { window.removeEventListener('scroll',place,true); window.removeEventListener('resize',place); };
     });
-    const measured = (modelCache.get(item.board + ':' + item.task_id) || {}).value, parts = [houseState(item,kind),closes && t('deskCloses'),label,look.turns != null && modelTurns(look.turns),kind === 'work' && measured && !(measured.models || []).length && !measured.unmeasured && t('modelNotMeasured')].filter(Boolean);
-    return h('div',{ref:tip,className:'line-tip',popover:'manual',role:'group','aria-label':text(item.project)},h('strong',null,text(item.project)),h('div',null,text(item.title)),h('div',{className:'line-tip-meta'},parts.join(' · ')),...(linkStore.get(item.project_slug) || []).filter(l => webUrl(l.url)).map(l => h('a',{key:l.url,href:l.url,target:'_blank',rel:'noopener noreferrer'},icon(l.kind === 'github' ? 'repo' : 'site'),h('span',null,l.url.replace(/^https?:\/\//i,'').replace(/\/$/,'')))));
+    const parts = [text(item.project),houseState(item,kind),closes && t('deskCloses'),...modelWords(item,kind)].filter(Boolean);
+    // The card's button already says all this to a screen reader.
+    return h('div',{ref:tip,className:'line-tip',popover:'manual','aria-hidden':true},h('strong',null,text(item.title)),h('div',{className:'line-tip-meta'},parts.join(' · ')));
   }
   function Line({data, onPick, big, onEnlarge}) {
     const house = houseOf(data), items = HOUSE_KINDS.flatMap(kind => house[kind]);
-    useProjectLinks(items.map(item => item.project_slug)); useModelLooks(items,true);
+    useModelLooks(items,true);
     const [opened,setOpened] = useState(null), timer = useRef(null), pointer = useRef('');
     const hide = () => { clearTimeout(timer.current); timer.current = null; setOpened(null); };
     useEffect(() => () => clearTimeout(timer.current),[]);
     useEffect(() => {
       if (!opened) return;
-      const key = e => { if (!opened.wrapper.isConnected) return hide(); if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (opened.wrapper.contains(document.activeElement) && document.activeElement !== opened.button) opened.button.focus(); hide(); } };
+      const key = e => { if (!opened.wrapper.isConnected) return hide(); if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); hide(); } };
       const outside = e => { if (!opened.wrapper.contains(e.target)) hide(); };
       document.addEventListener('keydown',key,true); document.addEventListener('pointerdown',outside,true);
       return () => { document.removeEventListener('keydown',key,true); document.removeEventListener('pointerdown',outside,true); };
@@ -4023,11 +4029,11 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const turns = item => { const look = modelLook(item), n = (look.turns >= 1 ? 1 : 0) + look.aura; return h('span',{className:'line-turns','aria-hidden':true},...Array.from({length:4},(_,i) => h('i',{key:i,className:i < n ? 'filled' : ''}))); };
     const act = item => { const a = lineAct(item); return icon('act-' + a,'line-act is-' + a + (!['idle','stale'].includes(a) ? ' pulse' : '')); };
     const cell = (item,kind,variant) => {
-      const key = kind + ':' + houseKey(item), closes = kind === 'work' && closing.has(houseKey(item)), look = modelLook(item), label = modelName(item), isOpen = opened && opened.key === key;
+      const key = kind + ':' + houseKey(item), closes = kind === 'work' && closing.has(houseKey(item)), label = modelName(item), isOpen = opened && opened.key === key;
       const show = wrapper => { clearTimeout(timer.current); const button = wrapper.querySelector('button'); setOpened({key,wrapper,button}); };
-      const buttonLabel = [itemLabel(item,kind,closes),label,look.turns != null && modelTurns(look.turns)].filter(Boolean).join(' · ');
+      const buttonLabel = [itemLabel(item,kind,closes),...modelWords(item,kind)].join(' · ');
       const logo = h('span',{className:'line-logo' + (closes ? ' closes' : '')},h(ProjectLogo,{slug:item.project_slug,name:item.project,size:'100%'}));
-      return h('span',{key,className:'line-cell ' + variant,onPointerMove:e => { if (e.pointerType !== 'mouse') return; if (isOpen) clearTimeout(timer.current); else show(e.currentTarget); },onPointerLeave:e => { if (e.pointerType === 'mouse') { clearTimeout(timer.current); timer.current = setTimeout(hide,200); } },onKeyUp:e => { if (e.key === 'Tab' && e.target.matches('button')) show(e.currentTarget); },onBlur:e => { if (!e.currentTarget.contains(e.relatedTarget)) hide(); }},
+      return h('span',{key,className:'line-cell ' + variant,onPointerMove:e => { if (e.pointerType !== 'mouse') return; if (isOpen) clearTimeout(timer.current); else show(e.currentTarget); },onPointerLeave:e => { if (e.pointerType === 'mouse') { clearTimeout(timer.current); timer.current = setTimeout(hide,200); } },onKeyUp:e => { if (e.key === 'Tab' && e.target.matches('button')) show(e.currentTarget); },onBlur:hide},
         h('button',{type:'button',className:'line-card','aria-label':buttonLabel,onPointerDown:e => { pointer.current = e.pointerType; },onClick:e => { if (pointer.current === 'touch' && !isOpen) { show(e.currentTarget.parentElement); pointer.current = ''; return; } pointer.current = ''; hide(); openItem(item,onPick); }},
           logo,variant === 'desk' && h('span',{className:'line-footer'},act(item),label && h('span',null,label)),variant === 'desk' && turns(item),variant === 'register' && h('span',{className:'line-register-copy'},h('span',{className:'line-title'},text(item.title)),h('span',{className:'line-meta'},act(item),h('span',null,[houseState(item,kind),label,closes && t('deskCloses')].filter(Boolean).join(' · ')))),variant === 'register' && turns(item)),
         isOpen && h(LineTip,{item,kind,closes,button:opened.button,onGone:hide}));
@@ -4060,20 +4066,6 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       return () => { mounted = false; clearInterval(timer); document.removeEventListener('visibilitychange',shown); };
     },[keys]);
   }
-  const linkStore = new Map(Object.entries(snapshot.get('links') || {}));
-  function useProjectLinks(slugs) {
-    const [,redraw] = useState(0), keys = [...new Set(slugs.filter(Boolean))].sort().join(',');
-    useEffect(() => {
-      if (!keys) return;
-      let mounted = true;
-      SDK.fetchJSON(API + 'project-links?projects=' + encodeURIComponent(keys)).then(value => {
-        if (!mounted) return;
-        Object.entries(value.links || {}).forEach(([slug,links]) => linkStore.set(slug,links));
-        snapshot.set('links',Object.fromEntries(linkStore)); redraw(n => n + 1);
-      }).catch(() => {});
-      return () => { mounted = false; };
-    },[keys]);
-  }
   // The queue in the terms of havesome-factories (README, « Contract »).
   function Scene({factory, data, onPick, big, onEnlarge, onError}) {
     useLogo();
@@ -4081,9 +4073,9 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     HOUSE_KINDS.forEach(room => house[room].forEach(item => {
       const project = item.project_slug || item.project, logo = logoStore.get(item.project_slug);
       if (project) projects[project] = {name:text(item.project),logo:logo && logo.src};
-      cards.push({id:houseKey(item),room,title:text(item.title),project,about:project ? {name:text(item.project),links:linkStore.get(item.project_slug) || []} : undefined,activity:item.activity,stale:item.stale,status:houseState(item,room),item,...(models && modelLook(item))});
+      // The title goes to the bubble alone: the scene adds the bubble's name to what a screen reader says, and would read it twice.
+      cards.push({id:houseKey(item),room,project,about:{name:text(item.title)},activity:item.activity,stale:item.stale,status:houseState(item,room),item,...(models && modelLook(item))});
     }));
-    useProjectLinks(cards.map(card => card.item.project_slug));
     useModelLooks(cards.map(card => card.item),models);
     const labels = {ready:t('houseLabelReady'),scheduled:t('houseLabelScheduled'),work:t('houseLabelWorkOpen'),workOf:t('houseLabelWork',{max:'{slots}'}),mine:t('houseLabelMine'),blocked:t('houseLabelBlocked'),
       exit:t('houseLabelExit'),more:t('houseMore'),later:t('houseLater'),closes:t('deskCloses'),free:t('deskFree'),projects:t('rackProjects'),allProjects:t('sceneAllProjects')};
@@ -5081,12 +5073,12 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 .pilotage .slots-layer{position:fixed;inset:0;z-index:950;background:rgba(0,0,0,.65)}.pilotage .slots-panel{position:absolute;inset:auto 0 0;width:100%;max-height:85dvh;border-width:1px 0 0;border-radius:var(--r-floating) var(--r-floating) 0 0}.pilotage .slots-panel{padding-bottom:calc(10px + env(safe-area-inset-bottom))}}
 .pilotage .line-view{container-type:inline-size;min-width:0;margin:10px 0 8px}
 .pilotage .line-rail{display:flex;flex-wrap:wrap;gap:16px 0}.pilotage .line-rail>*{flex:1 1 104px;box-sizing:border-box;min-width:0;border-left:1px solid var(--line);padding:0 12px}.pilotage .line-rail>:first-child{border:0;padding-left:0}.pilotage .line-rail>:last-child{padding-right:0}.pilotage .line-rail>.is-scheduled{flex-basis:122px}.pilotage .line-rail>.is-work{flex:0 1 560px}.pilotage .line-column{display:grid;align-content:start;gap:12px}.pilotage .line-room h3{margin:0 0 8px;color:var(--muted);font-size:12px;font-weight:400}.pilotage .line-room.is-mine:has(.line-cell) h3{color:var(--red-text)}
-.pilotage .line-desks{display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));max-width:540px;gap:8px 4px}.pilotage .line-cell{min-width:0}.pilotage .line-card{box-sizing:border-box;cursor:pointer;background:none;color:var(--ink);border:0;padding:0;font:inherit}.pilotage .line-card:focus-visible,.pilotage .line-more:focus-visible,.pilotage .line-tip a:focus-visible{outline:2px solid var(--amber);outline-offset:1px}.pilotage .desk .line-card{width:100%;display:flex;align-items:flex-start;flex-direction:column;gap:2px;min-width:0!important}.pilotage .line-logo{display:block;width:40px;max-width:100%;aspect-ratio:1;border:1px solid var(--line-strong);border-radius:var(--r-chip);overflow:hidden}.pilotage .line-logo.closes{border:1px dashed var(--amber)}.pilotage .line-logo .logo-initials{font-size:15px}.pilotage .line-footer{display:flex;align-items:center;width:100%;min-width:0;color:var(--muted);font-size:12px}.pilotage .line-footer span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pilotage .line-act{width:14px;height:14px;flex:none;color:var(--amber);margin:0 3px 0 0}.pilotage .line-act.is-idle{color:var(--muted)}.pilotage .line-act.is-stale{color:var(--red-text)}
+.pilotage .line-desks{display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));max-width:540px;gap:8px 4px}.pilotage .line-cell{min-width:0}.pilotage .line-card{box-sizing:border-box;cursor:pointer;background:none;color:var(--ink);border:0;padding:0;font:inherit}.pilotage .line-card:focus-visible,.pilotage .line-more:focus-visible{outline:2px solid var(--amber);outline-offset:1px}.pilotage .desk .line-card{width:100%;display:flex;align-items:flex-start;flex-direction:column;gap:2px;min-width:0!important}.pilotage .line-logo{display:block;width:40px;max-width:100%;aspect-ratio:1;border:1px solid var(--line-strong);border-radius:var(--r-chip);overflow:hidden}.pilotage .line-logo.closes{border:1px dashed var(--amber)}.pilotage .line-logo .logo-initials{font-size:15px}.pilotage .line-footer{display:flex;align-items:center;width:100%;min-width:0;color:var(--muted);font-size:12px}.pilotage .line-footer span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pilotage .line-act{width:14px;height:14px;flex:none;color:var(--amber);margin:0 3px 0 0}.pilotage .line-act.is-idle{color:var(--muted)}.pilotage .line-act.is-stale{color:var(--red-text)}
 @keyframes line-pulse{0%,100%{color:var(--amber)}50%{color:color-mix(in srgb,var(--amber) 45%,var(--bg))}}.pilotage .line-act.pulse{animation:line-pulse 3.2s ease-in-out infinite}@media(prefers-reduced-motion:reduce){.pilotage .line-act.pulse{animation-duration:3.2s!important;animation-iteration-count:infinite!important}}
 .pilotage .line-turns{display:flex;gap:2px;width:calc(100% - 4px);height:3px}.pilotage .line-turns i{flex:1;background:var(--line-strong)}.pilotage .line-turns i.filled{background:var(--amber)}.pilotage .line-empty{display:block;width:40px;max-width:100%;aspect-ratio:1;border:1px dashed var(--line-strong);border-radius:var(--r-chip)}.pilotage .line-empty.off{border-style:solid;background:repeating-linear-gradient(45deg,transparent 0 3px,var(--line-strong) 3px 4px)}.pilotage .line-empties{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.pilotage .line-empties .line-empty{width:22px}
 .pilotage .line-small{display:flex;flex-wrap:wrap;align-items:center}.pilotage .small .line-card,.pilotage .line-more{display:grid;place-items:center;min-width:26px;min-height:26px;padding:2px}.pilotage .small .line-logo{width:22px}.pilotage .small .logo-initials{font-size:26px;transform:scaleX(.6);transform-origin:16px 0}.pilotage .line-more{border:1px solid var(--line-strong);border-radius:var(--r-chip);background:none;color:var(--ink);font:inherit;font-size:12px;cursor:pointer}
 .pilotage .line-register{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}.pilotage .register .line-card{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;border-top:1px solid var(--line);text-align:left}.pilotage .register .line-logo{width:28px;flex:none}.pilotage .line-register-copy{flex:1;min-width:0}.pilotage .line-title,.pilotage .line-meta{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pilotage .line-meta{display:flex;align-items:center;color:var(--muted);font-size:12px}.pilotage .line-meta span{min-width:0;overflow:hidden;text-overflow:ellipsis}.pilotage .register .line-turns{width:40px;flex:none}.pilotage .line-view>.line-room:not(:first-child){margin-top:16px}
-.pilotage .line-tip[popover]{position:fixed;inset:auto;margin:0;padding:12px;width:max-content;max-width:min(290px,calc(100vw - 16px));border:1px solid var(--line-strong);border-radius:var(--r-control);background:var(--raised);color:var(--ink);box-shadow:var(--shadow);font-size:13px;line-height:1.4;overflow-wrap:anywhere}.pilotage .line-tip-meta{margin-top:6px;color:var(--muted)}.pilotage .line-tip a{display:flex;align-items:center;gap:8px;min-width:0;min-height:28px;color:var(--ink)}.pilotage .line-tip a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pilotage .line-tip a .ico{flex:none;width:16px;height:16px;margin:0}.pilotage .house-wait.line-wait{height:176px}
+.pilotage .line-tip[popover]{position:fixed;inset:auto;margin:0;padding:12px;width:max-content;max-width:min(290px,calc(100vw - 16px));border:1px solid var(--line-strong);border-radius:var(--r-control);background:var(--raised);color:var(--ink);box-shadow:var(--shadow);font-size:13px;line-height:1.4;overflow-wrap:anywhere}.pilotage .line-tip-meta{margin-top:6px;color:var(--muted)}.pilotage .house-wait.line-wait{height:176px}
 @container(max-width:760px){.pilotage .line-desks{max-width:none}.pilotage .line-rail>.is-work{order:-1;flex:0 0 100%;border:0;padding:0}.pilotage .line-rail>.is-scheduled{padding-left:0;border:0}.pilotage .line-desks{grid-template-columns:repeat(8,minmax(0,1fr))}}
 @container(max-width:640px){.pilotage .line-register{grid-template-columns:minmax(0,1fr)}}
 @container(max-width:560px){.pilotage .line-rail{flex-direction:column;flex-wrap:nowrap;gap:8px}.pilotage .line-rail .line-column{display:contents}.pilotage .line-rail .line-room{flex:none;border:0;padding:0}.pilotage .line-rail .is-mine{order:1}.pilotage .line-rail .is-blocked{order:2}.pilotage .line-rail .is-scheduled{order:3}.pilotage .line-rail .is-ready{order:4}.pilotage .line-footer{justify-content:center}.pilotage .line-footer span{display:none}}

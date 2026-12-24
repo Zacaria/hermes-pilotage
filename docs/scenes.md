@@ -7,6 +7,7 @@ For contributors. These three views come from [`havesome-factories`](https://git
 3. Run the tests, look at each view at 1280 and 390 px, bump Pilotage's version and commit the result.
 
 - Never edit the block by hand: `tests/test_factories.py` compares it with the pin. Fix a scene in its own repository.
+- The bubble shows the card's title. `Scene` passes it as `about.name` and leaves `title` out: the module adds the bubble's name to the button's label, so a screen reader would read a title given twice.
 - Never add a `package.json` at the root: Hermes would offer every user a Node installation.
 - A test that slices `desktop/plugin.js` by text starts after `// <<< havesome-factories`: the module has its own `Queue` function.
 
@@ -14,7 +15,7 @@ For contributors. These three views come from [`havesome-factories`](https://git
 
 `Line` in `desktop/plugin.js`, after the block. It is the default and the fallback (`SceneOrLine`), so it uses no canvas and no image of its own.
 
-- In the page it is the rail, in **Enlarge** the register (`big`). Both read the queue through `houseOf`, like `Scene`, and share the bubble (`LineTip`).
-- Models and turns come from `modelLook` and `useModelLooks`, public links from `linkStore`, sentences from `itemLabel` and `houseState`. Change them there: the scenes use them too.
+- In the page it is the rail, in **Enlarge** the register (`big`). Both read the queue through `houseOf`, like `Scene`, and share the bubble (`LineTip`): the title, then project, state, model and turns. It is hidden from screen readers, because the card's button already says the same.
+- Models and turns come from `modelLook` and `useModelLooks`, sentences from `itemLabel` and `houseState`. Change them there: the scenes use them too.
 - Colours come from the Hermes theme only. A new activity needs its `act-…` icon and its `houseDo_…` text in both languages.
 - The pictograms keep their slow pulse under « Reduce motion ». `tests/queue_line_browser.cjs` checks it, with the 1280 and 390 px layouts.
