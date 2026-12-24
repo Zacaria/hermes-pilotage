@@ -1,7 +1,7 @@
 // motion/mini 12.43.0, MIT — https://github.com/motiondivision/motion
 var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDescriptor;var re=Object.getOwnPropertyNames;var ie=Object.prototype.hasOwnProperty;var ne=(t,e)=>{for(var o in e)M(t,o,{get:e[o],enumerable:!0})},ae=(t,e,o,r)=>{if(e&&typeof e=="object"||typeof e=="function")for(let i of re(e))!ie.call(t,i)&&i!==o&&M(t,i,{get:()=>e[i],enumerable:!(r=oe(e,i))||r.enumerable});return t};var se=t=>ae(M({},"__esModule",{value:!0}),t);var le={};ne(le,{animate:()=>L});var h=()=>{};function B(t){let e;return()=>(e===void 0&&(e=t()),e)}var D=t=>t;var d=t=>t*1e3,g=t=>t/1e3;var P=t=>Array.isArray(t)&&typeof t[0]=="number";var z=(t,e,o=10)=>{let r="",i=Math.max(Math.round(e/o),2);for(let m=0;m<i;m++)r+=Math.round(t(m/(i-1))*1e4)/1e4+", ";return`linear(${r.substring(0,r.length-2)})`};var me=t=>t!==null;function j(t,{repeat:e,repeatType:o="loop"},r,i=1){let m=t.filter(me),c=i<0||e&&o!=="loop"&&e%2===1?0:m.length-1;return!c||r===void 0?m[c]:r}var V=class{constructor(){this.updateFinished()}get finished(){return this._finished}updateFinished(){this._finished=new Promise(e=>{this.resolve=e})}notifyFinished(){this.resolve()}then(e,o){return this.finished.then(e,o)}};function w(t){for(let e=1;e<t.length;e++)t[e]??(t[e]=t[e-1])}var S=t=>t.startsWith("--");function q(t,e,o){S(e)?t.style.setProperty(e,o):t.style[e]=o}var H={};function A(t,e){let o=B(t);return()=>H[e]??o()}var $=A(()=>window.ScrollTimeline!==void 0,"scrollTimeline");var E=A(()=>{try{document.createElement("div").animate({opacity:0},{easing:"linear(0, 1)"})}catch{return!1}return!0},"linearEasing");var x=([t,e,o,r])=>`cubic-bezier(${t}, ${e}, ${o}, ${r})`;var C={linear:"linear",ease:"ease",easeIn:"ease-in",easeOut:"ease-out",easeInOut:"ease-in-out",circIn:x([0,.65,.55,1]),circOut:x([.55,0,1,.45]),backIn:x([.31,.01,.66,-.59]),backOut:x([.33,1.53,.69,.99])};function F(t,e){if(t)return typeof t=="function"?E()?z(t,e):"ease-out":P(t)?x(t):Array.isArray(t)?t.map(o=>F(o,e)||C.easeOut):C[t]}function _(t,e,o,{delay:r=0,duration:i=300,repeat:m=0,repeatType:u="loop",ease:c="easeOut",times:s}={},n=void 0){let a={[e]:o};s&&(a.offset=s);let l=F(c,i);Array.isArray(l)&&(a.easing=l);let p={delay:r,duration:i,easing:Array.isArray(l)?"linear":l,fill:"both",iterations:m+1,direction:u==="reverse"?"alternate":"normal"};return n&&(p.pseudoElement=n),t.animate(a,p)}function U(t){return typeof t=="function"&&"applyToOptions"in t}function Z({type:t,...e}){return U(t)&&E()?t.applyToOptions(e):(e.duration??(e.duration=300),e.ease??(e.ease="easeOut"),e)}var y=class extends V{constructor(e){if(super(),this.finishedTime=null,this.isStopped=!1,this.manualStartTime=null,!e)return;let{element:o,name:r,keyframes:i,pseudoElement:m,allowFlatten:u=!1,finalKeyframe:c,onComplete:s}=e;this.isPseudoElement=!!m,this.allowFlatten=u,this.options=e,h(typeof e.type!="string",`Mini animate() doesn't support "type" as a string.`,"mini-spring");let n=Z(e);this.animation=_(o,r,i,n,m),n.autoplay===!1&&this.animation.pause(),this.animation.onfinish=()=>{if(this.finishedTime=this.time,!m){let a=j(i,this.options,c,this.speed);this.updateMotionValue&&this.updateMotionValue(a),q(o,r,a),this.animation.cancel()}s?.(),this.notifyFinished()}}play(){this.isStopped||(this.manualStartTime=null,this.animation.play(),this.state==="finished"&&this.updateFinished())}pause(){this.animation.pause()}complete(){this.animation.finish?.()}cancel(){try{this.animation.cancel()}catch{}}stop(){if(this.isStopped)return;this.isStopped=!0;let{state:e}=this;e==="idle"||e==="finished"||(this.updateMotionValue?this.updateMotionValue():this.commitStyles(),this.isPseudoElement||this.cancel())}commitStyles(){let e=this.options?.element;!this.isPseudoElement&&e?.isConnected&&this.animation.commitStyles?.()}get duration(){let e=this.animation.effect?.getComputedTiming?.().duration||0;return g(Number(e))}get iterationDuration(){let{delay:e=0}=this.options||{};return this.duration+g(e)}get time(){return g(Number(this.animation.currentTime)||0)}set time(e){let o=this.finishedTime!==null;this.manualStartTime=null,this.finishedTime=null,this.animation.currentTime=d(e),o&&this.animation.pause()}get speed(){return this.animation.playbackRate}set speed(e){e<0&&(this.finishedTime=null),this.animation.playbackRate=e}get state(){return this.finishedTime!==null?"finished":this.animation.playState}get startTime(){return this.manualStartTime??Number(this.animation.startTime)}set startTime(e){this.manualStartTime=this.animation.startTime=e}attachTimeline({timeline:e,rangeStart:o,rangeEnd:r,observe:i}){return this.allowFlatten&&this.animation.effect?.updateTiming({easing:"linear"}),this.animation.onfinish=null,e&&$()?(this.animation.timeline=e,o&&(this.animation.rangeStart=o),r&&(this.animation.rangeEnd=r),D):i(this)}};var b=class{constructor(e){this.stop=()=>this.runAll("stop"),this.animations=e.filter(Boolean)}get finished(){return Promise.all(this.animations.map(e=>e.finished))}getAll(e){return this.animations[0][e]}setAll(e,o){for(let r=0;r<this.animations.length;r++)this.animations[r][e]=o}attachTimeline(e){let o=this.animations.map(r=>r.attachTimeline(e));return()=>{o.forEach((r,i)=>{r&&r(),this.animations[i].stop()})}}get time(){return this.getAll("time")}set time(e){this.setAll("time",e)}get speed(){return this.getAll("speed")}set speed(e){this.setAll("speed",e)}get state(){return this.getAll("state")}get startTime(){return this.getAll("startTime")}get duration(){return J(this.animations,"duration")}get iterationDuration(){return J(this.animations,"iterationDuration")}runAll(e){this.animations.forEach(o=>o[e]())}play(){this.runAll("play")}pause(){this.runAll("pause")}cancel(){this.runAll("cancel")}complete(){this.runAll("complete")}};function J(t,e){let o=0;for(let r=0;r<t.length;r++){let i=t[r][e];i!==null&&i>o&&(o=i)}return o}var T=class extends b{then(e,o){return this.finished.finally(e).then(()=>{})}};var X=new WeakMap,I=(t,e="")=>`${t}:${e}`;function R(t){let e=X.get(t);return e||(e=new Map,X.set(t,e)),e}function Y(t,e){if(t?.inherit&&e){let{inherit:o,...r}=t;return{...e,...r}}return t}function k(t,e){let o=t?.[e]??t?.default??t;return o!==t?Y(o,t):o}var Q=["borderTopLeftRadius","borderTopRightRadius","borderBottomRightRadius","borderBottomLeftRadius"];var ee=new Set(["borderWidth","borderTopWidth","borderRightWidth","borderBottomWidth","borderLeftWidth","borderRadius",...Q,"width","maxWidth","height","maxHeight","top","right","bottom","left","inset","insetBlock","insetBlockStart","insetBlockEnd","insetInline","insetInlineStart","insetInlineEnd","padding","paddingTop","paddingRight","paddingBottom","paddingLeft","paddingBlock","paddingBlockStart","paddingBlockEnd","paddingInline","paddingInlineStart","paddingInlineEnd","margin","marginTop","marginRight","marginBottom","marginLeft","marginBlock","marginBlockStart","marginBlockEnd","marginInline","marginInlineStart","marginInlineEnd","fontSize","backgroundPositionX","backgroundPositionY"]);function O(t,e){for(let o=0;o<t.length;o++)typeof t[o]=="number"&&ee.has(e)&&(t[o]=t[o]+"px")}function N(t,e,o){if(t==null)return[];if(t instanceof EventTarget)return[t];if(typeof t=="string"){let r=document;e&&(r=e.current);let i=o?.[t]??r.querySelectorAll(t);return i?Array.from(i):[]}return Array.from(t).filter(r=>r!=null)}function v(t,e){let o=window.getComputedStyle(t);return S(e)?o.getPropertyValue(e):o[e]}function te(t,e,o,r){if(t==null)return[];let i=N(t,r),m=i.length;h(!!m,"No valid elements provided.","no-valid-elements");let u=[];for(let s=0;s<m;s++){let n=i[s],a={...o};typeof a.delay=="function"&&(a.delay=a.delay(s,m));for(let l in e){let p=e[l];Array.isArray(p)||(p=[p]);let f={...k(a,l)};f.duration&&(f.duration=d(f.duration)),f.delay&&(f.delay=d(f.delay));let W=R(n),G=I(l,f.pseudoElement||""),K=W.get(G);K&&K.stop(),u.push({map:W,key:G,unresolvedKeyframes:p,options:{...f,element:n,name:l,allowFlatten:!a.type&&!a.ease}})}}for(let s=0;s<u.length;s++){let{unresolvedKeyframes:n,options:a}=u[s],{element:l,name:p,pseudoElement:f}=a;!f&&n[0]===null&&(n[0]=v(l,p)),w(n),O(n,p),!f&&n.length<2&&n.unshift(v(l,p)),a.keyframes=n}let c=[];for(let s=0;s<u.length;s++){let{map:n,key:a,options:l}=u[s],p=new y(l);n.set(a,p),p.finished.finally(()=>n.delete(a)),c.push(p)}return c}var pe=t=>{function e(o,r,i){return new T(te(o,r,i,t))}return e},L=pe();return se(le);})();
 // >>> havesome-factories (scripts/embed_factories.py): do not edit by hand
-// havesome-factories 0.5.0, MIT, https://github.com/Zacaria/havesome-factories
+// havesome-factories 0.6.0, MIT, https://github.com/Zacaria/havesome-factories
 // Built from src/: do not edit, change the version instead.
 var HavesomeFactories = (() => {
   var __defProp = Object.defineProperty;
@@ -672,6 +672,10 @@ var HavesomeFactories = (() => {
   var SIDES = ["ready", "scheduled", "mine", "blocked"];
   var LABEL = 22;
   var NAMED = 76;
+  var BACK = 21;
+  var HALL = 24;
+  var WALL = 20;
+  var LOW = 12;
   var forgeSeats = /* @__PURE__ */ new Map();
   function seatCards(work, places) {
     const here = new Set(work.map(houseKey));
@@ -690,6 +694,83 @@ var HavesomeFactories = (() => {
     });
     return rest;
   }
+  function forgeWalls(rooms, W, H, vertical, big) {
+    const { ready, scheduled, work, mine, hall, blocked, exit } = rooms, feet = (r) => r.y + (big ? LABEL + 66 : r.h - (vertical ? 9 : 30)), doors = [], walls = [];
+    const side = (a, b, kind, x, y) => doors.push({ a, b, kind, x, from: y - 17, to: y + 5, pa: { x: a === "outside" ? -40 : x - 10, y }, pb: { x: x + 10, y } });
+    const face = (a, b, kind, x, y, tall, wide = 12) => doors.push({ a, b, kind, flat: true, y, tall, from: x - wide, to: x + wide, pa: { x, y: y - 2 }, pb: { x, y: y + tall + 4 } });
+    const cut = (flat, kind, line, from, to, tall) => {
+      doors.filter((d) => d.kind && !d.flat === !flat && (flat ? d.y : d.x) === line && d.from > from && d.to < to).sort((a, b) => a.from - b.from).forEach((d) => {
+        walls.push({ kind, flat, [flat ? "y" : "x"]: line, from, to: d.from, tall });
+        from = d.to;
+      });
+      walls.push({ kind, flat, [flat ? "y" : "x"]: line, from, to, tall });
+    };
+    const across = (kind, y, from, to, tall = WALL) => cut(true, kind, y, from, to, tall), down = (kind, x, from, to) => cut(false, kind, x, from, to), end = W - 3;
+    side("outside", "ready", "ready", 3, feet(ready));
+    if (vertical) {
+      side("ready", "scheduled", "scheduled", scheduled.x, feet(ready));
+      face("ready", "work", "ready", ready.w - 17, work.y, WALL);
+      face("work", "hall", null, hall.x + hall.w / 2, mine.y, WALL);
+      side("mine", "hall", "mine", hall.x, feet(mine));
+      side("hall", "blocked", "blocked", blocked.x, feet(blocked));
+      face("hall", "exit", null, hall.x + hall.w / 2, exit.y, LOW);
+      across("ready", BACK, 0, ready.w, LOW);
+      across("scheduled", BACK, scheduled.x, W, LOW);
+      across("ready", work.y, 0, ready.w);
+      across("scheduled", work.y, scheduled.x, W);
+      for (const [kind, r] of [["mine", mine], ["blocked", blocked]]) {
+        across(kind, r.y, r.x, r.x + r.w);
+        across(kind, exit.y, r.x, r.x + r.w, LOW);
+      }
+      down("ready", 3, BACK, work.y);
+      down("scheduled", scheduled.x, BACK, work.y);
+      down("scheduled", end, BACK, work.y);
+      down("mine", 3, mine.y, exit.y);
+      down("mine", hall.x, mine.y, exit.y);
+      down("blocked", blocked.x, blocked.y, exit.y);
+      down("blocked", end, blocked.y, exit.y);
+    } else {
+      const aisle = hall.y + hall.h - 5;
+      side("ready", "work", "ready", work.x, feet(ready));
+      face("ready", "scheduled", "scheduled", ready.w - 19, scheduled.y, WALL);
+      side("work", "mine", "mine", mine.x, feet(mine));
+      side("work", "hall", null, hall.x, aisle);
+      side("work", "blocked", "blocked", blocked.x, feet(blocked));
+      side("hall", "exit", null, exit.x, aisle);
+      across("ready", BACK, 0, ready.w, LOW);
+      across("scheduled", scheduled.y, 0, scheduled.w);
+      across("mine", BACK, mine.x, exit.x, LOW);
+      across("mine", hall.y, mine.x, exit.x, LOW);
+      across("blocked", blocked.y, blocked.x, exit.x);
+      for (const x of [3, work.x]) {
+        down("ready", x, BACK, scheduled.y);
+        down("scheduled", x, scheduled.y, H);
+      }
+      for (const x of [mine.x, exit.x]) {
+        down("mine", x, BACK, hall.y + LOW);
+        down("blocked", x, blocked.y, H);
+      }
+    }
+    return { walls, doors, out: vertical ? { x: hall.x + hall.w / 2, y: H + 60 } : { x: exit.x + exit.w / 2, y: 92 } };
+  }
+  function forgeWay(doors, from, to) {
+    const reached = /* @__PURE__ */ new Map([[from, null]]), queue = [from], way = [];
+    while (queue.length && !reached.has(to)) {
+      const at = queue.shift();
+      doors.forEach((d) => {
+        const next = d.a === at ? d.b : d.b === at ? d.a : null;
+        if (next && !reached.has(next)) {
+          reached.set(next, { at, d });
+          queue.push(next);
+        }
+      });
+    }
+    for (let room = to; reached.get(room); room = reached.get(room).at) {
+      const { d } = reached.get(room), [before, after] = d.b === room ? [d.pa, d.pb] : [d.pb, d.pa];
+      way.unshift(before, { ...after, room });
+    }
+    return way;
+  }
   function forgeLayout(house, desks, { width, big = false, tall = 0 }) {
     const z = big && width >= 1120 ? 2 : 1, W = Math.max(300, Math.floor(width / z)), counts = Object.fromEntries(SIDES.map((kind) => [kind, house[kind].length]));
     const total = Math.max(1, desks.drawn || 0, desks.open || 0, house.work.length), base = houseLayout({ width: W, max: total, counts });
@@ -700,15 +781,15 @@ var HavesomeFactories = (() => {
     const workNeeds = (w) => LABEL + Math.ceil(total / Math.floor((w - 8) / minPitch)) * minRow + 6;
     let H, rooms;
     if (vertical) {
-      const top = big ? Math.max(needs("ready", half), needs("scheduled", half)) : 88, low = big ? Math.max(needs("mine", half), needs("blocked", half)) : 86;
+      const top = big ? Math.max(needs("ready", half), needs("scheduled", half)) : 88, side = half - HALL / 2, low = big ? Math.max(needs("mine", side), needs("blocked", side)) : 86;
       H = Math.round(big ? Math.max(tall / z, top + low + out + workNeeds(W)) : base.height);
       const y = H - out - low;
-      rooms = { ready: { x: 0, y: 0, w: half, h: top }, scheduled: { x: half, y: 0, w: W - half, h: top }, work: { x: 0, y: top, w: W, h: y - top }, mine: { x: 0, y, w: half, h: low }, blocked: { x: half, y, w: W - half, h: low }, exit: { x: 0, y: H - out, w: W, h: out } };
+      rooms = { ready: { x: 0, y: 0, w: half, h: top }, scheduled: { x: half, y: 0, w: W - half, h: top }, work: { x: 0, y: top, w: W, h: y - top }, mine: { x: 0, y, w: side, h: low }, hall: { x: side, y, w: HALL, h: low }, blocked: { x: side + HALL, y, w: W - side - HALL, h: low }, exit: { x: 0, y: H - out, w: W, h: out } };
     } else {
-      const top = big ? Math.max(needs("ready", yard), needs("mine", wait)) : 0, low = big ? Math.max(needs("scheduled", yard), needs("blocked", wait)) : 0;
+      const top = big ? Math.max(needs("ready", yard), needs("mine", wait) + HALL / 2) : 0, low = big ? Math.max(needs("scheduled", yard), needs("blocked", wait) + HALL / 2) : 0;
       H = Math.round(big ? Math.max(tall / z, top + low, workNeeds(officeW)) : base.height);
       const mid = Math.round(big ? Math.max(top, Math.min(H - low, H / 2)) : H / 2), x = yard + officeW;
-      rooms = { ready: { x: 0, y: 0, w: yard, h: mid }, scheduled: { x: 0, y: mid, w: yard, h: H - mid }, work: { x: yard, y: 0, w: officeW, h: H }, mine: { x, y: 0, w: wait, h: mid }, blocked: { x, y: mid, w: wait, h: H - mid }, exit: { x: W - out, y: 0, w: out, h: H } };
+      rooms = { ready: { x: 0, y: 0, w: yard, h: mid }, scheduled: { x: 0, y: mid, w: yard, h: H - mid }, work: { x: yard, y: 0, w: officeW, h: H }, mine: { x, y: 0, w: wait, h: mid - HALL / 2 }, hall: { x, y: mid - HALL / 2, w: wait, h: HALL }, blocked: { x, y: mid + HALL / 2, w: wait, h: H - mid - HALL / 2 }, exit: { x: W - out, y: 0, w: out, h: H } };
     }
     const work = rooms.work, inner = work.w - 8, most = Math.max(1, Math.floor(inner / minPitch)), lines = Math.max(1, Math.floor((work.h - LABEL) / minRow));
     let rows = lines, best = 0;
@@ -742,7 +823,7 @@ var HavesomeFactories = (() => {
       list.slice(0, shown).forEach((item, i) => placed.set(houseKey(item), { key: houseKey(item), item, kind, ...at(i) }));
       if (shown < list.length) chips.push({ kind, items: list.slice(shown), x: at(shown).x, y: at(shown).y - 18 });
     }
-    return { width: W, height: H, z, vertical, big, rooms, seats, placed, chips };
+    return { width: W, height: H, z, vertical, big, rooms, ...forgeWalls(rooms, W, H, vertical, big), seats, placed, chips };
   }
 
   // src/art/haiku.webp
@@ -852,7 +933,98 @@ var HavesomeFactories = (() => {
   var SKY = 30;
   var BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   var rnd = (i) => (Math.sin(i * 127.1) * 43758.5453 % 1 + 1) % 1;
-  function forgeDecor({ width: W, height: H, vertical, rooms, seats }, art, waiting) {
+  var WALLS = {
+    ready: { cap: "#9fc6d8", edge: "#4e7488", side: "#2a4152" },
+    scheduled: { cap: "#8d86c9", edge: "#565093", side: "#39346a" },
+    mine: { cap: "#c98f4e", edge: "#7d4f28", side: "#4e2f1c" },
+    blocked: { cap: "#f0ecf4", edge: "#8d2438", side: "#c8304a" }
+  };
+  var THICK = 6;
+  function paintFace(R, kind, x, y, w, h2, lit) {
+    const right = x + w, block = (a, b, c, d, fill, alpha) => {
+      const from = Math.max(x, a), to = Math.min(right, a + c);
+      if (to > from) R(from, b, to - from, d, fill, alpha);
+    };
+    if (kind === "ready") {
+      R(x, y, w, h2, "#17293a");
+      R(x, y, w, h2 - 2, "#43d9ff", 0.22);
+      for (let a = x + 2; a < right; a += 14) {
+        for (let i = 0; i < h2 - 3; i++) block(a + 8 - i * 0.6, y + i, 2, 1, "#c9f4ff", 0.4);
+        block(a - 2, y, 1.5, h2, "#7fa9bd");
+      }
+      R(x, y + h2 - 2, w, 2, "#5d8397");
+    } else if (kind === "scheduled") {
+      R(x, y, w, h2, "#25214a");
+      for (let row = 0; row * 4 < h2; row++) for (let a = x - (row % 2 ? 5 : 0); a < right; a += 10) block(a + 0.5, y + row * 4 + 0.5, 9, Math.min(3.5, h2 - row * 4 - 0.5), rnd(a * 3 + row * 17) > 0.75 ? "#5a53a0" : "#463f82");
+    } else if (kind === "mine") {
+      R(x, y, w, h2, "#5e3a20");
+      for (let a = x + 1.5; a < right - 1; a += 11) {
+        block(a, y + 1, 9.5, h2 - 3, lit ? "#ffdf92" : "#a08a63");
+        block(a + 4.5, y + 1, 0.5, h2 - 3, "#7d4f28");
+        block(a, y + 1 + Math.round((h2 - 3) / 2), 9.5, 0.5, "#7d4f28");
+        if (lit) block(a + 2, y + 2, 5.5, h2 - 5, "#fff3cf", 0.5);
+      }
+    } else {
+      const board2 = Math.min(8, h2 - 3), at = y + (h2 > 14 ? 4 : 1);
+      for (let a = x + 5; a < right; a += 26) {
+        block(a, y, 2.5, h2, "#7a7690");
+        block(a - 1.5, y + h2 - 1.5, 5.5, 1.5, "#4c4862");
+      }
+      R(x, at, w, board2, "#ece8f1");
+      for (let i = 0; i < board2; i++) for (let a = x - 14 + i; a < right; a += 12) block(a, at + i, 6, 1, "#e0334b");
+      R(x, at + board2, w, 1, "#8d2438");
+    }
+  }
+  function paintWall(R, { kind, flat, x, y, from, to, tall }, waiting) {
+    const { cap, edge, side } = WALLS[kind], long = to - from, lit = kind === "mine" && waiting;
+    if (long <= 0) return;
+    if (flat) {
+      R(from, y + tall, long, 3, "#07060f", 0.45);
+      paintFace(R, kind, from, y + 3, long, tall - 3, lit);
+      R(from, y, long, 3, cap);
+      R(from, y + 2.5, long, 0.5, edge);
+    } else {
+      const left = x - THICK / 2, end = Math.min(9, long);
+      R(left + THICK, from + 3, 3, long - 3, "#07060f", 0.4);
+      R(left, from, THICK, long - end, cap);
+      R(left + THICK - 1, from, 1, long - end, edge);
+      R(left, from, 0.5, long - end, edge);
+      for (let b = from + 4; b < to - end - 1; b += kind === "blocked" ? 6 : 10) R(left + 0.5, b, THICK - 1.5, kind === "blocked" ? 3 : 0.5, kind === "blocked" ? "#e0334b" : edge);
+      R(left, to - end, THICK, end, side);
+      R(left + 1, to - end + 1, THICK - 2, end - 2, lit ? "#ffdf92" : edge);
+      R(left - 1, to, THICK + 2, 1.5, "#07060f", 0.45);
+    }
+  }
+  function forgeDoor(R, { kind, flat, x, y, from, to, tall }, open) {
+    const { cap, edge, side } = WALLS[kind], long = Math.round((to - from) * (1 - open)), lamp = ZONES[kind], post = (a, b, h2) => {
+      R(a - 1, b - 1, 7, h2 + 2, "#0b0918");
+      R(a, b, 5, h2, edge);
+      R(a, b, 5, 4, lamp);
+      R(a + 1, b + 1, 2, 1, "#ffffff");
+    };
+    if (flat) {
+      if (long > 1) {
+        R(from, y + 4, long, tall - 4, side);
+        R(from, y + 4, long, 2, cap);
+        R(from + 1, y + 8, long - 2, tall - 10, edge);
+        if (long > 9) {
+          R(from + 3, y + 9, long - 6, 4, lamp);
+          R(from + long - 5, y + tall - 5, 2, 2, "#ffffff");
+        }
+      }
+      post(from - 3, y - 3, tall + 2);
+      post(to - 2, y - 3, tall + 2);
+    } else {
+      if (long > 1) {
+        R(x - 1, from, 3, long, side);
+        R(x - 1, from, 2, long, cap);
+        for (let b = from + 4; b < from + long - 3; b += 6) R(x - 1, b, 2, 3, lamp);
+      }
+      post(x - 3, from - 8, 9);
+      post(x - 3, to - 4, 9);
+    }
+  }
+  function forgeDecor({ width: W, height: H, vertical, rooms, seats, walls, doors }, art, waiting) {
     const canvas = Object.assign(document.createElement("canvas"), { width: W * 2, height: H * 2 }), g = canvas.getContext("2d", { alpha: false });
     g.scale(2, 2);
     g.imageSmoothingEnabled = false;
@@ -907,29 +1079,22 @@ var HavesomeFactories = (() => {
     R(0, SKY - 3, W, 4, "#2b2549");
     R(0, SKY - 3, W, 1, "#4a4074");
     R(0, SKY + 1, W, 1, "#0c0a1a");
-    for (const [kind, colour] of Object.entries(ZONES)) {
-      if (kind === "exit") continue;
-      const r = rooms[kind], top = Math.max(r.y, SKY + 2) + 2, x = r.x + 2, w = r.w - 4, h2 = r.y + r.h - 2 - top, lit = kind === "mine" && waiting;
-      R(x, top, w, h2, colour, lit ? 0.17 : kind === "work" ? 0.02 : 0.05);
-      dither(x, top, w, h2, colour, lit ? 0.34 : 0.16, (u, v) => (kind === "work" ? 0.12 : 0.34) * v * v + (lit ? 0.1 : 0));
-      for (const [a, b, c, d] of [[x, top, w, 1], [x, top + h2 - 1, w, 1], [x, top, 1, h2], [x + w - 1, top, 1, h2]]) R(a, b, c, d, colour, lit ? 0.95 : 0.55);
-      if (kind === "blocked") for (let i = 0; i < w - 4; i += 6) for (let j = 0; j < 3; j++) R(x + i + 2 - j, top + h2 - 4 + j, 3, 1, colour, 0.8);
-    }
-    const from = rooms.ready, chevron = (x, y, alpha) => {
-      for (let i = 0; i < 4; i++) for (const s of [-1, 1]) vertical ? R(x + s * (4 - i), y + i, 1.5, 1.5, ZONES.ready, alpha) : R(x + i, y + s * (4 - i), 1.5, 1.5, ZONES.ready, alpha);
-    };
-    for (let i = 0; i < 3; i++) vertical ? chevron(from.w - 12, 8 + i * 5, 0.35 + i * 0.3) : chevron(from.w - 24 + i * 6, SKY + 12, 0.35 + i * 0.3);
+    walls.slice().sort((a, b) => (a.flat ? a.y : a.to) - (b.flat ? b.y : b.to)).forEach((wall) => paintWall(R, wall, waiting));
+    doors.forEach(({ flat, x, y, from, to, tall }) => flat ? R(from + 2, y + tall, to - from - 4, 3, "#4a4074", 0.9) : [-9, 4].forEach((a) => R(x + a, from + 3, 4, to - from - 6, "#4a4074", 0.9)));
+    R(0, H - 2.5, W, 2.5, "#4a4074");
+    R(0, H - 2.5, W, 0.5, "#8a7fc0");
     const e = rooms.exit;
     if (vertical) {
-      for (let x = 0; x < W; x += 6) R(x, e.y + 2, 3, 1, ZONES.exit, 0.7);
-      dither(0, e.y + 3, W, e.h - 3, ZONES.exit, 0.4, (u, v) => 0.4 * (1 - v));
+      for (let i = 0; i < 3; i++) for (let k = 0; k < 5; k++) for (const s of [-1, 1]) R(W / 2 + s * (5 - k) - 0.5, e.y + 12 + i * 5 + k, 1.5, 1.5, ZONES.exit, 0.4 + i * 0.25);
     } else {
+      const y = rooms.hall.y + rooms.hall.h - 6;
+      for (let x = rooms.hall.x + 10; x < e.x - 4; x += 12) for (let k = 0; k < 3; k++) for (const s of [-1, 1]) R(x + k, y + s * (2 - k), 1, 1, ZONES.exit, 0.75);
       prop(4, e.x + e.w / 2, 86, 0.15);
       R(e.x + 10, 87, e.w - 20, 5, ZONES.exit, 0.8);
       dither(e.x + 6, 92, e.w - 12, 30, ZONES.exit, 0.5, (u, v) => 0.5 * (1 - v));
       prop(5, e.x + e.w / 2 - 4, H - 6, 0.2);
       const w = rooms.work;
-      for (const [n, x, y, free] of [[0, 62, 10, 230], [7, 112, 12, 280], [3, 168, 12, 330], [1, 240, 14, 400], [2, 270, 14, 430]]) if (w.w >= free) prop(n, w.x + w.w - x, SKY + y);
+      for (const [n, x, y2, free] of [[0, 62, 10, 230], [7, 112, 12, 280], [3, 168, 12, 330], [1, 240, 14, 400], [2, 270, 14, 430]]) if (w.w >= free) prop(n, w.x + w.w - x, SKY + y2);
     }
     for (const { x, y, scale } of seats) for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
       const px2 = x + a * 15 * scale, py = y + b * 5 * scale;
@@ -948,7 +1113,7 @@ var HavesomeFactories = (() => {
   var HERO = (p) => p < 0.45 ? 0 : p < 0.58 ? 4 : p < 0.72 ? 5 : p < 0.82 ? 6 : p < 0.9 ? 7 : 0;
   var DRONE = (p, t) => p < 0.45 ? (t * 9 | 0) % 3 : p < 0.6 ? 3 : p < 0.66 ? 4 : p < 0.72 ? 5 : p < 0.8 ? 6 : p < 0.88 ? 7 : -1;
   function forgeStage(canvas, root) {
-    const g = canvas.getContext("2d", { alpha: false }), actors = /* @__PURE__ */ new Map();
+    const g = canvas.getContext("2d", { alpha: false }), actors = /* @__PURE__ */ new Map(), opened = /* @__PURE__ */ new Map();
     let art = null, layout = null, decor = null, decorKey = "", shut = [], picked = null, colours = /* @__PURE__ */ new Map(), previous = null, nodes = [], spare = 0, frame = 0, last = 0, seen = true;
     const R = (x, y, w, h2, fill) => {
       g.fillStyle = fill;
@@ -963,7 +1128,7 @@ var HavesomeFactories = (() => {
     };
     const colourOf2 = (a) => a.project ? colours.get(a.project) || NO_PROJECT : NO_PROJECT;
     const fights = (a) => a.kind === "work" && !a.path.length && !a.vanish && !a.item.stale && a.item.activity !== "idle";
-    const alphaOf = (a) => (picked != null && a.project !== picked ? 0.16 : 1) * (a.kind === "scheduled" && !a.path.length ? 0.5 : 1);
+    const alphaOf = (a) => (picked != null && a.project !== picked ? 0.16 : 1) * (a.kind === "scheduled" && !a.path.length ? 0.5 : 1) * (1 - a.gone);
     function strike(a, p, to) {
       const { x, y, dir, scale: s } = a, at = (dx, dy) => [x + dir * dx * s, y + dy * s];
       if (a.hero === "haiku") {
@@ -1147,6 +1312,11 @@ var HavesomeFactories = (() => {
         g.fillStyle = "rgba(160,190,255,.15)";
         g.fillRect(rnd2(i + 20) * W - u * 14, u * H, 0.5, 7);
       }
+      layout.doors.filter((d) => d.kind).forEach((d) => {
+        const near = Array.from(actors.values()).some((a) => a.path.length && [d.pa, d.pb].some((p) => Math.hypot(p.x - a.x, p.y - a.y) < 30)), key = d.a + d.b, open = Math.max(0, Math.min(1, (opened.get(key) || 0) + (near ? 0.2 : -0.1)));
+        opened.set(key, open);
+        forgeDoor(R, d, open);
+      });
       shut.forEach(({ x, y, scale: s }) => {
         g.globalAlpha = 0.75;
         g.drawImage(art.props, 6 * 108, 0, 108, 108, Math.round(x - 21 * s), Math.round(y + 5 - 42 * s), 42 * s, 42 * s);
@@ -1160,7 +1330,6 @@ var HavesomeFactories = (() => {
       a.run = !!run2;
       a.speed = Math.max(run2 ? 150 : 90, length(a, path) / 5);
     }
-    const gate = (out, y) => layout.vertical ? { x: layout.width / 2, y: out ? layout.height + 60 : -12 } : { x: out ? layout.width + 40 : -40, y: y ?? layout.height / 2 };
     function update(house, next, closed, pick, palette) {
       const resized = !layout || layout.width !== next.width || layout.height !== next.height, moves = new Map((previous ? houseMoves(previous, house) : []).map((m) => [m.key, m]));
       const still = !previous || resized;
@@ -1181,20 +1350,20 @@ var HavesomeFactories = (() => {
       layout.placed.forEach((to, key2) => {
         let a = actors.get(key2);
         if (!a) {
-          a = { key: key2, phase: forgeHash(key2) % 997 / 997, ...gate(false, to.y), path: [], home: null };
+          a = { key: key2, phase: forgeHash(key2) % 997 / 997, ...layout.doors[0].pa, room: "outside", gone: 0, path: [], home: null };
           actors.set(key2, a);
         }
         const moved = !a.home || a.home.x !== to.x || a.home.y !== to.y || a.vanish;
         Object.assign(a, { item: to.item, kind: to.kind, dir: to.dir, scale: to.scale, under: to.under, hero: heroOf(to.item), project: forgeProject(to.item), home: { x: to.x, y: to.y }, vanish: false });
-        if (still) Object.assign(a, { x: to.x, y: to.y, path: [], run: false });
-        else if (moved) send(a, [a.home]);
+        if (still) Object.assign(a, { x: to.x, y: to.y, path: [], run: false, room: a.kind, gone: 0 });
+        else if (moved) send(a, [...forgeWay(layout.doors, a.room, a.kind), a.home]);
       });
       actors.forEach((a, key2) => {
         if (layout.placed.has(key2) || a.vanish) return;
         if (still) return void actors.delete(key2);
         a.vanish = true;
         const to = moves.get(key2)?.to, chip = layout.chips.find((c) => c.items.some((item) => houseKey(item) === key2));
-        send(a, [chip ? { x: chip.x, y: chip.y + 18 } : gate(to !== "away", a.y)], to === "delivered");
+        send(a, chip ? [...forgeWay(layout.doors, a.room, chip.kind), { x: chip.x, y: chip.y + 18 }] : to === "away" ? forgeWay(layout.doors, a.room, "outside") : [...forgeWay(layout.doors, a.room, "exit"), layout.out], to === "delivered");
       });
       nodes = Array.from(root.querySelectorAll(".forge-bot, .forge-logo"));
       follow();
@@ -1210,13 +1379,15 @@ var HavesomeFactories = (() => {
             a.y = p.y;
             left -= d;
             a.path.shift();
+            if (p.room) a.room = p.room;
           } else {
             a.x += (p.x - a.x) * left / d;
             a.y += (p.y - a.y) * left / d;
             left = 0;
           }
         }
-        if (!a.path.length && a.vanish) actors.delete(key);
+        a.gone = Math.max(0, Math.min(1, a.gone + (a.vanish && a.room === "exit" && !a.path.length ? dt : -dt) * 5));
+        if (!a.path.length && a.vanish && (a.room !== "exit" || a.gone === 1)) actors.delete(key);
       });
     }
     function follow() {
@@ -1231,6 +1402,7 @@ var HavesomeFactories = (() => {
         const plate = el.classList.contains("forge-logo"), x = plate && !a.under ? a.x - a.dir * 15 : a.x, left = (x * layout.z).toFixed(1) + "px", top = ((a.y + (plate ? a.under ? 7 : 5 : 3)) * layout.z).toFixed(1) + "px";
         if (el.style.left !== left) el.style.left = left;
         if (el.style.top !== top) el.style.top = top;
+        if (plate && el.hasAttribute("data-walks") !== a.path.length > 0) el.toggleAttribute("data-walks");
       });
       if (root.dataset.leaving !== String(leaving)) root.dataset.leaving = leaving;
       if (root.dataset.walking !== String(walking)) root.dataset.walking = walking;
@@ -1343,19 +1515,19 @@ var HavesomeFactories = (() => {
     };
     return h(
       "div",
-      { ref: root, className: "forge" + (big ? " big" : "") + (z > 1 ? " twice" : "") },
+      { ref: root, className: "forge" + (big ? " big" : "") + (z > 1 ? " twice" : "") + (layout.vertical ? " slim" : "") },
       h(
         "div",
         { ref: stage, className: "forge-stage", style: { width: layout.width * z, height: layout.height * z } },
         h("canvas", { ref: canvas, "aria-hidden": true }),
         ...KINDS.map((kind) => h(
           "span",
-          { key: kind, className: "forge-label label-" + kind + (kind === "mine" && house.mine.length ? " calls" : ""), style: { ...at(rooms[kind].x + 5, rooms[kind].y + (kind === "work" || rooms[kind].y ? 5 : 4)), maxWidth: rooms[kind].w * z - 10 } },
+          { key: kind, className: "forge-label label-" + kind + (kind === "mine" && house.mine.length ? " calls" : ""), style: { ...at(rooms[kind].x + (layout.vertical ? 3 : 5), rooms[kind].y + (kind === "work" || rooms[kind].y ? 5 : 4)), maxWidth: rooms[kind].w * z - (layout.vertical ? 5 : 10) } },
           swatch(kind),
           h("span", null, total(kind)),
           kind === "scheduled" && house.more > 0 && h("b", { title: t("later", { count: house.more }) }, "+" + house.more)
         )),
-        h("span", { key: "exit", className: "forge-label label-exit", style: down ? at(5, rooms.exit.y + 6) : at(rooms.exit.x + 4, 4) }, t("exit"), h("b", { "aria-hidden": true }, down ? "↓" : "→")),
+        h("span", { key: "exit", className: "forge-label label-exit", style: down ? at(5, rooms.exit.y + 9) : at(rooms.exit.x + 4, 4) }, t("exit"), h("b", { "aria-hidden": true }, down ? "↓" : "→")),
         ...shut.map(({ x, y }, i) => h("i", { key: "off" + i, className: "forge-off", "aria-hidden": true, style: at(x, y) })),
         ...placed.map(({ key, item, kind, w, h: tall }) => {
           const [tag, attrs] = card(item, kind, closing.has(key));
@@ -1906,6 +2078,7 @@ var HavesomeFactories = (() => {
 .hsf .forge-stage canvas{display:block;width:100%;height:100%}
 .hsf .forge.big .forge-stage canvas{image-rendering:pixelated}
 .hsf .forge-label{position:absolute;z-index:4;display:flex;align-items:center;gap:5px;padding:0 5px;border-radius:var(--r-chip);background:rgb(11 9 24/.86);font-size:12px;line-height:18px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;pointer-events:none}
+.hsf .forge.slim .forge-label{gap:4px;padding:0 3px;letter-spacing:-.04em}
 .hsf .forge-label>span{overflow:hidden;text-overflow:ellipsis}
 .hsf .forge-label b{pointer-events:auto}
 .hsf .forge-label.calls{background:#ffc53d;color:#140f22}
@@ -1921,6 +2094,7 @@ var HavesomeFactories = (() => {
 .hsf .forge-stage button:focus-visible{outline:2px solid white;outline-offset:0}
 .hsf .forge-stage .forge-bot:is(button,span).closes{outline:1px dashed #ffc53d;outline-offset:-1px}
 .hsf .forge-logos{display:contents}
+.hsf .forge-logo[data-walks]{opacity:0;pointer-events:none}
 .hsf .forge-stage button.forge-logo{position:absolute;z-index:3;display:flex;align-items:center;box-sizing:border-box;height:20px;min-width:0 !important;min-height:0 !important;margin:0;padding:0;border:2px solid;border-radius:var(--r-chip);background:#0b0918;color:#f4f2ff;font-size:12px;line-height:16px;font-weight:600;transform:translateX(-50%);cursor:pointer}
 .hsf .forge-stage button.forge-logo.beside{height:17px;border-width:1.5px;transform:translate(-50%,-100%)}
 .hsf .forge-logo::after{content:'';position:absolute;inset:-5px}
@@ -2052,7 +2226,7 @@ var HavesomeFactories = (() => {
     setReact(React);
     return Factory;
   };
-  var index_default = { version: "0.5.0", css, factories, withReact };
+  var index_default = { version: "0.6.0", css, factories, withReact };
   return __toCommonJS(index_exports);
 })();
 HavesomeFactories = HavesomeFactories.default;
@@ -2071,7 +2245,7 @@ const Factory = HavesomeFactories.withReact({createElement:h, Fragment, useEffec
 const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === name);
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.48.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.49.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
