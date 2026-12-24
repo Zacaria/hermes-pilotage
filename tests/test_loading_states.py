@@ -22,14 +22,14 @@ const ctx={readAddress:()=>null,window:{addEventListener(){},removeEventListener
   useRef:v=>{const i=idx++; return slots[i]||(slots[i]={current:v});}, snapshot:{get:()=>null,set:()=>{}},
   useEffect:fn=>{effects.push(fn)}, SDK:{fetchJSON:()=>new Promise((a,b)=>{resolve=a;reject=b})},
   setInterval:()=>1,clearInterval:()=>{},cardOpener:null,House:'House',HouseDialog:'HouseDialog',document:{addEventListener(){},removeEventListener(){}}};
-vm.runInNewContext(src.slice(src.indexOf('  function Queue('),src.indexOf('  // `part`:'))+'\nthis.Queue=Queue;',ctx);
+vm.runInNewContext(src.slice(src.indexOf('  function Queue('),src.indexOf('  // `part`:'))+'\nthis.Queue=Queue;this.LineSkeleton=LineSkeleton;',ctx);
 const render=()=>{idx=0; effects=[]; return ctx.Queue({});};
 const find=(n,p)=>!n||typeof n!=='object'?null:p(n)?n:(n.kids||[]).reduce((a,c)=>a||find(c,p),null);
 (async()=>{
  let tree=render(); effect();
  let status=find(tree,n=>n.props.role==='status'); assert(status,'pending queue must have a visible status');
  assert.equal(status.props['aria-busy'],true); assert(JSON.stringify(status).includes('sheetLoading'));
- assert(status.kids[0].props.className.includes('line-wait'),'the line keeps its place while loading');
+ assert.equal(status.kids[0].type,ctx.LineSkeleton,'the line keeps its shape while loading');
  resolve({running:{total:0,by_project:[]},limit:{max:1},counts:{ready:0},ready:[],stale:[],quota:[]});
  await new Promise(setImmediate); tree=render();
  assert(!find(tree,n=>n.props.role==='status')); assert(JSON.stringify(tree).includes('queueHeadline')); assert(find(tree,n=>n.type==='House'));

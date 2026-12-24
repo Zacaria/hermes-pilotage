@@ -3887,7 +3887,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
           h(CardModels,{board:item.board,task_id:item.task_id}),(card || !error) && h('div',{className:'sheet-status-mobile'},h('div',{className:'sheet-meta-label'},t('sheetStatus')),card ? statusMenu() : sk('100%','sheet-status-sk'))),
         error && h('p',{role:'alert',className:'sheet-error'},text(error)),
         message && h('p',{role:'status',className:'sheet-error'},text(message)),
-        !card && !error && loadingBox(t('sheetLoading'),'sheet-loading sheet-columns',h('div',{className:'sheet-main'},sk('55%','sk-title'),...[90,95,85,65].map(w=>sk(w+'%'))),h('aside',{className:'sheet-aside'},h('div',{className:'sheet-status-aside'},h('div',{className:'sheet-meta-label'},t('sheetStatus')),h('div',{className:'sheet-meta-value'},sk('100%','sheet-status-sk'))),...[80,70,85].map(w=>sk(w+'%','sk-title')))),
+        !card && !error && loadingBox(t('sheetLoading'),'sheet-loading sheet-columns',h('div',{className:'sheet-main'},...[30,45].flatMap(head=>[sk(head+'%','sk-title'),...[90,95,85,65].map(w=>sk(w+'%'))])),h('aside',{className:'sheet-aside'},h('div',{className:'sheet-status-aside'},sk('60px'),sk('100%','sheet-status-sk')),...[80,70,85].map(w=>sk(w+'%','sk-title')))),
         card && h('div',{className:'sheet-columns'},
           h('div',{className:'sheet-main'},
             ...(task.diagnostics || []).map((d,i)=>h('div',{key:i,className:'sheet-diagnostic'},h('b',null,text(d.title || d.message || d.kind)),d.detail && h('div',{className:'queue-pre'},rich(d.detail)),...(d.actions || []).filter(a=>a.kind === 'unblock').map(a=>button(a.label,()=>move('ready'),'btn',busy)))),
@@ -4274,14 +4274,14 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       kind==='quota' && h('div',{className:'queue-command'},i.alias && h('small',null,t('queueOther',{alias:i.alias})),h('code',null,i.command),h(CopyButton,{value:i.command,cls:'btn',label:t('copyCommand')}))));
     return h('section',{className:'section queue-section'},
       h('div',{className:'house-head'},h('h2',null,t('queueTitle')),
-        data && h('p',null,queueHeadline(data,desks)),
+        data ? h('p',null,queueHeadline(data,desks)) : !error && h('p',null,sk('220px','house-head-sk')),
         editable && h('button',{type:'button',ref:opener,className:'btn slots-open' + (status.mode === 'blocked' ? ' blocked' : ''),'aria-haspopup':'dialog','aria-expanded':open,'aria-controls':open ? 'slots-panel' : undefined,onClick:() => open ? close(true) : go('desks')},slotsButton(status),icon(open ? 'up' : 'down')),
         data && h('button',{type:'button',className:'btn house-size','aria-haspopup':'dialog',title:t('houseEnlarge'),'aria-label':t('houseEnlarge'),onClick:() => go('large')},icon('enlarge'),h('span',null,t('houseEnlarge'))),
         open && h(SlotsPanel,{status,limit,running,busy:sending,said,opener,onApply:apply,onClose:close,clearError:() => { if (said && said.error) say(null); }})),
       !open && (sending || said) && h('div',{className:'reply-toasts','aria-live':'polite'},h('div',{className:'undo-toast'},h(SlotsSaid,{busy:sending,said,onUndo:undo,onDismiss:() => say(null)}))),
       asking && h(RestartDialog,{targets:status.targets,running,plan:asking.plan,onCancel:() => setAsking(null),onConfirm:restart => { setAsking(null); apply({mode:'blocked',restart}); }}),
       data && status && status.block && h(SlotsBlock,{status,running,sending,away,editable,onResume:() => apply(null),onRestart:plan => setAsking({plan}),onKeep:() => apply({mode:'blocked',restart:null})}),
-      error && !away && h('p',{role:'alert'},error), !data && !error && loadingBox(t('sheetLoading'),'queue-loading',sk('100%','house-wait' + (config.queue_view === 'Line' ? ' line-wait' : ''))),data && h('div',null,
+      error && !away && h('p',{role:'alert'},error), !data && !error && loadingBox(t('sheetLoading'),'queue-loading',config.queue_view === 'Line' ? h(LineSkeleton) : sk('100%','house-wait')),data && h('div',null,
         ...notes.map(note => h('p',{key:note,className:'house-note'},text(note))),
         h(House,{data:scene,onPick,onEnlarge:() => go('large')}),
         h(DeskNote,{desks,running:houseOf(data).work.length}),
@@ -4291,6 +4291,12 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
           data.stale.length>0 && h('div',null,h('h3',null,t('queueStale',{hours:data.stale_hours})), ...rows(data.stale,'stale')),
           blocked.length>0 && h('div',null,h('h3',null,t('houseLabelBlocked',{count:blocked.length})), ...rows(blocked,'blocked')),
           data.quota.length>0 && h('div',null,h('h3',null,t('queueQuota')), ...rows(data.quota,'quota')))));
+  }
+  function LineSkeleton() {
+    const room = (kind, n) => h('section',{className:'line-room is-' + kind},h('h3',null,sk('70px')),h('div',{className:'line-small'},...Array.from({length:n},(_,i) => h('span',{key:i,className:'line-cell small'},h('span',{className:'line-logo'},sk('100%','line-logo-sk'))))));
+    return h('div',{className:'line-view line-wait'},h('div',{className:'line-rail'},room('scheduled',4),room('ready',3),
+      h('section',{className:'line-room is-work'},h('h3',null,sk('90px')),h('div',{className:'line-desks'},...Array.from({length:12},(_,i) => h('span',{key:i,className:'line-cell desk'},h('span',{className:'line-logo'},sk('100%','line-logo-sk')),h('span',{className:'line-footer'},sk('36px')),sk(null,'line-turns line-turns-sk'))))),
+      h('div',{className:'line-column'},room('mine',2))));
   }
   // `part`: a computer shows everything; a phone shows the question on the home screen ('deck')
   // and the board with the news on their own screen ('rest').
@@ -4489,7 +4495,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const q = query.trim(), waiting = !!q && found.q !== q && !error;
     const empty = q && !error && found.q === q && !items.length;
     const placeholder = i => h('div',{className:'qs-row qs-loading-row',key:i},
-      sk('20px','qs-loading-icon'),h('span',{className:'qs-text'},sk(['62%','48%','72%','55%'][i % 4],'qs-loading-title'),sk(['35%','28%','40%','32%'][i % 4],'qs-loading-sub')));
+      sk('20px','qs-loading-icon'),h('span',{className:'qs-text'},sk(['62%','48%','72%','55%'][i % 4],'qs-loading-title'),sk(['35%','28%','40%','32%'][i % 4],'qs-loading-sub'),sk('24%','qs-loading-sub')));
     return h('div',Object.assign({className:'comms-overlay qs-overlay'},backdrop(close)),
       h('div',{className:'picker-popover qs-panel',role:'dialog','aria-modal':'true','aria-label':t('searchLabel'),onClick:e => e.stopPropagation()},
         h('div',{className:'qs-field'},icon('search'),
@@ -4684,7 +4690,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   function RackSkeleton() {
     return h('nav',{className:'rack rack-skeleton','aria-busy':true,'aria-label':t('sheetLoading'),role:'status'},h('header',{className:'rack-header'},h('h1',null,'Pilotage'),sk('100%','rack-search-sk'),sk('50%')),
       h('div',{className:'strip-home'},sk('45%','sk-title'),h('div',{className:'rack-counts'},...[1,2,3,4].map(i=>h('span',{key:i},sk('32px','sk-title'),sk('42px'))))),
-      h('div',{className:'rack-groups'},...[1,2,3,4,5,6].map(i => h('div',{key:i,className:'strip'},sk('28px','rack-logo-sk'),h('span',{className:'strip-text'},sk('120px'),sk('70px'))))));
+      h('div',{className:'rack-groups'},...[1,2,3,4,5,6].map(i => h('div',{key:i,className:'strip'},sk('28px','rack-logo-sk'),h('span',{className:'strip-text'},sk('120px'),sk('90px'),sk('140px'))))));
   }
   function ProjectSkeleton() {
     return loadingBox(t('sheetLoading'),'project-pane project-skeleton',
@@ -5108,11 +5114,11 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
 .pilotage .qs-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pilotage .qs-text small{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pilotage .qs-list .none{padding:10px;margin:0}
-.pilotage .qs-loading-sticky{position:sticky;bottom:0;background:var(--panel)}
-.pilotage .qs-loading-row{cursor:default;min-height:54px;box-sizing:border-box}
+.pilotage .qs-loading-sticky{position:sticky;bottom:-6px;z-index:1;background:var(--raised)}
+.pilotage .qs-loading-row{cursor:default;min-height:71px;box-sizing:border-box}
 .pilotage .qs-loading-icon.sk{height:20px;flex:none;margin:0;border-radius:var(--r-control)}
-.pilotage .qs-loading-title.sk{height:10px;margin:3px 0 5px}
-.pilotage .qs-loading-sub.sk{height:8px;margin:0 0 3px}
+.pilotage .qs-loading-title.sk{height:12px;margin:3px 0 6px}
+.pilotage .qs-loading-sub.sk{height:8px;margin:4px 0}
 .pilotage .goal-reading .goal-target-sk{height:23.8px;margin:0}
 .pilotage .goal-reading .goal-vision-sk{height:16px;margin:6px 0 0}
 .pilotage .new-thread-sk.sk{display:inline-block;height:16px;margin:0;vertical-align:middle;flex:none}
@@ -5156,8 +5162,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
 /* communications, card sheet, images, line */
 .pilotage .comms-caption-loading .sk,.pilotage .comms-review-loading .sk{margin:0;max-width:100%}.pilotage .comms-loading .comms-row .sk{max-width:100%}.pilotage .comms-loading .comms-hook{flex:1}.pilotage .comms-loading .comms-moves{min-width:80px}
 .pilotage .comms-media{position:relative;max-width:100%}.pilotage .comms-media-loading,.pilotage .comms-media-sk.sk{height:200px;margin:0}.pilotage .comms-media.is-loading video{position:absolute;inset:0;width:100%;height:200px}.pilotage .comms-media.is-loading .comms-media-loading{position:relative;z-index:1;pointer-events:none}.pilotage .comms-media img,.pilotage .comms-media video{max-width:100%}
-.pilotage .sheet-status-sk.sk{height:44px;margin:0}.pilotage .sheet-title-sk.sk{height:26px;margin:4px 0}.pilotage .sheet-model-loading-row{display:flex;align-items:center;min-height:44px;padding:9px 12px}.pilotage .sheet-model-loading-row .sk{margin:0}.pilotage .sheet-thumb-loading,.pilotage .sheet-thumb-sk.sk{width:100%;height:100%;margin:0}.pilotage .sheet-icon-sk.sk{height:18px;margin:0}.pilotage .composer-reading-sk.sk{height:100%;margin:0;border-radius:var(--r-control)}
-.pilotage .line-turns.line-turns-sk.sk{display:block;width:calc(100% - 4px);height:3px;margin:0}.pilotage .register .line-turns.line-turns-sk.sk{width:40px}.pilotage .line-label-sk.sk{display:inline-block;height:10px;margin:0;flex:none}.pilotage .line-tip-sk.sk{height:10px;margin:5px 0 0;max-width:100%}
+.pilotage .sheet-status-sk.sk{height:40px;margin:0}.pilotage .sheet-status-mobile .sheet-meta-label{flex:none}.pilotage .sheet-status-mobile .sheet-status-sk.sk{height:44px}.pilotage .sheet-loading{min-height:min(560px,60vh)}.pilotage .sheet-title-sk.sk{height:26px;margin:4px 0}.pilotage .sheet-model-loading-row{display:flex;align-items:center;min-height:44px;padding:9px 12px}.pilotage .sheet-model-loading-row .sk{margin:0}.pilotage .sheet-thumb-loading,.pilotage .sheet-thumb-sk.sk{width:100%;height:100%;margin:0}.pilotage .sheet-icon-sk.sk{height:18px;margin:0}.pilotage .composer-reading-sk.sk{height:100%;margin:0;border-radius:var(--r-control)}
+.pilotage .house-head-sk.sk{max-width:100%;margin:17px 0}.pilotage .line-wait .sk{margin:3px 0}.pilotage .line-logo-sk.sk{height:100%;margin:0}.pilotage .line-turns.line-turns-sk.sk{display:block;width:calc(100% - 4px);height:3px;margin:0}.pilotage .register .line-turns.line-turns-sk.sk{width:40px}.pilotage .line-label-sk.sk{display:inline-block;height:10px;margin:0;flex:none}.pilotage .line-tip-sk.sk{height:10px;margin:5px 0 0;max-width:100%}
 
 
 `;
@@ -5236,7 +5242,7 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 .pilotage .line-turns{display:flex;gap:2px;width:calc(100% - 4px);height:3px}.pilotage .line-turns i{flex:1;background:var(--line-strong)}.pilotage .line-turns i.filled{background:var(--amber)}.pilotage .line-empty{display:block;width:40px;max-width:100%;aspect-ratio:1;border:1px dashed var(--line-strong);border-radius:var(--r-chip)}.pilotage .line-empty.off{border-style:solid;background:repeating-linear-gradient(45deg,transparent 0 3px,var(--line-strong) 3px 4px)}.pilotage .line-empties{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.pilotage .line-empties .line-empty{width:22px}
 .pilotage .line-small{display:flex;flex-wrap:wrap;align-items:center}.pilotage .small .line-card,.pilotage .line-more{display:grid;place-items:center;min-width:26px;min-height:26px;padding:2px}.pilotage .small .line-logo{width:22px}.pilotage .small .logo-initials{font-size:26px;transform:scaleX(.6);transform-origin:16px 0}.pilotage .line-more{border:1px solid var(--line-strong);border-radius:var(--r-chip);background:none;color:var(--ink);font:inherit;font-size:12px;cursor:pointer}
 .pilotage .line-register{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}.pilotage .register .line-card{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;border-top:1px solid var(--line);text-align:left}.pilotage .register .line-logo{width:28px;flex:none}.pilotage .line-register-copy{flex:1;min-width:0}.pilotage .line-title,.pilotage .line-meta{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pilotage .line-meta{display:flex;align-items:center;color:var(--muted);font-size:12px}.pilotage .line-meta span:not(.line-thinking){min-width:0;overflow:hidden;text-overflow:ellipsis}.pilotage .register .line-turns{width:40px;flex:none}.pilotage .line-view>.line-room:not(:first-child){margin-top:16px}
-.pilotage .line-tip[popover]{position:fixed;inset:auto;margin:0;padding:12px;width:max-content;max-width:min(290px,calc(100vw - 16px));border:1px solid var(--line-strong);border-radius:var(--r-control);background:var(--raised);color:var(--ink);box-shadow:var(--shadow);font-size:13px;line-height:1.4;overflow-wrap:anywhere}.pilotage .line-tip-meta{margin-top:6px;color:var(--muted)}.pilotage .house-wait.line-wait{height:176px}
+.pilotage .line-tip[popover]{position:fixed;inset:auto;margin:0;padding:12px;width:max-content;max-width:min(290px,calc(100vw - 16px));border:1px solid var(--line-strong);border-radius:var(--r-control);background:var(--raised);color:var(--ink);box-shadow:var(--shadow);font-size:13px;line-height:1.4;overflow-wrap:anywhere}.pilotage .line-tip-meta{margin-top:6px;color:var(--muted)}
 @container(max-width:760px){.pilotage .line-desks{max-width:none}.pilotage .line-rail>.is-work{order:-1;flex:0 0 100%;border:0;padding:0}.pilotage .line-rail>.is-scheduled{padding-left:0;border:0}.pilotage .line-desks{grid-template-columns:repeat(8,minmax(0,1fr))}}
 @container(max-width:640px){.pilotage .line-register{grid-template-columns:minmax(0,1fr)}}
 @container(max-width:560px){.pilotage .line-rail{flex-direction:column;flex-wrap:nowrap;gap:8px}.pilotage .line-rail .line-column{display:contents}.pilotage .line-rail .line-room{flex:none;border:0;padding:0}.pilotage .line-rail .is-mine{order:1}.pilotage .line-rail .is-blocked{order:2}.pilotage .line-rail .is-scheduled{order:3}.pilotage .line-rail .is-ready{order:4}.pilotage .line-footer{justify-content:center}.pilotage .line-footer span:not(.line-thinking){display:none}}

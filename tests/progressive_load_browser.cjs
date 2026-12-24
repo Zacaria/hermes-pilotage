@@ -57,7 +57,7 @@ const snapshots = (names, age) => ({'pilotage:config': JSON.stringify(config), '
       const p=await open({}, '#/pilotage?card=default~t_1');
       const loading=p.page.locator('.sheet-loading[role=status][aria-busy=true]'); await loading.waitFor();
       assert.equal(await loading.getAttribute('aria-label'),'Loading…');
-      assert.equal(await loading.locator('.sheet-main > .sk').count(),5);
+      assert.equal(await loading.locator('.sheet-main > .sk').count(),10);
       assert.equal(await loading.locator('.sheet-aside > .sk').count(),3);
       assert.equal((await loading.innerText()).trim(),'');
       assert(await p.page.locator('.sheet-head h2').isVisible()); assert(await p.page.locator('.sheet-head .sheet-close').isVisible());
