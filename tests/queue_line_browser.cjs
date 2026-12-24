@@ -17,7 +17,7 @@ plugin.register({onDispose(){},onEvent:(type,fn)=>{listeners[type]=fn;return ()=
 if(key==='/config')return {language:'en',timezone:'UTC',...(params.has('missing') ? {} : {queue_view:view}),modules:{products:false,requests:false}};
 if(key==='/overview')return {generated_at:now,projets:[],a_toi:[],a_trier:[],hors_projet:[],de_cote:[],projects:[{slug:'example-1',logo:'v1'}],boards:{},profiles:[]};
 if(key==='/logos')return {logos:{'example-1':{v:'v1',src:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aN8AAAAASUVORK5CYII='}}};
-if(key==='/card-models')return {cards:Object.fromEntries(decodeURIComponent(p.split('?')[1].slice(6)).split(',').map(k=>[k,{models:[{model:({t_2:'claude-opus-5',t_3:'gpt-6',t_4:'some-local-model'})[k.split(':')[1]] || 'claude-sonnet-5',turns:([0,1,20,50,100][Number(k.split('t_')[1])] ?? 3)}],unmeasured:0}]))};
+if(key==='/card-models')return {cards:Object.fromEntries(decodeURIComponent(p.split('?')[1].slice(6)).split(',').map(k=>[k,{models:[{model:({t_2:'claude-opus-5',t_3:'gpt-6',t_4:'some-local-model'})[k.split(':')[1]] || 'claude-sonnet-5',turns:([0,1,20,50,100][Number(k.split('t_')[1])] ?? 3)}],unmeasured:0,...({t_1:{thinking:{level:1}},t_2:{thinking:{level:2,effort:'low'}},t_3:{thinking:{level:3,effort:'high'}}}[k.split(':')[1]] || {})}]))};
 if(key==='/queue')return queue();
 if(key==='/card')return {...card(0),body:'Description',task:{status:'running'},comments:[],attachments:[],links:{parents:[],children:[]}};
 if(key==='/metrics')return {window:{livraisons:0,attentes:0,essais:0},days:7,curve:[],projects:[]};
@@ -45,6 +45,13 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
    await p.keyboard.press('Escape'); await p.locator('.line-desks .line-card').first().click(); await p.locator('.card-sheet').waitFor(); await p.mouse.move(2,2); await p.keyboard.press('Escape'); await p.locator('.card-sheet').waitFor({state:'detached'}); await p.waitForTimeout(300); assert.equal(await p.locator('.line-tip').count(),0,'closing a card opens no bubble');
    await p.locator('.house-size').click(); await p.locator('.house-dialog .line-register').waitFor(); assert.equal(await p.locator('.house-dialog .register').count(),7);
    assert.deepEqual(p.errors,[]); await p.close();
+  }
+  for (const width of [1280,390,320]) {
+   const p=await open(width,'view=Line'); await p.locator('.line-desks').waitFor(); await p.waitForFunction(()=>reads.includes('/card-models')); await p.locator('.desk .line-thinking').first().waitFor();
+   assert.deepEqual(await p.locator('.desk').evaluateAll(rows=>rows.slice(0,4).map(r=>r.querySelectorAll('.line-thinking i').length)),[0,1,2,3]);
+   assert(await p.locator('.desk .line-thinking').first().isVisible());
+   const card=p.locator('.desk .line-card').nth(3); await card.hover(); const tip=p.locator('.line-tip'); assert.equal(await tip.locator('.line-tip-thinking').innerText(),'Intense thinking · set to high'); assert.equal((await card.getAttribute('aria-label')).split('Intense thinking').length,2);
+   await p.locator('.house-size').click(); await p.locator('.register .line-thinking').first().waitFor(); assert.deepEqual(await p.locator('.register').evaluateAll(rows=>rows.slice(0,4).map(r=>r.querySelectorAll('.line-thinking i').length)),[0,1,2,3]); assert(await p.locator('.register .line-thinking').first().isVisible()); await p.close();
   }
   const full=await open(390,'view=Line&max=16&work=16&blocked=0'); await full.locator('.line-desks').waitFor(); assert.equal(await full.locator('.line-desks .desk').count(),16); assert.equal(await full.locator('.line-empty').count(),0); assert.equal(await full.locator('.line-room.is-blocked').count(),0); await full.close();
   const empty=await open(390,'view=Line&max=12&work=0'); await empty.locator('.line-desks').waitFor(); assert.equal(await empty.locator('.line-empty').count(),12); await empty.close();

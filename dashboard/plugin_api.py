@@ -277,7 +277,7 @@ def card_models_endpoint(cards: str = ''):
         if len(parts) == 2:
             pairs.append(tuple(parts))
     result = pilotage_models.read(pairs, ro, pilotage_events.root_path(), config())
-    return {'cards': {f'{board}:{task}': {'models': value['models'], 'unmeasured': value['unmeasured']}
+    return {'cards': {f'{board}:{task}': {key: value[key] for key in ('models', 'unmeasured', 'thinking') if key in value}
                       for (board, task), value in result.items()}}
 
 

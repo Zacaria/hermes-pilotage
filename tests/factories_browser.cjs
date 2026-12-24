@@ -15,7 +15,7 @@ const models = {t_0:[['claude-opus-5',70],['claude-haiku-4',50]],t_1:[['gpt-6',5
 plugin.register({onDispose(){},registerMany(){},storage:{get:(k,d)=>d,set(){}},rest:async p=>{const [key,query] = p.split('?'); reads.push(key);
 if(key==='/config')return {language:'en',timezone:'UTC',queue_view:params.get('view'),modules:{products:false,requests:false}};
 if(key==='/overview')return {generated_at:now,projets:[],a_toi:[],a_trier:[],hors_projet:[],de_cote:[],projects:[],boards:{},profiles:[]};
-if(key==='/card-models')return {cards:Object.fromEntries(decodeURIComponent(query.slice(6)).split(',').map(k=>[k,{models:(models[k.split(':')[1]]||[]).map(([model,turns])=>({model,turns})),unmeasured:0}]))};
+if(key==='/card-models')return {cards:Object.fromEntries(decodeURIComponent(query.slice(6)).split(',').map(k=>[k,{models:(models[k.split(':')[1]]||[]).map(([model,turns])=>({model,turns})),unmeasured:0,...({t_0:{thinking:{level:1}},t_2:{thinking:{level:3,effort:'high'}}}[k.split(':')[1]] || {})}]))};
 if(key==='/queue')return {house:structuredClone(house),limit:{max:8,max_spawn:8,per_profile:null,advised:null,interval:60,editable:true},running:{total:6,by_project:[]},counts:{running:6,ready:2},ready:[],stale:[],quota:[]};
 if(key==='/card')return {...card(0),body:'Description',task:{status:'running'},comments:[],attachments:[],links:{parents:[],children:[]}};
 if(key==='/metrics')return {window:{livraisons:0,attentes:0,essais:0},days:7,curve:[],projects:[]};
@@ -34,8 +34,11 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
       const p = await open(width,'view='+view); await p.locator(selector).first().waitFor();
       for (const [index,title] of [[0,'Card 0'],[2,'Move the recipe search to the new index and keep every saved filter, including those shared by link between two households']]) {
         const robot = p.locator(selector).nth(index); await robot.hover(); const bubble = p.locator('.queue-section .hsf .about'); await bubble.waitFor();
-        assert.equal(await bubble.innerText(),title,'the bubble holds the card title alone'); assert.equal(await bubble.locator('a').count(),0);
-        const label = await robot.getAttribute('aria-label'); assert.equal(label.split(title).length,2,'the title is read once'); assert(label.includes('Example '+index));
+        if (view !== 'Queue') await p.waitForFunction(() => reads.includes('/card-models'));
+        const words = view === 'Queue' ? '' : index === 0 ? 'Light thinking' : 'Intense thinking · set to high';
+        if (words) await bubble.getByText(words, {exact:false}).waitFor();
+        assert.equal(await bubble.innerText(),title + (words ? '\n' + words : ''),'the bubble holds title and thinking'); assert.equal(await bubble.locator('a').count(),0);
+        const label = await robot.getAttribute('aria-label'); assert.equal(label.split(title).length,2,'the title is read once'); assert(label.includes('Example '+index)); if (words) assert.equal(label.split(words.split(' · ')[0]).length,2,'thinking is read once');
         const box = await bubble.boundingBox(), scene = await p.locator('.queue-section .hsf').boundingBox(); assert(box.x >= scene.x - 1 && box.x + box.width <= scene.x + scene.width + 1);
         assert(await bubble.evaluate(e => { const name = e.querySelector('.about-name'), r = name.getBoundingClientRect(); return name.scrollWidth <= name.clientWidth && [[r.left+1,r.top+1],[r.right-1,r.bottom-1]].every(([x,y]) => e.contains(document.elementFromPoint(x,y))); }),'a long title is not cut');
       }

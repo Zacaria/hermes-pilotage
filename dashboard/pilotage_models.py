@@ -9,10 +9,24 @@ import sqlite3
 import uuid
 
 from hermes_cli import kanban_db as kb
+import pilotage_config
 import pilotage_indicators as indicators
 import pilotage_queue as queue
 
+# Reasoning tokens per call. Set from 92 sessions of one model: first decile 143, median 395, last decile 775.
+THINKING_NORMAL = 150
+THINKING_INTENSE = 750
+THINKING_MIN_CALLS = 5
+
 _receipts_cache = {}
+
+
+def thinking_level(reasoning_tokens, calls):
+    """1 light, 2 normal, 3 intense; None without a measure (a provider that counts nothing leaves 0)."""
+    if calls is None or calls < THINKING_MIN_CALLS or not reasoning_tokens:
+        return None
+    ratio = reasoning_tokens / calls
+    return 1 if ratio < THINKING_NORMAL else 2 if ratio <= THINKING_INTENSE else 3
 
 
 def _json(value):
@@ -74,23 +88,24 @@ def read(cards, ro, root, settings):
         try:
             with closing(ro(path)) as db:
                 marks = ','.join('?' for _ in task_ids)
-                valid = [r['id'] for r in db.execute(f'SELECT id FROM tasks WHERE id IN ({marks})', task_ids)]
+                effort_col = 'reasoning_effort' if 'reasoning_effort' in indicators.table_columns(db, 'tasks') else 'NULL AS reasoning_effort'
+                valid = {r['id']: r['reasoning_effort'] for r in db.execute(f'SELECT id, {effort_col} FROM tasks WHERE id IN ({marks})', task_ids)}
                 if not valid:
                     continue
                 for tid in valid:
                     results[(board, tid)] = {'models': [], 'unmeasured': 0, 'runs': []}
                 marks = ','.join('?' for _ in valid)
-                rows = list(db.execute(f'SELECT id,task_id,profile,status,outcome,started_at,metadata FROM task_runs WHERE task_id IN ({marks}) ORDER BY started_at DESC, id DESC', valid))
+                rows = list(db.execute(f'SELECT id,task_id,profile,status,outcome,started_at,metadata FROM task_runs WHERE task_id IN ({marks}) ORDER BY started_at DESC, id DESC', list(valid)))
                 admitted = {}
                 try:
-                    events = db.execute(f"SELECT run_id,payload FROM task_events WHERE task_id IN ({marks}) AND kind='owner_admitted' ORDER BY id", valid)
+                    events = db.execute(f"SELECT run_id,payload FROM task_events WHERE task_id IN ({marks}) AND kind='owner_admitted' ORDER BY id", list(valid))
                     for event in events:
                         admitted[event['run_id']] = _json(event['payload']).get('session_id')
                 except sqlite3.Error:
                     pass
                 for r in rows:
                     session = _json(r['metadata']).get('worker_session_id') or admitted.get(r['id'])
-                    run = {'id': r['id'], 'started_at': r['started_at'], 'profile': r['profile'] or 'default', 'status': r['status'], 'outcome': r['outcome'], 'models': [], 'unmeasured': 0, '_session': session}
+                    run = {'id': r['id'], 'started_at': r['started_at'], 'profile': r['profile'] or 'default', 'status': r['status'], 'outcome': r['outcome'], 'models': [], 'unmeasured': 0, '_session': session, '_effort': valid[r['task_id']]}
                     results[(board, r['task_id'])]['runs'].append(run)
         except (sqlite3.Error, OSError):
             continue
@@ -123,11 +138,13 @@ def read(cards, ro, root, settings):
                     usage[row['session_id']].append(row)
                 sessions = {}
                 if 'id' in session_cols:
-                    fields = ','.join(c if c in session_cols else f'NULL AS {c}' for c in ('id', 'source', 'session_key', 'model_config'))
+                    fields = ','.join(c if c in session_cols else f'NULL AS {c}' for c in ('id', 'source', 'session_key', 'model_config', 'reasoning_tokens', 'api_call_count'))
                     sessions = {r['id']: r for r in indicators.retry(lambda: list(db.execute(f'SELECT {fields} FROM sessions WHERE id IN ({marks})', ids)))}
                 for run in runs:
                     sid = run['_session']
                     session = sessions.get(sid)
+                    if session:
+                        run['_level'] = thinking_level(session['reasoning_tokens'], session['api_call_count'])
                     counts, efforts = collections.Counter(), collections.defaultdict(set)
                     cfg = _json(session['model_config']) if session else {}
                     reasoning = cfg.get('reasoning_config') or {}
@@ -165,7 +182,17 @@ def read(cards, ro, root, settings):
             continue
     for result in results.values():
         counts, seen = collections.Counter(), set()
+        running = next((r for r in result['runs'] if r['status'] == 'running'), None)
+        if running and running.get('_level'):
+            thinking = {'level': running['_level']}
+            home = root if running['profile'] == 'default' else root / 'profiles' / running['profile']
+            effort = running['_effort'] or pilotage_config.read_effort(home / 'config.yaml')
+            if effort:
+                thinking['effort'] = effort
+            result['thinking'] = thinking
         for run in result['runs']:
+            run.pop('_level', None)
+            run.pop('_effort', None)
             session = run.pop('_session', None)
             if session in seen:  # a resumed run shares its session, whose turns are already counted
                 continue

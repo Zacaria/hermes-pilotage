@@ -110,6 +110,23 @@ def _merge(default, supplied, warnings, prefix=''):
 
 _cache = {}
 _kanban_cache = {}
+_effort_cache = {}
+
+
+def read_effort(path):
+    """``agent.reasoning_effort`` of a Hermes config.yaml, or None; each file is parsed again only when it changes."""
+    try:
+        stat = path.stat()
+        key = (stat.st_mtime_ns, stat.st_size, stat.st_ino)
+        cached = _effort_cache.get(path)
+        if cached is None or cached[0] != key:
+            raw = read_yaml(path.read_text(encoding='utf-8'))
+            agent = raw.get('agent') if isinstance(raw, dict) else None
+            value = agent.get('reasoning_effort') if isinstance(agent, dict) else None
+            _effort_cache[path] = (key, value.strip() or None if isinstance(value, str) else None)
+        return _effort_cache[path][1]
+    except (OSError, UnicodeError, YAMLError, ValueError, TypeError):
+        return None
 
 
 def read_kanban(path=None):

@@ -1,7 +1,7 @@
 // motion/mini 12.43.0, MIT — https://github.com/motiondivision/motion
 var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDescriptor;var re=Object.getOwnPropertyNames;var ie=Object.prototype.hasOwnProperty;var ne=(t,e)=>{for(var o in e)M(t,o,{get:e[o],enumerable:!0})},ae=(t,e,o,r)=>{if(e&&typeof e=="object"||typeof e=="function")for(let i of re(e))!ie.call(t,i)&&i!==o&&M(t,i,{get:()=>e[i],enumerable:!(r=oe(e,i))||r.enumerable});return t};var se=t=>ae(M({},"__esModule",{value:!0}),t);var le={};ne(le,{animate:()=>L});var h=()=>{};function B(t){let e;return()=>(e===void 0&&(e=t()),e)}var D=t=>t;var d=t=>t*1e3,g=t=>t/1e3;var P=t=>Array.isArray(t)&&typeof t[0]=="number";var z=(t,e,o=10)=>{let r="",i=Math.max(Math.round(e/o),2);for(let m=0;m<i;m++)r+=Math.round(t(m/(i-1))*1e4)/1e4+", ";return`linear(${r.substring(0,r.length-2)})`};var me=t=>t!==null;function j(t,{repeat:e,repeatType:o="loop"},r,i=1){let m=t.filter(me),c=i<0||e&&o!=="loop"&&e%2===1?0:m.length-1;return!c||r===void 0?m[c]:r}var V=class{constructor(){this.updateFinished()}get finished(){return this._finished}updateFinished(){this._finished=new Promise(e=>{this.resolve=e})}notifyFinished(){this.resolve()}then(e,o){return this.finished.then(e,o)}};function w(t){for(let e=1;e<t.length;e++)t[e]??(t[e]=t[e-1])}var S=t=>t.startsWith("--");function q(t,e,o){S(e)?t.style.setProperty(e,o):t.style[e]=o}var H={};function A(t,e){let o=B(t);return()=>H[e]??o()}var $=A(()=>window.ScrollTimeline!==void 0,"scrollTimeline");var E=A(()=>{try{document.createElement("div").animate({opacity:0},{easing:"linear(0, 1)"})}catch{return!1}return!0},"linearEasing");var x=([t,e,o,r])=>`cubic-bezier(${t}, ${e}, ${o}, ${r})`;var C={linear:"linear",ease:"ease",easeIn:"ease-in",easeOut:"ease-out",easeInOut:"ease-in-out",circIn:x([0,.65,.55,1]),circOut:x([.55,0,1,.45]),backIn:x([.31,.01,.66,-.59]),backOut:x([.33,1.53,.69,.99])};function F(t,e){if(t)return typeof t=="function"?E()?z(t,e):"ease-out":P(t)?x(t):Array.isArray(t)?t.map(o=>F(o,e)||C.easeOut):C[t]}function _(t,e,o,{delay:r=0,duration:i=300,repeat:m=0,repeatType:u="loop",ease:c="easeOut",times:s}={},n=void 0){let a={[e]:o};s&&(a.offset=s);let l=F(c,i);Array.isArray(l)&&(a.easing=l);let p={delay:r,duration:i,easing:Array.isArray(l)?"linear":l,fill:"both",iterations:m+1,direction:u==="reverse"?"alternate":"normal"};return n&&(p.pseudoElement=n),t.animate(a,p)}function U(t){return typeof t=="function"&&"applyToOptions"in t}function Z({type:t,...e}){return U(t)&&E()?t.applyToOptions(e):(e.duration??(e.duration=300),e.ease??(e.ease="easeOut"),e)}var y=class extends V{constructor(e){if(super(),this.finishedTime=null,this.isStopped=!1,this.manualStartTime=null,!e)return;let{element:o,name:r,keyframes:i,pseudoElement:m,allowFlatten:u=!1,finalKeyframe:c,onComplete:s}=e;this.isPseudoElement=!!m,this.allowFlatten=u,this.options=e,h(typeof e.type!="string",`Mini animate() doesn't support "type" as a string.`,"mini-spring");let n=Z(e);this.animation=_(o,r,i,n,m),n.autoplay===!1&&this.animation.pause(),this.animation.onfinish=()=>{if(this.finishedTime=this.time,!m){let a=j(i,this.options,c,this.speed);this.updateMotionValue&&this.updateMotionValue(a),q(o,r,a),this.animation.cancel()}s?.(),this.notifyFinished()}}play(){this.isStopped||(this.manualStartTime=null,this.animation.play(),this.state==="finished"&&this.updateFinished())}pause(){this.animation.pause()}complete(){this.animation.finish?.()}cancel(){try{this.animation.cancel()}catch{}}stop(){if(this.isStopped)return;this.isStopped=!0;let{state:e}=this;e==="idle"||e==="finished"||(this.updateMotionValue?this.updateMotionValue():this.commitStyles(),this.isPseudoElement||this.cancel())}commitStyles(){let e=this.options?.element;!this.isPseudoElement&&e?.isConnected&&this.animation.commitStyles?.()}get duration(){let e=this.animation.effect?.getComputedTiming?.().duration||0;return g(Number(e))}get iterationDuration(){let{delay:e=0}=this.options||{};return this.duration+g(e)}get time(){return g(Number(this.animation.currentTime)||0)}set time(e){let o=this.finishedTime!==null;this.manualStartTime=null,this.finishedTime=null,this.animation.currentTime=d(e),o&&this.animation.pause()}get speed(){return this.animation.playbackRate}set speed(e){e<0&&(this.finishedTime=null),this.animation.playbackRate=e}get state(){return this.finishedTime!==null?"finished":this.animation.playState}get startTime(){return this.manualStartTime??Number(this.animation.startTime)}set startTime(e){this.manualStartTime=this.animation.startTime=e}attachTimeline({timeline:e,rangeStart:o,rangeEnd:r,observe:i}){return this.allowFlatten&&this.animation.effect?.updateTiming({easing:"linear"}),this.animation.onfinish=null,e&&$()?(this.animation.timeline=e,o&&(this.animation.rangeStart=o),r&&(this.animation.rangeEnd=r),D):i(this)}};var b=class{constructor(e){this.stop=()=>this.runAll("stop"),this.animations=e.filter(Boolean)}get finished(){return Promise.all(this.animations.map(e=>e.finished))}getAll(e){return this.animations[0][e]}setAll(e,o){for(let r=0;r<this.animations.length;r++)this.animations[r][e]=o}attachTimeline(e){let o=this.animations.map(r=>r.attachTimeline(e));return()=>{o.forEach((r,i)=>{r&&r(),this.animations[i].stop()})}}get time(){return this.getAll("time")}set time(e){this.setAll("time",e)}get speed(){return this.getAll("speed")}set speed(e){this.setAll("speed",e)}get state(){return this.getAll("state")}get startTime(){return this.getAll("startTime")}get duration(){return J(this.animations,"duration")}get iterationDuration(){return J(this.animations,"iterationDuration")}runAll(e){this.animations.forEach(o=>o[e]())}play(){this.runAll("play")}pause(){this.runAll("pause")}cancel(){this.runAll("cancel")}complete(){this.runAll("complete")}};function J(t,e){let o=0;for(let r=0;r<t.length;r++){let i=t[r][e];i!==null&&i>o&&(o=i)}return o}var T=class extends b{then(e,o){return this.finished.finally(e).then(()=>{})}};var X=new WeakMap,I=(t,e="")=>`${t}:${e}`;function R(t){let e=X.get(t);return e||(e=new Map,X.set(t,e)),e}function Y(t,e){if(t?.inherit&&e){let{inherit:o,...r}=t;return{...e,...r}}return t}function k(t,e){let o=t?.[e]??t?.default??t;return o!==t?Y(o,t):o}var Q=["borderTopLeftRadius","borderTopRightRadius","borderBottomRightRadius","borderBottomLeftRadius"];var ee=new Set(["borderWidth","borderTopWidth","borderRightWidth","borderBottomWidth","borderLeftWidth","borderRadius",...Q,"width","maxWidth","height","maxHeight","top","right","bottom","left","inset","insetBlock","insetBlockStart","insetBlockEnd","insetInline","insetInlineStart","insetInlineEnd","padding","paddingTop","paddingRight","paddingBottom","paddingLeft","paddingBlock","paddingBlockStart","paddingBlockEnd","paddingInline","paddingInlineStart","paddingInlineEnd","margin","marginTop","marginRight","marginBottom","marginLeft","marginBlock","marginBlockStart","marginBlockEnd","marginInline","marginInlineStart","marginInlineEnd","fontSize","backgroundPositionX","backgroundPositionY"]);function O(t,e){for(let o=0;o<t.length;o++)typeof t[o]=="number"&&ee.has(e)&&(t[o]=t[o]+"px")}function N(t,e,o){if(t==null)return[];if(t instanceof EventTarget)return[t];if(typeof t=="string"){let r=document;e&&(r=e.current);let i=o?.[t]??r.querySelectorAll(t);return i?Array.from(i):[]}return Array.from(t).filter(r=>r!=null)}function v(t,e){let o=window.getComputedStyle(t);return S(e)?o.getPropertyValue(e):o[e]}function te(t,e,o,r){if(t==null)return[];let i=N(t,r),m=i.length;h(!!m,"No valid elements provided.","no-valid-elements");let u=[];for(let s=0;s<m;s++){let n=i[s],a={...o};typeof a.delay=="function"&&(a.delay=a.delay(s,m));for(let l in e){let p=e[l];Array.isArray(p)||(p=[p]);let f={...k(a,l)};f.duration&&(f.duration=d(f.duration)),f.delay&&(f.delay=d(f.delay));let W=R(n),G=I(l,f.pseudoElement||""),K=W.get(G);K&&K.stop(),u.push({map:W,key:G,unresolvedKeyframes:p,options:{...f,element:n,name:l,allowFlatten:!a.type&&!a.ease}})}}for(let s=0;s<u.length;s++){let{unresolvedKeyframes:n,options:a}=u[s],{element:l,name:p,pseudoElement:f}=a;!f&&n[0]===null&&(n[0]=v(l,p)),w(n),O(n,p),!f&&n.length<2&&n.unshift(v(l,p)),a.keyframes=n}let c=[];for(let s=0;s<u.length;s++){let{map:n,key:a,options:l}=u[s],p=new y(l);n.set(a,p),p.finished.finally(()=>n.delete(a)),c.push(p)}return c}var pe=t=>{function e(o,r,i){return new T(te(o,r,i,t))}return e},L=pe();return se(le);})();
 // >>> havesome-factories (scripts/embed_factories.py): do not edit by hand
-// havesome-factories 0.6.0, MIT, https://github.com/Zacaria/havesome-factories
+// havesome-factories 0.7.0, MIT, https://github.com/Zacaria/havesome-factories
 // Built from src/: do not edit, change the version instead.
 var HavesomeFactories = (() => {
   var __defProp = Object.defineProperty;
@@ -55,6 +55,9 @@ var HavesomeFactories = (() => {
     later: "{count} more scheduled later",
     closes: "closes after this card",
     private: "Private",
+    thinkingLight: "light thinking",
+    thinkingNormal: "normal thinking",
+    thinkingIntense: "intense thinking",
     delivered: "Done",
     free: "free",
     projects: "Projects",
@@ -64,7 +67,7 @@ var HavesomeFactories = (() => {
   };
   var labeller = (labels) => (key, params = {}) => String((labels && labels[key]) ?? LABELS[key]).replace(/\{(\w+)\}/g, (match, name) => params[name] ?? match);
   var workLabel = (t, count, desks) => desks.max == null || desks.blocked ? t("work", { count }) : t("workOf", { count, slots: desks.max });
-  var itemLabel = (t, item, kind, closes) => [[item.title, item.project].filter(Boolean).join(" — "), item.status || t("status" + kind[0].toUpperCase() + kind.slice(1)), closes && t("closes")].filter(Boolean).join(" · ");
+  var itemLabel = (t, item, kind, closes) => [[item.title, item.project].filter(Boolean).join(" — "), item.status || t("status" + kind[0].toUpperCase() + kind.slice(1)), item.thinking && t(["thinkingLight", "thinkingNormal", "thinkingIntense"][item.thinking - 1]), closes && t("closes")].filter(Boolean).join(" · ");
   var moreProps = (t, count, onMore) => ({ title: t("more", { count }), ...onMore && { type: "button", "aria-label": t("more", { count }), onClick: () => onMore() } });
 
   // src/about.js
@@ -131,7 +134,7 @@ var HavesomeFactories = (() => {
     const inside = (el) => !!el && !!node.current && node.current.contains(el);
     const card = (item2, kind, label) => {
       const press = onCard && (() => onCard(item2.original)), about2 = aboutOf(item2);
-      if (!about2) return press ? ["button", { type: "button", title: label, "aria-label": label, onClick: press }] : ["span", item2.title || item2.project ? { role: "img", title: label, "aria-label": label } : { "aria-hidden": true }];
+      if (!about2) return press ? ["button", { type: "button", title: label, "aria-label": label, onClick: press }] : ["span", item2.title || item2.project || item2.thinking ? { role: "img", title: label, "aria-label": label } : { "aria-hidden": true }];
       const shown = () => open && open.id === item2.id;
       return ["button", {
         type: "button",
@@ -331,7 +334,8 @@ var HavesomeFactories = (() => {
     for (const card of state.cards || []) {
       if (!HOUSE_KINDS.includes(card.room)) continue;
       const item = { ...card, original: card };
-      for (const field of ["title", "project", "activity", "about", "model", "aura", "turns"]) if (options[field] === false) delete item[field];
+      for (const field of ["title", "project", "activity", "about", "model", "aura", "turns", "thinking"]) if (options[field] === false) delete item[field];
+      if (card.room !== "work" || ![1, 2, 3].includes(item.thinking)) delete item.thinking;
       if (item.project) {
         const key = item.project, project = state.projects?.[key];
         item.project_slug = key;
@@ -855,6 +859,13 @@ var HavesomeFactories = (() => {
   var ART = { ...HEROES, drone: drone_default, props: props_default, skyline: skyline_default };
   var heroOf = (item) => Object.hasOwn(HEROES, item.model) ? item.model : "other";
   var auraOf = (item) => Math.max(0, Math.min(3, Math.floor(item.aura) || 0));
+  var HEADS = {
+    haiku: { r: 14, at: [[7, -40], [8, -39], [9, -35], [9, -39], [6, -33], [7, -38], [5, -33], [7, -29]] },
+    sonnet: { r: 14, at: [[6, -44], [10, -41], [8, -41], [9, -40], [9, -41], [7, -38], [7, -35], [6, -44]] },
+    opus: { r: 14, at: [[3, -47], [4, -47], [19, -46], [23, -45], [4, -47], [6, -47], [12, -47], [5, -47]] },
+    gpt: { r: 23, at: [[8, -42], [6, -42], [8, -43], [10, -42], [10, -38], [8, -37], [6, -42], [7, -42]] },
+    other: { r: 18, at: [[4, -43], [5, -43], [4, -43], [5, -43], [9, -43], [7, -42], [10, -40], [4, -43]] }
+  };
   var loading = null;
   var loadForgeArt = () => loading || (loading = Promise.all(Object.entries(ART).map(([name, url]) => new Promise((done, fail) => {
     const image = new Image();
@@ -1106,6 +1117,7 @@ var HavesomeFactories = (() => {
 
   // src/forge-stage.js
   var NO_PROJECT = "#a39cc4";
+  var HALO = "#c9b2ff";
   var CYAN = "#6ff2ff";
   var INK = "#0b0918";
   var FIGHT = 3.6;
@@ -1193,6 +1205,31 @@ var HavesomeFactories = (() => {
         }
       }
     }
+    function halo(a, t, level, x, y, pose, flip) {
+      const { r, at } = HEADS[a.hero], s = a.scale, to = [at[pose][0] * s * (flip ? -1 : 1), at[pose][1] * s], near = a.halo && !a.path.length ? 0.16 : 1;
+      a.halo = to.map((v, i) => near === 1 ? v : a.halo[i] + (v - a.halo[i]) * near);
+      const cx = x + a.halo[0], cy = y + a.halo[1], R0 = (r + [-1, 0, 2][level - 1]) * s, turn = t / 24 + a.phase;
+      g.fillStyle = `rgba(140,100,255,${[0.12, 0.3, 0.6][level - 1]})`;
+      g.beginPath();
+      g.arc(cx, cy, R0, 0, 7);
+      g.fill();
+      if (level > 1) ring(cx, cy, R0, R0, INK, 4);
+      if (level > 1) ring(cx, cy, R0, R0, HALO, 2);
+      else for (let i = 0; i < 12; i++) {
+        const b = (i / 12 + turn) * Math.PI * 2;
+        const dx = cx + Math.cos(b) * R0, dy = cy + Math.sin(b) * R0;
+        R(dx - 2, dy - 2, 4, 4, INK);
+        R(dx - 1, dy - 1, 2, 2, (i + t / 1.5 | 0) % 12 < 4 ? "#f6f0ff" : HALO);
+      }
+      if (level === 3) for (let i = 0; i < 12; i++) {
+        const b = (i / 12 + turn) * Math.PI * 2, long = i % 2 ? 2 : 5;
+        for (let j = 0; j < long; j++) R(cx + Math.cos(b) * (R0 + 3 + j) - 1, cy + Math.sin(b) * (R0 + 3 + j) - 1, 2, 2, HALO);
+      }
+      if (level > 1) {
+        const light2 = (t / 8 + a.phase) % 1;
+        ring(cx, cy, R0, R0, "#f6f0ff", 2, light2, light2 + 0.09 * level);
+      }
+    }
     const sign = (a, fill, ink) => {
       const x = Math.round(a.x + 13 * a.scale), y = Math.round(a.y - 50 * a.scale) - 8;
       R(x - 1, y - 1, 14, 16, INK);
@@ -1231,6 +1268,13 @@ var HavesomeFactories = (() => {
         if (flames) a.flames = flames;
         if (a.flames) g.drawImage(a.flames, -sheet.w / 4 - AURA.left, -sheet.h / 2 - AURA.top);
       }
+      if (a.item.thinking && !a.vanish) {
+        g.restore();
+        halo(a, t, a.item.thinking, x, y, pose, flip);
+        g.save();
+        g.translate(x, y);
+        if (flip) g.scale(-1, 1);
+      } else a.halo = null;
       if (grey) g.filter = "brightness(.78) saturate(.4)";
       g.drawImage(sheet.canvas, pose * sheet.w, 0, sheet.w, sheet.h, -sheet.w / 4, -sheet.h / 2, sheet.w / 2, sheet.h / 2);
       g.restore();
@@ -1703,8 +1747,19 @@ var HavesomeFactories = (() => {
     line(x, y, x + 1, y - 4, "a");
     r(x, y - 7, 3, 3, "s");
   })]];
+  var HALO2 = { rx: 9, ry: 7 };
+  function haloOf([cx, cy], level) {
+    const inside = (x, y, more) => Math.hypot((x + 0.5 - cx) / (HALO2.rx + more), (y + 0.5 - cy) / (HALO2.ry + more)) < 1, groups = ["", "", "", ""], cell = (x, y) => `M${x} ${y}h1v1h-1z`;
+    let disc = "";
+    for (let y = cy - 10; y < cy + 10; y++) for (let x = Math.floor(cx) - 13; x < cx + 13; x++) {
+      const edge = (more) => inside(x, y, more) && !(inside(x - 1, y, more) && inside(x + 1, y, more) && inside(x, y - 1, more) && inside(x, y + 1, more)), turn = (Math.atan2(y + 0.5 - cy, x + 0.5 - cx) / Math.PI / 2 + 1) % 1;
+      if (inside(x, y, 0)) disc += cell(x, y);
+      if (edge(0) && (level > 1 || Math.floor(turn * 24) % 2) || level > 2 && edge(2) && Math.floor(turn * 24) % 2) groups[Math.floor(turn * 4)] += cell(x, y);
+    }
+    return h("g", { className: "w-halo", "data-level": level }, h("path", { d: disc, className: "w-glow" }), ...groups.map((d, i) => h("g", { key: i, style: { animationDelay: i * 1.5 - 6 + "s" } }, h("path", { d }))));
+  }
   var ROBOTS = {
-    haiku: () => ({ tile: [-5, -14], float: true, parts: [
+    haiku: () => ({ tile: [-5, -14], head: [0.5, -17], float: true, parts: [
       ["", part(({ r, plate }) => {
         [-9, 9].forEach((x) => r(x - 1, -17, 3, 3, "iron"));
         r(-9, -14, 19, 2, "iron");
@@ -1718,7 +1773,7 @@ var HavesomeFactories = (() => {
       ["w-blade w-turned", part(({ r }) => [-9, 9].forEach((x) => r(x - 1, -18, 3, 1, "s")))],
       eyes(-4, -19, 9)
     ] }),
-    sonnet: () => ({ tile: [-5, -14], parts: [
+    sonnet: () => ({ tile: [-5, -14], head: [0, -17], parts: [
       ["w-leg", part(({ r }) => r(-5, -3, 3, 3, "iron"))],
       ["w-leg w-other", part(({ r }) => r(2, -3, 3, 3, "iron"))],
       ["", part(({ r, plate }) => {
@@ -1732,7 +1787,7 @@ var HavesomeFactories = (() => {
       }), h("g", { key: "eyes", className: "w-eyes" }, eyes(-4, -19, 8)[1])]],
       ...arm(7, -13)
     ] }),
-    opus: () => ({ tile: [-5, -15], parts: [
+    opus: () => ({ tile: [-5, -15], head: [0, -18], parts: [
       ["", part(({ r, plate }) => {
         r(-11, -4, 22, 4, "iron");
         r(-10, -3, 20, 2, "ink");
@@ -1752,7 +1807,7 @@ var HavesomeFactories = (() => {
       ["w-head", [...part(head(-5, -21, 10, 5, -4, -20, 8)), h("g", { key: "eyes", className: "w-eyes" }, eyes(-4, -20, 8)[1])]],
       ...arm(11, -14)
     ] }),
-    gpt: () => ({ tile: [-5, -14], parts: [
+    gpt: () => ({ tile: [-5, -14], head: [4, -18], parts: [
       ["", part(({ r, plate }) => {
         r(-7, -3, 14, 3, "iron");
         r(-5, -2, 2, 1, "s");
@@ -1770,7 +1825,7 @@ var HavesomeFactories = (() => {
         r(8, -19, 2, 1, "sun");
       }), h("g", { key: "eyes", className: "w-eyes" }, part(({ r }) => r(4, -19, 2, 1, "eye"), false))]]
     ] }),
-    other: () => ({ tile: [-5, -13], parts: [
+    other: () => ({ tile: [-5, -13], head: [0, -15], parts: [
       ["w-leg", part(({ r }) => r(-4, -2, 3, 2, "iron"))],
       ["w-leg w-other", part(({ r }) => r(1, -2, 3, 2, "iron"))],
       ["", part(({ plate }) => plate(-6, -14, 12, 12))],
@@ -1845,8 +1900,8 @@ var HavesomeFactories = (() => {
       logo ? h("image", { href: logo, x: x + 0.5, y: y + 0.5, width: 9, height: 9, preserveAspectRatio: "xMidYMid meet" }) : h("text", { x: x + 5, y: y + 5.3, textAnchor: "middle", dominantBaseline: "central", fontSize: 6.4, className: "w-letters" }, projectInitials(name))
     );
   }
-  function Robot({ item, model, colour }) {
-    const { tile, float, parts } = robotOf(model), tiled = h(Tile, { key: "tile", at: tile, logo: item.logo, name: item.project });
+  function Robot({ item, model, colour, halo }) {
+    const { tile, head: middle, float, parts } = robotOf(model), tiled = h(Tile, { key: "tile", at: tile, logo: item.logo, name: item.project });
     const at = Math.max(1, parts.findIndex(([name]) => /head|blade|tool/.test(name)));
     const drawn = parts.map(([name, paths], i) => h("g", { key: i, className: name || void 0 }, paths));
     drawn.splice(at, 0, tiled);
@@ -1854,7 +1909,7 @@ var HavesomeFactories = (() => {
       "svg",
       { className: "w-robot", viewBox: `${-BOT.left} ${-BOT.foot} ${BOT.w} ${BOT.h}`, shapeRendering: "crispEdges", "aria-hidden": true, style: { "--own": colour } },
       px(-9, -1, 18, 2, "black", { fillOpacity: 0.28 }),
-      h("g", { className: float ? "w-float" : void 0 }, drawn),
+      h("g", { className: float ? "w-float" : void 0 }, halo && haloOf(middle, halo), drawn),
       h("g", { className: "w-bar" }, ...Array.from({ length: 8 }, (_, i) => px(-12 + i * 3, -3, 3, 3, i % 2 ? "#fff" : "var(--red)", { key: i })))
     );
   }
@@ -1923,7 +1978,7 @@ var HavesomeFactories = (() => {
     );
   }
   var colourOf = (item) => item.colour || logoPattern(item.project_slug || item.id).color;
-  var drawing = (item) => h(Robot, { item, model: heroOf(item), colour: colourOf(item) });
+  var drawing = (item, halo) => h(Robot, { item, model: heroOf(item), colour: colourOf(item), halo });
   function Bot({ item, kind, at, size, tall, big, card, delay, closes }) {
     const [tag, props] = card(item, kind, closes), act = kind === "work" ? item.stale ? "idle" : item.activity || "think" : "";
     return h(
@@ -1935,7 +1990,7 @@ var HavesomeFactories = (() => {
         "data-robot": heroOf(item),
         style: { left: at.x, top: at.y, width: size, height: tall, "--delay": -delay + "s" }
       },
-      drawing(item),
+      drawing(item, item.thinking),
       kind === "mine" ? h("i", { className: "bot-sign mine" }, "!") : kind === "scheduled" ? h("i", { className: "bot-sign z" }, "z") : item.stale ? h("i", { className: "bot-sign mine" }, "?") : null,
       big && kind !== "work" && item.project && h("span", { className: "bot-name" }, item.project)
     );
@@ -2143,6 +2198,11 @@ var HavesomeFactories = (() => {
 .hsf .shop .moving .w-bar{display:none}
 .hsf .w-robot{display:block;width:100%;height:100%;overflow:visible;--c:var(--own);--ink:#0b0e13;--iron:#66727e;--sun:#ffc53d;--eye:#fff;--l:color-mix(in srgb,var(--c) 58%,white);--s:color-mix(in srgb,var(--c) 70%,white);--a:color-mix(in srgb,var(--c) 66%,black);--d:color-mix(in srgb,var(--c) 50%,black)}
 @supports (color:oklch(from red l c h)){.hsf .w-robot{--c:oklch(from var(--own) max(l,.52) c h)}}
+.hsf .w-halo{fill:var(--purple)}
+.hsf .w-halo .w-glow{opacity:.16}
+.hsf .w-halo[data-level="2"] .w-glow{opacity:.28}
+.hsf .w-halo[data-level="3"] .w-glow{opacity:.42}
+.hsf .w-halo g{--house-dur:6s;animation:hsf-w-halo 6s ease-in-out infinite}
 .hsf .w-tile image{image-rendering:auto}
 .hsf .w-letters{font-family:var(--font);font-weight:800;fill:var(--l)}
 .hsf :is(.w-call,.w-turned,.w-bar){visibility:hidden}
@@ -2169,6 +2229,7 @@ var HavesomeFactories = (() => {
 .hsf :is(.is-scheduled,.stale,.act-idle,.is-blocked):not(.moving) :is(.w-blade,.w-float,.w-eyes){animation:none}
 .hsf .shop .delivered .bot-parcel{left:auto;right:-2px;top:44%;width:18px;height:15px}
 @media (prefers-reduced-motion:reduce){.hsf .house *{animation-duration:var(--house-dur)!important;animation-iteration-count:var(--house-loop,infinite)!important}}
+@keyframes hsf-w-halo{0%,to{opacity:.5}50%{opacity:1}}
 @keyframes hsf-w-belt{to{stroke-dashoffset:-14}}
 @keyframes hsf-w-land{from{transform:translateY(-6px);opacity:0}}
 @keyframes hsf-w-lift{50%,99%{transform:translateY(-1px)}}
@@ -2210,15 +2271,15 @@ var HavesomeFactories = (() => {
   var SCENES = { queue: Queue, forge: Forge, workshop: Workshop };
   var factories = [
     { id: "queue", name: "Queue", options: ["title", "project", "activity", "about"] },
-    { id: "forge", name: "Forge", options: ["title", "project", "activity", "about", "model", "aura"] },
-    { id: "workshop", name: "Workshop", options: ["title", "project", "activity", "about", "model", "aura", "turns"] }
+    { id: "forge", name: "Forge", options: ["title", "project", "activity", "about", "model", "aura", "thinking"] },
+    { id: "workshop", name: "Workshop", options: ["title", "project", "activity", "about", "model", "aura", "turns", "thinking"] }
   ];
   function Factory({ factory, state, labels, options, big = false, onCard, onMore, onError }) {
-    const { house, desks } = stateToHouse(state, options), t = labeller(labels), { root, card, bubble } = useBubble({ house, t, onCard });
+    const { id, options: drawn } = factories.find((one) => one.id === factory) || factories[0], { house, desks } = stateToHouse(state, drawn.includes("thinking") ? options : { ...options, thinking: false }), t = labeller(labels), { root, card, bubble } = useBubble({ house, t, onCard });
     return h(
       "div",
       { ref: root, className: "hsf" },
-      h(Object.hasOwn(SCENES, factory) ? SCENES[factory] : Queue, { house, desks, t, big, delivered: state?.delivered, onMore, onError, card: (item, kind, closes) => card(item, kind, itemLabel(t, item, kind, closes)) }),
+      h(SCENES[id], { house, desks, t, big, delivered: state?.delivered, onMore, onError, card: (item, kind, closes) => card(item, kind, itemLabel(t, item, kind, closes)) }),
       bubble
     );
   }
@@ -2226,7 +2287,7 @@ var HavesomeFactories = (() => {
     setReact(React);
     return Factory;
   };
-  var index_default = { version: "0.6.0", css, factories, withReact };
+  var index_default = { version: "0.7.0", css, factories, withReact };
   return __toCommonJS(index_exports);
 })();
 HavesomeFactories = HavesomeFactories.default;
@@ -2245,7 +2306,7 @@ const Factory = HavesomeFactories.withReact({createElement:h, Fragment, useEffec
 const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === name);
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.50.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.51.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -2404,7 +2465,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   const UNDO_MS = 5000;
   const I18N = {
     en: {
-      plannedModel:'Planned model', modelsUsed:'Models used', modelsByRun:'By run', modelTurnOne:'{count} turn', modelTurnOther:'{count} turns', modelEffort:'effort {effort}', modelNotMeasured:'Model not measured', modelReadFailed:'Could not read models',
+      plannedModel:'Planned model', modelsUsed:'Models used', modelsByRun:'By run', modelTurnOne:'{count} turn', modelTurnOther:'{count} turns', modelEffort:'effort {effort}', thinkingLight:'Light thinking', thinkingNormal:'Normal thinking', thinkingIntense:'Intense thinking', thinkingSetting:'set to {effort}', modelNotMeasured:'Model not measured', modelReadFailed:'Could not read models',
       indTrend:'Trend', indTrendDays:'last {days} days', indTrendToday:'today, so far', indTrendFew:'Not enough measured days yet: {labels}.', indTrendUsage:'Tokens are counted on the day usage was first seen.',
       rackUpdating:'updating…', indBrushOne:'{count} day', indBrushOther:'{count} days',
       queueDetails:'Queue details',
@@ -2445,7 +2506,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       versionAvailable:'Version {deployed} available (this page: {current}).', macTerminal:'In a Mac terminal:', commandCopied:'Command copied', copyCommand:'Copy command', thenReload:'then Cmd+R.', reloadPage:'Reload the page.', unmeasured:'not measured', figures:'Its figures', departures:'Departure board', lastSeven:'Last 7 days · compared with the previous 7', legend:' · – – : not measured', refresh:'Refresh', product:'Product', setAside:'set aside', nothingMeasured:'nothing measured', beforeUnmeasured:'before: not measured', before:' before'
     },
     fr: {
-      plannedModel:'Modèle prévu', modelsUsed:'Modèles utilisés', modelsByRun:'Par passage', modelTurnOne:'{count} tour', modelTurnOther:'{count} tours', modelEffort:'effort {effort}', modelNotMeasured:'Modèle non mesuré', modelReadFailed:'Lecture des modèles impossible',
+      plannedModel:'Modèle prévu', modelsUsed:'Modèles utilisés', modelsByRun:'Par passage', modelTurnOne:'{count} tour', modelTurnOther:'{count} tours', modelEffort:'effort {effort}', thinkingLight:'Réflexion légère', thinkingNormal:'Réflexion normale', thinkingIntense:'Réflexion intense', thinkingSetting:'réglage\u00a0{effort}', modelNotMeasured:'Modèle non mesuré', modelReadFailed:'Lecture des modèles impossible',
       indTrend:'Évolution', indTrendDays:'{days} derniers jours', indTrendToday:'aujourd’hui, en cours', indTrendFew:'Pas encore assez de jours mesurés : {labels}.', indTrendUsage:'Les tokens sont comptés le jour où leur usage est apparu.',
       rackUpdating:'mise à jour…', indBrushOne:'{count} jour', indBrushOther:'{count} jours',
       queueDetails:'Détails de la file',
@@ -3993,6 +4054,11 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const read = (modelCache.get(item.board + ':' + item.task_id) || {}).value, {turns} = modelLook(item);
     return [modelName(item),turns != null && modelTurns(turns),kind === 'work' && read && !(read.models || []).length && !read.unmeasured && t('modelNotMeasured')].filter(Boolean);
   }
+  // How hard a card at work thinks, as measured, then the setting it runs with.
+  function thinkingWords(item, kind) {
+    const read = (modelCache.get(item.board + ':' + item.task_id) || {}).value, thinking = read && read.thinking, key = thinking && ['thinkingLight','thinkingNormal','thinkingIntense'][thinking.level - 1];
+    return kind === 'work' && key ? [t(key),thinking.effort && t('thinkingSetting',{effort:thinking.effort})].filter(Boolean).join(' · ') : '';
+  }
   function LineTip({item, kind, closes, button, onGone}) {
     const tip = useRef(null);
     // In the top layer, so neither the enlarged view nor the page cuts it.
@@ -4009,7 +4075,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     });
     const parts = [text(item.project),houseState(item,kind),closes && t('deskCloses'),...modelWords(item,kind)].filter(Boolean);
     // The card's button already says all this to a screen reader.
-    return h('div',{ref:tip,className:'line-tip',popover:'manual','aria-hidden':true},h('strong',null,text(item.title)),h('div',{className:'line-tip-meta'},parts.join(' · ')));
+    const words = thinkingWords(item,kind);
+    return h('div',{ref:tip,className:'line-tip',popover:'manual','aria-hidden':true},h('strong',null,text(item.title)),words && h('div',{className:'line-tip-thinking'},words),h('div',{className:'line-tip-meta'},parts.join(' · ')));
   }
   function Line({data, onPick, big, onEnlarge}) {
     const house = houseOf(data), items = HOUSE_KINDS.flatMap(kind => house[kind]);
@@ -4031,11 +4098,12 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const cell = (item,kind,variant) => {
       const key = kind + ':' + houseKey(item), closes = kind === 'work' && closing.has(houseKey(item)), label = modelName(item), isOpen = opened && opened.key === key;
       const show = wrapper => { clearTimeout(timer.current); const button = wrapper.querySelector('button'); setOpened({key,wrapper,button}); };
-      const buttonLabel = [itemLabel(item,kind,closes),...modelWords(item,kind)].join(' · ');
+      const buttonLabel = [itemLabel(item,kind,closes),thinkingWords(item,kind),...modelWords(item,kind)].filter(Boolean).join(' · ');
+      const level = kind === 'work' && modelLook(item).thinking, dots = [1,2,3].includes(level) && h('span',{className:'line-thinking','aria-hidden':true},...Array.from({length:level},(_,i) => h('i',{key:i})));
       const logo = h('span',{className:'line-logo' + (closes ? ' closes' : '')},h(ProjectLogo,{slug:item.project_slug,name:item.project,size:'100%'}));
       return h('span',{key,className:'line-cell ' + variant,onPointerMove:e => { if (e.pointerType !== 'mouse') return; if (isOpen) clearTimeout(timer.current); else show(e.currentTarget); },onPointerLeave:e => { if (e.pointerType === 'mouse') { clearTimeout(timer.current); timer.current = setTimeout(hide,200); } },onKeyUp:e => { if (e.key === 'Tab' && e.target.matches('button')) show(e.currentTarget); },onBlur:hide},
         h('button',{type:'button',className:'line-card','aria-label':buttonLabel,onPointerDown:e => { pointer.current = e.pointerType; },onClick:e => { if (pointer.current === 'touch' && !isOpen) { show(e.currentTarget.parentElement); pointer.current = ''; return; } pointer.current = ''; hide(); openItem(item,onPick); }},
-          logo,variant === 'desk' && h('span',{className:'line-footer'},act(item),label && h('span',null,label)),variant === 'desk' && turns(item),variant === 'register' && h('span',{className:'line-register-copy'},h('span',{className:'line-title'},text(item.title)),h('span',{className:'line-meta'},act(item),h('span',null,[houseState(item,kind),label,closes && t('deskCloses')].filter(Boolean).join(' · ')))),variant === 'register' && turns(item)),
+          logo,variant === 'desk' && h('span',{className:'line-footer'},act(item),label && h('span',null,label),dots),variant === 'desk' && turns(item),variant === 'register' && h('span',{className:'line-register-copy'},h('span',{className:'line-title'},text(item.title)),h('span',{className:'line-meta'},act(item),h('span',null,[houseState(item,kind),label].filter(Boolean).join(' · ')),dots,closes && h('span',null,'· ' + t('deskCloses')))),variant === 'register' && turns(item)),
         isOpen && h(LineTip,{item,kind,closes,button:opened.button,onGone:hide}));
     };
     const room = kind => {
@@ -4054,7 +4122,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   function modelLook(item) {
     const read = (modelCache.get(item.board + ':' + item.task_id) || {}).value, known = read || {}, models = known.models || [], name = modelRaw(item);
     const turns = models.reduce((sum,m) => sum + m.turns,known.unmeasured || 0);
-    return {model:name ? MODEL_FAMILIES.find(f => name.toLowerCase().includes(f)) || 'other' : undefined, turns:read && turns, aura:[20,50,100].filter(n => turns >= n).length};
+    return {model:name ? MODEL_FAMILIES.find(f => name.toLowerCase().includes(f)) || 'other' : undefined, turns:read && turns, aura:[20,50,100].filter(n => turns >= n).length, thinking:known.thinking && [1,2,3].includes(known.thinking.level) ? known.thinking.level : undefined};
   }
   function useModelLooks(items, on) {
     const [,redraw] = useState(0), keys = on ? items.filter(item => item.board && item.task_id).map(item => item.board + ' ' + item.task_id).join(',') : '';
@@ -4074,10 +4142,12 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       const project = item.project_slug || item.project, logo = logoStore.get(item.project_slug);
       if (project) projects[project] = {name:text(item.project),logo:logo && logo.src};
       // The title goes to the bubble alone: the scene adds the bubble's name to what a screen reader says, and would read it twice.
-      cards.push({id:houseKey(item),room,project,about:{name:text(item.title)},activity:item.activity,stale:item.stale,status:houseState(item,room),item,...(models && modelLook(item))});
+      const words = models && thinkingWords(item,room);
+      cards.push({id:houseKey(item),room,project,about:{name:text(item.title) + (words ? '\n' + words : '')},activity:item.activity,stale:item.stale,status:houseState(item,room),item,...(models && modelLook(item))});
     }));
     useModelLooks(cards.map(card => card.item),models);
-    const labels = {ready:t('houseLabelReady'),scheduled:t('houseLabelScheduled'),work:t('houseLabelWorkOpen'),workOf:t('houseLabelWork',{max:'{slots}'}),mine:t('houseLabelMine'),blocked:t('houseLabelBlocked'),
+    // The bubble name already includes the level for screen readers.
+    const labels = {thinkingLight:'',thinkingNormal:'',thinkingIntense:'',ready:t('houseLabelReady'),scheduled:t('houseLabelScheduled'),work:t('houseLabelWorkOpen'),workOf:t('houseLabelWork',{max:'{slots}'}),mine:t('houseLabelMine'),blocked:t('houseLabelBlocked'),
       exit:t('houseLabelExit'),more:t('houseMore'),later:t('houseLater'),closes:t('deskCloses'),free:t('deskFree'),projects:t('rackProjects'),allProjects:t('sceneAllProjects')};
     return h(Factory,{factory:factory.id,labels,big,onError,onMore:onEnlarge,onCard:card => openItem(card.item,onPick),
       state:{slots:max == null ? undefined : open,closedSlots:max == null ? 0 : Math.max(0,drawn - open),cards,projects,later:house.more,done:house.done.map(houseKey)}});
@@ -5072,16 +5142,17 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 @media(max-width:600px){.pilotage .queue-section .house-head{display:flex}.pilotage .queue-section>.house-head h2,.pilotage .queue-section>.house-head>p{flex:1 0 100%;margin:0}.pilotage .queue-section>.house-head{gap:6px}.pilotage .queue-section>.house-head>.slots-open{flex:1 1 auto}.pilotage .queue-section>.house-head>.btn{min-width:0;gap:6px;padding:0 8px;font-size:14px}.pilotage .queue-section>.house-head>.house-size{width:44px;padding:0}.pilotage .queue-section>.house-head>.house-size span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
 .pilotage .slots-layer{position:fixed;inset:0;z-index:950;background:rgba(0,0,0,.65)}.pilotage .slots-panel{position:absolute;inset:auto 0 0;width:100%;max-height:85dvh;border-width:1px 0 0;border-radius:var(--r-floating) var(--r-floating) 0 0}.pilotage .slots-panel{padding-bottom:calc(10px + env(safe-area-inset-bottom))}}
 .pilotage .line-view{container-type:inline-size;min-width:0;margin:10px 0 8px}
+.pilotage .hsf .about-name{white-space:pre-line}.pilotage .line-thinking{display:inline-flex;flex:none;flex-direction:column-reverse;gap:2px;height:13px;margin-left:2px}.pilotage .register .line-thinking{margin:0 4px}.pilotage .line-thinking i{width:3px;height:3px;border-radius:50%;background:color-mix(in srgb,var(--ui-purple,var(--ink)) 65%,var(--ink))}
 .pilotage .line-rail{display:flex;flex-wrap:wrap;gap:16px 0}.pilotage .line-rail>*{flex:1 1 104px;box-sizing:border-box;min-width:0;border-left:1px solid var(--line);padding:0 12px}.pilotage .line-rail>:first-child{border:0;padding-left:0}.pilotage .line-rail>:last-child{padding-right:0}.pilotage .line-rail>.is-scheduled{flex-basis:122px}.pilotage .line-rail>.is-work{flex:0 1 560px}.pilotage .line-column{display:grid;align-content:start;gap:12px}.pilotage .line-room h3{margin:0 0 8px;color:var(--muted);font-size:12px;font-weight:400}.pilotage .line-room.is-mine:has(.line-cell) h3{color:var(--red-text)}
-.pilotage .line-desks{display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));max-width:540px;gap:8px 4px}.pilotage .line-cell{min-width:0}.pilotage .line-card{box-sizing:border-box;cursor:pointer;background:none;color:var(--ink);border:0;padding:0;font:inherit}.pilotage .line-card:focus-visible,.pilotage .line-more:focus-visible{outline:2px solid var(--amber);outline-offset:1px}.pilotage .desk .line-card{width:100%;display:flex;align-items:flex-start;flex-direction:column;gap:2px;min-width:0!important}.pilotage .line-logo{display:block;width:40px;max-width:100%;aspect-ratio:1;border:1px solid var(--line-strong);border-radius:var(--r-chip);overflow:hidden}.pilotage .line-logo.closes{border:1px dashed var(--amber)}.pilotage .line-logo .logo-initials{font-size:15px}.pilotage .line-footer{display:flex;align-items:center;width:100%;min-width:0;color:var(--muted);font-size:12px}.pilotage .line-footer span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pilotage .line-act{width:14px;height:14px;flex:none;color:var(--amber);margin:0 3px 0 0}.pilotage .line-act.is-idle{color:var(--muted)}.pilotage .line-act.is-stale{color:var(--red-text)}
+.pilotage .line-desks{display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));max-width:540px;gap:8px 4px}.pilotage .line-cell{min-width:0}.pilotage .line-card{box-sizing:border-box;cursor:pointer;background:none;color:var(--ink);border:0;padding:0;font:inherit}.pilotage .line-card:focus-visible,.pilotage .line-more:focus-visible{outline:2px solid var(--amber);outline-offset:1px}.pilotage .desk .line-card{width:100%;display:flex;align-items:flex-start;flex-direction:column;gap:2px;min-width:0!important}.pilotage .line-logo{display:block;width:40px;max-width:100%;aspect-ratio:1;border:1px solid var(--line-strong);border-radius:var(--r-chip);overflow:hidden}.pilotage .line-logo.closes{border:1px dashed var(--amber)}.pilotage .line-logo .logo-initials{font-size:15px}.pilotage .line-footer{display:flex;align-items:center;width:100%;min-width:0;color:var(--muted);font-size:12px}.pilotage .line-footer span:not(.line-thinking){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pilotage .line-act{width:14px;height:14px;flex:none;color:var(--amber);margin:0 2px 0 0}.pilotage .line-act.is-idle{color:var(--muted)}.pilotage .line-act.is-stale{color:var(--red-text)}
 @keyframes line-pulse{0%,100%{color:var(--amber)}50%{color:color-mix(in srgb,var(--amber) 45%,var(--bg))}}.pilotage .line-act.pulse{animation:line-pulse 3.2s ease-in-out infinite}@media(prefers-reduced-motion:reduce){.pilotage .line-act.pulse{animation-duration:3.2s!important;animation-iteration-count:infinite!important}}
 .pilotage .line-turns{display:flex;gap:2px;width:calc(100% - 4px);height:3px}.pilotage .line-turns i{flex:1;background:var(--line-strong)}.pilotage .line-turns i.filled{background:var(--amber)}.pilotage .line-empty{display:block;width:40px;max-width:100%;aspect-ratio:1;border:1px dashed var(--line-strong);border-radius:var(--r-chip)}.pilotage .line-empty.off{border-style:solid;background:repeating-linear-gradient(45deg,transparent 0 3px,var(--line-strong) 3px 4px)}.pilotage .line-empties{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.pilotage .line-empties .line-empty{width:22px}
 .pilotage .line-small{display:flex;flex-wrap:wrap;align-items:center}.pilotage .small .line-card,.pilotage .line-more{display:grid;place-items:center;min-width:26px;min-height:26px;padding:2px}.pilotage .small .line-logo{width:22px}.pilotage .small .logo-initials{font-size:26px;transform:scaleX(.6);transform-origin:16px 0}.pilotage .line-more{border:1px solid var(--line-strong);border-radius:var(--r-chip);background:none;color:var(--ink);font:inherit;font-size:12px;cursor:pointer}
-.pilotage .line-register{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}.pilotage .register .line-card{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;border-top:1px solid var(--line);text-align:left}.pilotage .register .line-logo{width:28px;flex:none}.pilotage .line-register-copy{flex:1;min-width:0}.pilotage .line-title,.pilotage .line-meta{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pilotage .line-meta{display:flex;align-items:center;color:var(--muted);font-size:12px}.pilotage .line-meta span{min-width:0;overflow:hidden;text-overflow:ellipsis}.pilotage .register .line-turns{width:40px;flex:none}.pilotage .line-view>.line-room:not(:first-child){margin-top:16px}
+.pilotage .line-register{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}.pilotage .register .line-card{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;border-top:1px solid var(--line);text-align:left}.pilotage .register .line-logo{width:28px;flex:none}.pilotage .line-register-copy{flex:1;min-width:0}.pilotage .line-title,.pilotage .line-meta{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pilotage .line-meta{display:flex;align-items:center;color:var(--muted);font-size:12px}.pilotage .line-meta span:not(.line-thinking){min-width:0;overflow:hidden;text-overflow:ellipsis}.pilotage .register .line-turns{width:40px;flex:none}.pilotage .line-view>.line-room:not(:first-child){margin-top:16px}
 .pilotage .line-tip[popover]{position:fixed;inset:auto;margin:0;padding:12px;width:max-content;max-width:min(290px,calc(100vw - 16px));border:1px solid var(--line-strong);border-radius:var(--r-control);background:var(--raised);color:var(--ink);box-shadow:var(--shadow);font-size:13px;line-height:1.4;overflow-wrap:anywhere}.pilotage .line-tip-meta{margin-top:6px;color:var(--muted)}.pilotage .house-wait.line-wait{height:176px}
 @container(max-width:760px){.pilotage .line-desks{max-width:none}.pilotage .line-rail>.is-work{order:-1;flex:0 0 100%;border:0;padding:0}.pilotage .line-rail>.is-scheduled{padding-left:0;border:0}.pilotage .line-desks{grid-template-columns:repeat(8,minmax(0,1fr))}}
 @container(max-width:640px){.pilotage .line-register{grid-template-columns:minmax(0,1fr)}}
-@container(max-width:560px){.pilotage .line-rail{flex-direction:column;flex-wrap:nowrap;gap:8px}.pilotage .line-rail .line-column{display:contents}.pilotage .line-rail .line-room{flex:none;border:0;padding:0}.pilotage .line-rail .is-mine{order:1}.pilotage .line-rail .is-blocked{order:2}.pilotage .line-rail .is-scheduled{order:3}.pilotage .line-rail .is-ready{order:4}.pilotage .line-footer{justify-content:center}.pilotage .line-footer span{display:none}}
+@container(max-width:560px){.pilotage .line-rail{flex-direction:column;flex-wrap:nowrap;gap:8px}.pilotage .line-rail .line-column{display:contents}.pilotage .line-rail .line-room{flex:none;border:0;padding:0}.pilotage .line-rail .is-mine{order:1}.pilotage .line-rail .is-blocked{order:2}.pilotage .line-rail .is-scheduled{order:3}.pilotage .line-rail .is-ready{order:4}.pilotage .line-footer{justify-content:center}.pilotage .line-footer span:not(.line-thinking){display:none}}
 @media(pointer:coarse),(max-width:760px){.pilotage .line-small{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));column-gap:6px}.pilotage .line-room:not(.is-work) h3{margin-bottom:0}.pilotage .small .line-card{place-items:center start;padding:0}.pilotage .small .line-card,.pilotage .line-more{min-width:0!important;width:100%;min-height:44px}.pilotage .small .line-logo{width:28px}.pilotage .line-desks .line-card{min-width:0!important}}
 .pilotage .house-wait{display:block;height:236px;border-radius:var(--r-control)}
 .pilotage .house-overlay{z-index:950}.pilotage .house-dialog{display:flex;flex-direction:column;gap:10px;box-sizing:border-box;width:min(1500px,100%);max-height:100%;padding:14px 16px 16px;border:1px solid var(--line-strong);border-radius:var(--r-floating);background:var(--bg);outline:none}.pilotage .house-dialog .house-head{flex:none;justify-content:space-between}.pilotage .house-scroll{min-height:0;overflow:auto}

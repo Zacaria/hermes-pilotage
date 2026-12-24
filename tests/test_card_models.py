@@ -7,6 +7,45 @@ from hermes_cli import kanban_db_connect as kbc
 from test_pilotage_api import env, create
 
 
+def test_thinking_level(env):
+    from pilotage_models import thinking_level
+    for tokens, calls, expected in [(745, 5, 1), (750, 5, 2), (3750, 5, 2), (3755, 5, 3), (3752.5, 5, 3), (750, 4, None), (None, 5, None), (0, 5, None), (750, None, None)]:
+        assert thinking_level(tokens, calls) == expected
+
+
+def test_running_thinking(env, tmp_path):
+    client, _ = env
+    task = create()
+    with kbc.connect_closing(board='default') as db:
+        db.execute("INSERT INTO task_runs(task_id,profile,status,started_at,metadata) VALUES(?,?,?,?,?)", (task, None, 'running', 100, json.dumps({'worker_session_id':'s'})))
+        db.execute("UPDATE tasks SET reasoning_effort='high' WHERE id=?", (task,))
+    path = store_location(profile_scope(home=tmp_path / '.hermes'))
+    with sqlite3.connect(path) as db:
+        db.executescript('''CREATE TABLE sessions(id TEXT, reasoning_tokens INTEGER, api_call_count INTEGER);
+            CREATE TABLE session_model_usage(session_id TEXT, model TEXT, billing_provider TEXT, api_call_count INTEGER);''')
+        db.execute('INSERT INTO sessions VALUES (?,?,?)', ('s', 4000, 5))
+    config = tmp_path / '.hermes' / 'config.yaml'
+    config.write_text('agent:\n  reasoning_effort: low\n')
+    key = 'default:' + task
+    def read():
+        return client.get('/card-models', params={'cards':key}).json()['cards'][key]
+    assert read()['thinking'] == {'level':3, 'effort':'high'}
+    assert client.get('/card', params={'board':'default', 'task_id':task}).json()['thinking'] == {'level':3, 'effort':'high'}
+    with kbc.connect_closing(board='default') as db:
+        db.execute('UPDATE tasks SET reasoning_effort=NULL WHERE id=?', (task,))
+    assert read()['thinking'] == {'level':3, 'effort':'low'}
+    config.write_text('agent: {}\n')
+    assert read()['thinking'] == {'level':3}
+    with kbc.connect_closing(board='default') as db:
+        db.execute("UPDATE task_runs SET status='done' WHERE task_id=?", (task,))
+    assert 'thinking' not in read()
+    with kbc.connect_closing(board='default') as db:
+        db.execute("UPDATE task_runs SET status='running' WHERE task_id=?", (task,))
+    with sqlite3.connect(path) as db:
+        db.executescript('DROP TABLE sessions; CREATE TABLE sessions(id TEXT); INSERT INTO sessions VALUES (\'s\');')
+    assert 'thinking' not in read()
+
+
 def test_direct_usage_and_missing_cards(env, tmp_path):
     client, _ = env
     task = create()
