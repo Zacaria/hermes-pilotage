@@ -1,135 +1,165 @@
-"""The number of Kanban slots, when no controller plugin is named: a fixed number, or blocked.
+"""One setting for the number of Kanban desks: fixed, automatic or blocked.
 
-Same answers as the slots controller contract (docs/configuration.md). Blocked is `kanban.max_spawn: 0`: Hermes reads
-`max_in_progress: 0` as « not set ». The value to give back is kept in the plugin's own data folder.
+pilotage_load.py keeps the automatic mode, pilotage_restart.py the block and the restart; this file only joins them for the
+page. Blocked is `kanban.max_spawn: 0`: Hermes reads `max_in_progress: 0` as « not set ».
+Locks are always taken in this order: pilotage_load's record, then pilotage_restart's.
 """
 import contextlib
-import fcntl
+import copy
 import hashlib
 import json
-import os
-import tempfile
+import sys
+import threading
 import time
 
-from pilotage_config import state_dir
+import pilotage_load as load
+import pilotage_restart as restart
+from pilotage_store import lock, write_kanban
+
+BOUNDS = ('min', 'max')
 
 
 class Refused(Exception):
-    """A contract error code: changed, invalid or failed."""
-
-
-def _path():
-    return state_dir() / 'slots.json'
+    """An error code of the page: changed, restarting, invalid or failed."""
 
 
 @contextlib.contextmanager
-def _lock():
-    path = _path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(str(path) + '.lock', 'a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        yield
+def _records():
+    with lock(load.record_path()), lock(restart.record_path()):
+        yield load.read_record(), restart.read_record()
 
 
-def _read():
-    """What to give back on resume, or None: not blocked from here."""
-    try:
-        value = json.loads(_path().read_text(encoding='utf-8'))
-        previous, since = value['max_spawn'], value['since']
-        if (previous is None or type(previous) is int and previous > 0) and type(since) in (int, float):
-            return {'max_spawn': previous, 'since': since}
-    except (OSError, ValueError, KeyError, TypeError):
-        pass
-    return None
+def _revision(auto, window, limit):
+    settings, active, blocked = auto['settings'], window['active'] or {}, limit.get('max_spawn') == 0
+    seen = [settings, blocked, None if settings['active'] else limit['max'],
+            [active.get(key) for key in ('since', 'target', 'resume', 'error', 'restarted_at')] if blocked else None]
+    return hashlib.sha256(json.dumps(seen, sort_keys=True).encode()).hexdigest()[:16]
 
 
-def _write(value):
-    path = _path()
-    fd, name = tempfile.mkstemp(prefix=path.name + '.', dir=path.parent)
-    try:
-        with os.fdopen(fd, 'w', encoding='utf-8') as stream:
-            json.dump(value, stream)
-        os.replace(name, path)
-    finally:
-        if os.path.exists(name):
-            os.unlink(name)
+def _auto(record):
+    """The automatic settings in use, or the ones to offer: a fixed number keeps the last bounds aside."""
+    settings = {key: value for key, value in record['settings'].items() if key != 'active'}
+    return settings if record['settings']['active'] else {**settings, **(record['state'].get('auto') or {})}
 
 
-def write_config(values):
-    """Set or unset (None) `kanban.*` keys in Hermes's config, through its own writer and guards."""
-    from hermes_cli.config import atomic_config_replace, get_config_path, is_managed, user_config_edit
-    from hermes_cli.config_store import check_key_write_locks
-    path = get_config_path()
-    if is_managed():
-        raise ValueError('Hermes configuration is managed and cannot be edited.')
-    with user_config_edit(path) as doc:
-        kanban = doc.get('kanban', {})
-        if not isinstance(kanban, dict):
-            raise ValueError('Hermes kanban configuration is not a mapping.')
-        check_key_write_locks(path.parent, sets=[f'kanban.{k}' for k, v in values.items() if v is not None],
-                              unsets=[f'kanban.{k}' for k, v in values.items() if v is None])
-        for key, value in values.items():
-            if value is None:
-                kanban.pop(key, None)
-            else:
-                kanban[key] = value
-        doc['kanban'] = kanban
-        atomic_config_replace(path, doc)
+def _status(auto, window, limit, running):
+    mode, blocked = 'auto' if auto['settings']['active'] else 'fixed', limit.get('max_spawn') == 0
+    active, state, block, offered = window['active'] or {}, auto['state'], None, load.enabled()
+    if blocked:
+        block = {'since': active.get('since'), 'phase': active.get('state', 'held'),
+                 'restart': {'target': active['target'], 'resume': bool(active.get('resume', True))} if active.get('target') else None,
+                 'error': active.get('error'), 'restarted_at': active.get('restarted_at'), 'before': {'mode': mode, 'limit': limit['max']}}
+    return {'mode': 'blocked' if blocked else mode, 'limit': limit['max'], 'running': running, 'auto': _auto(auto) if offered else None,
+            'reading': {key: state.get(key) for key in ('at', 'load', 'swap', 'changed')} if offered and state.get('at') else None,
+            'block': block, 'targets': restart.targets(), 'revision': _revision(auto, window, limit)}
 
 
 def status(limit, running):
     """`limit`: pilotage_queue.settings()[0]; `running`: running cards on every board."""
-    blocked, held = limit.get('max_spawn') == 0, _read()
-    since = held['since'] if blocked and held else None
-    seen = json.dumps([limit['max'], limit.get('max_spawn'), since])
-    return {'mode': 'blocked' if blocked else 'fixed', 'limit': limit['max'], 'running': running, 'auto': None, 'reading': None,
-            'block': {'since': since, 'phase': 'held', 'restart': None, 'error': None, 'restarted_at': None,
-                      'before': {'mode': 'fixed', 'limit': limit['max']}} if blocked else None,
-            'targets': [], 'revision': hashlib.sha256(seen.encode()).hexdigest()[:16]}
+    try:
+        auto = load.read_record()
+    except OSError:
+        auto = {'settings': dict(load.DEFAULTS), 'state': {}}
+    try:
+        window = restart.read_record()
+    except OSError:
+        window = {'active': None}
+    return _status(auto, window, limit, running)
 
 
-def _apply(params, action, limit):
-    held, blocked = _read(), limit.get('max_spawn') == 0
-    if action == 'resume' and not params:
-        if blocked:
-            write_config({'max_spawn': held['max_spawn'] if held else limit['max']})  # set by hand: nothing to give back but the limit
-        _path().unlink(missing_ok=True)
-    elif action == 'set' and set(params) == {'mode', 'count'} and params['mode'] == 'fixed':
-        count = params['count']
-        if type(count) is not int or not 1 <= count <= 64:
+def _parse(params):
+    """The requested setting, or Refused('invalid')."""
+    mode, keys = params.get('mode'), set(params) - {'mode'}
+    if mode == 'fixed' and keys == {'count'} and type(params['count']) is int and 1 <= params['count'] <= 64:
+        return mode, params['count']
+    if mode == 'auto' and load.enabled() and keys == {'auto'} and isinstance(params['auto'], dict) and 'active' not in params['auto']:
+        try:
+            return mode, load.validate_settings({**params['auto'], 'active': True})
+        except (ValueError, TypeError):
             raise Refused('invalid')
-        capped = (held is None or held['max_spawn']) if blocked else limit.get('max_spawn') is not None
-        write_config({'max_in_progress': count, 'max_spawn': count if capped else None})
-        _path().unlink(missing_ok=True)
-    elif action == 'set' and params == {'mode': 'blocked', 'restart': None}:
-        if not blocked:
-            _write({'max_spawn': limit.get('max_spawn'), 'since': time.time()})
-            try:
-                write_config({'max_spawn': 0})
-            except Exception:
-                _path().unlink(missing_ok=True)
-                raise
+    if mode == 'blocked' and keys == {'restart'}:
+        plan = params['restart']
+        if plan is None:
+            return mode, None
+        if isinstance(plan, dict) and set(plan) == {'target', 'resume'} and plan['target'] in restart.targets() and type(plan['resume']) is bool:
+            return mode, (plan['target'], plan['resume'])
+    raise Refused('invalid')
+
+
+def _apply(auto, window, limit, mode, value):
+    """Fixed or automatic: written at once, and it lifts a block. Answers with the owner's card to put away."""
+    now, spawn, active = limit['max'], limit.get('max_spawn'), window['active']
+    before, settings = copy.deepcopy(auto), auto['settings']
+    state = dict(auto['state'], limit=now, pending=None)
+    if mode == 'fixed':
+        if settings['active'] or not state.get('auto'):
+            state['auto'] = {key: settings[key] for key in BOUNDS}
+        settings, target = {**settings, 'active': False, 'max': value, 'min': min(settings['min'], value)}, value
+        state['limit'] = value
+    elif now is None:
+        raise Refused('failed')
     else:
+        state.pop('calm_since', None)
+        settings, target, state = load.decide(value, state, now, load.measure(), time.time())
+    capped = (active is None or active['previous'] is not None) if spawn == 0 else spawn is not None
+    load.write_record({'settings': settings, 'state': state})
+    try:
+        write_kanban({'max_in_progress': target, 'max_spawn': target if capped else None})
+    except OSError:
+        load.write_record(before)
+        raise
+    if active:
+        window['last'] = {'target': active['target'], 'outcome': 'resumed', 'at': time.time(), 'text': restart.text_for(None, 'resumed', 0)}
+        window['active'] = None
+        restart.write_record(window)
+        return active.get('card')
+    return None
+
+
+def _resume(window, limit):
+    active = window['active']
+    if active is None:
+        # Set by hand: nothing to give back but the limit.
+        if limit.get('max_spawn') == 0 and not restart.set_spawn(0, limit['max']):
+            raise Refused('changed')
+        return None
+    restart._finish(window, 'resumed', time.time())
+    return active.get('card')
+
+
+def _change(params, limit):
+    params = dict(params)
+    action, revision = params.pop('action', None), params.pop('revision', None)
+    if not isinstance(revision, str) or action not in ('set', 'resume') or action == 'resume' and params:
         raise Refused('invalid')
+    with _records() as (auto, window):
+        limit = limit()
+        if revision != _revision(auto, window, limit):
+            raise Refused('changed')
+        if window['active'] and window['active']['state'] == 'restarting':
+            raise Refused('restarting')
+        if action == 'resume':
+            return _resume(window, limit)
+        mode, value = _parse(params)
+        if mode == 'blocked':
+            restart.hold(window, value, limit['max'])
+            return None
+        return _apply(auto, window, limit, mode, value)
 
 
 def change(params, settings, count):
     """One request of the page. `settings` and `count` read Hermes again, so the answer shows what was written."""
-    error = None
-    with _lock():
-        limit = settings()
-        try:
-            params = dict(params)
-            action, revision = params.pop('action', None), params.pop('revision', None)
-            if not isinstance(revision, str):
-                raise Refused('invalid')
-            if revision != status(limit, None)['revision']:
-                raise Refused('changed')
-            _apply(params, action, limit)
-        except Refused as exc:
-            error = str(exc)
-        except Exception:
-            # Managed or locked configuration, or a write that failed: nothing changed.
-            error = 'failed'
-        answer = {'ok': error is None, 'status': status(settings(), count())}
+    error = card = None
+    try:
+        card = _change(params, settings)
+    except Refused as exc:
+        error = str(exc)
+    except restart.Conflict:
+        error = 'restarting'
+    except restart.ERRORS as exc:
+        print(f'Pilotage: the desks were not changed: {exc}', file=sys.stderr)
+        error = 'failed'
+    if card:
+        threading.Thread(target=restart.drop_card, args=(card,), daemon=True).start()  # a Hermes command: too slow for the page
+    answer = {'ok': error is None, 'status': status(settings(), count())}
     return answer if error is None else {**answer, 'error': error}

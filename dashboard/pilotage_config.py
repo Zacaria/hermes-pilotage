@@ -13,7 +13,9 @@ DEFAULTS = {
     'language': 'en', 'timezone': None,
     'goals': {'without_owner': None, 'autonomy': 97, 'correction': 10,
               'parallelism': 1.5, 'relaunch_minutes': 2, 'tokens_per_card': None},
-    'queue': {'stale_hours': 2, 'controller': None},
+    'queue': {'stale_hours': 2, 'auto': False,
+              'restart': {'watcher': None, 'gateway': None, 'machine': False, 'notify': None},
+              'idle_card': {'board': 'default', 'assignee': None, 'project': None, 'model': None, 'provider': None}},
     'router': {'provider': None, 'receipts': None, 'session_prefix': ''},
     'owner': {'name': 'user', 'authors': ['user', 'desktop']},
     'requests': {'enabled': False, 'board': 'default', 'assignee': None,
@@ -80,7 +82,9 @@ def _merge(default, supplied, warnings, prefix=''):
             continue
         name = f'{prefix}.{key}' if prefix else key
         original = default[key]
-        if prefix == 'goals':
+        if prefix == 'queue.restart' and key in ('watcher', 'gateway') and value is not None and not isinstance(value, str):
+            warnings.append(f'{name}: expected a systemd service name')
+        elif prefix == 'goals':
             if value is None or (type(value) in (int, float) and math.isfinite(value) and value >= 0):
                 result[key] = value
             else:
@@ -105,6 +109,25 @@ def _merge(default, supplied, warnings, prefix=''):
 
 
 _cache = {}
+_kanban_cache = {}
+
+
+def read_kanban(path=None):
+    """The ``kanban`` settings of a Hermes config.yaml, parsed again only when the file changes."""
+    path = Path(path) if path is not None else home() / 'config.yaml'
+    try:
+        stat = path.stat()
+        key = (str(path), stat.st_mtime_ns, stat.st_size, stat.st_ino)
+        if _kanban_cache.get('key') != key:
+            value = read_yaml(path.read_text(encoding='utf-8'))
+            if not isinstance(value, dict) or not isinstance(value.get('kanban', {}), dict):
+                raise ValueError('invalid kanban configuration')
+            _kanban_cache.update(key=key, value=value.get('kanban', {}))
+        return deepcopy(_kanban_cache['value'])
+    except FileNotFoundError:
+        return {}
+    except (OSError, UnicodeError, YAMLError, ValueError, TypeError) as exc:
+        raise OSError('Unable to read kanban configuration') from exc
 
 
 def load_config():
@@ -132,10 +155,18 @@ def _read(path):
         raw = {}
         warnings.append('Unable to read configuration')
     config = _merge(DEFAULTS, raw if raw is not None else {}, warnings)
-    controller = config['queue']['controller']
-    if controller is not None and not re.fullmatch(r'[a-z0-9_-]{1,64}', controller):
-        config['queue']['controller'] = None
-        warnings.append('queue.controller: expected a lowercase plugin name')
+    restart = config['queue']['restart']
+    for key in ('watcher', 'gateway'):
+        value = restart[key]
+        if value is not None and not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9@._-]*\.service', value):
+            restart[key] = None
+            warnings.append(f'queue.restart.{key}: expected a systemd service name')
+    idle = config['queue']['idle_card']
+    if not restart['watcher'] and (restart['gateway'] or restart['machine'] or idle['assignee']):
+        restart['gateway'] = None
+        restart['machine'] = False
+        idle['assignee'] = None
+        warnings.append('queue: restart gateway, machine and idle card require a watcher')
     if config['language'] not in ('en', 'fr'):
         config['language'] = 'en'
         warnings.append('language: expected en or fr')

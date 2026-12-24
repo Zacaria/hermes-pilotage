@@ -70,7 +70,7 @@ def config_endpoint():
     settings, warnings = load_config()
     return {'version': deployed_version(), 'language': settings['language'],
             'timezone': timezone_name(settings), 'owner': settings['owner']['name'],
-            'queue_view': queue_view(), 'slots_controller': settings['queue']['controller'],
+            'queue_view': queue_view(),
             'modules': {name: settings[name]['enabled'] for name in ('requests', 'products', 'communications')},
             'steward': settings['products']['strategy_assignee'] if settings['products']['enabled'] else None,
             'warnings': warnings}

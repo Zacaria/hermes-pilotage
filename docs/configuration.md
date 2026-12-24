@@ -7,7 +7,7 @@ language: fr                 # en (default) or fr
 timezone: Europe/Paris
 queue:
   stale_hours: 2             # running cards without a heartbeat for this long
-  controller: null           # plugin that offers automatic desks and restarts (see « Slots controller »)
+  auto: false                # offers the automatic number of desks (see « Desks: automatic number and restarts »)
 owner:
   name: alex                 # your name in card comments
   authors: [alex, desktop]   # comment authors that count as you
@@ -19,21 +19,93 @@ Unknown keys are silently ignored; invalid values are ignored and produce a warn
 
 The one setting kept in Hermes rather than in `pilotage.yaml`. In the Hermes app, open Settings → Plugins → pilotage (the gear on Pilotage's page in the plugin list leads there too), choose **Line** (default), **Queue**, **Forge** or **Workshop**, and save: open pages follow at once. In a terminal, `hermes plugins config pilotage` edits the same setting.
 
-## Slots controller
+## Desks: automatic number and restarts
 
-Optional. Alone, Pilotage sets a fixed number of desks or blocks them. `queue.controller` names another Hermes plugin that also adapts the number to the machine and restarts Hermes. When that plugin does not answer, the page falls back to its own setting and says so.
+Out of the box, the page sets a fixed number of desks or blocks them. Two options need something that runs outside the page, so they are off until you set them up:
 
-The controller registers three methods with `ctx.register_rpc` ; the page calls them as `plugin.<controller>.slots.<method>`:
+```yaml
+queue:
+  auto: true
+  restart:
+    watcher: pilotage-restart.service   # systemd unit that follows a block; needed by everything below
+    gateway: hermes-gateway.service     # unit of the Hermes gateway: offers « Restart Hermes »
+    machine: true                       # offers restarting the whole machine
+    notify: discord                     # `hermes send` target told how a restart ended; null: nobody
+  idle_card:                            # one blocked card for you when the desks are blocked and nothing runs any more
+    board: default
+    assignee: alex                      # null: no card
+    project: null
+    model: null
+    provider: null
+```
 
-| Method | Parameters | Effect |
-|---|---|---|
-| `slots.status` | none | reads the setting |
-| `slots.set` | `revision`, `mode: fixed`, `count` (1 to 64) | a fixed number |
-| | `revision`, `mode: auto`, `auto` | automatic, with `min`, `max`, `drop`, `high`, `swap`, `rise`, `calm`, `low` |
-| | `revision`, `mode: blocked`, `restart` | nothing new starts; `restart` is `null` (wait) or `{"target": "hermes" or "vm", "resume": true or false}` |
-| `slots.resume` | `revision` | gives the setting of before back |
+### Automatic number
 
-`slots.status` returns:
+`pilotage_load.py` reads the load (five-minute average per processor) and the swap, then moves `kanban.max_in_progress` between the bounds chosen on the page. `kanban.max_spawn` follows when it holds a positive number; at 0 (blocked) it is never touched. Running cards are never stopped. A limit changed by hand in `config.yaml` becomes the new maximum.
+
+Hermes runs it every minute. Create `~/.hermes/scripts/pilotage_load.sh`:
+
+```sh
+#!/bin/sh
+exec "$HOME/.hermes/hermes-agent/venv/bin/python" "$HOME/.hermes/plugins/pilotage/dashboard/pilotage_load.py" --apply
+```
+
+then its cron job:
+
+```sh
+hermes cron create '* * * * *' --name 'Pilotage load' --no-agent --script pilotage_load.sh --deliver local
+```
+
+Only one job may write the limit: remove any other that does. Without `--apply` the script prints its plan and writes nothing. The load is read on Linux only.
+
+### Restarts
+
+A restart outlives Hermes, so a systemd unit follows it. It waits until no card has run for 90 seconds, not for chats in progress. Create `/etc/systemd/system/pilotage-restart.service` with your user and home:
+
+```ini
+[Unit]
+Description=Pilotage: follow blocked desks and restarts
+After=network-online.target hermes-gateway.service
+Wants=network-online.target
+
+[Service]
+User=alex
+Environment=HOME=/home/alex
+ExecStart=/home/alex/.hermes/hermes-agent/venv/bin/python /home/alex/.hermes/plugins/pilotage/dashboard/pilotage_restart.py --run
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Then allow your user those actions and nothing else, in `/etc/polkit-1/rules.d/50-pilotage.rules` (leave out the ones you do not offer):
+
+```js
+polkit.addRule(function (action, subject) {
+  if (subject.user !== "alex") return;
+  var target = action.lookup("verb") + " " + action.lookup("unit");
+  if (action.id === "org.freedesktop.systemd1.manage-units" &&
+      (target === "start pilotage-restart.service" || target === "restart hermes-gateway.service"))
+    return polkit.Result.YES;
+  if (action.id === "org.freedesktop.login1.reboot" || action.id === "org.freedesktop.login1.reboot-multiple-sessions")
+    return polkit.Result.YES;
+});
+```
+
+```sh
+sudo systemctl daemon-reload && sudo systemctl enable pilotage-restart.service
+```
+
+Enabled, the unit takes the block up again after the machine restarts; it stops by itself when nothing is blocked. Without the rule, the page answers that the block could not be set and nothing changes.
+
+- **Blocked** has no deadline and survives any restart. Only **Resume**, another setting or a planned restart that succeeded lifts it. A restart that fails leaves the desks blocked, and the page and `notify` say so.
+- **From a script**, `pilotage_restart.py --prepare hermes --hours 2` (or `vm`) pauses new cards, restarts once nothing runs, then gives the limit back. Past the delay nothing restarts and the pause is lifted. `--cancel` cancels it; without an option it prints the state.
+- While `kanban.max_spawn` is 0, whoever set it, agents are told so at each turn and after a `hermes kanban dispatch` that starts nothing, so that none of them looks for a fault. This needs Pilotage enabled in the profiles that run your cards.
+
+### Files and API
+
+The bounds and the last reading are in `load.json`, the block and its restart in `restart.json`, in `plugin-data/pilotage/`. `GET /queue` gives the setting in `slots`:
 
 ```json
 {"mode": "auto", "limit": 12, "running": 3, "revision": "opaque", "targets": ["hermes", "vm"],
@@ -42,9 +114,9 @@ The controller registers three methods with `ctx.register_rpc` ; the page calls 
  "block": null}
 ```
 
-- `auto` and `reading` are `null` when there is no automatic mode. The page compares `load` (per processor, shown as a percentage: 1 is 100 %) and `swap` (%) with `auto` to say why the number is what it is. `targets` lists the restarts it can do.
+- `auto` and `reading` are `null` when `queue.auto` is off; `targets` lists the restarts set up. `load` is per processor: 1 is 100 % on the page.
 - While blocked, `block` is `{"since", "phase", "restart", "error", "restarted_at", "before"}`: `phase` is `held`, `waiting`, `restarting` or `restoring`, `error` is `launch_failed`, `timeout` or `null`, `before` is the `{"mode", "limit"}` that resume gives back.
-- `slots.set` and `slots.resume` return `{"ok": true, "status": …}`, or `{"ok": false, "error": …, "status": …}` with `changed` (stale `revision`: the page asks again when the setting itself is still the same), `restarting`, `invalid` or `failed`. A refused request changes nothing.
+- `POST /queue/slots` takes `revision` and `action`: `resume`, or `set` with `mode: fixed` and `count` (1 to 64), `mode: auto` and `auto`, or `mode: blocked` and `restart` (`null`, or `{"target": "hermes" or "vm", "resume": true or false}`). It answers `{"ok", "status"}`, with `error` when refused: `changed` (stale `revision`), `restarting`, `invalid` or `failed`. A refused request changes nothing.
 - A block is `kanban.max_spawn: 0`, never `max_in_progress: 0`, which Hermes reads as « not set ».
 
 ## Model router

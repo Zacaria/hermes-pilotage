@@ -40,20 +40,11 @@ def test_server_preserves_unknown_choices(env, monkeypatch, settings, expected):
     assert env[0].get('/config').json()['queue_view'] == expected
 
 
-@pytest.mark.parametrize('value,expected,warning', [
-    ('', None, False),
-    ('queue:\n  controller: null\n', None, False),
-    ('queue:\n  controller: my-controller_2\n', 'my-controller_2', False),
-    ('queue:\n  controller: Invalid\n', None, True),
-    ('queue:\n  controller: ""\n', None, True),
-    ('queue:\n  controller: ' + 'a' * 65 + '\n', None, True),
-    ('queue:\n  controller: true\n', None, True),
-])
-def test_slots_controller_config(env, monkeypatch, tmp_path, value, expected, warning):
+def test_old_controller_is_ignored(env, monkeypatch, tmp_path):
     path = tmp_path / 'settings.yaml'
-    path.write_text(value, encoding='utf-8')
+    path.write_text('queue:\n  controller: old\n', encoding='utf-8')
     monkeypatch.setenv('PILOTAGE_CONFIG', str(path))
     response = env[0].get('/config')
     assert response.status_code == 200
-    assert response.json()['slots_controller'] == expected
-    assert any('queue.controller:' in w for w in response.json()['warnings']) is warning
+    assert 'slots_controller' not in response.json()
+    assert not any('queue.controller:' in w for w in response.json()['warnings'])

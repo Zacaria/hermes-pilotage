@@ -10,7 +10,18 @@ goals:                       # targets of the indicators; null removes one
   tokens_per_card: null      # tokens per delivered card, at most
 queue:
   stale_hours: 2             # hours without heartbeat before a running worker is silent
-  controller: null           # plugin offering automatic desks and restarts (docs/configuration.md)
+  auto: false                # offers the automatic number of desks; needs a cron job (docs/configuration.md)
+  restart:
+    watcher: null            # systemd unit that follows a block, e.g. pilotage-restart.service; needed below
+    gateway: null            # systemd unit of the Hermes gateway: offers restarting Hermes
+    machine: false           # offers restarting the machine
+    notify: null             # `hermes send` target told how a restart ended
+  idle_card:                 # one card for you when the desks are blocked and nothing runs
+    board: default
+    assignee: null           # null: no card
+    project: null
+    model: null
+    provider: null
 router:
   provider: null             # billing provider identifying routed calls
   receipts: null             # path to JSONL receipts; ~ is expanded

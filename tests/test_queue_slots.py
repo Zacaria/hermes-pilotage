@@ -1,4 +1,4 @@
-"""The number of desks without a controller plugin: fixed or blocked, in a disposable Hermes home."""
+"""The number of desks through the API: fixed or blocked, in a disposable Hermes home."""
 import os
 import shutil
 import stat

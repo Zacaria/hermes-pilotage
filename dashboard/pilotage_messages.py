@@ -364,3 +364,47 @@ MESSAGES['fr'].update({
     'buffer_truncated': 'La réponse de Buffer, trop longue, a été coupée : rien n’en a été retenu.',
     'buffer_limit': 'La limite de requêtes de Buffer est atteinte. Pilotage réessaiera après le {when}.',
     'buffer_adapt_off': 'L’adaptation des posts est désactivée (communications.adapt).'})
+
+# The desks: what the restart watcher and its commands say, and the owner's card.
+MESSAGES['en'].update({
+    'desks_decimal': '.', 'desks_already': 'a restart is already being prepared', 'desks_paused': 'new cards are already paused',
+    'desks_none': 'no restart is being prepared', 'desks_launched': 'the restart has already started',
+    'desks_no_target': 'this restart is not set up (queue.restart in pilotage.yaml)', 'desks_impossible': 'Not done: {reason}.',
+    'desks_prepared': 'Restart prepared, running cards go on.', 'desks_cancelled': 'Restart cancelled, cards start again.',
+    'desks_resumed': 'Cards start again.', 'desks_changed': 'The pause was lifted elsewhere: nothing restarted.',
+    'desks_done_hermes': 'Hermes restarted, cards start again.', 'desks_done_vm': 'The machine restarted, cards start again.',
+    'desks_expired_hermes': 'Hermes did not restart: cards were still running after {hours} h. The pause is lifted, cards start again.',
+    'desks_expired_vm': 'The machine did not restart: cards were still running after {hours} h. The pause is lifted, cards start again.',
+    'desks_failed_hermes': 'Hermes could not be restarted. The pause is lifted, cards start again.',
+    'desks_failed_vm': 'The machine could not be restarted. The pause is lifted, cards start again.',
+    'desks_held_hermes': 'Hermes did not restart. The desks stay blocked: no card starts. Open Pilotage, « Queue », to try again or resume.',
+    'desks_held_vm': 'The machine did not restart. The desks stay blocked: no card starts. Open Pilotage, « Queue », to try again or resume.',
+    'desks_card_restart_title': 'Restart Hermes or start cards again',
+    'desks_card_restart_body': '**Next action:** open Pilotage, « Queue », then choose « Restart… » or « Resume ».\n\n'
+                               'The desks are blocked and no card is running any more. Nothing new starts until you choose.\n\n'
+                               'Replying here starts nothing. This card is put away on its own when cards start again.',
+    'desks_card_resume_title': 'Start cards again',
+    'desks_card_resume_body': '**Next action:** open Pilotage, « Queue », then choose « Resume ».\n\n'
+                              'The desks are blocked and no card is running any more. Nothing new starts until you resume.\n\n'
+                              'Replying here starts nothing. This card is put away on its own when cards start again.'})
+MESSAGES['fr'].update({
+    'desks_decimal': ',', 'desks_already': 'un redémarrage est déjà en préparation', 'desks_paused': 'les nouvelles cartes sont déjà en pause',
+    'desks_none': 'aucun redémarrage en préparation', 'desks_launched': 'le redémarrage est déjà parti',
+    'desks_no_target': 'ce redémarrage n’est pas réglé (queue.restart dans pilotage.yaml)', 'desks_impossible': 'Action impossible : {reason}.',
+    'desks_prepared': 'Redémarrage préparé, les cartes en cours continuent.', 'desks_cancelled': 'Redémarrage annulé, les cartes reprennent.',
+    'desks_resumed': 'Les cartes reprennent.', 'desks_changed': 'La pause a été levée ailleurs : rien n’a redémarré.',
+    'desks_done_hermes': 'Hermes a redémarré, les cartes reprennent.', 'desks_done_vm': 'La machine a redémarré, les cartes reprennent.',
+    'desks_expired_hermes': 'Hermes n’a pas redémarré : des cartes tournaient encore après {hours} h. La pause est levée, les cartes reprennent.',
+    'desks_expired_vm': 'La machine n’a pas redémarré : des cartes tournaient encore après {hours} h. La pause est levée, les cartes reprennent.',
+    'desks_failed_hermes': 'Le redémarrage de Hermes a échoué. La pause est levée, les cartes reprennent.',
+    'desks_failed_vm': 'Le redémarrage de la machine a échoué. La pause est levée, les cartes reprennent.',
+    'desks_held_hermes': 'Hermes n’a pas redémarré. Les postes restent bloqués : aucune carte ne démarre. Ouvre Pilotage, bloc « File », pour réessayer ou reprendre.',
+    'desks_held_vm': 'La machine n’a pas redémarré. Les postes restent bloqués : aucune carte ne démarre. Ouvre Pilotage, bloc « File », pour réessayer ou reprendre.',
+    'desks_card_restart_title': 'Redémarrer Hermes ou relancer les cartes',
+    'desks_card_restart_body': '**À faire :** ouvre Pilotage, bloc « File », puis choisis « Redémarrer… » ou « Reprendre ».\n\n'
+                               'Les postes sont bloqués et plus aucune carte ne tourne. Rien de nouveau ne démarre tant que tu n’as pas choisi.\n\n'
+                               'Répondre ici ne relance rien. Cette carte se range toute seule quand les cartes reprennent.',
+    'desks_card_resume_title': 'Relancer les cartes',
+    'desks_card_resume_body': '**À faire :** ouvre Pilotage, bloc « File », puis choisis « Reprendre ».\n\n'
+                              'Les postes sont bloqués et plus aucune carte ne tourne. Rien de nouveau ne démarre tant que tu ne reprends pas.\n\n'
+                              'Répondre ici ne relance rien. Cette carte se range toute seule quand les cartes reprennent.'})

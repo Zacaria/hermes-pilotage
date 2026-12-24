@@ -29,7 +29,7 @@ def test_recorder_metadata_only_and_start(tmp_path, monkeypatch):
         assert 'secret' not in '\n'.join(db.iterdump())
 
 
-def test_registration_uses_only_metadata_hooks(tmp_path, monkeypatch):
+def test_registration_uses_only_metadata_and_pause_hooks(tmp_path, monkeypatch):
     monkeypatch.setenv('PILOTAGE_DATA_DIR', str(tmp_path))
     spec = importlib.util.spec_from_file_location('pilotage_registration_test', PATH.parents[1] / '__init__.py')
     mod = importlib.util.module_from_spec(spec)
@@ -44,7 +44,8 @@ def test_registration_uses_only_metadata_hooks(tmp_path, monkeypatch):
             self.cleanup = fn
     ctx = Context()
     mod.register(ctx)
-    assert set(ctx.hooks) == {'on_human_input_request', 'on_human_input_resolved', 'post_approval_response'}
+    assert set(ctx.hooks) == {'on_human_input_request', 'on_human_input_resolved', 'post_approval_response',
+                              'pre_llm_call', 'transform_terminal_output'}
     assert ctx.cleanup is not None
     recorder = ctx.hooks['on_human_input_request'].__self__
     ctx.hooks['on_human_input_request'](request_id='x', session_id='s', kind='clarify', prompt='private')

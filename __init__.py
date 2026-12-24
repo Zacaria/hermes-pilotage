@@ -1,4 +1,4 @@
-"""Register Pilotage's question/approval metadata hooks and its Buffer sync."""
+"""Register Pilotage's hooks (questions and approvals, paused desks) and its Buffer sync."""
 import importlib
 import importlib.util
 import logging
@@ -50,7 +50,14 @@ def _communications(ctx):
         'buffer-sync', lambda run: sync.idle(ctx), interval_hours=1, min_idle_hours=0, first_run='immediate'))
 
 
+def _pause_hook(ctx, name):
+    pause = _load('dashboard.pilotage_pause', 'dashboard/pilotage_pause.py')
+    ctx.register_hook(name, getattr(pause, name))
+
+
 def register(ctx):
     _guard('the question and approval hooks', lambda: _hooks(ctx))
+    for name in ('pre_llm_call', 'transform_terminal_output'):
+        _guard(name, lambda name=name: _pause_hook(ctx, name))
     _guard('the Buffer sync', lambda: _communications(ctx))
     return None
