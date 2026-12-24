@@ -17,7 +17,7 @@ The page opens at once on the last figures kept in this browser's local storage 
     - At work, one place per desk. Each card shows its project's logo or initials, a pictogram of what it does, its model, one to three stacked dots for how hard it thinks, and a bar of four marks that fill at 1, 20, 50 and 100 turns. The pictogram pulses slowly while the card moves; a still moon means silent for more than 15 minutes, a crossed-out signal no news.
     - A dashed square is a free desk, a hatched one is closed, a dashed border around a logo means the desk closes after its card. Past 16 desks, the empty ones shrink below the cards at work.
     - **Enlarge** opens the register: one row per card at work, with its title, then every card of the other rooms. In the page, a room shows 12 cards at most, with « +N » for the others.
-    - Hover a card, or reach it with the keyboard, to read its title, how hard it thinks, then its project, state, model and turns. Select it to open the card; by touch, the first press opens the bubble and the second one the card.
+    - Hover a card, or reach it with the keyboard, to read its title, how hard it thinks, then its project, state, model, turns and measured tokens. Select it to open the card; by touch, the first press opens the bubble and the second one the card.
   - **Queue**: a small house seen from above. Each open card is a robot wearing its project's logo or initials; select it to open the card.
     - Ready cards wait outside at the entrance and the next six scheduled cards sleep on the benches, with « +N » for the later ones.
     - Running cards sit at a desk, one robot per card. Its gesture and its screen follow the worker's last tool call: writing, running a command, reading, browsing the web, delegating, thinking, or silent for more than 15 minutes.
@@ -48,7 +48,7 @@ The page opens at once on the last figures kept in this browser's local storage 
 
 ## Models used on cards
 
-Each card lists the models observed across all its runs, sorted by response count. One turn is one model response. The card sheet gives them under its title, then each run and the reasoning efforts observed. The plugin reads each run's worker session from its profile's session store, excluding auxiliary usage and subagent sessions. For routed calls it reads configured JSONL receipts; calls without matching completed receipts are unmeasured, and route names are never presented as models. Missing data is shown as not measured. See [router settings](configuration.md#model-router).
+Each card lists the models observed across all its runs, sorted by response count. One turn is one model response. The card sheet gives them under its title, then each run and the reasoning efforts observed. The plugin reads each run's worker session from its profile's session store, excluding auxiliary usage and subagent sessions. For routed calls it reads configured JSONL receipts; calls without matching completed receipts are unmeasured, and route names are never presented as models. For each model, the measured thinking level uses the same thresholds as « How hard a card thinks » across all the card's runs of that model; a working card's bubble instead shows its current run. Tokens include input, output, cache reads and writes, excluding auxiliary calls and subagents; the Indicators table includes auxiliary calls and can therefore be a little higher. A card with no measured model says so; an unknown level or token count is left out. See [router settings](configuration.md#model-router).
 
 ## Indicators
 

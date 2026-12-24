@@ -62,13 +62,31 @@ def _name(value):
     return re.sub(r'\[1m\]$', '', value.strip(), flags=re.I).strip() if isinstance(value, str) else ''
 
 
-def _model_rows(counts, efforts=None):
+def _add_measure(measures, model, tokens, reasoning):
+    if model not in measures:
+        measures[model] = [tokens, reasoning]
+    else:
+        measures[model] = [a + b if a is not None and b is not None else None
+                           for a, b in zip(measures[model], (tokens, reasoning))]
+
+
+def _valid_count(value):
+    return value if type(value) is int and value >= 0 else None
+
+
+def _model_rows(counts, efforts=None, measures=None):
     result = []
     for name, count in sorted(counts.items(), key=lambda item: (-item[1], item[0])):
         if count > 0 and name:
             row = {'model': name, 'turns': count}
             if efforts is not None:
                 row['efforts'] = sorted(efforts[name])
+            tokens, reasoning = (measures or {}).get(name, (None, None))
+            if tokens:
+                row['tokens'] = tokens
+            level = thinking_level(reasoning, count)
+            if level:
+                row['thinking'] = level
             result.append(row)
     return result
 
@@ -133,7 +151,9 @@ def read(cards, ro, root, settings):
                 marks = ','.join('?' for _ in ids)
                 usage = collections.defaultdict(list)
                 condition = " AND task=''" if 'task' in have else ''
-                query = f'SELECT session_id, model, billing_provider, SUM(api_call_count) AS calls FROM session_model_usage WHERE session_id IN ({marks}){condition} GROUP BY session_id, model, billing_provider'
+                columns = [b + '_tokens' for b in indicators.BUCKETS] + ['reasoning_tokens']
+                fields = ', '.join(f'CASE WHEN COUNT({c}) = COUNT(*) THEN SUM({c}) END AS {c}' if c in have else f'NULL AS {c}' for c in columns)
+                query = f'SELECT session_id, model, billing_provider, SUM(api_call_count) AS calls, {fields} FROM session_model_usage WHERE session_id IN ({marks}){condition} GROUP BY session_id, model, billing_provider'
                 for row in indicators.retry(lambda: list(db.execute(query, ids))):
                     usage[row['session_id']].append(row)
                 sessions = {}
@@ -145,7 +165,7 @@ def read(cards, ro, root, settings):
                     session = sessions.get(sid)
                     if session:
                         run['_level'] = thinking_level(session['reasoning_tokens'], session['api_call_count'])
-                    counts, efforts = collections.Counter(), collections.defaultdict(set)
+                    counts, efforts, measures = collections.Counter(), collections.defaultdict(set), {}
                     cfg = _json(session['model_config']) if session else {}
                     reasoning = cfg.get('reasoning_config') or {}
                     effort = reasoning.get('effort') if isinstance(reasoning, dict) else None
@@ -160,6 +180,8 @@ def read(cards, ro, root, settings):
                             model = _name(row['model'])
                             if model:
                                 counts[model] += calls
+                                buckets = [_valid_count(row[c]) for c in columns[:-1]]
+                                _add_measure(measures, model, sum(buckets) if all(v is not None for v in buckets) else None, _valid_count(row['reasoning_tokens']))
                                 if isinstance(effort, str) and effort:
                                     efforts[model].add(effort)
                     if routed_calls:
@@ -173,15 +195,21 @@ def read(cards, ro, root, settings):
                             model = _name(row['model_observed'])
                             if model:
                                 counts[model] += 1
+                                receipt_usage = row.get('usage')
+                                receipt_usage = receipt_usage if isinstance(receipt_usage, dict) else {}
+                                details = receipt_usage.get('output_tokens_details')
+                                details = details if isinstance(details, dict) else {}
+                                _add_measure(measures, model, _valid_count(receipt_usage.get('total_tokens')), _valid_count(details.get('reasoning_tokens')))
                                 effort = row.get('effort_transmitted') or row.get('effort_requested')
                                 if isinstance(effort, str) and effort:
                                     efforts[model].add(effort)
                         run['unmeasured'] = max(0, routed_calls - len(found))
-                    run['models'] = _model_rows(counts, efforts)
+                    run['_measures'] = measures
+                    run['models'] = _model_rows(counts, efforts, measures)
         except (sqlite3.Error, OSError, ValueError, TypeError):
             continue
     for result in results.values():
-        counts, seen = collections.Counter(), set()
+        counts, seen, measures = collections.Counter(), set(), {}
         running = next((r for r in result['runs'] if r['status'] == 'running'), None)
         if running and running.get('_level'):
             thinking = {'level': running['_level']}
@@ -194,6 +222,7 @@ def read(cards, ro, root, settings):
             run.pop('_level', None)
             run.pop('_effort', None)
             session = run.pop('_session', None)
+            run_measures = run.pop('_measures', {})
             if session in seen:  # a resumed run shares its session, whose turns are already counted
                 continue
             if session:
@@ -201,5 +230,6 @@ def read(cards, ro, root, settings):
             result['unmeasured'] += run['unmeasured']
             for model in run['models']:
                 counts[model['model']] += model['turns']
-        result['models'] = _model_rows(counts)
+                _add_measure(measures, model['model'], *run_measures.get(model['model'], (None, None)))
+        result['models'] = _model_rows(counts, measures=measures)
     return results

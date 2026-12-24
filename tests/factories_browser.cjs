@@ -15,7 +15,7 @@ const models = {t_0:[['claude-opus-5',70],['claude-haiku-4',50]],t_1:[['gpt-6',5
 plugin.register({onDispose(){},registerMany(){},storage:{get:(k,d)=>d,set(){}},rest:async p=>{const [key,query] = p.split('?'); reads.push(key);
 if(key==='/config')return {language:'en',timezone:'UTC',queue_view:params.get('view'),modules:{products:false,requests:false}};
 if(key==='/overview')return {generated_at:now,projets:[],a_toi:[],a_trier:[],hors_projet:[],de_cote:[],projects:[],boards:{},profiles:[]};
-if(key==='/card-models')return {cards:Object.fromEntries(decodeURIComponent(query.slice(6)).split(',').map(k=>[k,{models:(models[k.split(':')[1]]||[]).map(([model,turns])=>({model,turns})),unmeasured:0,...({t_0:{thinking:{level:1}},t_2:{thinking:{level:3,effort:'high'}}}[k.split(':')[1]] || {})}]))};
+if(key==='/card-models')return {cards:Object.fromEntries(decodeURIComponent(query.slice(6)).split(',').map(k=>[k,{models:(models[k.split(':')[1]]||[]).map(([model,turns])=>({model,turns,...(model==='claude-opus-5'?{thinking:2,tokens:2100000}:{})})),unmeasured:0,...({t_0:{thinking:{level:1}},t_2:{thinking:{level:3,effort:'high'}}}[k.split(':')[1]] || {})}]))};
 if(key==='/queue')return {house:structuredClone(house),limit:{max:8,max_spawn:8,per_profile:null,advised:null,interval:60,editable:true},running:{total:6,by_project:[]},counts:{running:6,ready:2},ready:[],stale:[],quota:[]};
 if(key==='/card')return {...card(2),status:'running',body:'Description',task:{status:'running'},comments:[],attachments:[],links:{parents:[],children:[]}};
 if(key==='/metrics')return {window:{livraisons:0,attentes:0,essais:0},days:7,curve:[],projects:[]};
@@ -72,7 +72,7 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
       assert.deepEqual((await p.locator('.plan-desk.on').evaluateAll(l => l.map(e => e.dataset.screens + (e.classList.contains('hot') ? ' hot' : '')))).sort(), ['1', '1', '1', '2', '3', '3 hot'], 'screens follow the turns');
       const scene = await p.locator('.queue-section .hsf').evaluate(e => e.outerHTML); assert(!/claude|gpt-6|some-local|\d+ turns?/.test(scene), 'the scene writes neither model nor turns');
       await p.locator('.shop-bot.is-work').first().click(); await p.locator('.card-sheet').waitFor();
-      const line = p.locator('.card-sheet .sheet-head .card-models'); await line.getByText('claude-opus-5 · 70 turns, claude-haiku-4 · 50 turns').waitFor();
+      const line = p.locator('.card-sheet .sheet-head .card-models'); await line.getByText('claude-opus-5 · 70 turns · normal thinking · 2.1M tokens claude-haiku-4 · 50 turns').waitFor();
       const box = await line.boundingBox(); assert(box.y + box.height < 300 && box.x + box.width <= width, 'model and turns are seen without scrolling');
       const sheet = p.locator('.card-sheet'), status = sheet.locator('.menu').filter({has: p.locator('button > span .ico.st-running')}).filter({visible:true});
       assert.equal(await status.count(), 1, 'exactly one status menu is visible');

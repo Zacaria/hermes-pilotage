@@ -2306,7 +2306,7 @@ const Factory = HavesomeFactories.withReact({createElement:h, Fragment, useEffec
 const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === name);
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.54.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.55.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -2465,7 +2465,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   const UNDO_MS = 5000;
   const I18N = {
     en: {
-      plannedModel:'Planned model', modelsUsed:'Models used', modelsByRun:'By run', modelTurnOne:'{count} turn', modelTurnOther:'{count} turns', modelEffort:'effort {effort}', thinkingLight:'Light thinking', thinkingNormal:'Normal thinking', thinkingIntense:'Intense thinking', thinkingSetting:'set to {effort}', modelNotMeasured:'Model not measured', modelReadFailed:'Could not read models',
+      plannedModel:'Planned model', modelsUsed:'Models used', modelsByRun:'By run', modelTurnOne:'{count} turn', modelTurnOther:'{count} turns', modelTokens:'{count}\u00a0tokens', modelEffort:'effort {effort}', thinkingLight:'Light thinking', thinkingNormal:'Normal thinking', thinkingIntense:'Intense thinking', thinkingSetting:'set to {effort}', modelNotMeasured:'Model not measured', modelReadFailed:'Could not read models',
       indTrend:'Trend', indTrendDays:'last {days} days', indTrendToday:'today, so far', indTrendFew:'Not enough measured days yet: {labels}.', indTrendUsage:'Tokens are counted on the day usage was first seen.',
       rackUpdating:'updating…', indBrushOne:'{count} day', indBrushOther:'{count} days',
       queueDetails:'Queue details',
@@ -2506,7 +2506,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       versionAvailable:'Version {deployed} available (this page: {current}).', macTerminal:'In a Mac terminal:', commandCopied:'Command copied', copyCommand:'Copy command', thenReload:'then Cmd+R.', reloadPage:'Reload the page.', unmeasured:'not measured', figures:'Its figures', departures:'Departure board', lastSeven:'Last 7 days · compared with the previous 7', legend:' · – – : not measured', refresh:'Refresh', product:'Product', setAside:'set aside', nothingMeasured:'nothing measured', beforeUnmeasured:'before: not measured', before:' before'
     },
     fr: {
-      plannedModel:'Modèle prévu', modelsUsed:'Modèles utilisés', modelsByRun:'Par passage', modelTurnOne:'{count} tour', modelTurnOther:'{count} tours', modelEffort:'effort {effort}', thinkingLight:'Réflexion légère', thinkingNormal:'Réflexion normale', thinkingIntense:'Réflexion intense', thinkingSetting:'réglage\u00a0{effort}', modelNotMeasured:'Modèle non mesuré', modelReadFailed:'Lecture des modèles impossible',
+      plannedModel:'Modèle prévu', modelsUsed:'Modèles utilisés', modelsByRun:'Par passage', modelTurnOne:'{count} tour', modelTurnOther:'{count} tours', modelTokens:'{count}\u00a0tokens', modelEffort:'effort {effort}', thinkingLight:'Réflexion légère', thinkingNormal:'Réflexion normale', thinkingIntense:'Réflexion intense', thinkingSetting:'réglage\u00a0{effort}', modelNotMeasured:'Modèle non mesuré', modelReadFailed:'Lecture des modèles impossible',
       indTrend:'Évolution', indTrendDays:'{days} derniers jours', indTrendToday:'aujourd’hui, en cours', indTrendFew:'Pas encore assez de jours mesurés : {labels}.', indTrendUsage:'Les tokens sont comptés le jour où leur usage est apparu.',
       rackUpdating:'mise à jour…', indBrushOne:'{count} jour', indBrushOther:'{count} jours',
       queueDetails:'Détails de la file',
@@ -2692,10 +2692,14 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   const modelCache = new Map(), modelPending = new Map(), modelFlights = new Set();
   let modelBatchTimer = null;
   const modelTurns = count => t(count === 1 ? 'modelTurnOne' : 'modelTurnOther',{count});
+  const thinkingKey = level => ['thinkingLight','thinkingNormal','thinkingIntense'][level - 1];
   function modelSummary({models = [],unmeasured = 0}) {
-    const parts = models.map(m => m.model + ' · ' + modelTurns(m.turns) + (m.efforts && m.efforts.length ? ' (' + t('modelEffort',{effort:m.efforts.join(', ')}) + ')' : ''));
+    const parts = models.map(m => {
+      const level = thinkingKey(m.thinking), effort = m.efforts && m.efforts.length ? ' (' + t('modelEffort',{effort:m.efforts.join(', ')}) + ')' : '';
+      return [m.model,modelTurns(m.turns) + (!level ? effort : ''),level && t(level).toLowerCase() + effort,m.tokens && t('modelTokens',{count:indValue(m.tokens,'compact')})].filter(Boolean).join(' · ');
+    });
     if (parts.length && unmeasured) parts.push(t('unmeasured') + ' · ' + modelTurns(unmeasured));
-    return parts.join(', ') || t('modelNotMeasured');
+    return parts.join('\n') || t('modelNotMeasured'); // one model per line
   }
   function queueCardModels(board, taskId, notify, force = false) {
     const key = board + ':' + taskId, cached = modelCache.get(key);
@@ -2732,7 +2736,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       return () => { mounted = false; if (observer) observer.disconnect(); clearInterval(timer); document.removeEventListener('visibilitychange',shown); };
     },[board,task_id]);
     if (!board || !task_id) return null;
-    return h('span',{ref:node,className:'card-models' + (!result ? ' card-models-loading' : ''),role:!result ? 'status' : undefined,'aria-label':!result ? t('sheetLoading') : undefined},!result ? sk('90px','card-models-sk') : result.error ? t('modelReadFailed') : modelSummary(result.value));
+    return h('span',{ref:node,className:'card-models' + (!result ? ' card-models-loading' : ''),role:!result ? 'status' : undefined,'aria-label':!result ? t('sheetLoading') : undefined},!result ? sk('240px','card-models-sk') : result.error ? t('modelReadFailed') : modelSummary(result.value));
   }
   const cardTitle = (item,label) => h('span',{className:'card-title-with-models'},cardLink(item,label),item.board && item.task_id && h(CardModels,{board:item.board,task_id:item.task_id}));
   // A status word always comes with its picto (same Lucide set as the checkpoints).
@@ -4088,12 +4092,13 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   const lineAct = item => item.stale ? 'stale' : item.activity || 'think';
   // Model and turns, in words: the bubble and the button's label say the same.
   function modelWords(item, kind) {
-    const read = (modelCache.get(item.board + ':' + item.task_id) || {}).value, {turns} = modelLook(item);
-    return [modelName(item),turns != null && modelTurns(turns),kind === 'work' && read && !(read.models || []).length && !read.unmeasured && t('modelNotMeasured')].filter(Boolean);
+    const read = (modelCache.get(item.board + ':' + item.task_id) || {}).value, {turns} = modelLook(item), models = read && read.models || [];
+    const level = models.length && thinkingKey(models[0].thinking), tokens = models.length && !read.unmeasured && models.every(m => m.tokens != null) && models.reduce((sum,m) => sum + m.tokens,0);
+    return [modelName(item),turns != null && modelTurns(turns),!thinkingWords(item,kind) && level && t(level).toLowerCase(),tokens && t('modelTokens',{count:indValue(tokens,'compact')}),kind === 'work' && read && !models.length && !read.unmeasured && t('modelNotMeasured')].filter(Boolean);
   }
   // How hard a card at work thinks, as measured, then the setting it runs with.
   function thinkingWords(item, kind) {
-    const read = (modelCache.get(item.board + ':' + item.task_id) || {}).value, thinking = read && read.thinking, key = thinking && ['thinkingLight','thinkingNormal','thinkingIntense'][thinking.level - 1];
+    const read = (modelCache.get(item.board + ':' + item.task_id) || {}).value, thinking = read && read.thinking, key = thinking && thinkingKey(thinking.level);
     return kind === 'work' && key ? [t(key),thinking.effort && t('thinkingSetting',{effort:thinking.effort})].filter(Boolean).join(' · ') : '';
   }
   function LineTip({item, kind, closes, button, onGone}) {
@@ -5143,7 +5148,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
 .pilotage .ind-rack-label{display:inline-flex;align-items:center;gap:8px;min-width:0}.pilotage .ind-rack-label .ico,.pilotage .ind-badge .ico{flex:none;margin:0}
 .pilotage .ind-table .news-project{white-space:normal;text-align:inherit}.pilotage .ind-more{margin-top:12px}
 @media(max-width:599px){.pilotage .ind-range>*{order:1}.pilotage .ind-range>:first-child{order:0}.pilotage .ind-range .ind-undo{order:0}.pilotage .ind-trend-head{flex-direction:column;gap:2px}.pilotage .ind-view{padding:0}.pilotage .ind-figures{grid-template-columns:repeat(2,minmax(0,1fr))}.pilotage .ind-table,.pilotage .ind-table tbody,.pilotage .ind-table tr,.pilotage .ind-table td{display:block;width:100%;box-sizing:border-box}.pilotage .ind-table thead{display:none}.pilotage .ind-table tr{border:1px solid var(--line);border-radius:var(--r-card);margin-bottom:10px;padding:8px}.pilotage .ind-table td,.pilotage .ind-table td.ind-num{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:right;border:0}.pilotage .ind-table td:before{content:attr(data-label);color:var(--muted);text-align:left}.pilotage .ind-table td>*{min-width:0}}
-.pilotage .card-title-with-models{display:block;min-width:0}.pilotage .card-models{display:block;min-height:16px;line-height:16px;font-size:12px;color:var(--muted);white-space:normal;overflow-wrap:anywhere}.pilotage .card-models-sk.sk{display:inline-block;height:10px;margin:0;vertical-align:middle}.pilotage .timeline-line,.pilotage .card-line{align-items:start}.pilotage .timeline-line:has(.news-project) .timeline-text{display:block;overflow:visible}.pilotage .timeline-line:has(.news-project) .card-title-with-models>:first-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.pilotage .history-body .timeline-line:has(.news-project) .card-title-with-models>:first-child{-webkit-line-clamp:unset}.pilotage .sheet-head .card-models{font-size:13px;line-height:18px}.pilotage .sheet-model-run{margin-top:5px;overflow-wrap:anywhere}
+.pilotage .card-title-with-models{display:block;min-width:0}.pilotage .card-models{display:block;min-height:16px;line-height:16px;font-size:12px;color:var(--muted);white-space:pre-line;overflow-wrap:anywhere}.pilotage .card-models-sk.sk{display:inline-block;max-width:100%;height:10px;margin:0;vertical-align:middle}.pilotage .timeline-line,.pilotage .card-line{align-items:start}.pilotage .timeline-line:has(.news-project) .timeline-text{display:block;overflow:visible}.pilotage .timeline-line:has(.news-project) .card-title-with-models>:first-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.pilotage .history-body .timeline-line:has(.news-project) .card-title-with-models>:first-child{-webkit-line-clamp:unset}.pilotage .sheet-head .card-models{font-size:13px;line-height:18px}.pilotage .sheet-model-run{margin-top:5px;white-space:pre-line;overflow-wrap:anywhere}
 .pilotage .ind-tabs .op-chip{flex-direction:row;align-items:center;gap:6px;white-space:nowrap}.pilotage .ind-badge{display:inline-flex;align-items:center}.pilotage .ind-trend-hover,.pilotage .ind-trend-brush{position:absolute;top:0;bottom:0;pointer-events:none;background:color-mix(in srgb,var(--amber) 22%,transparent)}.pilotage .ind-trend-brush{border-inline:2px solid var(--amber)}.pilotage .ind-trend-wait{position:absolute;inset:25% 15%;z-index:3;pointer-events:none}.pilotage .ind-trend-card{position:relative}.pilotage .ind-trend-dim{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--panel) 60%,transparent);pointer-events:none;z-index:1}.pilotage .ind-trend-dot.ind-trend-on{stroke-width:10px}.pilotage .ind-trend-bar.ind-trend-on{opacity:1;stroke:color-mix(in srgb,var(--amber) 65%,var(--ink))}.pilotage .ind-trend-tag{position:absolute;bottom:calc(100% + 4px);z-index:2;max-width:100%;white-space:nowrap;font-size:12px;color:var(--ink);background:var(--panel);padding:3px 6px;border-radius:var(--r-chip);pointer-events:none}
 `;
   // Skeletons take the place and size of the component they announce (docs/hermes-shape-and-icons.md, « Loading states »).

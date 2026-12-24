@@ -15,7 +15,7 @@ For contributors. These three views come from [`havesome-factories`](https://git
 
 `Line` in `desktop/plugin.js`, after the block. It is the default and the fallback (`SceneOrLine`), so it uses no canvas and no image of its own.
 
-- In the page it is the rail, in **Enlarge** the register (`big`). Both read the queue through `houseOf`, like `Scene`, and share the bubble (`LineTip`): the title, the thinking level, then project, state, model and turns. It is hidden from screen readers, because the card's button already says the same.
+- In the page it is the rail, in **Enlarge** the register (`big`). Both read the queue through `houseOf`, like `Scene`, and share the bubble (`LineTip`): the title, the thinking level, then project, state, model, turns and tokens. It is hidden from screen readers, because the card's button already says the same.
 - Models and turns come from `modelLook` and `useModelLooks`, sentences from `itemLabel` and `houseState`. Change them there: the scenes use them too.
 - The thinking level comes with the models, from `/card-models` (`thinking: {level, effort}`), so it follows the same refresh. `thinking_level` in `dashboard/pilotage_models.py` holds the thresholds, next to their constants; `modelLook` gives the level, `thinkingWords` the sentence.
 - Its dots are stacked: side by side they would look like the « thinking » pictogram or the bar of turns, and would cut the model's name at 1280 px.

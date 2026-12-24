@@ -50,6 +50,7 @@ const ctx={modelCache:new Map(),useState:fn=>[fn(),()=>{}],useRef:()=>({}),useEf
  h:(type,props,...kids)=>({type,props:props||{},kids}),sk:(width,cls)=>({type:'sk',props:{width,className:cls}})};
 vm.runInNewContext(src.slice(src.indexOf('  function CardModels('),src.indexOf('  const cardTitle ='))+'\nthis.CardModels=CardModels;',ctx);
 const tree=ctx.CardModels({board:'default',task_id:'t_example'});
-assert.equal(tree.kids[0].type,'sk'); assert.equal(tree.kids[0].props.width,'90px');
+assert.equal(tree.kids[0].type,'sk'); assert.equal(tree.kids[0].props.width,'240px');
+assert(src.includes('.card-models-sk.sk{display:inline-block;max-width:100%'));
 '''
     subprocess.run(['node', '-e', script, str(Path(__file__).resolve().parents[1] / 'desktop/plugin.js')], check=True)

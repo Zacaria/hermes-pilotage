@@ -46,6 +46,29 @@ def test_running_thinking(env, tmp_path):
     assert 'thinking' not in read()
 
 
+def test_model_measurements(env, tmp_path):
+    client, _ = env
+    task = create()
+    with kbc.connect_closing(board='default') as db:
+        for i, sid in enumerate(('a', 'b', 'b')):
+            db.execute("INSERT INTO task_runs(task_id,profile,status,started_at,metadata) VALUES(?,?,?,?,?)", (task, None, 'done', 100-i, json.dumps({'worker_session_id':sid})))
+    path = store_location(profile_scope(home=tmp_path / '.hermes'))
+    with sqlite3.connect(path) as db:
+        db.executescript('''CREATE TABLE sessions(id TEXT);
+            CREATE TABLE session_model_usage(session_id TEXT, model TEXT, billing_provider TEXT, api_call_count INTEGER, task TEXT, input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER, reasoning_tokens INTEGER);''')
+        db.executemany('INSERT INTO session_model_usage VALUES (?,?,?,?,?,?,?,?,?,?)', [
+            ('a','alpha','direct',3,'',100,200,30,40,300),
+            ('b','alpha','direct',2,'',70,130,20,20,3000),
+            ('b','alpha','other',1,'',30,70,10,20,1500),
+            ('a','beta','direct',5,'',None,10,0,0,1000),
+            ('b','beta','direct',1,'',10,10,0,0,200),
+            ('a','aux','direct',5,'vision',10000,0,0,0,10000)])
+    result = client.get('/card', params={'board':'default', 'task_id':task}).json()
+    assert result['models'] == [{'model':'alpha','turns':6,'tokens':740,'thinking':3}, {'model':'beta','turns':6,'thinking':2}]
+    assert next(m for m in result['runs'][0]['models'] if m['model'] == 'alpha')['tokens'] == 370
+    assert not any(key.startswith('_') for run in result['runs'] for model in run['models'] for key in model)
+
+
 def test_direct_usage_and_missing_cards(env, tmp_path):
     client, _ = env
     task = create()
@@ -97,15 +120,16 @@ def test_router_receipts_and_running_admission(env, tmp_path, monkeypatch):
     affinity = 'gwk_' + h('gateway|None|')[:24]
     fingerprint = h(str(uuid.uuid5(uuid.NAMESPACE_URL, 'prefix-' + affinity)))[:16]
     receipt_path = tmp_path / 'receipts.jsonl'
-    rows = ([{'status':'completed', 'session':fingerprint, 'model_observed':'alpha', 'effort_transmitted':'high'}] * 15 +
-            [{'status':'completed', 'session':fingerprint, 'model_observed':'beta', 'effort_requested':'low'}] * 9 +
+    rows = ([{'status':'completed', 'session':fingerprint, 'model_observed':'alpha', 'effort_transmitted':'high', 'usage':{'total_tokens':200, 'output_tokens_details':{'reasoning_tokens':800}}}] * 15 +
+            [{'status':'completed', 'session':fingerprint, 'model_observed':'beta', 'effort_requested':'low', 'usage':{'total_tokens':100, 'output_tokens_details':{'reasoning_tokens':200}}}] * 8 +
+            [{'status':'completed', 'session':fingerprint, 'model_observed':'beta', 'usage':None}] +
             [{'status':'failed', 'session':fingerprint, 'model_observed':'wrong'}, {'status':'completed', 'session':'other', 'model_observed':'wrong'}])
     receipt_path.write_text('\n'.join(json.dumps(r) for r in rows))
     config = tmp_path / 'pilotage.yaml'
     config.write_text(yaml.safe_dump({'router': {'provider': 'example-router', 'receipts': str(receipt_path), 'session_prefix': 'prefix-'}}))
     monkeypatch.setenv('PILOTAGE_CONFIG', str(config))
     result = client.get('/card', params={'board':'default', 'task_id':task}).json()
-    assert result['models'] == [{'model':'alpha', 'turns':15}, {'model':'beta', 'turns':9}]
+    assert result['models'] == [{'model':'alpha', 'turns':15, 'tokens':3000, 'thinking':3}, {'model':'beta', 'turns':9}]
     assert result['unmeasured'] == 3
     assert result['runs'][0]['models'][0]['efforts'] == ['high']
     assert result['runs'][0]['models'][1]['efforts'] == ['low']

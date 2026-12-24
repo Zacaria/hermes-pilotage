@@ -10,11 +10,14 @@ const ctx = {config:{language:'en'}, API:'/api/', SDK:{fetchJSON:async url => {
   const keys = decodeURIComponent(url.split('cards=')[1]).split(',');
   return {cards:Object.fromEntries(keys.map(key => [key,{models:[{model:'example',turns:1}]}]))};
 }}, setTimeout:fn => (timers.push(fn), timers.length), Map, Set, Date, Object, Array, Number, String, Promise};
-vm.runInNewContext(i18n + models + '\nthis.summary=modelSummary; this.queue=queueCardModels; this.config=config;',ctx);
-assert.equal(ctx.summary({models:[{model:'alpha',turns:1},{model:'beta',turns:2}],unmeasured:3}), 'alpha · 1 turn, beta · 2 turns, not measured · 3 turns');
+const indValue = src.slice(src.indexOf('  const indValue = '), src.indexOf('  const indRead = '));
+vm.runInNewContext(i18n + indValue + models + '\nthis.summary=modelSummary; this.queue=queueCardModels; this.config=config;',ctx);
+assert.equal(ctx.summary({models:[{model:'claude-opus-5-6',turns:17,thinking:2,tokens:2100000}]}), 'claude-opus-5-6 · 17 turns · normal thinking · 2.1M\u00a0tokens');
+assert.equal(ctx.summary({models:[{model:'alpha',turns:1},{model:'beta',turns:2}],unmeasured:3}), 'alpha · 1 turn\nbeta · 2 turns\nnot measured · 3 turns');
 assert.equal(ctx.summary({models:[]}), 'Model not measured');
 ctx.config.language='fr';
-assert.equal(ctx.summary({models:[{model:'alpha',turns:1,efforts:['high']},{model:'beta',turns:2}]}), 'alpha · 1 tour (effort high), beta · 2 tours');
+assert.equal(ctx.summary({models:[{model:'alpha',turns:1,thinking:3,efforts:['high'],tokens:2100000}]}), 'alpha · 1 tour · réflexion intense (effort high) · 2,1\u00a0M\u00a0tokens');
+assert.equal(ctx.summary({models:[{model:'alpha',turns:1,efforts:['high']},{model:'beta',turns:2}]}), 'alpha · 1 tour (effort high)\nbeta · 2 tours');
 assert.equal(ctx.summary({models:[]}), 'Modèle non mesuré');
 (async()=>{
  let values=[];
