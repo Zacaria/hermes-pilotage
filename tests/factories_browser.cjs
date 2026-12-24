@@ -17,7 +17,7 @@ if(key==='/config')return {language:'en',timezone:'UTC',queue_view:params.get('v
 if(key==='/overview')return {generated_at:now,projets:[],a_toi:[],a_trier:[],hors_projet:[],de_cote:[],projects:[],boards:{},profiles:[]};
 if(key==='/card-models')return {cards:Object.fromEntries(decodeURIComponent(query.slice(6)).split(',').map(k=>[k,{models:(models[k.split(':')[1]]||[]).map(([model,turns])=>({model,turns})),unmeasured:0,...({t_0:{thinking:{level:1}},t_2:{thinking:{level:3,effort:'high'}}}[k.split(':')[1]] || {})}]))};
 if(key==='/queue')return {house:structuredClone(house),limit:{max:8,max_spawn:8,per_profile:null,advised:null,interval:60,editable:true},running:{total:6,by_project:[]},counts:{running:6,ready:2},ready:[],stale:[],quota:[]};
-if(key==='/card')return {...card(0),body:'Description',task:{status:'running'},comments:[],attachments:[],links:{parents:[],children:[]}};
+if(key==='/card')return {...card(2),status:'running',body:'Description',task:{status:'running'},comments:[],attachments:[],links:{parents:[],children:[]}};
 if(key==='/metrics')return {window:{livraisons:0,attentes:0,essais:0},days:7,curve:[],projects:[]};
 return {};}});createRoot(document.getElementById('root')).render(React.createElement(Body));`;
 
@@ -74,6 +74,22 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
       await p.locator('.shop-bot.is-work').first().click(); await p.locator('.card-sheet').waitFor();
       const line = p.locator('.card-sheet .sheet-head .card-models'); await line.getByText('claude-opus-5 · 70 turns, claude-haiku-4 · 50 turns').waitFor();
       const box = await line.boundingBox(); assert(box.y + box.height < 300 && box.x + box.width <= width, 'model and turns are seen without scrolling');
+      const sheet = p.locator('.card-sheet'), status = sheet.locator('.menu').filter({has: p.locator('button > span .ico.st-running')}).filter({visible:true});
+      assert.equal(await status.count(), 1, 'exactly one status menu is visible');
+      assert.equal(await status.evaluate(e => !!e.closest('.sheet-aside')), width > 720, 'desktop status belongs in the aside');
+      assert.equal(await status.evaluate(e => !!e.closest('.sheet-head')), width <= 720, 'phone status belongs in the header');
+      const titleBox = await sheet.locator('h2').boundingBox(), statusBox = await status.boundingBox();
+      assert(titleBox.y < statusBox.y, 'title is above status');
+      assert((width > 720 || statusBox.height >= 44) && statusBox.y + statusBox.height <= 900, 'status is visible, a touch target on a phone');
+      assert(await sheet.locator('h2').evaluate(e => e.scrollWidth <= e.clientWidth), 'long title wraps');
+      assert(await sheet.evaluate(e => e.scrollWidth <= e.clientWidth), 'sheet does not overflow horizontally');
+      await status.locator(':scope > button').click();
+      const options = status.locator('.menu-list button'); assert.equal(await options.count(), 7);
+      assert.equal(await status.locator('.menu-list button[aria-current=true]').count(), 1);
+      assert(await status.locator('.menu-list').evaluate(e => { const r=e.getBoundingClientRect(), sheet=e.closest('.card-sheet').getBoundingClientRect(); return r.left >= sheet.left && r.right <= sheet.right && r.top >= sheet.top && r.bottom <= sheet.bottom && [...e.querySelectorAll('button')].every(b => { const x=b.getBoundingClientRect(), hit=document.elementFromPoint(x.left+5,x.top+x.height/2); return b.scrollWidth <= b.clientWidth && b.querySelector('.ico.st') && b.contains(hit); }); }), 'all status options fit inside the sheet and are not clipped');
+      await status.locator(':scope > button').click();
+      const more = sheet.getByRole('button',{name:'More actions'}); await more.click();
+      assert(await more.locator('..').locator('.menu-list').evaluate(e => { const r=e.getBoundingClientRect(), s=e.closest('.card-sheet').getBoundingClientRect(); return r.left >= s.left && r.right <= s.right; }), 'more menu opens inside the sheet');
       await p.keyboard.press('Escape'); await p.locator('.card-sheet').waitFor({state:'detached'});
       await p.locator('.house-size').click(); await p.locator('.house-dialog .shop-name.free').first().waitFor(); await p.keyboard.press('Escape');
       assert.deepEqual(p.errors, []); await p.close();

@@ -59,7 +59,9 @@ const snapshots = (names, age) => ({'pilotage:config': JSON.stringify(config), '
       assert.equal(await loading.getAttribute('aria-label'),'Loading…');
       assert.equal(await loading.locator('.sheet-main > .sk').count(),5);
       assert.equal(await loading.locator('.sheet-aside > .sk').count(),3);
-      assert.equal((await loading.innerText()).trim(),''); await p.done();
+      assert.equal((await loading.innerText()).trim(),'');
+      assert(await p.page.locator('.sheet-head h2').isVisible()); assert(await p.page.locator('.sheet-head .sheet-close').isVisible());
+      await p.page.keyboard.press('Escape'); await p.page.locator('.card-sheet').waitFor({state:'detached'}); await p.done();
     },
     'reopening shows the last figures at once, then the fresh ones': async () => {
       const p = await open(snapshots(['Atlas'])); await p.lists('Atlas'); await p.page.locator('.rack-updating[aria-label]').waitFor();
