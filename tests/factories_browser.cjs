@@ -15,6 +15,7 @@ const models = {t_0:[['claude-opus-5',70],['claude-haiku-4',50]],t_1:[['gpt-6',5
 plugin.register({onDispose(){},registerMany(){},storage:{get:(k,d)=>d,set(){}},rest:async p=>{const [key,query] = p.split('?'); reads.push(key);
 if(key==='/config')return {language:'en',timezone:'UTC',queue_view:params.get('view'),modules:{products:false,requests:false}};
 if(key==='/overview')return {generated_at:now,projets:[],a_toi:[],a_trier:[],hors_projet:[],de_cote:[],projects:[],boards:{},profiles:[]};
+if(key==='/project-links')return {links:Object.fromEntries(decodeURIComponent(query.slice(9)).split(',').map(s=>[s,s==='example-0'?[{kind:'site',url:'https://recipes.example'},{kind:'github',url:'https://github.com/Example/recipes'}]:s==='example-1'?[{kind:'github',url:'https://github.com/Example/recipes'}]:[]]))};
 if(key==='/card-models')return {cards:Object.fromEntries(decodeURIComponent(query.slice(6)).split(',').map(k=>[k,{models:(models[k.split(':')[1]]||[]).map(([model,turns])=>({model,turns})),unmeasured:0}]))};
 if(key==='/queue')return {house:structuredClone(house),limit:{max:8,max_spawn:8,per_profile:null,advised:null,interval:60,editable:true},running:{total:6,by_project:[]},counts:{running:6,ready:2},ready:[],stale:[],quota:[]};
 if(key==='/card')return {...card(0),body:'Description',task:{status:'running'},comments:[],attachments:[],links:{parents:[],children:[]}};
@@ -23,13 +24,22 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
 
 (async () => {
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium', args:['--no-sandbox']});
-  const open = async (width, query) => {
-    const p = await browser.newPage({viewport:{width, height:900}}); p.errors = []; p.on('pageerror', e => p.errors.push(String(e.stack)));
+  const open = async (width, query, touch = false) => {
+    const p = await browser.newPage({viewport:{width, height:900},hasTouch:touch,isMobile:touch}); p.errors = []; p.on('pageerror', e => p.errors.push(String(e.stack)));
     await p.route('http://pilotage.test/**', r => { const name = new URL(r.request().url()).pathname.slice(1), map = {'':html, 'entry.js':entry, 'plugin.js':source, 'sdk.js':'export const host={}, ROUTES_AREA="routes", SIDEBAR_NAV_AREA="sidebar";'}; const body = map[name] ?? (['react.js', 'react-dom.js'].includes(name) ? fs.readFileSync(path.join(react, name), 'utf8') : undefined); return r.fulfill({status:body === undefined ? 404 : 200, contentType:name.endsWith('.js') ? 'text/javascript' : 'text/html', body:body || ''}); });
     await p.goto('http://pilotage.test/?' + query + '#/pilotage'); return p;
   };
   const fits = p => p.evaluate(() => { const e = document.querySelector('.queue-section'); return e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().right <= innerWidth; });
   try {
+    for (const width of [1280,390]) for (const [view,selector] of [['Queue','.house-bot.is-work'],['Forge','.forge-bot.is-work'],['Workshop','.shop-bot.is-work']]) {
+      const p = await open(width,'view='+view); await p.locator(selector).first().waitFor(); await p.waitForFunction(() => reads.includes('/project-links'));
+      for (const [index,name,hrefs] of [[0,'Example 0',['https://recipes.example','https://github.com/Example/recipes']],[2,'Example 2',[]]]) {
+        await p.locator(selector).nth(index).hover(); const bubble = p.locator('.queue-section .hsf .about'); await bubble.waitFor();
+        assert((await bubble.innerText()).startsWith(name)); assert.deepEqual(await bubble.locator('a').evaluateAll(a=>a.map(x=>x.getAttribute('href'))),hrefs);
+        const box = await bubble.boundingBox(), scene = await p.locator('.queue-section .hsf').boundingBox(); assert(box.x >= scene.x - 1 && box.x + box.width <= scene.x + scene.width + 1);
+      }
+      await p.close();
+    }
     for (const width of [1280, 390]) {
       const p = await open(width, 'view=Forge'); await p.locator('.queue-section canvas').waitFor();
       assert.equal(await p.locator('.forge-bot').count(), 13); assert(await fits(p));
@@ -67,6 +77,13 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
       assert.equal(await f.locator('.queue-slot.busy').count(), 6); assert.equal(await f.locator('.queue-section .hsf').count(), 0);
       await f.evaluate(() => { window.repaired = true; }); await f.getByRole('button', {name:'Retry', exact:true}).click(); await f.locator('.shop-bot').first().waitFor(); await f.close();
     }
+    for (const [view,selector] of [['Queue','.house-bot.is-work'],['Forge','.forge-bot.is-work'],['Workshop','.shop-bot.is-work']]) {
+      const p = await open(390,'view='+view,true), card = p.locator(selector).first(); await card.waitFor(); await p.waitForFunction(() => reads.includes('/project-links'));
+      await card.tap(); await p.locator('.queue-section .hsf .about').waitFor(); assert.equal(await p.locator('.card-sheet').count(),0);
+      await card.tap(); await p.locator('.card-sheet').waitFor(); await p.close();
+    }
+    const linePage = await open(390,'view=Line'); await linePage.locator('.queue-slot.busy').first().waitFor();
+    assert(!(await linePage.evaluate(() => reads)).includes('/project-links'), 'Line asks for no project links'); await linePage.close();
     const queue = await open(1280, 'view=Queue'); await queue.locator('.house-bot').first().waitFor(); await queue.waitForTimeout(300);
     assert(!(await queue.evaluate(() => reads)).includes('/card-models'), 'Queue shows no model and asks for none'); assert.deepEqual(queue.errors, []); await queue.close();
     console.log('factories in the browser: ok');

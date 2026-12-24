@@ -37,6 +37,7 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
       assert((await p.locator('.label-office').innerText()).includes('7/' + max));
       await p.locator('.house-size').click(); await p.locator('.house-dialog').waitFor();
       assert(await p.locator('.house-dialog button.house-bot').evaluateAll(l => l.every(e => e.offsetWidth >= 44 && e.offsetHeight >= 44)), 'finger size');
+      await p.mouse.move(0,0); await p.locator('.hsf .about').waitFor({state:'detached'});
       await p.keyboard.press('Escape'); assert.equal(await p.locator('.house-dialog').count(), 0); assert(await p.locator('.house-size').evaluate(e => e === document.activeElement));
       assert.deepEqual(p.errors, []); await p.close();
     }
