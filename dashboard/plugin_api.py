@@ -1293,13 +1293,17 @@ def missing(reason):
     return {'missing':reason}
 
 
+def product_rows(token):
+    return d1_query(token, config()['products']['feedback']['database_id'], "SELECT slug,name,hermes_project,repo,site_url,analytics_url,releases_repo,enabled FROM projects WHERE enabled=1 AND slug!='demo'")
+
+
 def _products_data():
     now = int(time.time()); start = now - WEEK
     token = safely(lambda: get_secret(config()['products']['cloudflare']['token_env']), '') or ''
     native = native_projects()
     with ThreadPoolExecutor(max_workers=32) as pool:
         manifests_f = {p.slug:pool.submit(read_manifest, p) for p in native}
-        rows_f = pool.submit(safely, lambda:d1_query(token, config()['products']['feedback']['database_id'], "SELECT slug,name,hermes_project,repo,site_url,analytics_url,releases_repo,enabled FROM projects WHERE enabled=1 AND slug!='demo'"))
+        rows_f = pool.submit(safely, lambda:product_rows(token))
         usage_f = pool.submit(safely, lambda:d1_query(token, config()['products']['feedback']['database_id'], 'SELECT project, SUM(CASE WHEN created_at > ?1 THEN 1 ELSE 0 END) AS week, SUM(CASE WHEN created_at <= ?1 AND created_at > ?2 THEN 1 ELSE 0 END) AS before, SUM(CASE WHEN created_at > ?3 THEN 1 ELSE 0 END) AS recent FROM usage_events WHERE created_at > ?3 AND created_at <= ?4 GROUP BY project', (start,start-WEEK,now-30*86400,now)))
         fb_f = pool.submit(safely, lambda:d1_query(token, config()['products']['feedback']['database_id'], "SELECT project, SUM(CASE WHEN created_at > ?1 THEN 1 ELSE 0 END) AS week, SUM(CASE WHEN created_at <= ?1 THEN 1 ELSE 0 END) AS before FROM feedback WHERE status != 'spam' AND created_at > ?2 AND created_at <= ?3 GROUP BY project", (start,start-WEEK,now)))
         interest_f = pool.submit(safely, lambda:d1_query(token, config()['products']['feedback']['database_id'], 'SELECT project, SUM(CASE WHEN confirmed_at > ?1 THEN 1 ELSE 0 END) AS week, SUM(CASE WHEN confirmed_at <= ?1 AND confirmed_at > ?2 THEN 1 ELSE 0 END) AS before, COUNT(*) AS total FROM interest WHERE confirmed_at IS NOT NULL GROUP BY project', (start,start-WEEK)))
@@ -1592,6 +1596,36 @@ def remote_url(p):
         url = re.sub(r'^ssh://git@github\.com/', 'https://github.com/', url)
         return web_url(url.removesuffix('.git'))
     except (OSError, subprocess.TimeoutExpired): return None
+
+
+_public_answers = {}
+
+
+def answers_publicly(url):
+    now = time.monotonic(); cached = _public_answers.get(url)
+    if cached and cached[0] > now: return cached[1]
+    ok = http_fetch(url)[0] == 200
+    _public_answers[url] = (time.monotonic() + (86400 if ok else 600), ok)
+    return ok
+
+
+@router.get('/project-links')
+def project_links(projects: str = ''):
+    asked = set(projects.split(',')); native = [p for p in native_projects() if p.slug in asked]
+    rows = []
+    if native and config()['products']['enabled']:
+        token = safely(lambda: get_secret(config()['products']['cloudflare']['token_env']), '') or ''
+        rows = safely(lambda: product_rows(token), []) or []
+    by_project = {row.get('hermes_project'):row for row in rows}
+    candidates = {}
+    for p in native:
+        m = read_manifest(p) or {}; links = m.get('links') if isinstance(m.get('links'), dict) else {}
+        site = web_url(m.get('site')) or web_url(by_project.get(p.slug, {}).get('site_url'))
+        repo = links.get('repo') or remote_url(p)
+        candidates[p.slug] = [(kind,url) for kind,url in [('site',site),('github',repo if isinstance(repo,str) and re.fullmatch(r'https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/?', repo) else None)] if url]
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        jobs = {url:pool.submit(answers_publicly, url) for url in {url for items in candidates.values() for _,url in items}}
+        return {'links':{slug:[{'kind':kind,'url':url} for kind,url in items if jobs[url].result()] for slug,items in candidates.items()}}
 
 
 ASPECTS = {

@@ -1,7 +1,7 @@
 // motion/mini 12.43.0, MIT — https://github.com/motiondivision/motion
 var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDescriptor;var re=Object.getOwnPropertyNames;var ie=Object.prototype.hasOwnProperty;var ne=(t,e)=>{for(var o in e)M(t,o,{get:e[o],enumerable:!0})},ae=(t,e,o,r)=>{if(e&&typeof e=="object"||typeof e=="function")for(let i of re(e))!ie.call(t,i)&&i!==o&&M(t,i,{get:()=>e[i],enumerable:!(r=oe(e,i))||r.enumerable});return t};var se=t=>ae(M({},"__esModule",{value:!0}),t);var le={};ne(le,{animate:()=>L});var h=()=>{};function B(t){let e;return()=>(e===void 0&&(e=t()),e)}var D=t=>t;var d=t=>t*1e3,g=t=>t/1e3;var P=t=>Array.isArray(t)&&typeof t[0]=="number";var z=(t,e,o=10)=>{let r="",i=Math.max(Math.round(e/o),2);for(let m=0;m<i;m++)r+=Math.round(t(m/(i-1))*1e4)/1e4+", ";return`linear(${r.substring(0,r.length-2)})`};var me=t=>t!==null;function j(t,{repeat:e,repeatType:o="loop"},r,i=1){let m=t.filter(me),c=i<0||e&&o!=="loop"&&e%2===1?0:m.length-1;return!c||r===void 0?m[c]:r}var V=class{constructor(){this.updateFinished()}get finished(){return this._finished}updateFinished(){this._finished=new Promise(e=>{this.resolve=e})}notifyFinished(){this.resolve()}then(e,o){return this.finished.then(e,o)}};function w(t){for(let e=1;e<t.length;e++)t[e]??(t[e]=t[e-1])}var S=t=>t.startsWith("--");function q(t,e,o){S(e)?t.style.setProperty(e,o):t.style[e]=o}var H={};function A(t,e){let o=B(t);return()=>H[e]??o()}var $=A(()=>window.ScrollTimeline!==void 0,"scrollTimeline");var E=A(()=>{try{document.createElement("div").animate({opacity:0},{easing:"linear(0, 1)"})}catch{return!1}return!0},"linearEasing");var x=([t,e,o,r])=>`cubic-bezier(${t}, ${e}, ${o}, ${r})`;var C={linear:"linear",ease:"ease",easeIn:"ease-in",easeOut:"ease-out",easeInOut:"ease-in-out",circIn:x([0,.65,.55,1]),circOut:x([.55,0,1,.45]),backIn:x([.31,.01,.66,-.59]),backOut:x([.33,1.53,.69,.99])};function F(t,e){if(t)return typeof t=="function"?E()?z(t,e):"ease-out":P(t)?x(t):Array.isArray(t)?t.map(o=>F(o,e)||C.easeOut):C[t]}function _(t,e,o,{delay:r=0,duration:i=300,repeat:m=0,repeatType:u="loop",ease:c="easeOut",times:s}={},n=void 0){let a={[e]:o};s&&(a.offset=s);let l=F(c,i);Array.isArray(l)&&(a.easing=l);let p={delay:r,duration:i,easing:Array.isArray(l)?"linear":l,fill:"both",iterations:m+1,direction:u==="reverse"?"alternate":"normal"};return n&&(p.pseudoElement=n),t.animate(a,p)}function U(t){return typeof t=="function"&&"applyToOptions"in t}function Z({type:t,...e}){return U(t)&&E()?t.applyToOptions(e):(e.duration??(e.duration=300),e.ease??(e.ease="easeOut"),e)}var y=class extends V{constructor(e){if(super(),this.finishedTime=null,this.isStopped=!1,this.manualStartTime=null,!e)return;let{element:o,name:r,keyframes:i,pseudoElement:m,allowFlatten:u=!1,finalKeyframe:c,onComplete:s}=e;this.isPseudoElement=!!m,this.allowFlatten=u,this.options=e,h(typeof e.type!="string",`Mini animate() doesn't support "type" as a string.`,"mini-spring");let n=Z(e);this.animation=_(o,r,i,n,m),n.autoplay===!1&&this.animation.pause(),this.animation.onfinish=()=>{if(this.finishedTime=this.time,!m){let a=j(i,this.options,c,this.speed);this.updateMotionValue&&this.updateMotionValue(a),q(o,r,a),this.animation.cancel()}s?.(),this.notifyFinished()}}play(){this.isStopped||(this.manualStartTime=null,this.animation.play(),this.state==="finished"&&this.updateFinished())}pause(){this.animation.pause()}complete(){this.animation.finish?.()}cancel(){try{this.animation.cancel()}catch{}}stop(){if(this.isStopped)return;this.isStopped=!0;let{state:e}=this;e==="idle"||e==="finished"||(this.updateMotionValue?this.updateMotionValue():this.commitStyles(),this.isPseudoElement||this.cancel())}commitStyles(){let e=this.options?.element;!this.isPseudoElement&&e?.isConnected&&this.animation.commitStyles?.()}get duration(){let e=this.animation.effect?.getComputedTiming?.().duration||0;return g(Number(e))}get iterationDuration(){let{delay:e=0}=this.options||{};return this.duration+g(e)}get time(){return g(Number(this.animation.currentTime)||0)}set time(e){let o=this.finishedTime!==null;this.manualStartTime=null,this.finishedTime=null,this.animation.currentTime=d(e),o&&this.animation.pause()}get speed(){return this.animation.playbackRate}set speed(e){e<0&&(this.finishedTime=null),this.animation.playbackRate=e}get state(){return this.finishedTime!==null?"finished":this.animation.playState}get startTime(){return this.manualStartTime??Number(this.animation.startTime)}set startTime(e){this.manualStartTime=this.animation.startTime=e}attachTimeline({timeline:e,rangeStart:o,rangeEnd:r,observe:i}){return this.allowFlatten&&this.animation.effect?.updateTiming({easing:"linear"}),this.animation.onfinish=null,e&&$()?(this.animation.timeline=e,o&&(this.animation.rangeStart=o),r&&(this.animation.rangeEnd=r),D):i(this)}};var b=class{constructor(e){this.stop=()=>this.runAll("stop"),this.animations=e.filter(Boolean)}get finished(){return Promise.all(this.animations.map(e=>e.finished))}getAll(e){return this.animations[0][e]}setAll(e,o){for(let r=0;r<this.animations.length;r++)this.animations[r][e]=o}attachTimeline(e){let o=this.animations.map(r=>r.attachTimeline(e));return()=>{o.forEach((r,i)=>{r&&r(),this.animations[i].stop()})}}get time(){return this.getAll("time")}set time(e){this.setAll("time",e)}get speed(){return this.getAll("speed")}set speed(e){this.setAll("speed",e)}get state(){return this.getAll("state")}get startTime(){return this.getAll("startTime")}get duration(){return J(this.animations,"duration")}get iterationDuration(){return J(this.animations,"iterationDuration")}runAll(e){this.animations.forEach(o=>o[e]())}play(){this.runAll("play")}pause(){this.runAll("pause")}cancel(){this.runAll("cancel")}complete(){this.runAll("complete")}};function J(t,e){let o=0;for(let r=0;r<t.length;r++){let i=t[r][e];i!==null&&i>o&&(o=i)}return o}var T=class extends b{then(e,o){return this.finished.finally(e).then(()=>{})}};var X=new WeakMap,I=(t,e="")=>`${t}:${e}`;function R(t){let e=X.get(t);return e||(e=new Map,X.set(t,e)),e}function Y(t,e){if(t?.inherit&&e){let{inherit:o,...r}=t;return{...e,...r}}return t}function k(t,e){let o=t?.[e]??t?.default??t;return o!==t?Y(o,t):o}var Q=["borderTopLeftRadius","borderTopRightRadius","borderBottomRightRadius","borderBottomLeftRadius"];var ee=new Set(["borderWidth","borderTopWidth","borderRightWidth","borderBottomWidth","borderLeftWidth","borderRadius",...Q,"width","maxWidth","height","maxHeight","top","right","bottom","left","inset","insetBlock","insetBlockStart","insetBlockEnd","insetInline","insetInlineStart","insetInlineEnd","padding","paddingTop","paddingRight","paddingBottom","paddingLeft","paddingBlock","paddingBlockStart","paddingBlockEnd","paddingInline","paddingInlineStart","paddingInlineEnd","margin","marginTop","marginRight","marginBottom","marginLeft","marginBlock","marginBlockStart","marginBlockEnd","marginInline","marginInlineStart","marginInlineEnd","fontSize","backgroundPositionX","backgroundPositionY"]);function O(t,e){for(let o=0;o<t.length;o++)typeof t[o]=="number"&&ee.has(e)&&(t[o]=t[o]+"px")}function N(t,e,o){if(t==null)return[];if(t instanceof EventTarget)return[t];if(typeof t=="string"){let r=document;e&&(r=e.current);let i=o?.[t]??r.querySelectorAll(t);return i?Array.from(i):[]}return Array.from(t).filter(r=>r!=null)}function v(t,e){let o=window.getComputedStyle(t);return S(e)?o.getPropertyValue(e):o[e]}function te(t,e,o,r){if(t==null)return[];let i=N(t,r),m=i.length;h(!!m,"No valid elements provided.","no-valid-elements");let u=[];for(let s=0;s<m;s++){let n=i[s],a={...o};typeof a.delay=="function"&&(a.delay=a.delay(s,m));for(let l in e){let p=e[l];Array.isArray(p)||(p=[p]);let f={...k(a,l)};f.duration&&(f.duration=d(f.duration)),f.delay&&(f.delay=d(f.delay));let W=R(n),G=I(l,f.pseudoElement||""),K=W.get(G);K&&K.stop(),u.push({map:W,key:G,unresolvedKeyframes:p,options:{...f,element:n,name:l,allowFlatten:!a.type&&!a.ease}})}}for(let s=0;s<u.length;s++){let{unresolvedKeyframes:n,options:a}=u[s],{element:l,name:p,pseudoElement:f}=a;!f&&n[0]===null&&(n[0]=v(l,p)),w(n),O(n,p),!f&&n.length<2&&n.unshift(v(l,p)),a.keyframes=n}let c=[];for(let s=0;s<u.length;s++){let{map:n,key:a,options:l}=u[s],p=new y(l);n.set(a,p),p.finished.finally(()=>n.delete(a)),c.push(p)}return c}var pe=t=>{function e(o,r,i){return new T(te(o,r,i,t))}return e},L=pe();return se(le);})();
 // >>> havesome-factories (scripts/embed_factories.py): do not edit by hand
-// havesome-factories 0.4.0, MIT, https://github.com/Zacaria/havesome-factories
+// havesome-factories 0.5.0, MIT, https://github.com/Zacaria/havesome-factories
 // Built from src/: do not edit, change the version instead.
 var HavesomeFactories = (() => {
   var __defProp = Object.defineProperty;
@@ -78,16 +78,17 @@ var HavesomeFactories = (() => {
   function aboutOf({ about }) {
     if (!about) return null;
     if (about.private) return { private: true };
-    const url = webUrl(about.url);
-    return about.name || url ? { name: about.name, url, link: about.link } : null;
+    const links = (about.links || []).filter((one) => one && webUrl(one.url)).map(({ kind, url, label }) => ({ kind, url, label: label || url.replace(/^https?:\/\//i, "").replace(/\/$/, "") }));
+    return about.name || links.length ? { name: about.name, links } : null;
   }
   function useBubble({ house, t, onCard }) {
-    const root = useRef(null), node = useRef(null), link = useRef(null), timer = useRef(0), pointer = useRef(""), [open, setOpen] = useState(null);
+    const root = useRef(null), node = useRef(null), done = useRef(false), timer = useRef(0), pointer = useRef(""), [open, setOpen] = useState(null);
     const keep = () => {
       clearTimeout(timer.current);
       timer.current = 0;
     }, hide = () => {
       keep();
+      done.current = false;
       setOpen(null);
     };
     const show = (item2, kind, el, hover = false) => {
@@ -134,7 +135,7 @@ var HavesomeFactories = (() => {
       const shown = () => open && open.id === item2.id;
       return ["button", {
         type: "button",
-        "aria-label": label + " · " + (about2.private ? t("private") : about2.name || about2.url),
+        "aria-label": label + " · " + (about2.private ? t("private") : about2.name || about2.links[0].label),
         "aria-expanded": !!shown(),
         onPointerDown: (e) => {
           pointer.current = e.pointerType;
@@ -146,13 +147,15 @@ var HavesomeFactories = (() => {
           if (e.currentTarget.matches(":focus-visible")) show(item2, kind, e.currentTarget);
         },
         onBlur: (e) => {
+          done.current = false;
           if (!inside(e.relatedTarget)) hide();
         },
         onKeyDown: (e) => {
           pointer.current = "";
-          if (e.key === "Tab" && !e.shiftKey && shown() && link.current) {
+          const first = node.current && node.current.querySelector("a");
+          if (e.key === "Tab" && !e.shiftKey && shown() && first && !done.current) {
             e.preventDefault();
-            link.current.focus();
+            first.focus();
           }
         },
         // By touch, the first press shows the bubble; the second one opens the card, or closes the bubble.
@@ -174,23 +177,32 @@ var HavesomeFactories = (() => {
     };
     const bubble = about && h(
       "div",
-      { ref: place, className: "about", role: "group", "aria-label": about.private ? t("private") : about.name || about.url },
+      { ref: place, className: "about", role: "group", "aria-label": about.private ? t("private") : about.name || about.links[0].label },
       about.private && h("span", { className: "about-name" }, h("svg", { viewBox: "0 0 24 24", width: 16, height: 16, fill: "none", stroke: "currentColor", strokeWidth: 2, "aria-hidden": true }, h("rect", { x: 4, y: 11, width: 16, height: 10, rx: 2 }), h("path", { d: "M8 11V7a4 4 0 0 1 8 0v4" })), t("private")),
       about.name && h("b", { className: "about-name" }, about.name),
-      about.url && h("a", {
-        ref: link,
-        href: about.url,
-        target: "_blank",
-        rel: "noopener noreferrer",
-        onKeyDown: (e) => {
-          if (e.key !== "Tab") return;
-          if (e.shiftKey) e.preventDefault();
-          open.el.focus();
+      !about.private && about.links.map(({ kind, url, label }, i) => h(
+        "a",
+        {
+          key: i,
+          href: url,
+          target: "_blank",
+          rel: "noopener noreferrer",
+          onKeyDown: (e) => {
+            if (e.key !== "Tab") return;
+            const links = node.current.querySelectorAll("a");
+            if (e.shiftKey && e.currentTarget === links[0] || !e.shiftKey && e.currentTarget === links[links.length - 1]) {
+              e.preventDefault();
+              done.current = !e.shiftKey;
+              open.el.focus();
+            }
+          },
+          onBlur: (e) => {
+            if (e.relatedTarget !== open.el && !inside(e.relatedTarget)) hide();
+          }
         },
-        onBlur: (e) => {
-          if (e.relatedTarget !== open.el) hide();
-        }
-      }, h("span", null, about.link || about.url.replace(/^https?:\/\//i, "").replace(/\/$/, "")))
+        kind === "github" ? h("svg", { viewBox: "0 0 16 16", width: 16, height: 16, fill: "currentColor", "aria-hidden": true }, h("path", { d: "M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656" })) : h("svg", { viewBox: "0 0 24 24", width: 16, height: 16, fill: "none", stroke: "currentColor", strokeWidth: 2, "aria-hidden": true }, h("circle", { cx: 12, cy: 12, r: 9 }), h("path", { d: "M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" })),
+        h("span", null, label)
+      ))
     );
     return { root, card, bubble };
   }
@@ -2015,8 +2027,9 @@ var HavesomeFactories = (() => {
 .hsf .about{position:absolute;z-index:20;display:grid;max-width:min(260px,calc(100% - 8px));padding:8px 12px;border:1px solid var(--line-strong);border-radius:var(--r-control);background:var(--bg);color:var(--ink);font-size:14px;box-shadow:0 8px 22px color-mix(in srgb,black 30%,transparent)}
 .hsf .about-name{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
 .hsf .about svg{flex:none}
-.hsf .about a{display:flex;align-items:center;min-height:44px;margin-bottom:-8px;color:inherit;text-decoration:underline;text-underline-offset:3px}
-.hsf .about a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hsf .about a{display:flex;align-items:center;gap:8px;min-height:44px;color:inherit;text-decoration:none}
+.hsf .about a:last-child{margin-bottom:-8px}
+.hsf .about a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
 `;
 
   // src/index.js
@@ -2039,7 +2052,7 @@ var HavesomeFactories = (() => {
     setReact(React);
     return Factory;
   };
-  var index_default = { version: "0.4.0", css, factories, withReact };
+  var index_default = { version: "0.5.0", css, factories, withReact };
   return __toCommonJS(index_exports);
 })();
 HavesomeFactories = HavesomeFactories.default;
@@ -2058,7 +2071,7 @@ const Factory = HavesomeFactories.withReact({createElement:h, Fragment, useEffec
 const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === name);
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.46.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.46.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -3833,6 +3846,20 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       return () => { mounted = false; clearInterval(timer); document.removeEventListener('visibilitychange',shown); };
     },[keys]);
   }
+  const linkStore = new Map(Object.entries(snapshot.get('links') || {}));
+  function useProjectLinks(slugs) {
+    const [,redraw] = useState(0), keys = [...new Set(slugs.filter(Boolean))].sort().join(',');
+    useEffect(() => {
+      if (!keys) return;
+      let mounted = true;
+      SDK.fetchJSON(API + 'project-links?projects=' + encodeURIComponent(keys)).then(value => {
+        if (!mounted) return;
+        Object.entries(value.links || {}).forEach(([slug,links]) => linkStore.set(slug,links));
+        snapshot.set('links',Object.fromEntries(linkStore)); redraw(n => n + 1);
+      }).catch(() => {});
+      return () => { mounted = false; };
+    },[keys]);
+  }
   // The queue in the terms of havesome-factories (README, « Contract »).
   function Scene({factory, data, onPick, big, onEnlarge, onError}) {
     useLogo();
@@ -3840,8 +3867,9 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     HOUSE_KINDS.forEach(room => house[room].forEach(item => {
       const project = item.project_slug || item.project, logo = logoStore.get(item.project_slug);
       if (project) projects[project] = {name:text(item.project),logo:logo && logo.src};
-      cards.push({id:houseKey(item),room,title:text(item.title),project,activity:item.activity,stale:item.stale,status:houseState(item,room),item,...(models && modelLook(item))});
+      cards.push({id:houseKey(item),room,title:text(item.title),project,about:project ? {name:text(item.project),links:linkStore.get(item.project_slug) || []} : undefined,activity:item.activity,stale:item.stale,status:houseState(item,room),item,...(models && modelLook(item))});
     }));
+    useProjectLinks(cards.map(card => card.item.project_slug));
     useModelLooks(cards.map(card => card.item),models);
     const labels = {ready:t('houseLabelReady'),scheduled:t('houseLabelScheduled'),work:t('houseLabelWorkOpen'),workOf:t('houseLabelWork',{max:'{slots}'}),mine:t('houseLabelMine'),blocked:t('houseLabelBlocked'),
       exit:t('houseLabelExit'),more:t('houseMore'),later:t('houseLater'),closes:t('deskCloses'),free:t('deskFree'),projects:t('rackProjects'),allProjects:t('sceneAllProjects')};
