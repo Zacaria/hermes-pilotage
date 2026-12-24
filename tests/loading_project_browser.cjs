@@ -1,0 +1,45 @@
+const fs=require('fs'),path=require('path'),assert=require('assert');
+const {chromium}=require('playwright');
+const source=fs.readFileSync(path.join(__dirname,'../desktop/plugin.js'),'utf8')+'\nexport {Board,Pulse,ProjectLogo,LogoPicker,Rack,ProjectPane,syncLogos,logoStore,CSS,CSS_LOADING,CSS_INDICATORS,CSS_TOUCH}; export function configureForTest(){config.modules.products=true;config.modules.communications=true;}';
+const html=`<!doctype html><script type="importmap">{"imports":{"react":"/react.js","react-dom/client":"/react-dom.js","@hermes/plugin-sdk":"/sdk.js"}}</script><div id="root"></div><script type="module" src="/entry.js"></script>`;
+const entry=`import React from 'react'; import {createRoot} from 'react-dom/client'; import plugin,{Board,Pulse,ProjectLogo,LogoPicker,Rack,ProjectPane,syncLogos,logoStore,configureForTest} from './plugin.js';
+window.pending=[];window.settle=(needle,value,ok=true)=>{let i=pending.findIndex(x=>x.path.includes(needle));if(i<0)throw Error('missing '+needle);let p=pending.splice(i,1)[0];ok?p.resolve(value):p.reject(Error('offline'));};
+plugin.register({onDispose(){},registerMany(){},storage:{get:(k,d)=>d,set(){}},rest:path=>new Promise((resolve,reject)=>pending.push({path,resolve,reject}))}); configureForTest();
+const root=createRoot(document.getElementById('root'));window.render=(component,props={},overview=false)=>root.render(React.createElement('div',{className:'pilotage'},React.createElement('div',{className:overview?'overview':''},React.createElement({Board,Pulse,ProjectLogo,LogoPicker,Rack,ProjectPane}[component],props))));
+window.sync=syncLogos;window.logoStore=logoStore;window.render('Board',{products:null,only:'example',loading:true,error:''});`;
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium',args:['--no-sandbox']});
+ try{for(const width of [1280,390]){
+  const context=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce'}),page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('http://pilotage.test/**',route=>{const name=new URL(route.request().url()).pathname.slice(1),files={'':html,'entry.js':entry,'plugin.js':source,'sdk.js':'export const host={}, ROUTES_AREA="routes", SIDEBAR_NAV_AREA="sidebar";'};const body=files[name]??(['react.js','react-dom.js'].includes(name)?fs.readFileSync(path.join(process.env.REACT_ESM_DIR,name),'utf8'):undefined);return route.fulfill({status:body===undefined?404:200,contentType:name.endsWith('.js')?'text/javascript':'text/html',body:body||''});});
+  await page.goto('http://pilotage.test/'); await page.locator('.board-loading').waitFor();
+  assert.equal(await page.locator('.board-loading .board-row').count(),1); assert.equal(await page.locator('.board-loading .board-cell').count(),5);
+  const glint=page.locator('.board-loading .sk-glint').first(), before=await glint.evaluate(n=>getComputedStyle(n).transform); await page.waitForTimeout(500); assert.notEqual(await glint.evaluate(n=>getComputedStyle(n).transform),before);
+  await page.evaluate(()=>render('Board',{products:null,loading:true,error:''})); await page.waitForFunction(()=>document.querySelectorAll('.board-loading .board-row').length===3); assert.equal(await page.locator('.board-loading .board-cell').count(),15);
+  await page.evaluate(()=>render('Board',{products:null,only:'example',loading:false,error:'offline'})); await page.locator('.departure-board [role=alert]').waitFor(); assert.equal(await page.locator('.board-loading').count(),0);
+  await page.evaluate(()=>render('Board',{products:[{project:'example',name:'Example',kpis:{visits:{week:3}}}],only:'example',loading:true,error:''})); await page.locator('.board-refresh').waitFor(); assert.equal(await page.locator('.board-loading').count(),0);
+  await page.evaluate(()=>render('Board',{products:[],only:'example',loading:false,error:''})); await page.locator('.departure-board').waitFor({state:'detached'});
+  await page.evaluate(()=>{sync([{slug:'example',logo:'v1'}]);render('ProjectLogo',{slug:'example',name:'Example',size:28})}); await page.locator('.logo-loading').waitFor();
+  await page.evaluate(()=>settle('logos',{logos:{example:{v:'v1',src:'data:image/png;base64,AA=='}}})); await page.locator('.project-logo img').waitFor(); assert.equal(await page.locator('.logo-loading').count(),0);
+  await page.evaluate(()=>{sync([{slug:'example',logo:'v2'}])}); await page.waitForFunction(()=>pending.some(x=>x.path.includes('logos'))); assert.equal(await page.locator('.project-logo img').count(),1); await page.evaluate(()=>settle('logos',null,false)); assert.equal(await page.locator('.project-logo img').count(),1);
+  await page.evaluate(()=>{logoStore.delete('example');sync([{slug:'example',logo:'v3'}])}); await page.locator('.logo-loading').waitFor(); await page.evaluate(()=>settle('logos',null,false)); await page.locator('.logo-initials').waitFor(); assert.equal(await page.locator('.logo-loading').count(),0);
+  await page.evaluate(()=>{logoStore.set('example',{v:'v1',src:'data:image/png;base64,AA=='});render('LogoPicker',{slug:'example',name:'Example',setNotice:()=>{},setError:()=>{}})});
+  await page.locator('.logo-button').click(); await page.locator('.logo-picker .menu-list button').nth(1).click(); await page.locator('.logo-picker-loading').waitFor(); assert.equal(await page.locator('.logo-tile-sk').evaluate(n=>n.getBoundingClientRect().width),40);
+  await page.waitForFunction(()=>pending.some(x=>x.path.includes('/logo'))); await page.evaluate(()=>settle('/logo',{logo:null})); await page.locator('.logo-picker-loading').waitFor({state:'detached'});
+  await page.evaluate(()=>{window.dataFixture={generated_at:Date.now()/1000,projets:[],autres:[],a_trier:[],hors_projet:[],de_cote:[],a_toi:[],projects:[]};render('Rack',{data:dataFixture,counts:[],doneDays:7})});
+  await page.locator('.strip-badge-loading').waitFor(); await page.waitForFunction(()=>pending.some(x=>x.path.endsWith('communications'))); await page.evaluate(()=>settle('communications',{posts:[{status:'draft',validated:false}]})); await page.locator('.rack-foot .strip-badge').waitFor(); assert.equal(await page.locator('.strip-badge-loading').count(),0);
+  await page.evaluate(()=>render('Board',{products:[],loading:false,error:''})); await page.locator('.rack').waitFor({state:'detached'}); await page.evaluate(()=>render('Rack',{data:dataFixture,counts:[],doneDays:7})); await page.locator('.strip-badge-loading').waitFor(); await page.waitForFunction(()=>pending.some(x=>x.path.endsWith('communications'))); await page.evaluate(()=>settle('communications',null,false)); await page.locator('.rack-foot [role=alert]').waitFor(); assert.equal(await page.locator('.strip-badge-loading').count(),0);
+  await page.evaluate(()=>render('ProjectPane',{slug:'example',data:dataFixture,products:[{project:'example',name:'Example',kpis:{}}],loading:false,productError:'',onRefresh:()=>{},reload:()=>{},onBack:()=>{},onHistory:()=>{},onPoint:()=>{}}));
+  await page.locator('.op-links-loading').waitFor(); assert.equal(await page.locator('.op-links-loading .op-link-sk').count(),7); assert.equal(await page.locator('.op-skeleton .op-chip-sk').count(),6);
+  await page.waitForFunction(()=>pending.some(x=>x.path.endsWith('products/example'))); await page.evaluate(()=>{settle('projects/example',{objective:null});settle('products/example',{objective:null,links:{},aspects:[]})});
+  await page.locator('.op-skeleton').waitFor({state:'detached'}); await page.locator('.op-links-loading').waitFor({state:'detached'}); assert.equal(await page.locator('.op-links .btn').count(),7);
+  await page.evaluate(()=>render('Pulse',{metrics:null,metricPending:true,days:7,indicators:{pending:true}},true)); await page.locator('.pulse-value .sk').first().waitFor();
+  assert.equal(await page.locator('.pulse-tile').count(),8); assert.equal(await page.locator('.pulse-curve-sk').count(),8);
+  const pendingHeights=await page.locator('.pulse-tile').evaluateAll(ns=>ns.map(n=>n.getBoundingClientRect().height));
+  await page.evaluate(()=>render('Pulse',{metrics:{days:7,window:{livraisons:3,idee_livraison_h:2,attente_h:1,attentes:1,reprise:0,essais:1,reprises:0},curve:[{livraisons:1,idee_livraison_h:2,attente_h:1,reprise:0}],projects:[]},metricPending:false,days:7,indicators:{window:{without_owner:1,deliveries:2,autonomy_pct:50,requests:2,parallelism:1,tokens_per_card:100},daily:[{without_owner_pct:50,autonomy_pct:50,parallelism:1,tokens_per_card:100}]}},true));
+  await page.locator('.pulse-value .sk').first().waitFor({state:'detached'}); const loadedHeights=await page.locator('.pulse-tile').evaluateAll(ns=>ns.map(n=>n.getBoundingClientRect().height));
+  assert(pendingHeights.every((v,i)=>Math.abs(v-loadedHeights[i])<=1),JSON.stringify({pendingHeights,loadedHeights}));
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(errors,[]); await context.close(); console.log('ok board and logos '+width);
+ }}finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exit(1)});

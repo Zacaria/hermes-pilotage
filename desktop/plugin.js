@@ -2637,7 +2637,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       onKeyDown:e => { if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); open(); }},...linked(label));
   };
   // Project logo store
-  const logoStore = new Map(Object.entries(snapshot.get('logos') || {})), logoListeners = new Set();
+  const logoStore = new Map(Object.entries(snapshot.get('logos') || {})), logoListeners = new Set(), logoWaiting = new Set();
   let logoPending = null, logoRevision = 0;
   function projectInitials(name) {
     const words = String(name || '').split(/[\s\-_.]+/u).filter(Boolean);
@@ -2651,12 +2651,14 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     for (const p of projects) if (!p.logo && logoStore.delete(p.slug)) changed = true;
     if (changed) saveLogos();
     if (!projects.some(p=>p.logo && logoStore.get(p.slug)?.v !== p.logo)) return Promise.resolve();
+    for (const p of projects) if (p.logo && !logoStore.has(p.slug)) logoWaiting.add(p.slug);
+    logoNotify();
     if (!logoPending) {
       const revision = logoRevision;
       logoPending = SDK.fetchJSON(API+'logos').then(r=>{
         if (revision !== logoRevision) return;
         logoStore.clear(); Object.entries(r.logos || {}).forEach(([slug,value])=>logoStore.set(slug,value)); saveLogos();
-      }).catch(()=>{}).finally(()=>{logoPending=null;});
+      }).catch(()=>{}).finally(()=>{logoPending=null; logoWaiting.clear(); logoNotify();});
     }
     return logoPending;
   }
@@ -2684,7 +2686,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const logo = useLogo(slug), pattern = logoPattern(slug);
     return h('span',{className:'project-logo','aria-hidden':true,style:{width:size,height:size}},logo
       ? h('img',{src:logo.src,alt:''})
-      : h('svg',{viewBox:'0 0 32 32'},h('path',{d:pattern.d,fill:pattern.color}),h('text',{x:16,y:17,textAnchor:'middle',dominantBaseline:'central',className:'logo-initials'},projectInitials(name))));
+      : logoWaiting.has(slug) ? sk('100%','logo-loading') : h('svg',{viewBox:'0 0 32 32'},h('path',{d:pattern.d,fill:pattern.color}),h('text',{x:16,y:17,textAnchor:'middle',dominantBaseline:'central',className:'logo-initials'},projectInitials(name))));
   }
   // Model summaries are shared by all mounted card rows and refreshed only while visible.
   const modelCache = new Map(), modelPending = new Map(), modelFlights = new Set();
@@ -2730,7 +2732,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       return () => { mounted = false; if (observer) observer.disconnect(); clearInterval(timer); document.removeEventListener('visibilitychange',shown); };
     },[board,task_id]);
     if (!board || !task_id) return null;
-    return h('span',{ref:node,className:'card-models' + (!result ? ' card-models-loading' : ''),role:!result ? 'status' : undefined,'aria-label':!result ? t('sheetLoading') : undefined},!result ? h('span',{className:'card-models-skeleton','aria-hidden':'true'}) : result.error ? t('modelReadFailed') : modelSummary(result.value));
+    return h('span',{ref:node,className:'card-models' + (!result ? ' card-models-loading' : ''),role:!result ? 'status' : undefined,'aria-label':!result ? t('sheetLoading') : undefined},!result ? sk('90px','card-models-sk') : result.error ? t('modelReadFailed') : modelSummary(result.value));
   }
   const cardTitle = (item,label) => h('span',{className:'card-title-with-models'},cardLink(item,label),item.board && item.task_id && h(CardModels,{board:item.board,task_id:item.task_id}));
   // A status word always comes with its picto (same Lucide set as the checkpoints).
@@ -2905,7 +2907,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const zone = {onDragOver:e=>e.preventDefault(),onDrop:e=>{e.preventDefault();addFiles(e.dataTransfer.files);},onPaste:e=>{const files=Array.from(e.clipboardData.files); if(files.length){e.preventDefault();addFiles(files);}}};
     const input = h('input',{ref:fileInput,type:'file',accept:'image/png,image/jpeg,image/gif,image/webp',multiple:true,hidden:true,onChange:e=>{addFiles(e.target.files);e.target.value='';}});
     const button = h('button',{type:'button',className:'composer-btn','aria-label':t('attachImage'),title:t('attachImage'),disabled:busy || reading,onClick:()=>fileInput.current.click()},icon('image'));
-    const thumbs = images.length>0 && h('div',{className:'composer-images'},...images.map((image,i)=>h('div',{className:'composer-thumb',key:i},h('img',{src:image.preview,alt:''}),h('button',{type:'button',className:'composer-remove','aria-label':t('removeImage'),title:t('removeImage'),disabled:busy,onClick:()=>remove(i)},'×'))));
+    const thumbs = (images.length>0 || reading) && h('div',{className:'composer-images'},...images.map((image,i)=>h('div',{className:'composer-thumb',key:i},h('img',{src:image.preview,alt:''}),h('button',{type:'button',className:'composer-remove','aria-label':t('removeImage'),title:t('removeImage'),disabled:busy,onClick:()=>remove(i)},'×'))),reading && loadingBox(t('sheetLoading'),'composer-thumb composer-reading',sk('100%','composer-reading-sk')));
     return {images, error, reading, clear, payload, zone, input, button, thumbs};
   }
   function Row({item, triage, profiles, reload, deck, outbox, focusReply}) {
@@ -2942,7 +2944,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     return h('div',{ref:rowRef,className:'ask' + (mode === 'reply' || mode === 'abandon' ? ' open' : '')},...head,acts,...panels);
   }
 
-  function Ask({projects, reload}) {
+  function Ask({projects, reload, loading}) {
     // A request being written survives a reload: its panel reopens with the text and the project.
     const [value,setValue,clearValue] = useDraft('request'), [project,setProject,clearProject] = useDraft('request-project');
     const [open,setOpen] = useState(() => !!value.trim()), [pending,setPending] = useState(false), [message,setMessage] = useState(''), [sent,setSent] = useState(null), [pickerOpen,setPickerOpen] = useState(false);
@@ -2969,7 +2971,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
           h('textarea',{ref:area,value,autoFocus:true,disabled:pending,placeholder:t('requestPlaceholder'),onChange:e=>setValue(e.target.value),onKeyDown:e=>{if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && value.trim() && !pick.reading) send();}}),
           pick.thumbs,
           h('div',{className:'ask-tools'},pick.input,pick.button,
-            h(ProjectPicker,{projects:[{slug:'',name:t('noProject')},...projects],selected:[project],onChange:values=>setProject(values[0]),open:pickerOpen,setOpen:setPickerOpen,single:true,disabled:pending,onKeyboardSelect:()=>area.current && area.current.focus()})),
+            h(ProjectPicker,{loading,projects:[{slug:'',name:t('noProject')},...projects],selected:[project],onChange:values=>setProject(values[0]),open:pickerOpen,setOpen:setPickerOpen,single:true,disabled:pending,onKeyboardSelect:()=>area.current && area.current.focus()})),
           pick.error && h('p',{className:'ask-err',role:'alert'},pick.error),
           message && h('p',{className:'ask-err',role:'alert'},text(message)),
           button(pending ? t('sending') : t('send'),send,'btn primary',pending || pick.reading || !value.trim()))),
@@ -3078,16 +3080,19 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const away = slug => (parked || []).some(x => x.slug === slug);
     const list = (products || []).filter(p => !only || p.project === only).sort((a, b) => Number(away(a.project)) - Number(away(b.project)));
     const allEmpty = !!products && list.length > 0 && list.every(p => !metrics.some(([key]) => measured((p.kpis || {})[key])));
-    if (only && !list.length) return null;   // not a public product: no figures to show
+    if (only && products && !list.length) return null;   // not a public product: no figures to show
     return h('section',{className:'section departure-board' + (only ? ' board-single' : '')},
       h('div',{className:'section-head'},
         h('div',null,h('h2',null,only ? t('figures') : t('departures')),
           h('p',{className:'caption'},t('lastSeven'),!allEmpty && h('span',{className:'board-legend'},t('legend')))),
-        button(t('refresh'),onRefresh,'btn',loading)),
+        button(t('refresh'),onRefresh,'btn',loading),
+        products && loading && loadingBox(t('sheetLoading'),'board-refresh',sk('100%'))),
       error && h('p',{role:'alert'},text(error)),
       allEmpty && h('p',{className:'figures-empty'},only ? t('figuresEmpty') : t('figuresEmptyMany',{count:list.length}),!only && h('small',null,text(list.map(p => p.name).join(' · ')))),
       !allEmpty && h('div',{className:'board-head','aria-hidden':true},h('span',null,t('product')),...metrics.map(([key, label]) => h('span',{key,title:key === 'actions' ? undefined : (list.map(p => (p.kpis || {})[key]).find(k => k && k.about && k.about.counts) || {}).about?.counts || (t(label) + ' · ' + (((list[0] || {}).kpis || {})[key]?.about?.source || ''))},t(label)))),
-      !allEmpty && (!products ? (error ? null : h('div',{className:'board-loading',role:'status','aria-busy':true,'aria-label':t('sheetLoading')},...[0,1,2].map(i => h('div',{key:i,className:'board-row'},sk('70%','sk-title')))))
+      !allEmpty && (!products ? (error ? null : loadingBox(t('sheetLoading'),'board-loading',...Array.from({length:only ? 1 : 3},(_,i) => h('div',{key:i,className:'board-row'},
+        !only && h('div',{className:'board-name'},sk('70%','board-sk-name')),
+        ...metrics.map(([key]) => h('div',{key,className:'board-cell'},h('span',{className:'board-label'},sk('70%','board-sk-label')),sk('55%','board-sk-value'),sk('75%','board-sk-prev')))))))
         : list.map(p => {
           const kpis = p.kpis || {}, none = !metrics.some(([key]) => measured(kpis[key]));
           return h('div',{className:'board-row' + (none ? ' board-empty' : ''),key:p.slug,'data-slug':p.slug},
@@ -3153,12 +3158,13 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   }
   // Posts still waiting for his approval (drafts not validated), counted on each board refresh.
   const comTodoCount = r => ((r && r.posts) || []).filter(p => p.status === 'draft' && !p.validated && !p.discarded).length;
+  let comLast = null;
   function useComTodo(enabled, stamp) {
     const [count, setCount] = useState(null), [error,setError] = useState(false), [attempt,setAttempt] = useState(0);
     useEffect(() => {
       if (!enabled) return undefined;
       let live = true;
-      SDK.fetchJSON(API + 'communications').then(r => { if (live) { setCount(comTodoCount(r)); setError(false); } }).catch(() => { if (live) { setCount(null); setError(true); } });
+      SDK.fetchJSON(API + 'communications').then(r => { if (live) { comLast = r; setCount(comTodoCount(r)); setError(false); } }).catch(() => { if (live) { setCount(null); setError(true); } });
       // The open Communications list shares each reload, so « Écarter » lowers the badge at once.
       const shared = e => { setCount(e.detail); setError(false); };
       window.addEventListener('pilotage-com-todo', shared);
@@ -3208,6 +3214,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       (config.modules.communications || config.modules.requests) && h('footer',{className:'rack-foot'},
         config.modules.communications && h('button',{type:'button',className:'strip strip-foot','aria-current':selected === '#liste/communications' ? 'page' : undefined,onClick:() => onSelect('#liste/communications')},
           icon('comms'),h('span',{className:'strip-foot-label'},'Communications'),
+          comTodo === null && !comError && loadingBox(t('sheetLoading'),'strip-badge-loading',sk('26px','strip-badge-sk')),
           comTodo > 0 && h('b',{className:'strip-badge',title:t('comTodo' + plural(comTodo),{count:comTodo}),'aria-label':t('comTodo' + plural(comTodo),{count:comTodo})},comTodo)),
         config.modules.communications && comError && h(ReadFailed,{what:t('communicationsReadFailed'),retry:retryCom}),
         config.modules.requests && h('button',{type:'button',className:'strip strip-foot ask-mobile',onClick:()=>window.dispatchEvent(new CustomEvent('pilotage-open-request'))},icon('plus'),h('span',null,t('request')))));
@@ -3267,7 +3274,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       h('div',{className:'comms-dialog',role:'dialog','aria-modal':'true','aria-labelledby':'comms-dialog-title'},
         h('header',null,h('h2',{id:'comms-dialog-title'},[channel,text(post.project_name || post.tag || post.project || ''),date].filter(Boolean).join(' · ')),h('button',{type:'button',className:'btn','aria-label':t('close'),onClick:close},icon('xmark'))),
         h('p',null,post.status === 'scheduled' ? t('comScheduled') : approved ? t('comApprovedFull') : t('comReview')),
-        ...(post.assets || []).filter(a => safe(a.url)).map((a,i) => a.type === 'image' ? h('img',{key:i,src:a.url,alt:t('comImage')}) : a.type === 'video' ? h('video',{key:i,controls:true,preload:'none',poster:safe(a.thumbnail) ? a.thumbnail : undefined,src:a.url}) : null),
+        ...(post.assets || []).filter(a => safe(a.url)).map((a,i) => a.type === 'image' || a.type === 'video' ? h(CommunicationMedia,{key:i,asset:a,poster:safe(a.thumbnail) ? a.thumbnail : undefined}) : null),
         h('textarea',{rows:12,value,onChange:e => setValue(e.target.value),'aria-label':t('comText')}),
         h('p',{className:count > limit ? 'comms-counter over' : 'comms-counter'},post.channel === 'x' ? count + ' / 280' : t('comCharacters' + plural(count),{count})),
         pending && h('p',{role:'status'},t(later ? 'comSyncLater' : 'comSync')),
@@ -3280,11 +3287,24 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
           h('button',{type:'button',className:'btn',onClick:close},icon('xmark'),t('close')))),
       confirming && h(ConfirmDiscard,{post,onCancel:() => setConfirming(false),onConfirm:discard}));
   }
+  function CommunicationMedia({asset, poster}) {
+    const [loading,setLoading] = useState(asset.type === 'image' || !!poster);
+    useEffect(() => {
+      setLoading(asset.type === 'image' || !!poster);
+      if (asset.type !== 'video' || !poster) return undefined;
+      const probe = new Image(); probe.onload = probe.onerror = () => setLoading(false); probe.src = poster;
+      return () => { probe.onload = probe.onerror = null; };
+    }, [asset.url, asset.type, poster]);
+    return h('div',{className:'comms-media' + (loading ? ' is-loading' : '')},
+      loading && loadingBox(t('sheetLoading'),'comms-media-loading',sk('100%','comms-media-sk')),
+      asset.type === 'image' ? h('img',{src:asset.url,alt:t('comImage'),onLoad:()=>setLoading(false),onError:()=>setLoading(false),style:loading ? {visibility:'hidden',position:'absolute'} : null}) :
+        h('video',{controls:true,preload:'none',poster,src:asset.url}));
+  }
   function Communications({scope, onPick}) {
-    const [data,setData] = useState(null), [error,setError] = useState(''), [busy,setBusy] = useState('');
+    const [data,setData] = useState(comLast), [error,setError] = useState(''), [busy,setBusy] = useState('');
     const [onlyTodo,setOnlyTodo] = useState(false), [showDiscarded,setShowDiscarded] = useState(false), [selected,setSelected] = useState(null), [syncing,setSyncing] = useState(false), [syncMessage,setSyncMessage] = useState(''), [confirming,setConfirming] = useState(null);
     const load = useCallback(async () => {
-      try { const result = await SDK.fetchJSON(API + 'communications'); setData(result); setError(''); window.dispatchEvent(new CustomEvent('pilotage-com-todo',{detail:comTodoCount(result)})); return result; }
+      try { const result = await SDK.fetchJSON(API + 'communications'); comLast = result; setData(result); setError(''); window.dispatchEvent(new CustomEvent('pilotage-com-todo',{detail:comTodoCount(result)})); return result; }
       catch (e) { setError(readError(e)); }
     }, []);
     useEffect(() => { load().then(result => {
@@ -3330,21 +3350,22 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       .sort((a,b) => (a.due_at ? Date.parse(a.due_at) : Infinity) - (b.due_at ? Date.parse(b.due_at) : Infinity));
     const touched = (i,id) => ['a','b','post_id'].some(k => (i.args || {})[k] === id);
     const failures = items.filter(i => i.state === 'failed' || i.state === 'uncertain');
-    if (scope !== 'all' && !inScope.length && !error && !syncing && !selected) return null;
+    if (scope !== 'all' && data && !inScope.length && !error && !syncing && !selected) return null;
     const groups = {};
     posts.forEach(p => { const day = p.due_at ? dayKey(new Date(p.due_at)) : ''; (groups[day] || (groups[day] = [])).push(p); });
     const channel = c => ({linkedin:'LinkedIn',x:'X',facebook:'Facebook',instagram:'Instagram'}[c] || c);
     const movePosts = scoped.filter(p => p.due_at && Date.parse(p.due_at) >= now).sort((a,b) => Date.parse(a.due_at) - Date.parse(b.due_at));
     return h('section',{className:'section communications'},scope !== 'all' && h('h2',null,t('comPlanned')),
       h('div',{className:'comms-toolbar'},h('button',{type:'button',className:'btn',disabled:syncing,onClick:manualSync},icon('refresh-cw'),t('comSynchronize')),
-        h('span',{className:'caption'},(data && data.synced_at ? t('comCheckedAt',{time:fmt(new Date(data.synced_at * 1000),{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}) : t('comNotSynced')) + ' · ' + t(todoCount > 1 ? 'comTodoOther' : 'comTodoOne',{count:todoCount})),
-        h('button',{type:'button',className:'btn','aria-pressed':!!onlyTodo && !listing,onClick:() => { setOnlyTodo(!onlyTodo || !!listing); setShowDiscarded(false); }},icon('done'),t('comReviewCount',{count:todoCount})),
+        (!data && !error || syncing) ? loadingBox(t('sheetLoading'),'caption comms-caption-loading',sk('200px')) : data && h('span',{className:'caption'},(data.synced_at ? t('comCheckedAt',{time:fmt(new Date(data.synced_at * 1000),{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}) : t('comNotSynced')) + ' · ' + t(todoCount > 1 ? 'comTodoOther' : 'comTodoOne',{count:todoCount})),
+        data ? h('button',{type:'button',className:'btn','aria-pressed':!!onlyTodo && !listing,onClick:() => { setOnlyTodo(!onlyTodo || !!listing); setShowDiscarded(false); }},icon('done'),t('comReviewCount',{count:todoCount})) : !error && h('button',{type:'button',className:'btn comms-review-loading',disabled:true,'aria-label':t('sheetLoading')},sk('100px')),
         discarded.length > 0 && h('button',{type:'button',className:'btn','aria-pressed':!!listing,onClick:() => setShowDiscarded(!listing)},icon('minus'),t('comDiscardedCount',{count:discarded.length}))),
       syncMessage && h('p',{role:data && data.error === syncMessage ? 'alert' : 'status'},data && data.error === syncMessage ? text(syncMessage) : syncMessage),
       selected && h(CommunicationDialog,{post:selected,items,close:() => setSelected(null),load}),
       confirming && h(ConfirmDiscard,{post:confirming,onCancel:() => setConfirming(null),onConfirm:() => { setConfirming(null); action('discard',{post_id:confirming.id},confirming.id); }}),
       (error || (data && data.error)) && h('p',{role:'alert'},text(error || data.error)),
       ...failures.map(i => { const p = all.find(p => touched(i,p.id)); return h('p',{role:'alert',key:i.id},text((p ? p.hook + ' : ' : '') + (i.error || t('comSyncFailed')))); }),
+      !data && !error && loadingBox(t('sheetLoading'),'comms-day comms-loading',h('h3',null,sk('120px')),...Array.from({length:4},(_,i)=>h('div',{className:'comms-row',key:i},h('span',{className:'comms-time'},sk('40px')),h('span',{className:'comms-channel'},sk('70px')),h('span',{className:'comms-hook'},sk('80%')),h('span',{className:'comms-status'},sk('65px')),h('span',{className:'comms-moves'},sk('80px'))))),
       data && !posts.length && h('p',{className:'none'},t('comEmpty')),
       ...Object.keys(groups).sort((a,b) => !a ? 1 : !b ? -1 : a.localeCompare(b)).map(day => h('div',{className:'comms-day',key:day || 'none'},
         h('h3',null,day ? dayLabel(day).join(' · ') : t('undated')),
@@ -3390,7 +3411,15 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
           cardId(i.board, i.task_id))));
     }));
   }
-  function ProjectPicker({projects, selected, onChange, open, setOpen, single, disabled, onKeyboardSelect}) {
+  function TimelineSkeleton({rows=5, projects=true}) {
+    return loadingBox(t('sheetLoading'),'timeline-skeleton timeline-day',
+      h('h3',null,sk('160px')),
+      ...Array.from({length:rows},(_,i)=>h('div',{className:'timeline-line',key:i},
+        projects && h('span',{className:'news-project'},sk('80%')),
+        h('span',{className:'timeline-text'},sk('90%'),sk('65%')),
+        h('span',{className:'timeline-id'},sk('72px')))));
+  }
+  function ProjectPicker({projects, selected, onChange, open, setOpen, single, disabled, onKeyboardSelect, loading}) {
     const [query,setQuery] = useState(''), [active,setActive] = useState(0), root=useRef(null);
     useEffect(() => { if (!open && single) {setQuery('');setActive(0);} },[open,single]);
     useEffect(() => { if (!open) return; const outside=e => { if (root.current && !root.current.contains(e.target)) setOpen(false); }; document.addEventListener('pointerdown',outside); return () => document.removeEventListener('pointerdown',outside); },[open]);
@@ -3410,9 +3439,9 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       !single && selected.length > 0 && h('button',{type:'button',className:'picker-clear','aria-label':t('historyClear'),onClick:()=>onChange([])},'×')),
       open && h('div',{className:'picker-popover',role:'dialog','aria-label':t('project')},
         h('input',{type:'search',value:query,'aria-label':t('historySearch'),placeholder:t('historySearch'),autoFocus:true,role:single?'combobox':undefined,'aria-expanded':single?true:undefined,'aria-controls':single?'request-project-options':undefined,'aria-activedescendant':single && matches[active]?'request-project-option-'+active:undefined,'aria-autocomplete':single?'list':undefined,onChange:e=>{setQuery(e.target.value);setActive(0);},onKeyDown:searchKey}),
-        h('div',{className:'picker-options',id:single?'request-project-options':undefined,role:single?'listbox':undefined},...matches.map((p,i)=>single ? h('button',{type:'button',key:p.slug,id:'request-project-option-'+i,role:'option',className:'btn picker-choice','aria-selected':i===active,'data-chosen':selected.includes(p.slug),onMouseMove:()=>setActive(i),onClick:()=>choose(p)},text(p.name)) : h('label',{key:p.slug},h('input',{type:'checkbox',checked:selected.includes(p.slug),onChange:e=>onChange(e.target.checked ? [...selected,p.slug] : selected.filter(s=>s!==p.slug))}),text(p.name))))));
+        h('div',{className:'picker-options',id:single?'request-project-options':undefined,role:single?'listbox':undefined},...matches.map((p,i)=>single ? h('button',{type:'button',key:p.slug,id:'request-project-option-'+i,role:'option',className:'btn picker-choice','aria-selected':i===active,'data-chosen':selected.includes(p.slug),onMouseMove:()=>setActive(i),onClick:()=>choose(p)},text(p.name)) : h('label',{key:p.slug},h('input',{type:'checkbox',checked:selected.includes(p.slug),onChange:e=>onChange(e.target.checked ? [...selected,p.slug] : selected.filter(s=>s!==p.slug))}),text(p.name))),loading && loadingBox(t('sheetLoading'),'picker-loading',...Array.from({length:4},(_,i)=>h('div',{className:'picker-loading-row',key:i},sk('75%')))))));
   }
-  function HistoryPanel({initialProject, projects, close, onPick}) {
+  function HistoryPanel({initialProject, projects, close, onPick, loading}) {
     const [selected,setSelected] = useState(initialProject ? [initialProject] : []), [day,setDay] = useState(''), [pickerOpen,setPickerOpen] = useState(false);
     const [result,setResult] = useState(null), [busy,setBusy] = useState(true), [error,setError] = useState('');
     const limit = () => Math.max(420, innerWidth - 80), clamp = w => Math.max(420, Math.min(limit(), Number(w) || 560));
@@ -3427,10 +3456,10 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       h('div',{className:'history-panel',ref:panel,style:{'--history-width':width+'px'},role:'dialog','aria-modal':'true','aria-labelledby':'history-title',tabIndex:-1,onKeyDown:key},
         h('div',{className:'history-resize',role:'separator',tabIndex:0,'aria-orientation':'vertical','aria-label':t('historyWidth'),'aria-valuenow':Math.round(width),'aria-valuemin':420,'aria-valuemax':limit(),
           onPointerDown:e=>{drag.current=true;e.currentTarget.setPointerCapture(e.pointerId);document.documentElement.dataset.pilotageResizing='1';},onPointerMove:e=>{if(drag.current)updateWidth(innerWidth-e.clientX);},onPointerUp:e=>{if(!drag.current)return;updateWidth(innerWidth-e.clientX);storage.set('historyWidth',widthRef.current);drag.current=false;delete document.documentElement.dataset.pilotageResizing;},onPointerCancel:()=>{drag.current=false;delete document.documentElement.dataset.pilotageResizing;},onKeyDown:e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();storage.set('historyWidth',updateWidth(widthRef.current+(e.key==='ArrowLeft'?20:-20)));}}}),
-        h('header',{className:'history-header'},h('h2',{id:'history-title'},t('history')),h(ProjectPicker,{projects,selected,onChange:filter,open:pickerOpen,setOpen:setPickerOpen}),h('button',{type:'button',className:'btn history-close','aria-label':t('close'),onClick:close},'×'),
-          h('div',{className:'history-date'},h('button',{type:'button',className:'btn','aria-label':t('historyPrevious'),disabled:busy || !result || !result.previous,onClick:()=>setDay(result.previous)},'←'),h('span',{'aria-live':'polite'},result && result.day ? fmt(new Date(result.day+'T12:00:00Z'),{weekday:'long',day:'numeric',month:'long'}) : '—'),h('button',{type:'button',className:'btn','aria-label':t('historyNext'),disabled:busy || !result || !result.next,onClick:()=>setDay(result.next)},'→'))),
-        h('div',{className:'history-body'},busy && !result && h('div',{'aria-busy':true},sk('80%','sk-title'),sk('65%','sk-title')),error && h('p',{role:'alert'},text(error)),
-          result && !result.items.length && h('p',{className:'none'},t('historyEmpty')),
+        h('header',{className:'history-header'},h('h2',{id:'history-title'},t('history')),h(ProjectPicker,{loading,projects,selected,onChange:filter,open:pickerOpen,setOpen:setPickerOpen}),h('button',{type:'button',className:'btn history-close','aria-label':t('close'),onClick:close},'×'),
+          h('div',{className:'history-date'},h('button',{type:'button',className:'btn','aria-label':t('historyPrevious'),disabled:busy || !result || !result.previous,onClick:()=>setDay(result.previous)},'←'),h('span',{'aria-live':'polite'},result && result.day ? fmt(new Date(result.day+'T12:00:00Z'),{weekday:'long',day:'numeric',month:'long'}) : busy && !error ? sk('160px') : '—'),h('button',{type:'button',className:'btn','aria-label':t('historyNext'),disabled:busy || !result || !result.next,onClick:()=>setDay(result.next)},'→'))),
+        h('div',{className:'history-body'},error ? h('p',{role:'alert'},text(error)) : busy ? h(TimelineSkeleton,{rows:5,projects:true}) :
+          result && !result.items.length ? h('p',{className:'none'},t('historyEmpty')) :
           result && result.items.length > 0 && h('div',{className:'timeline-day'},...result.items.map((i,n)=>h('div',{className:'timeline-line',key:i.board+i.task_id+n},h('button',{type:'button',className:'news-project',onClick:()=>{onPick(i.project.slug);close();}},text(i.project.name)),h('span',{className:'timeline-text',title:i.text},cardTitle(i, i.text)),cardId(i.board,i.task_id)))))));
   }
   // The four figures above Waiting on you (/metrics, docs/pilotage.md):
@@ -3492,8 +3521,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
           onClick:() => setOpen(open === m.key ? null : m.key)},
         h('span',{className:'pulse-label'},text(t(m.label))),
         h('b',{className:'pulse-value'},w ? text(m.value(w, metrics.days)) : metricPending ? sk('60%','sk-title') : '—'),
-        w && h('small',{className:'pulse-sub'},text(m.sub(w, metrics.days))),
-        w && h(Curve,{values:metrics.curve.map(m.curve),days:Math.min(metrics.days, 14)}))),
+        w ? h('small',{className:'pulse-sub'},text(m.sub(w, metrics.days))) : metricPending && h('small',{className:'pulse-sub'},sk('75%','pulse-sub-sk')),
+        w ? h(Curve,{values:metrics.curve.map(m.curve),days:Math.min(metrics.days, 14)}) : metricPending && sk('100%','pulse-curve pulse-curve-sk'))),
         ...indicatorTiles(indicators)),
       indicators && indicators.failed && h(ReadFailed,{what:t('indFailed'),retry:onIndicatorRetry}),
       shown && h('div',{className:'pulse-detail'},
@@ -3529,15 +3558,16 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     return t('indGoal',{op:f.min ? '≥' : '≤',value:indValue(key === 'relaunch_minutes' ? goal * 60 : goal,f.kind)});
   };
   function indicatorTiles(d) {
-    const w = d && d.window, first = d && !w && d.warming;
+    const w = d && d.window, first = d && !w && (d.warming || d.pending);
     return ['without_owner','autonomy','parallelism','tokens_per_card'].map(key => {
       const f = IND_FIELDS[key], goal = indGoal(d,key), missed = !d?.pending && indMissed(d).includes(key);
       const sub = key === 'without_owner' && w && w.without_owner != null && w.deliveries != null ? t('indOf',{n:num(w.without_owner,0),total:num(w.deliveries,0)}) : key === 'autonomy' && w && w.requests ? t('indRequest' + plural(w.requests),{count:num(w.requests,0)}) : '';
       const daily = d && Array.isArray(d.daily) ? d.daily.map(row=>indRead(row,key)) : [];
       return h('div',{key,className:'pulse-tile pulse-indicator'},h('span',{className:'pulse-label'},text(t(f.short || f.label))),
-        h('b',{className:'pulse-value' + (missed ? ' ind-missed' : '')},(first || d?.pending) ? sk('60%','sk-title') : text(indValue(indRead(w,key),f.kind))),
+        h('b',{className:'pulse-value' + (missed ? ' ind-missed' : '')},first ? sk('60%','sk-title') : text(indValue(indRead(w,key),f.kind))),
         sub && h('small',{className:'pulse-sub'},text(sub)), goal && h('small',{className:'pulse-sub' + (missed ? ' ind-missed' : '')},text(goal + (missed ? ' · ' + t('indMissed') : ''))),
-        daily.length > 0 && h(Curve,{values:daily,days:Math.min(daily.length,14)}));
+        first && h('small',{className:'pulse-sub'},sk('75%','pulse-sub-sk')),
+        daily.length > 0 ? h(Curve,{values:daily,days:Math.min(daily.length,14)}) : first && sk('100%','pulse-curve pulse-curve-sk'));
     });
   }
   function IndicatorsTable({columns, rows}) {
@@ -3689,24 +3719,26 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     return URL.createObjectURL(new Blob([data], {type:value.content_type}));
   }
   function SheetAttachment({card, att, onZoom}) {
-    const image = /^image\//.test(att.content_type || ''), [src,setSrc] = useState(''), [error,setError] = useState('');
+    const image = /^image\//.test(att.content_type || ''), [src,setSrc] = useState(''), [error,setError] = useState(''), [loaded,setLoaded] = useState(false), [thumbFailed,setThumbFailed] = useState(false), [downloading,setDownloading] = useState(false);
     useEffect(() => {
       if (!image) return undefined;
       let live = true, url = '';
-      SDK.fetchJSON(attachmentUrl(card, att.id)).then(v => { url = blobUrl(v); if (live) setSrc(url); else URL.revokeObjectURL(url); }).catch(e => { if (live) setError(readError(e)); });
+      SDK.fetchJSON(attachmentUrl(card, att.id)).then(v => { url = blobUrl(v); if (live) setSrc(url); else URL.revokeObjectURL(url); }).catch(e => { if (live) { setThumbFailed(true); setError(readError(e)); } });
       return () => { live = false; if (url) URL.revokeObjectURL(url); };
     }, [card.board, card.task_id, att.id]);
     async function download() {
+      if (downloading) return;
+      setDownloading(true); setError('');
       try {
         const url = src || blobUrl(await SDK.fetchJSON(attachmentUrl(card, att.id)));
         const a = document.createElement('a'); a.href = url; a.download = att.filename; document.body.appendChild(a); a.click(); a.remove();
         if (!src) setTimeout(() => URL.revokeObjectURL(url), 10000);
-      } catch (e) { setError(readError(e)); }
+      } catch (e) { setError(readError(e)); } finally { setDownloading(false); }
     }
     return h('li',{className:'sheet-att'},
-      image && h('button',{type:'button',className:'sheet-thumb','aria-label':att.filename,disabled:!src,onClick:() => onZoom({src,name:att.filename})},src ? h('img',{src,alt:''}) : null),
+      image && h('button',{type:'button',className:'sheet-thumb','aria-label':att.filename,disabled:!loaded,onClick:() => onZoom({src,name:att.filename})},!loaded && !thumbFailed && loadingBox(t('sheetLoading'),'sheet-thumb-loading',sk('100%','sheet-thumb-sk')),src && h('img',{src,alt:'',onLoad:()=>setLoaded(true),onError:()=>{setThumbFailed(true);setError(t('imageRead'));},style:loaded ? null : {display:'none'}})),
       h('div',{className:'sheet-att-meta'},h('span',{className:'sheet-att-name'},att.filename),
-        h('button',{type:'button',className:'sheet-icon sheet-att-get','aria-label':t('sheetDownload',{name:att.filename}),title:t('sheetDownload',{name:att.filename}),onClick:download},icon('download'))),
+        h('button',{type:'button',className:'sheet-icon sheet-att-get','aria-label':t('sheetDownload',{name:att.filename}),title:t('sheetDownload',{name:att.filename}),disabled:downloading,'aria-busy':downloading,onClick:download},downloading ? sk('18px','sheet-icon-sk') : icon('download'))),
       h('small',null,bytes(att.size || 0) + ' · ' + when(att.created_at)),
       error && h('small',{role:'alert'},error));
   }
@@ -3773,8 +3805,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   function CardSheet({item, close, onChanged, onMissing, onOpen, outbox, focusReply, profiles = []}) {
     const [card,setCard] = useState(null), [error,setError] = useState(''), [zoom,setZoom] = useState(null);
     const [busy,setBusy] = useState(false), [message,setMessage] = useState(''), [zipBusy,setZipBusy] = useState(false), [commenting,setCommenting] = useState('');
-    const [editing,setEditing] = useState(false), [models,setModels] = useState(null);
-    const panel = useRef(null), file = useRef(null), active = useRef(true);
+    const [editing,setEditing] = useState(false), [models,setModels] = useState(null), [modelsLoading,setModelsLoading] = useState(false);
+    const panel = useRef(null), file = useRef(null), active = useRef(true), modelsPending = useRef(false);
     const [folds,setFolds] = useState({comments:true,description:true,result:false});
     const [body,setBody,clearBody] = useDraft(cardDraft('body',item), card && card.body || '');
     const [comment,setComment,clearComment] = useDraft(cardDraft('comment',item));
@@ -3844,12 +3876,12 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     return h('div',Object.assign({className:'comms-overlay'},backdrop(close)),
       h('div',{className:'comms-dialog queue-sheet card-sheet',ref:panel,role:'dialog','aria-modal':'true','aria-label':item.title || item.task_id,tabIndex:-1,onClick:e=>e.stopPropagation(),onKeyDown:e=>{if(e.key!=='Escape') return; e.stopPropagation(); if (zoom) setZoom(null); else close();}},
         h('header',{className:'sheet-head'},h('div',{className:'sheet-head-row'},
-          card && h(Menu,{leading:stateIcon(card.status),label:(CARD_STATUS[card.status] || card.status) + ' ▾',disabled:busy},...['triage','todo','ready','running','blocked','review','done'].map(s=>h('button',{key:s,type:'button',className:'btn' + (s === card.status ? ' on' : ''),'aria-current':s === card.status ? 'true' : undefined,disabled:busy || (s !== card.status && ['running','review'].includes(s)),title:['running','review'].includes(s) && s !== card.status ? t('sheetLocked') : '',onClick:()=>move(s)},stateIcon(s),text(CARD_STATUS[s] || s)))),
+          card ? h(Menu,{leading:stateIcon(card.status),label:(CARD_STATUS[card.status] || card.status) + ' ▾',disabled:busy},...['triage','todo','ready','running','blocked','review','done'].map(s=>h('button',{key:s,type:'button',className:'btn' + (s === card.status ? ' on' : ''),'aria-current':s === card.status ? 'true' : undefined,disabled:busy || (s !== card.status && ['running','review'].includes(s)),title:['running','review'].includes(s) && s !== card.status ? t('sheetLocked') : '',onClick:()=>move(s)},stateIcon(s),text(CARD_STATUS[s] || s)))) : !error && loadingBox(t('sheetLoading'),'sheet-status-loading',sk('100px','sheet-status-sk')),
           h('span',{className:'sheet-spacer'}),
           h(CopyButton,{value:item.task_id,label:String(item.task_id).replace(/^t_/, '').slice(0,6),cls:'card-id sheet-id sheet-number-copy',title:t('copyCard',{ref:ref(item.board,item.task_id)})}),card && h(Menu,{iconName:'more',ariaLabel:t('moreActions'),disabled:busy},
             button(t('sheetCopyId'),()=>copyText(item.task_id)),button(t('sheetCopyTitle'),()=>copyText(card.title)),button(t('sheetArchive'),async()=>{if(await write('card/archive',{})) close();})),
           h('button',{type:'button',className:'btn sheet-close','aria-label':t('close'),onClick:close},icon('xmark'))),
-          h('h2',null,...linked(card ? card.title : item.title || item.task_id)),h(CardModels,{board:item.board,task_id:item.task_id})),
+          h('h2',null,...(!card && !item.title && !error ? [sk('60%','sheet-title-sk')] : linked(card ? card.title : item.title || item.task_id))),h(CardModels,{board:item.board,task_id:item.task_id})),
         error && h('p',{role:'alert',className:'sheet-error'},text(error)),
         message && h('p',{role:'status',className:'sheet-error'},text(message)),
         !card && !error && loadingBox(t('sheetLoading'),'sheet-loading sheet-columns',h('div',{className:'sheet-main'},sk('55%','sk-title'),...[90,95,85,65].map(w=>sk(w+'%'))),h('aside',{className:'sheet-aside'},...[80,70,85].map(w=>sk(w+'%','sk-title')))),
@@ -3870,14 +3902,15 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
             meta('sheetPriority',task.priority),task.status === 'blocked' && meta('sheetBlockReason',task.block_kind),task.block_recurrences > 0 && meta('sheetRecurrences','×' + task.block_recurrences),task.consecutive_failures > 0 && meta('sheetFailures',task.consecutive_failures),
             meta('queueFailure',task.last_failure_error && h('span',{className:'sheet-mono queue-pre'},...linked(task.last_failure_error))),
             meta('sheetWorkspace',task.workspace_path && h('div',{className:'sheet-ws'},h('div',null,task.workspace_kind && task.workspace_kind !== 'dir' && h('span',{className:'queue-chip sheet-badge'},text(task.workspace_kind)),h('span',{className:'sheet-mono sheet-ws-path'},text(task.workspace_path))),h(CopyButton,{value:task.workspace_path,cls:'card-id sheet-copy'}))),
-            meta('plannedModel',h('div',{onClick:()=>{if (!models) SDK.fetchJSON(API + 'card/models').then(setModels).catch(e=>setMessage(readError(e)));}},h(Menu,{label:modelLabel + ' ▾',disabled:busy},
+            meta('plannedModel',h('div',{onClick:e=>{const toggle=e.target.closest('button[aria-expanded]'); if (!toggle || toggle.getAttribute('aria-expanded') !== 'false' || models || modelsPending.current) return; modelsPending.current=true; setModelsLoading(true); SDK.fetchJSON(API + 'card/models').then(setModels).catch(e=>setMessage(readError(e))).finally(()=>{modelsPending.current=false;setModelsLoading(false);});}},h(Menu,{label:modelLabel + ' ▾',disabled:busy},
               button(t('sheetProfileDefault'),()=>write('card/edit',{model_override:null,provider_override:null,reasoning_effort:null}),'btn',busy),
+              modelsLoading && loadingBox(t('sheetLoading'),'sheet-models-loading',...Array.from({length:4},(_,i)=>h('div',{className:'sheet-model-loading-row',key:i},sk('85%')))),
               ...modelItems.flatMap(p=>(p.models || []).map(m=>{const name = typeof m === 'string' ? m : m.id || m.model || m.name; return name && button(p.label + ' · ' + name,()=>write('card/edit',{model_override:name,provider_override:p.slug}),'btn',busy);}))))),
             Object.prototype.hasOwnProperty.call(card,'models') && meta('modelsUsed',h('details',{className:'sheet-model-runs'},h('summary',null,t('modelsByRun')),(card.runs || []).length ? card.runs.map((run,i)=>h('div',{key:i,className:'sheet-model-run'},[run.started_at ? when(run.started_at) : '',run.profile,modelSummary(run)].filter(Boolean).join(' · '))) : h('div',null,t('modelNotMeasured')))),
             links.parents && links.parents.length > 0 && meta('sheetBlockedBy',chips(links.parents)),links.children && links.children.length > 0 && meta('sheetBlocks',chips(links.children)),
             meta('sheetCreatedBy',task.created_by),meta('queueCreated',task.created_at && h('span',{title:new Date(task.created_at * 1000).toLocaleString()},when(task.created_at))),task.status === 'running' && meta('sheetWorker',task.worker_pid),
             section('sheetAttachments',h('div',null,h('ul',{className:'sheet-atts'},...(card.attachments || []).map(a=>h(SheetAttachment,{key:a.id,card,att:a,onZoom:setZoom}))),h('input',{ref:file,type:'file',hidden:true,onChange:upload}),h('div',{className:'sheet-att-actions'},button(t('sheetAttach'),()=>file.current && file.current.click(),'btn',busy))),
-              (card.attachments || []).length >= 2 && h('button',{type:'button',className:'sheet-icon sheet-download-all',disabled:zipBusy,'aria-busy':zipBusy,'aria-label':zipBusy ? t('sheetPreparing') : t('sheetDownloadAllTitle',{count:card.attachments.length}),title:zipBusy ? t('sheetPreparing') : t('sheetDownloadAllTitle',{count:card.attachments.length}),onClick:downloadAll},icon('download')),true))),
+              (card.attachments || []).length >= 2 && h('button',{type:'button',className:'sheet-icon sheet-download-all',disabled:zipBusy,'aria-busy':zipBusy,'aria-label':zipBusy ? t('sheetPreparing') : t('sheetDownloadAllTitle',{count:card.attachments.length}),title:zipBusy ? t('sheetPreparing') : t('sheetDownloadAllTitle',{count:card.attachments.length}),onClick:downloadAll},zipBusy ? sk('18px','sheet-icon-sk') : icon('download')),true))),
         zoom && h(ZoomViewer,{zoom,close:()=>setZoom(null)})));
   }
   // The queue. Its cards by room: ready, scheduled, at work, waiting on the owner, other blocked.
@@ -4076,7 +4109,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const parts = [text(item.project),houseState(item,kind),closes && t('deskCloses'),...modelWords(item,kind)].filter(Boolean);
     // The card's button already says all this to a screen reader.
     const words = thinkingWords(item,kind);
-    return h('div',{ref:tip,className:'line-tip',popover:'manual','aria-hidden':true},h('strong',null,text(item.title)),words && h('div',{className:'line-tip-thinking'},words),h('div',{className:'line-tip-meta'},parts.join(' · ')));
+    return h('div',{ref:tip,className:'line-tip',popover:'manual','aria-hidden':true},h('strong',null,text(item.title)),words && h('div',{className:'line-tip-thinking'},words),h('div',{className:'line-tip-meta'},parts.join(' · ')),!modelCache.has(item.board + ':' + item.task_id) && sk('120px','line-tip-sk'));
   }
   function Line({data, onPick, big, onEnlarge}) {
     const house = houseOf(data), items = HOUSE_KINDS.flatMap(kind => house[kind]);
@@ -4093,7 +4126,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     },[opened]);
     const desks = data.desks, {max,seats,total,closing} = houseSeats(house,desks), by = new Map(house.work.map((item,i) => [seats[i],item]));
     const heading = kind => (kind === 'work' ? workLabel(house.work.length,desks) : t({ready:'houseLabelReady',mine:'houseLabelMine',blocked:'houseLabelBlocked',scheduled:'houseLabelScheduled'}[kind],{count:house[kind].length})) + (kind === 'scheduled' && house.more ? ' +' + house.more : '');
-    const turns = item => { const look = modelLook(item), n = (look.turns >= 1 ? 1 : 0) + look.aura; return h('span',{className:'line-turns','aria-hidden':true},...Array.from({length:4},(_,i) => h('i',{key:i,className:i < n ? 'filled' : ''}))); };
+    const turns = item => { if (!modelCache.has(item.board + ':' + item.task_id)) return sk(null,'line-turns line-turns-sk'); const look = modelLook(item), n = (look.turns >= 1 ? 1 : 0) + look.aura; return h('span',{className:'line-turns','aria-hidden':true},...Array.from({length:4},(_,i) => h('i',{key:i,className:i < n ? 'filled' : ''}))); };
     const act = item => { const a = lineAct(item); return icon('act-' + a,'line-act is-' + a + (!['idle','stale'].includes(a) ? ' pulse' : '')); };
     const cell = (item,kind,variant) => {
       const key = kind + ':' + houseKey(item), closes = kind === 'work' && closing.has(houseKey(item)), label = modelName(item), isOpen = opened && opened.key === key;
@@ -4103,7 +4136,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       const logo = h('span',{className:'line-logo' + (closes ? ' closes' : '')},h(ProjectLogo,{slug:item.project_slug,name:item.project,size:'100%'}));
       return h('span',{key,className:'line-cell ' + variant,onPointerMove:e => { if (e.pointerType !== 'mouse') return; if (isOpen) clearTimeout(timer.current); else show(e.currentTarget); },onPointerLeave:e => { if (e.pointerType === 'mouse') { clearTimeout(timer.current); timer.current = setTimeout(hide,200); } },onKeyUp:e => { if (e.key === 'Tab' && e.target.matches('button')) show(e.currentTarget); },onBlur:hide},
         h('button',{type:'button',className:'line-card','aria-label':buttonLabel,onPointerDown:e => { pointer.current = e.pointerType; },onClick:e => { if (pointer.current === 'touch' && !isOpen) { show(e.currentTarget.parentElement); pointer.current = ''; return; } pointer.current = ''; hide(); openItem(item,onPick); }},
-          logo,variant === 'desk' && h('span',{className:'line-footer'},act(item),label && h('span',null,label),dots),variant === 'desk' && turns(item),variant === 'register' && h('span',{className:'line-register-copy'},h('span',{className:'line-title'},text(item.title)),h('span',{className:'line-meta'},act(item),h('span',null,[houseState(item,kind),label].filter(Boolean).join(' · ')),dots,closes && h('span',null,'· ' + t('deskCloses')))),variant === 'register' && turns(item)),
+          logo,variant === 'desk' && h('span',{className:'line-footer'},act(item),label ? h('span',null,label) : !modelCache.has(item.board + ':' + item.task_id) && sk('32px','line-label-sk'),dots),variant === 'desk' && turns(item),variant === 'register' && h('span',{className:'line-register-copy'},h('span',{className:'line-title'},text(item.title)),h('span',{className:'line-meta'},act(item),h('span',null,[houseState(item,kind),label].filter(Boolean).join(' · ')),!label && !modelCache.has(item.board + ':' + item.task_id) && sk('32px','line-label-sk'),dots,closes && h('span',null,'· ' + t('deskCloses')))),variant === 'register' && turns(item)),
         isOpen && h(LineTip,{item,kind,closes,button:opened.button,onGone:hide}));
     };
     const room = kind => {
@@ -4257,6 +4290,14 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   }
   // `part`: a computer shows everything; a phone shows the question on the home screen ('deck')
   // and the board with the news on their own screen ('rest').
+  function DeckSkeleton() {
+    return loadingBox(t('sheetLoading'),'deck-layout deck-skeleton',
+      h('section',{className:'section deck-section'},h('div',{className:'section-head'},h('div',null,sk('100px'),sk('180px','sk-title'))),
+        h('div',{className:'deck'},h('div',{className:'deck-ask'},h('div',{className:'deck-body'},sk('100px'),sk('80%','sk-q'),sk('60%')),
+          h('div',{className:'acts'},sk('120px','deck-action-sk'),sk('90px','deck-action-sk'))),
+          h('div',{className:'deck-nav'},sk('80px','deck-action-sk'),sk('45px'),sk('80px','deck-action-sk')))),
+      h('aside',{className:'next-up'},h('h3',null,sk('90px')),h('div',{className:'next-up-list'},...Array.from({length:5},(_,i)=>h('div',{className:'next-up-sk-row',key:i},sk('70%'),sk('90%'))))));
+  }
   function Overview({data, fresh, error, products, loading, productError, onPick, onHistory, onRefresh, reload, part, onBack, metrics, metricPending, metricError, onMetricRetry, metricDays, onMetricDays, outbox, focusReply, indicators, indicatorError, onIndicatorRetry}) {
     const [index,setIndex] = useState(0), [all,setAll] = useState(false), deckRef = useRef(null), listRef = useRef(null);
     useEffect(() => { if (deckRef.current) deckRef.current.inert = !fresh; }, [fresh,!!data,part]);
@@ -4279,7 +4320,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       h(Deck,{items:data.a_toi,profiles:data.profiles,reload,index,setIndex,all,setAll,outbox,focusReply}),
       !all && next.length > 1 && h('aside',{className:'next-up'},h('h3',null,t('overviewNext')),
         h('div',{className:'next-up-list',ref:listRef},...next.map((i, n) => h('button',{key:i.board + i.task_id,type:'button','aria-current':n === at ? 'true' : undefined,onClick:() => setIndex(n)},
-          h('small',null,text(i.project)),h('span',null,text(i.title || i.question)),h(CardModels,{board:i.board,task_id:i.task_id}),i.title && i.question !== i.title && h('em',null,...linked(i.question))))))) : error ? h(LoadError,{error,reload}) : h(PaneSkeleton);
+          h('small',null,text(i.project)),h('span',null,text(i.title || i.question)),h(CardModels,{board:i.board,task_id:i.task_id}),i.title && i.question !== i.title && h('em',null,...linked(i.question))))))) : error ? h(LoadError,{error,reload}) : h(DeckSkeleton);
     const queue = h(Queue,{onPick,refresh:data?.generated_at});
     // On a phone the house comes first, so it shows whole without scrolling.
     if (part === 'deck') return h('div',{className:'overview'},queue,pulse,deck);
@@ -4290,7 +4331,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       part === 'rest' ? null : deck,
       config.modules.products && h(Board,{products,loading,error:productError,onPick,onRefresh,parked}),
       h('section',{className:'section news-section'},h('h2',null,t('overviewNews')),
-        data ? h(Timeline,{projects:data.projets.filter(p => !parked.some(x => x.slug === p.slug)),onPick}) : h(PaneSkeleton),data && button(t('overviewHistory'),() => onHistory(''),'btn history-open')));
+        data ? h(Timeline,{projects:data.projets.filter(p => !parked.some(x => x.slug === p.slug)),onPick}) : !error && h(TimelineSkeleton,{rows:5,projects:true}),data && button(t('overviewHistory'),() => onHistory(''),'btn history-open')));
   }
   // Why a project link is off, when its pilotage.json has no note for it.
   // Everything about one project in one place: what waits for the owner, its figures, the work,
@@ -4312,22 +4353,21 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       catch (e) { setError(t('newThreadFailed',{error:readError(e)})); setBusy(false); }
     }
     return h('span',{className:'new-thread'},
-      h('button',{type:'button',className:'btn new-thread-btn',disabled:busy,title:t('newThreadTitle',{folder:folder.split('/').filter(Boolean).pop() || folder}),onClick:open},icon('thread'),t('newThread')),
+      h('button',{type:'button',className:'btn new-thread-btn',disabled:busy,title:t('newThreadTitle',{folder:folder.split('/').filter(Boolean).pop() || folder}),onClick:open},busy ? sk('16px','new-thread-sk') : icon('thread'),t('newThread')),
       error && h('span',{className:'new-thread-error',role:'alert'},error));
   }
   // Objective: the measurable line of the README's ## Objective section, never invented.
   function ProjectGoal({slug}) {
-    const [goal, setGoal] = useState(undefined), [failed,setFailed] = useState(false), [slow,setSlow] = useState(false), [attempt,setAttempt] = useState(0);
+    const [goal, setGoal] = useState(undefined), [failed,setFailed] = useState(false), [attempt,setAttempt] = useState(0);
     useEffect(() => {
-      let live = true; setGoal(undefined); setFailed(false); setSlow(false);
-      const timer = setTimeout(() => { if (live) setSlow(true); },1000);
+      let live = true; setGoal(undefined); setFailed(false);
       SDK.fetchJSON(API + 'projects/' + encodeURIComponent(slug)).then(r => { if (live) setGoal(r.objective || null); }, () => { if (live) setFailed(true); });
-      return () => { live = false; clearTimeout(timer); };
+      return () => { live = false; };
     }, [slug,attempt]);
     const target = goal && goal.target, vision = goal && goal.vision;
     return h('section',{className:'goal' + (target ? '' : ' goal-none')},
       h('h2',null,icon('strategie'),t('goal')),
-      failed ? h(ReadFailed,{what:t('goalReadFailed'),retry:() => setAttempt(n => n+1)}) : goal === undefined ? (slow && loadingBox(t('goalReading'),'goal-reading',sk('70%','sk-title'))) : h('p',{className:'goal-target'},target ? text(target) : t('goalUndefined')),
+      failed ? h(ReadFailed,{what:t('goalReadFailed'),retry:() => setAttempt(n => n+1)}) : goal === undefined ? loadingBox(t('goalReading'),'goal-reading',sk('70%','goal-target-sk'),sk('50%','goal-vision-sk')) : h('p',{className:'goal-target'},target ? text(target) : t('goalUndefined')),
       !failed && vision && h('p',{className:'goal-vision'},text(vision)));
   }
   // The project's last Desktop sessions, from the same projects.project_sessions call as the sidebar.
@@ -4396,7 +4436,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     if (host && typeof host.navigate === 'function') host.navigate('/pilotage');
   }
   function QuickSearch({project, folder, onProject, onCard, close}) {
-    const [query, setQuery] = useState(''), [found, setFound] = useState({q:'', results:[]}), [busy, setBusy] = useState(false), [error, setError] = useState(''), [active, setActive] = useState(0);
+    const [query, setQuery] = useState(''), [found, setFound] = useState({q:'', results:[]}), [error, setError] = useState(''), [active, setActive] = useState(0);
     const input = useRef(null), list = useRef(null);
     useEffect(() => {
       const previous = document.activeElement, focus = () => input.current && input.current.focus();
@@ -4405,12 +4445,11 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     }, []);
     useEffect(() => {
       const q = query.trim();
-      if (!q) { setFound({q:'', results:[]}); setBusy(false); return; }
-      let live = true; setBusy(true);
+      if (!q) { setFound({q:'', results:[]}); return; }
+      let live = true;
       const timer = setTimeout(() => SDK.fetchJSON(API + 'search?q=' + encodeURIComponent(q))
         .then(r => { if (live) { setFound({q, results:r.results || []}); setError(''); setActive(0); } })
-        .catch(e => { if (live) setError(readError(e)); })
-        .finally(() => { if (live) setBusy(false); }), 120);
+        .catch(e => { if (live) setError(readError(e)); }), 120);
       return () => { live = false; clearTimeout(timer); };
     }, [query]);
     const words = query.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/\s+/).filter(Boolean);
@@ -4443,15 +4482,19 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         item.kind === 'card' && h(CardModels,{board:item.board,task_id:item.task_id}),
         h('small',null,item.kind === 'action' ? t('searchAction') : item.kind === 'project' ? t('searchProject')
           : [item.project && item.project.name, CARD_STATUS[item.status] || item.status].filter(Boolean).join(' · '))));
-    const empty = query.trim() && !busy && found.q === query.trim() && !items.length;
+    const q = query.trim(), waiting = !!q && found.q !== q && !error;
+    const empty = q && !error && found.q === q && !items.length;
+    const placeholder = i => h('div',{className:'qs-row qs-loading-row',key:i},
+      sk('20px','qs-loading-icon'),h('span',{className:'qs-text'},sk(['62%','48%','72%','55%'][i % 4],'qs-loading-title'),sk(['35%','28%','40%','32%'][i % 4],'qs-loading-sub')));
     return h('div',Object.assign({className:'comms-overlay qs-overlay'},backdrop(close)),
       h('div',{className:'picker-popover qs-panel',role:'dialog','aria-modal':'true','aria-label':t('searchLabel'),onClick:e => e.stopPropagation()},
         h('div',{className:'qs-field'},icon('search'),
           h('input',{ref:input,type:'search',value:query,role:'combobox','aria-expanded':items.length > 0,'aria-controls':'qs-list','aria-activedescendant':items.length ? 'qs-' + index : undefined,
-            'aria-label':t('searchLabel'),placeholder:t('searchPlaceholder'),autoComplete:'off',spellCheck:false,onChange:e => setQuery(e.target.value),onKeyDown:key}),
+            'aria-label':t('searchLabel'),placeholder:t('searchPlaceholder'),autoComplete:'off',spellCheck:false,onChange:e => { setError(''); setQuery(e.target.value); },onKeyDown:key}),
           h('kbd',null,'Esc')),
-        h('div',{className:'picker-options qs-list',id:'qs-list',role:'listbox',ref:list,'aria-busy':busy},
+        h('div',{className:'picker-options qs-list',id:'qs-list',role:'listbox',ref:list,'aria-busy':waiting},
           ...items.map(row),
+          waiting && loadingBox(t('sheetLoading'),'qs-loading' + (items.length ? ' qs-loading-sticky' : ''),...Array.from({length:items.length ? 1 : 4},(_,i) => placeholder(i))),
           empty && h('p',{className:'none'},t('searchEmpty')),
           !query.trim() && !items.length && h('p',{className:'none'},t('searchHint'))),
         error && h('p',{className:'ask-err',role:'alert'},text(error)),
@@ -4518,7 +4561,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     }
     const oldImage = previous => previous ? {name:'logo.png',type:previous.src.slice(5,previous.src.indexOf(';')),data:previous.src} : null;
     return h('span',{className:'logo-picker menu',ref:wrap},
-      h('button',{ref:button,type:'button',className:'logo-button',title:t('logoChoose'),'aria-label':t('logoChoose'),'aria-busy':busy,disabled:busy,onClick:()=>logo ? setMenu(!menu) : input.current?.click()},h(ProjectLogo,{slug,name,size:40}),h('span',{className:'logo-edit','aria-hidden':true},icon('edit'))),
+      h('button',{ref:button,type:'button',className:'logo-button',title:t('logoChoose'),'aria-label':t('logoChoose'),'aria-busy':busy,disabled:busy,onClick:()=>logo ? setMenu(!menu) : input.current?.click()},busy ? loadingBox(t('sheetLoading'),'logo-picker-loading',sk('40px','logo-tile-sk')) : h(ProjectLogo,{slug,name,size:40}),h('span',{className:'logo-edit','aria-hidden':true},icon('edit'))),
       h('input',{ref:input,type:'file',hidden:true,accept:'image/png,image/jpeg,image/gif,image/webp,image/svg+xml',onChange:choose}),
       menu && h('span',{className:'menu-list'},h('button',{type:'button',className:'btn',onClick:()=>{setMenu(false);input.current?.click();}},t('logoChange')),h('button',{type:'button',className:'btn',onClick:()=>{setMenu(false);send(null,logo);}},t('logoRemove'))));
   }
@@ -4557,6 +4600,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       h(ProjectGoal,{slug}),
       p && p.objective && h('p',{className:'op-objective'},...linked(p.objective)),
       h(RecentThreads,{projectId:native.id}),
+      isProduct && !detail && !error && loadingBox(t('sheetLoading'),'op-links op-links-loading',...LINKS.map(([key]) => h('span',{key,className:'btn op-link-sk'},sk('64px')))),
       detail && h('div',{className:'op-links'},...LINKS.map(([key, label]) => {
         const link = (detail.links && detail.links[key]) || {}, picto = ICONS[key] ? icon(key) : null;
         const reason = link.missing && link.missing !== I18N.fr.projectMissingSentinel ? link.missing : OFF[key];
@@ -4578,7 +4622,9 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
           others.length > 0 && h('div',null,h('h3',null,t('projectOthers')),lines(others)))),
       isProduct && h('section',{className:'section'},h('h2',null,t('projectCheckpoints')),
         error ? h('p',{role:'alert'},text(error),' ',button(t('projectRetry'),load,'btn'))
-          : !detail ? h('div',{className:'op-skeleton','aria-busy':true},sk('80%','sk-title'),sk('60%','sk-title'),sk('70%','sk-title'))
+          : !detail ? loadingBox(t('sheetLoading'),'op-skeleton',
+              h('div',{className:'op-index'},...Array.from({length:6},(_,i) => h('span',{key:i,className:'op-chip op-chip-sk'},sk('75px')))),
+              h('div',{className:'op-aspect'},h('div',{className:'op-aspect-head'},sk('130px','sk-title')),h('div',null,sk('90%'),sk('80%'),sk('65%'))))
             : h(CheckpointTabs,{key:slug,aspects:detail.aspects,slug,reload:load,point,onPoint,outbox})),
       config.modules.communications && h(Communications,{scope:slug}),
       h('section',{className:'section'},h('h2',null,t('projectTimeline')),
@@ -4632,12 +4678,20 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   }
   // First paint: the rack and the pane drawn in dither, no waiting text.
   function RackSkeleton() {
-    return h('nav',{className:'rack','aria-busy':true,'aria-label':t('sheetLoading'),role:'status'},h('header',{className:'rack-header'},h('h1',null,'Pilotage')),
-      h('div',{className:'rack-groups'},...[1,2,3,4,5,6].map(i => h('div',{key:i,className:'strip'},sk((50 + i * 7) + '%','sk-title')))));
+    return h('nav',{className:'rack rack-skeleton','aria-busy':true,'aria-label':t('sheetLoading'),role:'status'},h('header',{className:'rack-header'},h('h1',null,'Pilotage'),sk('100%','rack-search-sk'),sk('50%')),
+      h('div',{className:'strip-home'},sk('45%','sk-title'),h('div',{className:'rack-counts'},...[1,2,3,4].map(i=>h('span',{key:i},sk('32px','sk-title'),sk('42px'))))),
+      h('div',{className:'rack-groups'},...[1,2,3,4,5,6].map(i => h('div',{key:i,className:'strip'},sk('28px','rack-logo-sk'),h('span',{className:'strip-text'},sk('120px'),sk('70px'))))));
   }
-  function PaneSkeleton() {
-    return h('div',{'aria-busy':true,role:'status','aria-label':t('sheetLoading')},h('div',{className:'section'},sk('40%','sk-title'),sk('90%','sk-q'),sk('70%','sk-q')),
-      h('div',{className:'section'},sk('30%','sk-title'),sk('95%','sk-title'),sk('95%','sk-title')));
+  function ProjectSkeleton() {
+    return loadingBox(t('sheetLoading'),'project-pane project-skeleton',
+      h('header',{className:'pane-bar'},sk('40px','project-logo-sk'),sk('180px','sk-title'),sk('90px','project-status-sk')),
+      h('section',{className:'goal'},sk('70%','sk-title'),sk('50%')),
+      h('section',{className:'section threads'},sk('140px','sk-title'),...Array.from({length:4},(_,i)=>h('div',{className:'thread-row',key:i},sk('100px'),sk('80%')))),
+      h('section',{className:'section work'},h('div',null,sk('140px','sk-title'),...Array.from({length:4},(_,i)=>h('div',{className:'card-line',key:i},sk('70%'),sk('70px'))))));
+  }
+  function ListSkeleton() {
+    return loadingBox(t('sheetLoading'),'list-pane list-skeleton',h('header',{className:'pane-bar'},sk('180px','sk-title')),
+      h('section',{className:'section'},...Array.from({length:6},(_,i)=>h('div',{className:'card-line',key:i},sk('70%'),sk('70px')))));
   }
   function LoadError({error,reload}) { return h('div',{className:'load-error'},h('p',{role:'alert'},text(error)),button(t('projectRetry'),reload,'btn primary')); }
   function Body() {
@@ -4861,16 +4915,16 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       configError && h(ReadFailed,{what:t('configReadFailed'),retry:() => setConfigAttempt(n => n+1)}),
       error && data && h('p',{className:'stale',role:'alert'},text(error)),
       h('div',{className:'shell'},
-        data ? h(Rack,{data,updating:!fresh && !error,selected:open ? sel : '',onSelect:select,counts,narrow,doneDays,onDoneDays:pickDoneDays,visit,onSeen:markSeen,onlyChanged,onOnlyChanged:pickOnlyChanged,indicators}) : h(RackSkeleton),
+        data ? h(Rack,{data,updating:!fresh && !error,selected:open ? sel : '',onSelect:select,counts,narrow,doneDays,onDoneDays:pickDoneDays,visit,onSeen:markSeen,onlyChanged,onOnlyChanged:pickOnlyChanged,indicators}) : !error && h(RackSkeleton),
         h('main',{className:'pane',ref:pane},
           indOpen ? h(IndicatorsView,{indicators,error:indicatorError,retry:retryIndicators,days:metricDays,onDays:pickMetricDays,range,onRange:chooseRange,onUndo:undoRange,canUndo:rangeHistory.length>0,point,onPoint:choosePoint,onBack:() => select(''),onPick:common.onPick})
-            : (asked && !slug && !fresh || list && !data) ? (error ? h(LoadError,{error,reload}) : h(PaneSkeleton))
+            : (asked && !slug && !fresh || list && !data) ? (error ? h(LoadError,{error,reload}) : asked ? h(ProjectSkeleton) : h(ListSkeleton))
             : slug ? h(ProjectPane,Object.assign({key:slug,slug,onBack:() => select('')}, common))
             : list ? h(ListPane,{key:list,kind:list,data,reload,onPick:common.onPick,onBack:() => select('')})
               : h(Overview,Object.assign({part:!narrow ? 'all' : open ? 'rest' : 'deck',onBack:() => select('')}, common)))),
       h('div',{className:'reply-toasts','aria-live':'polite'},...outbox.entries.filter(entry => entry.key !== sheetKey).map(entry => h(ReplyStatus,{key:entry.id,entry,outbox,onOpen:item => cardOpener(item)}))),
-      settings.modules.requests && h(Ask,{projects:data?.projects || [],reload}),
-      history && h(HistoryPanel,{key:history.project,initialProject:history.project,projects:data?.projects || [],close:closeHistory,onPick:common.onPick}),
+      settings.modules.requests && h(Ask,{projects:data?.projects || [],reload,loading:!data && !error}),
+      history && h(HistoryPanel,{key:history.project,initialProject:history.project,projects:data?.projects || [],loading:!data && !error,close:closeHistory,onPick:common.onPick}),
       searchOpen && h(QuickSearch,{project:slug ? {slug, name:((data?.projects || []).find(x => x.slug === slug) || data?.projets.find(x => x.slug === slug) || {name:slug}).name} : null,
         folder:slug ? ((data?.projects || []).find(x => x.slug === slug) || {}).path : null,
         onProject:common.onPick,onCard:item => cardOpener && cardOpener(item),close:() => setSearchOpen(false)}),
@@ -5050,6 +5104,14 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
 .pilotage .qs-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pilotage .qs-text small{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pilotage .qs-list .none{padding:10px;margin:0}
+.pilotage .qs-loading-sticky{position:sticky;bottom:0;background:var(--panel)}
+.pilotage .qs-loading-row{cursor:default;min-height:54px;box-sizing:border-box}
+.pilotage .qs-loading-icon.sk{height:20px;flex:none;margin:0;border-radius:var(--r-control)}
+.pilotage .qs-loading-title.sk{height:10px;margin:3px 0 5px}
+.pilotage .qs-loading-sub.sk{height:8px;margin:0 0 3px}
+.pilotage .goal-reading .goal-target-sk{height:23.8px;margin:0}
+.pilotage .goal-reading .goal-vision-sk{height:16px;margin:6px 0 0}
+.pilotage .new-thread-sk.sk{display:inline-block;height:16px;margin:0;vertical-align:middle;flex:none}
 .pilotage .qs-keys{margin:0;padding:8px 14px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
 @media(max-width:600px){.pilotage .qs-overlay{padding-top:8px}.pilotage .qs-panel{max-height:calc(100vh - 16px)}.pilotage .qs-keys{display:none}}
 `;
@@ -5071,8 +5133,29 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
 .pilotage .ind-rack-label{display:inline-flex;align-items:center;gap:8px;min-width:0}.pilotage .ind-rack-label .ico,.pilotage .ind-badge .ico{flex:none;margin:0}
 .pilotage .ind-table .news-project{white-space:normal;text-align:inherit}.pilotage .ind-more{margin-top:12px}
 @media(max-width:599px){.pilotage .ind-range>*{order:1}.pilotage .ind-range>:first-child{order:0}.pilotage .ind-range .ind-undo{order:0}.pilotage .ind-trend-head{flex-direction:column;gap:2px}.pilotage .ind-view{padding:0}.pilotage .ind-figures{grid-template-columns:repeat(2,minmax(0,1fr))}.pilotage .ind-table,.pilotage .ind-table tbody,.pilotage .ind-table tr,.pilotage .ind-table td{display:block;width:100%;box-sizing:border-box}.pilotage .ind-table thead{display:none}.pilotage .ind-table tr{border:1px solid var(--line);border-radius:var(--r-card);margin-bottom:10px;padding:8px}.pilotage .ind-table td,.pilotage .ind-table td.ind-num{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:right;border:0}.pilotage .ind-table td:before{content:attr(data-label);color:var(--muted);text-align:left}.pilotage .ind-table td>*{min-width:0}}
-.pilotage .card-title-with-models{display:block;min-width:0}.pilotage .card-models{display:block;min-height:16px;line-height:16px;font-size:12px;color:var(--muted);white-space:normal;overflow-wrap:anywhere}.pilotage .card-models-skeleton{display:inline-block;width:90px;height:10px;border-radius:4px;background:var(--line);vertical-align:middle}.pilotage .timeline-line,.pilotage .card-line{align-items:start}.pilotage .timeline-line:has(.news-project) .timeline-text{display:block;overflow:visible}.pilotage .timeline-line:has(.news-project) .card-title-with-models>:first-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.pilotage .history-body .timeline-line:has(.news-project) .card-title-with-models>:first-child{-webkit-line-clamp:unset}.pilotage .sheet-head .card-models{font-size:13px;line-height:18px}.pilotage .sheet-model-run{margin-top:5px;overflow-wrap:anywhere}
+.pilotage .card-title-with-models{display:block;min-width:0}.pilotage .card-models{display:block;min-height:16px;line-height:16px;font-size:12px;color:var(--muted);white-space:normal;overflow-wrap:anywhere}.pilotage .card-models-sk.sk{display:inline-block;height:10px;margin:0;vertical-align:middle}.pilotage .timeline-line,.pilotage .card-line{align-items:start}.pilotage .timeline-line:has(.news-project) .timeline-text{display:block;overflow:visible}.pilotage .timeline-line:has(.news-project) .card-title-with-models>:first-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.pilotage .history-body .timeline-line:has(.news-project) .card-title-with-models>:first-child{-webkit-line-clamp:unset}.pilotage .sheet-head .card-models{font-size:13px;line-height:18px}.pilotage .sheet-model-run{margin-top:5px;overflow-wrap:anywhere}
 .pilotage .ind-tabs .op-chip{flex-direction:row;align-items:center;gap:6px;white-space:nowrap}.pilotage .ind-badge{display:inline-flex;align-items:center}.pilotage .ind-trend-hover,.pilotage .ind-trend-brush{position:absolute;top:0;bottom:0;pointer-events:none;background:color-mix(in srgb,var(--amber) 22%,transparent)}.pilotage .ind-trend-brush{border-inline:2px solid var(--amber)}.pilotage .ind-trend-wait{position:absolute;inset:25% 15%;z-index:3;pointer-events:none}.pilotage .ind-trend-card{position:relative}.pilotage .ind-trend-dim{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--panel) 60%,transparent);pointer-events:none;z-index:1}.pilotage .ind-trend-dot.ind-trend-on{stroke-width:10px}.pilotage .ind-trend-bar.ind-trend-on{opacity:1;stroke:color-mix(in srgb,var(--amber) 65%,var(--ink))}.pilotage .ind-trend-tag{position:absolute;bottom:calc(100% + 4px);z-index:2;max-width:100%;white-space:nowrap;font-size:12px;color:var(--ink);background:var(--panel);padding:3px 6px;border-radius:var(--r-chip);pointer-events:none}
+`;
+  // Skeletons take the place and size of the component they announce (docs/hermes-shape-and-icons.md, « Loading states »).
+  const CSS_LOADING = `
+/* figures, logos, project page */
+.pilotage .logo-loading.sk{height:100%;margin:0}.pilotage .logo-tile-sk.sk{height:40px;margin:0}.pilotage .logo-picker-loading{width:40px;height:40px}.pilotage .strip-badge-loading{flex:none}.pilotage .strip-badge-sk.sk{height:20px;margin:0;border-radius:var(--r-round)}
+.pilotage .departure-board .section-head{position:relative}.pilotage .board-refresh{position:absolute;left:0;right:0;bottom:-3px}.pilotage .board-refresh .sk{height:3px;margin:0}.pilotage .board-loading .board-label{width:100%}.pilotage .board-loading .sk{margin:0}.pilotage .board-sk-value.sk{height:28px}.pilotage .board-sk-label.sk,.pilotage .board-sk-prev.sk{height:10px}
+.pilotage .op-link-sk .sk,.pilotage .op-chip-sk .sk{margin:0}.pilotage .op-chip-sk{display:inline-flex;align-items:center}.pilotage .op-skeleton{padding-top:0}.pilotage .pulse-value .sk{height:1.1em;margin:0}.pilotage .pulse-sub-sk.sk{margin:0}.pilotage .pulse-curve-sk.sk{margin-top:6px;margin-bottom:0;height:36px}.pilotage .overview .pulse-curve-sk.sk{height:20px}
+@media(max-width:899px){.pilotage .strip:has(.strip-badge-loading){justify-content:flex-start}.pilotage .strip-badge-loading{order:-1}.pilotage .board-sk-value.sk{height:23px}.pilotage .pulse-tiles .pulse-curve-sk{display:none}}
+
+
+/* history, overview, first paint */
+.pilotage .timeline-skeleton h3 .sk{max-width:100%;margin:0}.pilotage .timeline-skeleton .timeline-line .sk{max-width:100%;margin:4px 0}.pilotage .timeline-skeleton .timeline-id{min-height:28px;display:flex;align-items:center}.pilotage .picker-loading-row{min-height:44px;padding:8px 12px}.pilotage .picker-loading-row .sk{margin:8px 0}.pilotage .deck-skeleton .deck-action-sk{height:36px;margin:0}.pilotage .deck-skeleton .next-up-sk-row{padding:8px 16px;border-top:1px solid var(--line);min-height:56px}.pilotage .deck-skeleton .next-up-sk-row .sk{margin:4px 0}.pilotage .rack-skeleton .rack-search-sk{height:44px}.pilotage .rack-skeleton .rack-logo-sk{height:28px;flex:none;margin:0}.pilotage .rack-skeleton .strip{justify-content:flex-start}.pilotage .rack-skeleton .strip-text .sk{margin:3px 0;max-width:100%}.pilotage .project-skeleton .project-logo-sk{height:40px;flex:none;margin:0}.pilotage .project-skeleton .project-status-sk{height:28px}.pilotage .project-skeleton .thread-row{min-height:36px}.pilotage .project-skeleton .card-line,.pilotage .list-skeleton .card-line{min-height:40px}.pilotage .project-skeleton .card-line .sk,.pilotage .list-skeleton .card-line .sk{max-width:100%}
+
+
+/* communications, card sheet, images, line */
+.pilotage .comms-caption-loading .sk,.pilotage .comms-review-loading .sk{margin:0;max-width:100%}.pilotage .comms-loading .comms-row .sk{max-width:100%}.pilotage .comms-loading .comms-hook{flex:1}.pilotage .comms-loading .comms-moves{min-width:80px}
+.pilotage .comms-media{position:relative;max-width:100%}.pilotage .comms-media-loading,.pilotage .comms-media-sk.sk{height:200px;margin:0}.pilotage .comms-media.is-loading video{position:absolute;inset:0;width:100%;height:200px}.pilotage .comms-media.is-loading .comms-media-loading{position:relative;z-index:1;pointer-events:none}.pilotage .comms-media img,.pilotage .comms-media video{max-width:100%}
+.pilotage .sheet-status-sk.sk{height:44px;margin:0}.pilotage .sheet-title-sk.sk{height:26px;margin:4px 0}.pilotage .sheet-model-loading-row{display:flex;align-items:center;min-height:44px;padding:9px 12px}.pilotage .sheet-model-loading-row .sk{margin:0}.pilotage .sheet-thumb-loading,.pilotage .sheet-thumb-sk.sk{width:100%;height:100%;margin:0}.pilotage .sheet-icon-sk.sk{height:18px;margin:0}.pilotage .composer-reading-sk.sk{height:100%;margin:0;border-radius:var(--r-control)}
+.pilotage .line-turns.line-turns-sk.sk{display:block;width:calc(100% - 4px);height:3px;margin:0}.pilotage .register .line-turns.line-turns-sk.sk{width:40px}.pilotage .line-label-sk.sk{display:inline-block;height:10px;margin:0;flex:none}.pilotage .line-tip-sk.sk{height:10px;margin:5px 0 0;max-width:100%}
+
+
 `;
   const CSS_TOUCH = `
 @media (pointer:coarse),(max-width:760px){
@@ -5157,7 +5240,7 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 .pilotage .house-wait{display:block;height:236px;border-radius:var(--r-control)}
 .pilotage .house-overlay{z-index:950}.pilotage .house-dialog{display:flex;flex-direction:column;gap:10px;box-sizing:border-box;width:min(1500px,100%);max-height:100%;padding:14px 16px 16px;border:1px solid var(--line-strong);border-radius:var(--r-floating);background:var(--bg);outline:none}.pilotage .house-dialog .house-head{flex:none;justify-content:space-between}.pilotage .house-scroll{min-height:0;overflow:auto}
 .pilotage .block-reason{display:block;color:var(--muted);font-size:12px;white-space:normal;overflow-wrap:anywhere}
-` + CSS_TOUCH;
+` + CSS_LOADING + CSS_TOUCH;
     document.head.appendChild(style);
     ctx.onDispose(() => style.remove());
     ctx.registerMany([
