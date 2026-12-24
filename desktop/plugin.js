@@ -2071,7 +2071,7 @@ const Factory = HavesomeFactories.withReact({createElement:h, Fragment, useEffec
 const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === name);
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.47.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.48.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -2158,6 +2158,9 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   };
   ICONS.ok = ICONS.done; ICONS.encours = ICONS.running; ICONS.na = ICONS.rien;
   ICONS.users = ICONS.prospects;
+  ICONS['act-write'] = ICONS.edit; ICONS['act-read'] = ICONS.readme; ICONS['act-browse'] = ICONS.site; ICONS['act-think'] = ICONS.more; ICONS['act-delegate'] = ICONS.repo;
+  ICONS['act-run'] = '<path d="m4 6 6 6-6 6"/><path d="M12 19h8"/>'; ICONS['act-idle'] = '<path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z"/>';
+  ICONS['act-stale'] = '<path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/>';
   const LINK_ICONS = {readme:'readme', analytics:'analytics', site:'site', retours:'retours', crm:'crm', 'd\u00e9p\u00f4t':'repo', depot:'repo', gatus:'gatus', logs:'logs', admin:'admin', 'base de donn\u00e9es':'database', utilisateurs:'users'};
   const HOST = {comms:'Send', thread:'MessageSquarePlus', 'refresh-cw':'RefreshCw', edit:'Pencil', up:'ChevronUp', down:'ChevronDown', plus:'Plus', xmark:'X', more:'MoreHorizontal', search:'Search', retours:'Message', prospects:'Users', users:'Users', securite:'ShieldCheck', supervision:'Activity', site:'Globe', admin:'Settings', database:'Database', analytics:'BarChart3', repo:'GitBranch', readme:'Book', out:'ExternalLink', copy:'Copy', check:'Check', ready:'Play', running:'Loader2', todo:'CircleIcon', review:'Eye', done:'CheckCircle2', ok:'CheckCircle2', toi:'HelpCircle', manque:'AlertCircle'};
   HOST.image = 'Image'; HOST.more = 'MoreHorizontal'; HOST['send-arrow'] = 'ArrowUp'; HOST.download = 'Download';
@@ -3711,7 +3714,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   // Tab stays inside a dialog.
   function keepTab(e, root) {
     if (e.key !== 'Tab') return;
-    const stops = Array.from(root.querySelectorAll('button:not(:disabled),input')), first = stops[0], end = stops[stops.length - 1];
+    const stops = Array.from(root.querySelectorAll('button:not(:disabled),input,a[href]')), first = stops[0], end = stops[stops.length - 1];
     if (e.shiftKey && (document.activeElement === first || document.activeElement === root)) { e.preventDefault(); end.focus(); }
     else if (!e.shiftKey && document.activeElement === end) { e.preventDefault(); first.focus(); }
   }
@@ -3810,28 +3813,66 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       h('div',{className:'comms-dialog-actions'},h('button',{type:'button',className:'btn',ref:first,onClick:onCancel},t('cancel')),
         h('button',{type:'button',className:'btn primary',onClick:() => onConfirm({target,resume})},t(target === 'vm' ? 'slotsRestartVm' : 'slotsRestartHermes')))));
   }
-  function houseRest(chips, total, label, open) {
-    return chips.length > 0 && h('div',{className:'house-rest'},...chips.map(chip => h('section',{key:chip.kind},
-      h('h3',null,total(chip.kind)),h('ul',null,...chip.items.map(item => h('li',{key:houseKey(item)},h('button',{type:'button',title:label(item,chip.kind),'aria-label':label(item,chip.kind),onClick:open(item)},
-        h(ProjectLogo,{slug:item.project_slug,name:item.project,size:26}),h('span',{className:'house-rest-text'},h('span',null,text(item.title)),chip.kind === 'blocked' && item.reason && h('small',{className:'block-reason'},text(item.reason))))))))));
+  const lineAct = item => item.stale ? 'stale' : item.activity || 'think';
+  function LineTip({item, kind, closes, button, onGone}) {
+    const tip = useRef(null), look = modelLook(item), label = modelName(item);
+    // In the top layer, so neither the enlarged view nor the page cuts it.
+    useEffect(() => { if (tip.current.showPopover) tip.current.showPopover(); },[]);
+    // Placed again at each drawing: models and links arrive after it opens.
+    useEffect(() => {
+      const el = tip.current, place = () => {
+        if (!button.isConnected) return onGone();
+        const r = button.getBoundingClientRect(); if (r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) return onGone();
+        const b = el.getBoundingClientRect(); el.style.left = Math.max(8,Math.min(innerWidth-b.width-8,r.left+r.width/2-b.width/2)) + 'px'; el.style.top = (r.top >= b.height+14 ? r.top-b.height-6 : Math.min(innerHeight-b.height-8,r.bottom+6)) + 'px';
+      };
+      place(); window.addEventListener('scroll',place,true); window.addEventListener('resize',place);
+      return () => { window.removeEventListener('scroll',place,true); window.removeEventListener('resize',place); };
+    });
+    const measured = (modelCache.get(item.board + ':' + item.task_id) || {}).value, parts = [houseState(item,kind),closes && t('deskCloses'),label,look.turns != null && modelTurns(look.turns),kind === 'work' && measured && !(measured.models || []).length && !measured.unmeasured && t('modelNotMeasured')].filter(Boolean);
+    return h('div',{ref:tip,className:'line-tip',popover:'manual',role:'group','aria-label':text(item.project)},h('strong',null,text(item.project)),h('div',null,text(item.title)),h('div',{className:'line-tip-meta'},parts.join(' · ')),...(linkStore.get(item.project_slug) || []).filter(l => webUrl(l.url)).map(l => h('a',{key:l.url,href:l.url,target:'_blank',rel:'noopener noreferrer'},icon(l.kind === 'github' ? 'repo' : 'site'),h('span',null,l.url.replace(/^https?:\/\//i,'').replace(/\/$/,'')))));
   }
-  // The desks as one row of squares, however many there are: a project's logo or initials, or an empty square.
-  function Line({data, onPick, big}) {
-    const house = houseOf(data), desks = data.desks, {max,seats,total,closing} = houseSeats(house,desks), by = new Map(house.work.map((item,i) => [seats[i],item]));
-    const open = item => () => openItem(item,onPick);
-    const label = (item,kind) => itemLabel(item,kind,closing.has(houseKey(item)));
+  function Line({data, onPick, big, onEnlarge}) {
+    const house = houseOf(data), items = HOUSE_KINDS.flatMap(kind => house[kind]);
+    useProjectLinks(items.map(item => item.project_slug)); useModelLooks(items,true);
+    const [opened,setOpened] = useState(null), timer = useRef(null), pointer = useRef('');
+    const hide = () => { clearTimeout(timer.current); timer.current = null; setOpened(null); };
+    useEffect(() => () => clearTimeout(timer.current),[]);
+    useEffect(() => {
+      if (!opened) return;
+      const key = e => { if (!opened.wrapper.isConnected) return hide(); if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (opened.wrapper.contains(document.activeElement) && document.activeElement !== opened.button) opened.button.focus(); hide(); } };
+      const outside = e => { if (!opened.wrapper.contains(e.target)) hide(); };
+      document.addEventListener('keydown',key,true); document.addEventListener('pointerdown',outside,true);
+      return () => { document.removeEventListener('keydown',key,true); document.removeEventListener('pointerdown',outside,true); };
+    },[opened]);
+    const desks = data.desks, {max,seats,total,closing} = houseSeats(house,desks), by = new Map(house.work.map((item,i) => [seats[i],item]));
     const heading = kind => (kind === 'work' ? workLabel(house.work.length,desks) : t({ready:'houseLabelReady',mine:'houseLabelMine',blocked:'houseLabelBlocked',scheduled:'houseLabelScheduled'}[kind],{count:house[kind].length})) + (kind === 'scheduled' && house.more ? ' +' + house.more : '');
-    const chips = big ? ['work','ready','mine','blocked','scheduled'].filter(kind => house[kind].length).map(kind => ({kind,items:house[kind]})) : [];
-    return h('div',{className:'line-view'},h('div',{className:'queue-slots',style:{gap:total <= 20 ? 4 : total <= 32 ? 2 : 1}},...Array.from({length:total},(_,i) => {
-      const item = by.get(i), closes = item && closing.has(houseKey(item)), cls = 'queue-slot' + (item ? ' busy' + (closes ? ' closes' : '') : i >= max ? ' off' : '');
-      const box = h('span',{className:'queue-box'},item && h(ProjectLogo,{slug:item.project_slug,name:item.project,size:'100%'}));
-      return item ? h('button',{key:i,type:'button',className:cls,title:label(item,'work'),'aria-label':label(item,'work'),onClick:open(item)},box) : h('span',{key:i,className:cls,'aria-hidden':true},box);
-    })),houseRest(chips,heading,label,open));
+    const turns = item => { const look = modelLook(item), n = (look.turns >= 1 ? 1 : 0) + look.aura; return h('span',{className:'line-turns','aria-hidden':true},...Array.from({length:4},(_,i) => h('i',{key:i,className:i < n ? 'filled' : ''}))); };
+    const act = item => { const a = lineAct(item); return icon('act-' + a,'line-act is-' + a + (!['idle','stale'].includes(a) ? ' pulse' : '')); };
+    const cell = (item,kind,variant) => {
+      const key = kind + ':' + houseKey(item), closes = kind === 'work' && closing.has(houseKey(item)), look = modelLook(item), label = modelName(item), isOpen = opened && opened.key === key;
+      const show = wrapper => { clearTimeout(timer.current); const button = wrapper.querySelector('button'); setOpened({key,wrapper,button}); };
+      const buttonLabel = [itemLabel(item,kind,closes),label,look.turns != null && modelTurns(look.turns)].filter(Boolean).join(' · ');
+      const logo = h('span',{className:'line-logo' + (closes ? ' closes' : '')},h(ProjectLogo,{slug:item.project_slug,name:item.project,size:'100%'}));
+      return h('span',{key,className:'line-cell ' + variant,onPointerMove:e => { if (e.pointerType !== 'mouse') return; if (isOpen) clearTimeout(timer.current); else show(e.currentTarget); },onPointerLeave:e => { if (e.pointerType === 'mouse') { clearTimeout(timer.current); timer.current = setTimeout(hide,200); } },onKeyUp:e => { if (e.key === 'Tab' && e.target.matches('button')) show(e.currentTarget); },onBlur:e => { if (!e.currentTarget.contains(e.relatedTarget)) hide(); }},
+        h('button',{type:'button',className:'line-card','aria-label':buttonLabel,onPointerDown:e => { pointer.current = e.pointerType; },onClick:e => { if (pointer.current === 'touch' && !isOpen) { show(e.currentTarget.parentElement); pointer.current = ''; return; } pointer.current = ''; hide(); openItem(item,onPick); }},
+          logo,variant === 'desk' && h('span',{className:'line-footer'},act(item),label && h('span',null,label)),variant === 'desk' && turns(item),variant === 'register' && h('span',{className:'line-register-copy'},h('span',{className:'line-title'},text(item.title)),h('span',{className:'line-meta'},act(item),h('span',null,[houseState(item,kind),label,closes && t('deskCloses')].filter(Boolean).join(' · ')))),variant === 'register' && turns(item)),
+        isOpen && h(LineTip,{item,kind,closes,button:opened.button,onGone:hide}));
+    };
+    const room = kind => {
+      const list = house[kind], shown = !big && list.length > 12 ? list.slice(0,11) : list, more = list.length - shown.length, moreLabel = t('houseMore',{count:more});
+      return h('section',{key:kind,className:'line-room is-' + kind},h('h3',null,heading(kind)),h('div',{className:'line-small'},...shown.map(item => cell(item,kind,'small')),more > 0 && (onEnlarge ? h('button',{type:'button',className:'line-more',title:moreLabel,'aria-label':moreLabel,onClick:onEnlarge},'+' + more) : h('span',{className:'line-more',title:moreLabel},'+' + more))));
+    };
+    const work = h('section',{className:'line-room is-work'},h('h3',null,heading('work')),big ? h('div',{className:'line-register'},...Array.from(by.keys()).sort((a,b)=>a-b).map(i => cell(by.get(i),'work','register'))) : h(Fragment,null,
+      h('div',{className:'line-desks'},...Array.from({length:total},(_,i) => i).filter(i => total <= 16 || by.has(i)).map(i => by.has(i) ? cell(by.get(i),'work','desk') : h('span',{key:i,className:'line-empty' + (i >= max ? ' off' : ''),'aria-hidden':true}))),
+      total > 16 && h('div',{className:'line-empties'},...Array.from({length:total},(_,i) => i).filter(i => !by.has(i)).map(i => h('span',{key:i,className:'line-empty' + (i >= max ? ' off' : ''),'aria-hidden':true})))));
+    return h('div',{className:'line-view'},big ? h(Fragment,null,work,...['mine','blocked','ready','scheduled'].filter(k => k !== 'blocked' || house[k].length).map(room)) : h('div',{className:'line-rail'},room('scheduled'),room('ready'),work,h('div',{className:'line-column'},room('mine'),house.blocked.length > 0 && room('blocked'))));
   }
   const MODEL_FAMILIES = ['haiku','sonnet','opus','gpt'];
+  const modelRaw = item => { const read = (modelCache.get(item.board + ':' + item.task_id) || {}).value, models = read && read.models || []; return models.length ? models[0].model : item.planned_model; };
+  const modelName = item => { const name = modelRaw(item); if (!name) return ''; const family = MODEL_FAMILIES.find(f => name.toLowerCase().includes(f)); return family ? family === 'gpt' ? 'GPT' : family[0].toUpperCase() + family.slice(1) : name; };
   // A card's model family, its turns once read, and how long it has worked, 0 to 3: 20, 50 then 100 turns.
   function modelLook(item) {
-    const read = (modelCache.get(item.board + ':' + item.task_id) || {}).value, known = read || {}, models = known.models || [], name = models.length ? models[0].model : item.planned_model;
+    const read = (modelCache.get(item.board + ':' + item.task_id) || {}).value, known = read || {}, models = known.models || [], name = modelRaw(item);
     const turns = models.reduce((sum,m) => sum + m.turns,known.unmeasured || 0);
     return {model:name ? MODEL_FAMILIES.find(f => name.toLowerCase().includes(f)) || 'other' : undefined, turns:read && turns, aura:[20,50,100].filter(n => turns >= n).length};
   }
@@ -4864,10 +4905,21 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 .pilotage .slots-actions{display:flex;flex-wrap:wrap;gap:8px}.pilotage .slots-actions .btn{min-height:44px}.pilotage .slots-block{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;margin:12px 0;padding:12px 14px;border:1px solid var(--amber);border-radius:var(--r-control)}.pilotage .slots-block.failed{border-color:var(--red-text)}.pilotage .slots-block>div:first-child{flex:1 1 280px;min-width:0}.pilotage .slots-block p{margin:2px 0 0}.pilotage .slots-undo{min-height:44px;border:0;background:none;padding:0 4px;color:var(--ink);text-decoration:underline;cursor:pointer;font:inherit}
 @media(max-width:600px){.pilotage .queue-section .house-head{display:flex}.pilotage .queue-section>.house-head h2,.pilotage .queue-section>.house-head>p{flex:1 0 100%;margin:0}.pilotage .queue-section>.house-head{gap:6px}.pilotage .queue-section>.house-head>.slots-open{flex:1 1 auto}.pilotage .queue-section>.house-head>.btn{min-width:0;gap:6px;padding:0 8px;font-size:14px}.pilotage .queue-section>.house-head>.house-size{width:44px;padding:0}.pilotage .queue-section>.house-head>.house-size span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
 .pilotage .slots-layer{position:fixed;inset:0;z-index:950;background:rgba(0,0,0,.65)}.pilotage .slots-panel{position:absolute;inset:auto 0 0;width:100%;max-height:85dvh;border-width:1px 0 0;border-radius:var(--r-floating) var(--r-floating) 0 0}.pilotage .slots-panel{padding-bottom:calc(10px + env(safe-area-inset-bottom))}}
-.pilotage .line-view{min-width:0;margin:10px 0 8px}.pilotage .queue-slots{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,36px);width:100%;min-width:0}.pilotage .queue-slot{display:flex;align-items:center;justify-content:center;min-width:0;width:100%;height:44px;padding:0;border:0;background:transparent;container-type:inline-size}.pilotage .line-view .queue-slots button.queue-slot{min-width:0 !important;cursor:pointer}.pilotage .queue-box{display:block;box-sizing:border-box;width:100%;max-width:36px;aspect-ratio:1;border:1px dashed var(--line-strong);border-radius:var(--r-chip);overflow:hidden}.pilotage .queue-slot.busy .queue-box{border-style:solid}.pilotage .queue-slot.closes .queue-box{border:1px dashed var(--amber)}.pilotage .queue-slot.off .queue-box{border:1px solid var(--line);background:repeating-linear-gradient(45deg,transparent 0 3px,var(--line-strong) 3px 4px)}.pilotage .queue-slot:focus-visible{outline:2px solid var(--amber);outline-offset:1px}.pilotage .house-wait.line-wait{height:44px}.pilotage .queue-box .logo-initials{font-size:15px}@container (max-width:27px){.pilotage .queue-box .logo-initials{font-size:26px;transform:scaleX(.6);transform-origin:16px 0}}@container (max-width:16px){.pilotage .queue-box{height:24px;aspect-ratio:auto;border-radius:0}.pilotage .queue-box .project-logo{display:none}.pilotage .queue-slot.busy .queue-box{background:var(--ink);border-color:var(--ink)}.pilotage .queue-slot.closes .queue-box{background:var(--amber)}}
+.pilotage .line-view{container-type:inline-size;min-width:0;margin:10px 0 8px}
+.pilotage .line-rail{display:flex;flex-wrap:wrap;gap:16px 0}.pilotage .line-rail>*{flex:1 1 104px;box-sizing:border-box;min-width:0;border-left:1px solid var(--line);padding:0 12px}.pilotage .line-rail>:first-child{border:0;padding-left:0}.pilotage .line-rail>:last-child{padding-right:0}.pilotage .line-rail>.is-scheduled{flex-basis:122px}.pilotage .line-rail>.is-work{flex:0 1 560px}.pilotage .line-column{display:grid;align-content:start;gap:12px}.pilotage .line-room h3{margin:0 0 8px;color:var(--muted);font-size:12px;font-weight:400}.pilotage .line-room.is-mine:has(.line-cell) h3{color:var(--red-text)}
+.pilotage .line-desks{display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));max-width:540px;gap:8px 4px}.pilotage .line-cell{min-width:0}.pilotage .line-card{box-sizing:border-box;cursor:pointer;background:none;color:var(--ink);border:0;padding:0;font:inherit}.pilotage .line-card:focus-visible,.pilotage .line-more:focus-visible,.pilotage .line-tip a:focus-visible{outline:2px solid var(--amber);outline-offset:1px}.pilotage .desk .line-card{width:100%;display:flex;align-items:flex-start;flex-direction:column;gap:2px;min-width:0!important}.pilotage .line-logo{display:block;width:40px;max-width:100%;aspect-ratio:1;border:1px solid var(--line-strong);border-radius:var(--r-chip);overflow:hidden}.pilotage .line-logo.closes{border:1px dashed var(--amber)}.pilotage .line-logo .logo-initials{font-size:15px}.pilotage .line-footer{display:flex;align-items:center;width:100%;min-width:0;color:var(--muted);font-size:12px}.pilotage .line-footer span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pilotage .line-act{width:14px;height:14px;flex:none;color:var(--amber);margin:0 3px 0 0}.pilotage .line-act.is-idle{color:var(--muted)}.pilotage .line-act.is-stale{color:var(--red-text)}
+@keyframes line-pulse{0%,100%{color:var(--amber)}50%{color:color-mix(in srgb,var(--amber) 45%,var(--bg))}}.pilotage .line-act.pulse{animation:line-pulse 3.2s ease-in-out infinite}@media(prefers-reduced-motion:reduce){.pilotage .line-act.pulse{animation-duration:3.2s!important;animation-iteration-count:infinite!important}}
+.pilotage .line-turns{display:flex;gap:2px;width:calc(100% - 4px);height:3px}.pilotage .line-turns i{flex:1;background:var(--line-strong)}.pilotage .line-turns i.filled{background:var(--amber)}.pilotage .line-empty{display:block;width:40px;max-width:100%;aspect-ratio:1;border:1px dashed var(--line-strong);border-radius:var(--r-chip)}.pilotage .line-empty.off{border-style:solid;background:repeating-linear-gradient(45deg,transparent 0 3px,var(--line-strong) 3px 4px)}.pilotage .line-empties{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.pilotage .line-empties .line-empty{width:22px}
+.pilotage .line-small{display:flex;flex-wrap:wrap;align-items:center}.pilotage .small .line-card,.pilotage .line-more{display:grid;place-items:center;min-width:26px;min-height:26px;padding:2px}.pilotage .small .line-logo{width:22px}.pilotage .small .logo-initials{font-size:26px;transform:scaleX(.6);transform-origin:16px 0}.pilotage .line-more{border:1px solid var(--line-strong);border-radius:var(--r-chip);background:none;color:var(--ink);font:inherit;font-size:12px;cursor:pointer}
+.pilotage .line-register{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}.pilotage .register .line-card{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;border-top:1px solid var(--line);text-align:left}.pilotage .register .line-logo{width:28px;flex:none}.pilotage .line-register-copy{flex:1;min-width:0}.pilotage .line-title,.pilotage .line-meta{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pilotage .line-meta{display:flex;align-items:center;color:var(--muted);font-size:12px}.pilotage .line-meta span{min-width:0;overflow:hidden;text-overflow:ellipsis}.pilotage .register .line-turns{width:40px;flex:none}.pilotage .line-view>.line-room:not(:first-child){margin-top:16px}
+.pilotage .line-tip[popover]{position:fixed;inset:auto;margin:0;padding:12px;width:max-content;max-width:min(290px,calc(100vw - 16px));border:1px solid var(--line-strong);border-radius:var(--r-control);background:var(--raised);color:var(--ink);box-shadow:var(--shadow);font-size:13px;line-height:1.4;overflow-wrap:anywhere}.pilotage .line-tip-meta{margin-top:6px;color:var(--muted)}.pilotage .line-tip a{display:flex;align-items:center;gap:8px;min-width:0;min-height:28px;color:var(--ink)}.pilotage .line-tip a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pilotage .line-tip a .ico{flex:none;width:16px;height:16px;margin:0}.pilotage .house-wait.line-wait{height:176px}
+@container(max-width:760px){.pilotage .line-desks{max-width:none}.pilotage .line-rail>.is-work{order:-1;flex:0 0 100%;border:0;padding:0}.pilotage .line-rail>.is-scheduled{padding-left:0;border:0}.pilotage .line-desks{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@container(max-width:640px){.pilotage .line-register{grid-template-columns:minmax(0,1fr)}}
+@container(max-width:560px){.pilotage .line-rail{flex-direction:column;flex-wrap:nowrap;gap:8px}.pilotage .line-rail .line-column{display:contents}.pilotage .line-rail .line-room{flex:none;border:0;padding:0}.pilotage .line-rail .is-mine{order:1}.pilotage .line-rail .is-blocked{order:2}.pilotage .line-rail .is-scheduled{order:3}.pilotage .line-rail .is-ready{order:4}.pilotage .line-footer{justify-content:center}.pilotage .line-footer span{display:none}}
+@media(pointer:coarse),(max-width:760px){.pilotage .line-small{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));column-gap:6px}.pilotage .line-room:not(.is-work) h3{margin-bottom:0}.pilotage .small .line-card{place-items:center start;padding:0}.pilotage .small .line-card,.pilotage .line-more{min-width:0!important;width:100%;min-height:44px}.pilotage .small .line-logo{width:28px}.pilotage .line-desks .line-card{min-width:0!important}}
 .pilotage .house-wait{display:block;height:236px;border-radius:var(--r-control)}
 .pilotage .house-overlay{z-index:950}.pilotage .house-dialog{display:flex;flex-direction:column;gap:10px;box-sizing:border-box;width:min(1500px,100%);max-height:100%;padding:14px 16px 16px;border:1px solid var(--line-strong);border-radius:var(--r-floating);background:var(--bg);outline:none}.pilotage .house-dialog .house-head{flex:none;justify-content:space-between}.pilotage .house-scroll{min-height:0;overflow:auto}
-.pilotage .block-reason{display:block;color:var(--muted);font-size:12px;white-space:normal;overflow-wrap:anywhere}.pilotage .house-rest button .house-rest-text{white-space:normal}.pilotage .house-rest button .house-rest-text>span{display:block}.pilotage .house-rest h3{margin:12px 0 6px;font-size:13px}.pilotage .house-rest ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:4px;margin:0;padding:0;list-style:none}.pilotage .house-rest li{min-width:0;margin:0}.pilotage .house-rest button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:4px 10px;border:1px solid var(--line);border-radius:var(--r-control);background:none;color:var(--ink);text-align:left;cursor:pointer}.pilotage .house-rest button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pilotage .block-reason{display:block;color:var(--muted);font-size:12px;white-space:normal;overflow-wrap:anywhere}
 ` + CSS_TOUCH;
     document.head.appendChild(style);
     ctx.onDispose(() => style.remove());

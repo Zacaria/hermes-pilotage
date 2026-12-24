@@ -7,7 +7,7 @@
 **Your agents work. You answer.**
 A control page for the [Hermes Agent](https://hermes-agent.nousresearch.com/docs) Kanban: what waits on you, what is moving, what shipped. It reads your boards and native projects and keeps no tracker of its own.
 
-![version](https://img.shields.io/badge/version-3.47.0-a6a6ff?labelColor=121212)
+![version](https://img.shields.io/badge/version-3.48.0-a6a6ff?labelColor=121212)
 ![Hermes](https://img.shields.io/badge/Hermes-%E2%89%A51.0.4-a6a6ff?labelColor=121212)
 ![platforms](https://img.shields.io/badge/Linux%20%C2%B7%20macOS-a6a6ff?labelColor=121212)
 ![licence](https://img.shields.io/badge/licence-MIT-a6a6ff?labelColor=121212)
@@ -60,7 +60,7 @@ Ctrl+Alt+K (⌥⌘K on macOS) finds a project or a card of any board by title or
 
 One desk per agent Hermes may run at once. Set the number of desks on the block itself, let it follow the load of the machine, or block it: running cards finish and nothing new starts until you resume. Choose, then **Apply**; an undo follows.
 
-Four views, chosen in the Hermes app under Settings → Plugins → pilotage → **Queue view**. **Line**, the default, is one row of squares, one per desk. **Queue** is a house seen from above: cards at work sit at their desk, ready ones wait their turn, blocked ones stay in the waiting room and delivered ones leave. **Forge** is a night roof where each card is a hero in its project's colour; the hero depends on the model, and its aura grows with the turns. **Workshop** gives each card a robot shaped by its model, with its project's logo on the chest and a pile of screens that grows with the turns.
+Four views, chosen in the Hermes app under Settings → Plugins → pilotage → **Queue view**. **Line**, the default, is a plain rail: the cards scheduled, ready, at work and waiting on you, each by its project's logo; at work, a pictogram, the model and a bar that fills with the turns. Enlarged, it lists the cards at work with their titles. **Queue** is a house seen from above: cards at work sit at their desk, ready ones wait their turn, blocked ones stay in the waiting room and delivered ones leave. **Forge** is a night roof where each card is a hero in its project's colour; the hero depends on the model, and its aura grows with the turns. **Workshop** gives each card a robot shaped by its model, with its project's logo on the chest and a pile of screens that grows with the turns.
 
 <img src="docs/img/feature-queue.png" alt="Two of the four queue views: Queue, a house with cards at work, waiting and blocked, and Workshop, robots of five shapes with one to three screens" width="100%">
 

@@ -55,10 +55,10 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
       assert.deepEqual(p.errors, []); await p.close();
       for (const [cause, repair] of [['noImages', () => { window.Image = window.RealImage; }], ['broken', () => { HTMLCanvasElement.prototype.getContext = window.realContext; }]]) {
         const f = await open(width, 'view=Forge&' + cause); await f.getByText('This view could not load: Line is shown instead.').waitFor();
-        assert.equal(await f.locator('.queue-slot.busy').count(), 6, cause); assert.equal(await f.locator('.queue-section .hsf').count(), 0, cause); assert(await fits(f));
-        await f.locator('.queue-slot.busy').first().click(); await f.locator('.card-sheet').waitFor(); await f.keyboard.press('Escape');
+        assert.equal(await f.locator('.line-desks .desk .line-card').count(), 6, cause); assert.equal(await f.locator('.queue-section .hsf').count(), 0, cause); assert(await fits(f));
+        await f.locator('.line-desks .desk .line-card').first().click(); await f.locator('.card-sheet').waitFor(); await f.keyboard.press('Escape');
         await f.evaluate(repair); await f.getByRole('button', {name:'Retry', exact:true}).click(); await f.locator('.queue-section canvas').waitFor(); await f.waitForTimeout(500);
-        assert.equal(await f.locator('.queue-slot').count(), 0, cause); assert.equal(await f.locator('[role=alert]').count(), 0, cause); await f.close();
+        assert.equal(await f.locator('.line-view .line-card').count(), 0, cause); assert.equal(await f.locator('[role=alert]').count(), 0, cause); await f.close();
       }
     }
     for (const width of [1280, 390]) {
@@ -74,7 +74,7 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
       await p.locator('.house-size').click(); await p.locator('.house-dialog .shop-name.free').first().waitFor(); await p.keyboard.press('Escape');
       assert.deepEqual(p.errors, []); await p.close();
       const f = await open(width, 'view=Workshop&noSize'); await f.getByText('This view could not load: Line is shown instead.').waitFor();
-      assert.equal(await f.locator('.queue-slot.busy').count(), 6); assert.equal(await f.locator('.queue-section .hsf').count(), 0);
+      assert.equal(await f.locator('.line-desks .desk .line-card').count(), 6); assert.equal(await f.locator('.queue-section .hsf').count(), 0);
       await f.evaluate(() => { window.repaired = true; }); await f.getByRole('button', {name:'Retry', exact:true}).click(); await f.locator('.shop-bot').first().waitFor(); await f.close();
     }
     for (const [view,selector] of [['Queue','.house-bot.is-work'],['Forge','.forge-bot.is-work'],['Workshop','.shop-bot.is-work']]) {
@@ -82,8 +82,8 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
       await card.tap(); await p.locator('.queue-section .hsf .about').waitFor(); assert.equal(await p.locator('.card-sheet').count(),0);
       await card.tap(); await p.locator('.card-sheet').waitFor(); await p.close();
     }
-    const linePage = await open(390,'view=Line'); await linePage.locator('.queue-slot.busy').first().waitFor();
-    assert(!(await linePage.evaluate(() => reads)).includes('/project-links'), 'Line asks for no project links'); await linePage.close();
+    const linePage = await open(390,'view=Line'); await linePage.locator('.line-desks .desk .line-card').first().waitFor();
+    await linePage.waitForFunction(() => reads.includes('/project-links')); assert((await linePage.evaluate(() => reads)).includes('/project-links'), 'Line reads project links'); await linePage.close();
     const queue = await open(1280, 'view=Queue'); await queue.locator('.house-bot').first().waitFor(); await queue.waitForTimeout(300);
     assert(!(await queue.evaluate(() => reads)).includes('/card-models'), 'Queue shows no model and asks for none'); assert.deepEqual(queue.errors, []); await queue.close();
     console.log('factories in the browser: ok');

@@ -1,4 +1,4 @@
-// The one-line view of the queue with the real plugin and React; the API is an in-memory fixture.
+// The Line view of the queue (the rail, and the register when enlarged) with the real plugin and React; the API is an in-memory fixture.
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const {chromium} = require(process.env.PW_MODULE || 'playwright'), react = process.env.REACT_ESM_DIR;
 const source = fs.readFileSync(path.join(__dirname, '../desktop/plugin.js'), 'utf8') + '\nexport {Body};';
@@ -9,7 +9,7 @@ const params = new URLSearchParams(location.search), now = Math.floor(Date.now()
 const card = (i,x) => ({board:'default',task_id:'t_'+i,title:'Card '+i,project:i === 0 ? 'Oak Meadow' : 'Example '+(i%4),project_slug:'example-'+(i%4),assignee:'coder',...x});
 window.list = (from,n,x) => Array.from({length:n},(_,i) => card(from+i,x)); window.reads = [];
 const n = (name,fallback) => Number(params.get(name) ?? fallback);
-window.house = {work:list(0,n('work',7),{activity:'write',started_at:now}),ready:list(100,n('ready',2),{reason:'Waiting',reason_key:'next_tick'}),mine:list(200,n('mine',2),{since:now}),blocked:list(300,n('blocked',1),{since:now}),scheduled:{next:list(400,6,{until:now+86400}),more:3},done:[]};
+window.house = {work:list(0,n('work',7),{activity:'write',started_at:now}).map((x,i)=>({...x,...(i===5?{activity:'idle'}:i===6?{stale:true}:{})})),ready:list(100,n('ready',2),{reason:'Waiting',reason_key:'next_tick'}),mine:list(200,n('mine',2),{since:now}),blocked:list(300,n('blocked',1),{since:now}),scheduled:{next:list(400,6,{until:now+86400}),more:3},done:[]};
 const desks = () => params.has('desks') ? {slots:{mode:params.has('held') ? 'blocked' : 'fixed',limit:n('desks'),running:window.house.work.length,auto:{max:16},reading:null,targets:[],revision:'r',block:params.has('held') ? {since:now,phase:'held',restart:null,error:null,restarted_at:null,before:{mode:'fixed',limit:n('desks')}} : null}} : {};
 const queue = () => ({...desks(),house:structuredClone(window.house),limit:{max:params.has('unknown') ? null : n('max',12),max_spawn:12,per_profile:null,advised:null,interval:60,editable:true},running:{total:window.house.work.length,by_project:[]},counts:{running:window.house.work.length,ready:window.house.ready.length},ready:window.house.ready,stale:[],quota:[]});
 const listeners = {}; let view = params.has('view') ? params.get('view') : 'Queue'; window.choose = v => { view = v; listeners['plugin.pilotage.settings.changed']({payload:{written:['queue_view']}}); };
@@ -17,6 +17,8 @@ plugin.register({onDispose(){},onEvent:(type,fn)=>{listeners[type]=fn;return ()=
 if(key==='/config')return {language:'en',timezone:'UTC',...(params.has('missing') ? {} : {queue_view:view}),modules:{products:false,requests:false}};
 if(key==='/overview')return {generated_at:now,projets:[],a_toi:[],a_trier:[],hors_projet:[],de_cote:[],projects:[{slug:'example-1',logo:'v1'}],boards:{},profiles:[]};
 if(key==='/logos')return {logos:{'example-1':{v:'v1',src:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aN8AAAAASUVORK5CYII='}}};
+if(key==='/project-links')return {links:Object.fromEntries(decodeURIComponent(p.split('?')[1].slice(9)).split(',').map(s=>[s,[{kind:'site',url:'https://example.com'}]]))};
+if(key==='/card-models')return {cards:Object.fromEntries(decodeURIComponent(p.split('?')[1].slice(6)).split(',').map(k=>[k,{models:[{model:({t_2:'claude-opus-5',t_3:'gpt-6',t_4:'some-local-model'})[k.split(':')[1]] || 'claude-sonnet-5',turns:([0,1,20,50,100][Number(k.split('t_')[1])] ?? 3)}],unmeasured:0}]))};
 if(key==='/queue')return queue();
 if(key==='/card')return {...card(0),body:'Description',task:{status:'running'},comments:[],attachments:[],links:{parents:[],children:[]}};
 if(key==='/metrics')return {window:{livraisons:0,attentes:0,essais:0},days:7,curve:[],projects:[]};
@@ -24,31 +26,36 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
 
 (async () => {
  const browser = await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium',args:['--no-sandbox']});
- const open = async (width,query) => {
-  const p = await browser.newPage({viewport:{width,height:900}}); p.errors=[]; p.on('pageerror',e=>p.errors.push(String(e)));
+ const open = async (width,query,options={}) => {
+  const p = await browser.newPage({viewport:{width,height:900},...options}); p.errors=[]; p.on('pageerror',e=>p.errors.push(String(e)));
   await p.route('http://pilotage.test/**',r=>{ const name=new URL(r.request().url()).pathname.slice(1), map={'':html,'entry.js':entry,'plugin.js':source,'sdk.js':'export const host={}, ROUTES_AREA="routes", SIDEBAR_NAV_AREA="sidebar";'}; let body=map[name]; if(['react.js','react-dom.js'].includes(name)) body=fs.readFileSync(path.join(react,name),'utf8'); return r.fulfill({status:body===undefined?404:200,contentType:name.endsWith('.js')?'text/javascript':'text/html',body:body||''}); });
   await p.goto('http://pilotage.test/?'+query+'#/pilotage'); return p;
  };
  try {
   for(const width of [1280,390]) for(const max of [12,16,64]) {
-   const p=await open(width,'view=Line&max='+max); await p.locator('.queue-slot').first().waitFor({timeout:8000});
-   assert.equal(await p.locator('.queue-section .queue-slot').count(),max);
-   assert.equal(await p.locator('.queue-section .queue-slot.busy').count(),7);
-   assert.deepEqual(await p.locator('.queue-section .house, .queue-section canvas').count(),0);
-   assert(await p.evaluate(()=>{const s=document.querySelector('.queue-section'),row=s.querySelector('.queue-slots'),cells=[...row.children],tops=cells.map(e=>e.getBoundingClientRect().top); return tops.every(y=>Math.abs(y-tops[0])<1) && s.scrollWidth<=s.clientWidth && row.scrollWidth<=row.clientWidth && row.getBoundingClientRect().right<=s.getBoundingClientRect().right+1;}));
-   if(width===390 && max===16) assert(await p.locator('.queue-slot.busy .logo-initials').first().evaluate(e=>{ const svg=e.ownerSVGElement, r=e.getBoundingClientRect(), s=svg.getBoundingClientRect(), size=parseFloat(getComputedStyle(e).fontSize)*svg.getBoundingClientRect().width/32; return e.textContent==='OM' && getComputedStyle(e).display!=='none' && size>=12 && r.left>=s.left && r.right<=s.right; }), 'phone initials fit and are readable');
-   await p.locator('.queue-slot.busy').first().click(); await p.locator('.card-sheet').waitFor(); await p.keyboard.press('Escape');
-   await p.locator('.house-size').click(); await p.locator('.house-dialog .house-rest').waitFor();
-   assert.equal(await p.locator('.house-dialog .house-rest section').count(),5);
-   assert.match(await p.locator('.house-dialog .house-rest').innerText(),/\+3/);
-   assert(await p.evaluate(()=>['.house-dialog','.house-scroll'].every(q=>{const e=document.querySelector(q);return e.scrollWidth<=e.clientWidth && e.getBoundingClientRect().right<=innerWidth;})));
+   const p=await open(width,'view=Line&max='+max); await p.locator('.line-desks').waitFor({timeout:8000});
+   assert.equal(await p.locator('.queue-section .line-desks .desk').count(),7);
+   assert.equal(await p.locator('.queue-section .line-empty').count(),max-7);
+   assert.equal(await p.locator('.queue-section .line-room').count(),5);
+   assert(await p.locator('.queue-section').evaluate(e=>e.scrollWidth<=e.clientWidth && e.getBoundingClientRect().right<=innerWidth));
+   await p.waitForFunction(()=>reads.includes('/card-models') && reads.includes('/project-links'));
+   await p.locator('.line-desks .line-card').first().hover(); await p.locator('.line-tip a').waitFor(); await p.locator('.line-tip a').hover(); assert.equal(await p.locator('.line-tip').count(),1);
+   await p.keyboard.press('Escape'); await p.locator('.line-desks .line-card').first().click(); await p.locator('.card-sheet').waitFor(); await p.mouse.move(2,2); await p.keyboard.press('Escape'); await p.locator('.card-sheet').waitFor({state:'detached'}); await p.waitForTimeout(300); assert.equal(await p.locator('.line-tip').count(),0,'closing a card opens no bubble');
+   await p.locator('.house-size').click(); await p.locator('.house-dialog .line-register').waitFor(); assert.equal(await p.locator('.house-dialog .register').count(),7);
    assert.deepEqual(p.errors,[]); await p.close();
   }
-  for (const work of [0,7]) { const u=await open(390,'view=Line&unknown=1&work='+work); await u.locator('.queue-slot').first().waitFor(); assert.equal(await u.locator('.queue-slot').count(),Math.max(1,work)); assert.deepEqual(u.errors,[]); await u.close(); }
-  const p=await open(390,'desks=5'); await p.locator('.house-bot').first().waitFor(); await p.evaluate(()=>choose('Line')); await p.locator('.queue-slot.busy').first().waitFor();
-  assert.equal(await p.locator('.queue-slot.closes[aria-label*="closes after this card"]').count(),2); assert.equal(await p.locator('.queue-slot.off').count(),9);
-  await p.evaluate(()=>choose('Queue')); await p.locator('.house-bot').first().waitFor(); assert.equal(await p.locator('.queue-slot').count(),0); assert.deepEqual(p.errors,[]); await p.close();
-  for (const query of ['view=Future','missing=1']) { const q = await open(390,query); await q.locator('.queue-slot').first().waitFor(); assert.equal(await q.locator('.house').count(),0); assert.deepEqual(q.errors,[]); await q.close(); }
+  const full=await open(390,'view=Line&max=16&work=16&blocked=0'); await full.locator('.line-desks').waitFor(); assert.equal(await full.locator('.line-desks .desk').count(),16); assert.equal(await full.locator('.line-empty').count(),0); assert.equal(await full.locator('.line-room.is-blocked').count(),0); await full.close();
+  const empty=await open(390,'view=Line&max=12&work=0'); await empty.locator('.line-desks').waitFor(); assert.equal(await empty.locator('.line-empty').count(),12); await empty.close();
+  const closed=await open(390,'view=Line&desks=5'); await closed.locator('.line-desks').waitFor(); assert.equal(await closed.locator('.line-logo.closes').count(),2); assert.equal(await closed.locator('.line-empty.off').count(),9); await closed.close();
+  const cap=await open(390,'view=Line&ready=20'); await cap.locator('.line-more').click(); await cap.locator('.house-dialog .line-register').waitFor(); assert.equal(await cap.locator('.house-dialog .is-ready .line-card').count(),20); await cap.close();
+  const detail=await open(320,'view=Line&max=16'); await detail.locator('.line-desks').waitFor(); await detail.waitForFunction(()=>document.querySelector('.desk .line-footer')?.textContent.includes('Sonnet'));
+  assert.deepEqual(await detail.locator('.line-desks .desk').evaluateAll(rows=>rows.slice(0,5).map(r=>r.querySelectorAll('.line-turns .filled').length)),[0,1,2,3,4]);
+  assert.deepEqual(await detail.locator('.line-desks .desk').evaluateAll(rows=>rows.slice(0,5).map(r=>r.querySelector('.line-footer span').textContent)),['Sonnet','Sonnet','Opus','GPT','some-local-model']);
+  assert.equal(await detail.locator('.line-act.is-idle').count(),1); assert.equal(await detail.locator('.line-act.is-stale').count(),1);
+  assert(await detail.locator('.queue-section').evaluate(e=>e.scrollWidth<=e.clientWidth && e.getBoundingClientRect().right<=innerWidth));
+  await detail.locator('.house-size').click(); const first=detail.locator('.house-dialog .register .line-card').first(); await detail.keyboard.press('Tab'); await detail.keyboard.press('Tab'); assert(await first.evaluate(e=>e===document.activeElement)); await detail.locator('.house-dialog .line-tip a').waitFor(); await detail.keyboard.press('Tab'); assert(await detail.locator('.house-dialog .line-tip a').evaluate(e=>e===document.activeElement)); await detail.keyboard.press('Escape'); assert.equal(await detail.locator('.house-dialog').count(),1); assert.equal(await detail.locator('.house-dialog .line-tip').count(),0); await detail.close();
+  const touch=await open(390,'view=Line',{hasTouch:true,isMobile:true}); await touch.locator('.line-desks .line-card').first().tap(); await touch.locator('.line-tip').waitFor(); assert.equal(await touch.locator('.card-sheet').count(),0); await touch.locator('.line-desks .line-card').first().tap(); await touch.locator('.card-sheet').waitFor(); await touch.close();
+  const reduced=await open(390,'view=Line',{reducedMotion:'reduce'}); await reduced.locator('.line-act.pulse').first().waitFor(); assert.deepEqual(await reduced.locator('.line-act.pulse').first().evaluate(e=>[getComputedStyle(e).animationDuration,getComputedStyle(e).animationIterationCount,e.getAnimations().length]),['3.2s','infinite',1]); await reduced.close();
   console.log('line in the browser: ok');
  } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exit(1);});
