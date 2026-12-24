@@ -46,8 +46,9 @@ def test_sheet_head_attachments_zoom_and_reply_spacing():
     # attachments title, download pictogram without frame, zoom in the opened image, room above the reply form.
     js = (PKG / 'desktop' / 'plugin.js').read_text()
     sheet = js.split('function CardSheet(', 1)[1].split('\n  function Queue(', 1)[0]
-    head = sheet.split("className:'sheet-head-row'", 1)[1].split("h('h2'", 1)[0]
-    assert head.index("'sheet-spacer'") < head.index('sheet-number-copy') < head.index("iconName:'more'")
+    head = sheet.split("className:'sheet-head-row'", 1)[1].split("h(CardModels", 1)[0]
+    assert head.index("h('h2'") < head.index('sheet-number-copy') < head.index("iconName:'more'") < head.index("className:'btn sheet-close'")
+    assert 'sheet-spacer' not in js
     assert "className:'sheet-icon sheet-download-all'" in sheet and "t('sheetDownloadAll')" not in sheet
     assert "'btn sheet-att-get'" not in js and "'sheet-icon sheet-att-get'" in js
     assert '.pilotage .sheet-icon .ico{display:block;width:18px;height:18px;margin:0}' in js
@@ -82,7 +83,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.52.0'
+    assert version == '3.53.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
