@@ -30,29 +30,26 @@ def test_recorder_metadata_only_and_start(tmp_path, monkeypatch):
 
 
 def test_registration_uses_only_metadata_and_pause_hooks(tmp_path, monkeypatch):
+    from hermes_sdk.testing import TestHost
     monkeypatch.setenv('PILOTAGE_DATA_DIR', str(tmp_path))
     spec = importlib.util.spec_from_file_location('pilotage_registration_test', PATH.parents[1] / '__init__.py')
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    class Context:
-        def __init__(self):
-            self.hooks = {}
-            self.cleanup = None
-        def register_hook(self, name, fn):
-            self.hooks[name] = fn
-        def on_unload(self, fn):
-            self.cleanup = fn
-    ctx = Context()
-    mod.register(ctx)
-    assert set(ctx.hooks) == {'on_human_input_request', 'on_human_input_resolved', 'post_approval_response',
+    assert {sub.hook.name for sub in mod.plugin.subscriptions} == {'on_human_input_request', 'on_human_input_resolved', 'post_approval_response',
                               'pre_llm_call', 'transform_terminal_output'}
-    assert ctx.cleanup is not None
-    recorder = ctx.hooks['on_human_input_request'].__self__
-    ctx.hooks['on_human_input_request'](request_id='x', session_id='s', kind='clarify', prompt='private')
-    recorder.flush()
-    ctx.cleanup()
+    with TestHost(mod.plugin) as host:
+        recorder = mod.recorder
+        host.fire_hook('on_human_input_request', {'request_id':'x', 'session_id':'s', 'kind':'clarify', 'prompt':'private'})
+        host.fire_hook('on_human_input_resolved', {'request_id':'x', 'kind':'clarify', 'prompt':'private', 'outcome':'ok'})
+        host.fire_hook('post_approval_response', {'session_id':'s', 'surface':'test', 'command':'private', 'choice':'allow'})
+        monkeypatch.setattr(mod.pause, '_note', lambda: 'paused')
+        assert host.fire_hook('pre_llm_call', {'user_message':'hi', 'conversation_history':[], 'is_first_turn':True}) == [{'context':'paused'}]
+        assert host.fire_hook('transform_terminal_output', {'command':'hermes kanban dispatch', 'output':'Spawned: 0'}) == ['Spawned: 0\npaused']
+    assert not recorder.thread.is_alive()
     with sqlite3.connect(tmp_path / 'events.db') as db:
         assert db.execute('select request_id from waits').fetchall() == [('x',)]
+        assert db.execute('select outcome from waits').fetchone() == ('ok',)
+        assert db.execute('select choice from approvals').fetchone() == ('allow',)
         assert 'private' not in '\n'.join(db.iterdump())
 
 

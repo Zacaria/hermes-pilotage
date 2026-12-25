@@ -11,6 +11,13 @@ def load_module():
     return module
 
 
+def test_queue_view_reads_supplied_settings_without_host_access():
+    queue_view = load_module().queue_view
+    assert queue_view({'plugins': {'entries': {'pilotage': {'settings': {'queue_view': 'Queue'}}}}}) == 'Queue'
+    assert queue_view({'plugins': []}) == 'Line'
+    assert queue_view(None) == 'Line'
+
+
 def test_missing_config_defaults(monkeypatch, tmp_path):
     monkeypatch.setenv('PILOTAGE_CONFIG', str(tmp_path / 'absent.yaml'))
     config, warnings = load_module().load_config()

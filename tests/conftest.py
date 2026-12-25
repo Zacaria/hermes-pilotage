@@ -17,4 +17,7 @@ def isolated_hermes_home(monkeypatch, tmp_path_factory):
     native = tmp_path_factory.mktemp('native') / '.hermes'
     monkeypatch.setattr(hermes_constants, '_get_platform_default_hermes_home', lambda: native)
     monkeypatch.setenv('HERMES_HOME', str(native))
+    for name in tuple(os.environ):
+        if name.startswith('HERMES_KANBAN_'):
+            monkeypatch.delenv(name)
     monkeypatch.delenv('PILOTAGE_DATA_DIR', raising=False)

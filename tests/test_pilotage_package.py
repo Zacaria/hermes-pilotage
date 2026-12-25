@@ -91,11 +91,16 @@ def test_package_has_both_halves_and_one_version():
     assert json.loads((PKG / "dashboard" / "manifest.json").read_text())["version"] == version
 
 
-def test_package_loads_as_an_agent_plugin_without_effect():
-    # The agent plugin loader imports <plugin>/__init__.py and calls register(ctx): Pilotage adds nothing.
-    namespace = {}
-    exec((PKG / "__init__.py").read_text(), namespace)
-    assert namespace["register"](object()) is None
+def test_package_declares_sdk_plugin():
+    import importlib.util
+    from hermes_sdk import Plugin
+    spec = importlib.util.spec_from_file_location('pilotage_package_test', PKG / '__init__.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert isinstance(module.plugin, Plugin)
+    assert {sub.hook.name for sub in module.plugin.subscriptions} == {
+        'on_human_input_request', 'on_human_input_resolved', 'post_approval_response',
+        'pre_llm_call', 'transform_terminal_output'}
 
 
 def test_touch_targets_have_44px_minimum_on_coarse_or_narrow_screens():

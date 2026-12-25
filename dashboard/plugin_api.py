@@ -31,6 +31,28 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from hermes_cli import kanban_db as kb, kanban_db_connect as kbc, projects_db
 from hermes_cli.profiles import list_profile_names
+from agent import usage_pricing
+
+try:
+    from hermes_cli import kanban_db_dispatch as dispatch
+except ImportError:
+    dispatch = None
+try:
+    from hermes_cli.kanban_db_respawn_guard import check_respawn_guard
+except ImportError:
+    check_respawn_guard = lambda conn, task_id, lane='ready': None
+try:
+    from hermes_cli.config import load_config_readonly
+except ImportError:
+    load_config_readonly = lambda: {}
+try:
+    from hermes_cli.profiles import get_profile_dir
+except ImportError:
+    get_profile_dir = lambda name: None
+try:
+    from hermes_cli import config as config_module, config_store
+except ImportError:
+    pass
 
 # After an update Hermes remounts this file but keeps its helpers in memory: drop ours, so both are the same version.
 _here = Path(__file__).resolve().parent
@@ -43,6 +65,16 @@ import pilotage_events
 import pilotage_indicators
 import pilotage_queue
 import pilotage_models
+pilotage_queue.kb, pilotage_queue.projects_db = kb, projects_db
+pilotage_queue.ATTACHMENT_MAX = kb.KANBAN_ATTACHMENT_MAX_BYTES
+pilotage_queue.dispatch, pilotage_queue.check_respawn_guard = dispatch, check_respawn_guard
+pilotage_queue.load_config_readonly = load_config_readonly
+pilotage_queue.get_profile_dir, pilotage_queue.list_profile_names = get_profile_dir, list_profile_names
+for _dependency in ('config_module', 'config_store'):
+    if _dependency in globals():
+        setattr(pilotage_queue, _dependency, globals()[_dependency])
+pilotage_models.kb = kb
+pilotage_indicators.get_pricing_entry = lambda *args, **kwargs: usage_pricing.get_pricing_entry(*args, **kwargs)
 from pilotage_urls import fetch, legal_url, web_url
 from agent.secret_scope import get_secret
 
@@ -70,7 +102,7 @@ def config_endpoint():
     settings, warnings = load_config()
     return {'version': deployed_version(), 'language': settings['language'],
             'timezone': timezone_name(settings), 'owner': settings['owner']['name'],
-            'queue_view': queue_view(),
+            'queue_view': queue_view(config_module.load_config_readonly() if 'config_module' in globals() else load_config_readonly()),
             'modules': {name: settings[name]['enabled'] for name in ('requests', 'products', 'communications')},
             'steward': settings['products']['strategy_assignee'] if settings['products']['enabled'] else None,
             'warnings': warnings}
@@ -1794,3 +1826,7 @@ def product(slug: str):
         data=aspects(entry,cards,gatus.result() if gatus else [],home.result() if home else (None,'',{}),{path:f.result()[0] for path,f in legal},{key:f.result() for key,f in jobs.items()},urls,crm.result())
     links = {k:({'url':valid} if (valid := web_url(v)) else {'missing':notes.get(k) or _tr('aspect_text_66')}) for k,v in urls.items()}
     return {**p,'links':links,'aspects':data}
+
+
+if __name__ == '__main__':
+    pilotage_indicators.main(sys.modules[__name__])

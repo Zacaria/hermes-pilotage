@@ -202,10 +202,8 @@ def _read(path):
     return config, warnings
 
 
-def queue_view():
+def queue_view(value):
     """``queue_view`` of plugin.yaml's ``config_schema``, as Hermes's plugin settings store it."""
-    from hermes_cli import config
-    value = config.load_config_readonly()
     for key in ('plugins', 'entries', 'pilotage', 'settings', 'queue_view'):
         value = value.get(key) if isinstance(value, dict) else None
     return value if isinstance(value, str) and value else 'Line'

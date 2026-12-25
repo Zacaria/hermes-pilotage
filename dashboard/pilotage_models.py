@@ -8,7 +8,6 @@ import re
 import sqlite3
 import uuid
 
-from hermes_cli import kanban_db as kb
 import pilotage_config
 import pilotage_indicators as indicators
 import pilotage_queue as queue

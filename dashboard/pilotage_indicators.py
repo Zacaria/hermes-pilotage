@@ -8,7 +8,6 @@ import argparse
 import collections
 import fcntl
 import heapq
-import importlib.util
 import json
 import os
 import re
@@ -162,7 +161,6 @@ def api_cost(usage, errors):
     key = (model, provider)
     if key not in _prices:
         try:
-            from agent.usage_pricing import get_pricing_entry
             _prices[key] = get_pricing_entry(model, provider=provider)
         except Exception:
             errors.add('pricing')
@@ -558,7 +556,7 @@ def start_child(days, root, start_date=None, end_date=None):
     env = {k: v for k, v in os.environ.items() if k not in KANBAN_ENV}
     env['HERMES_HOME'] = str(active_home())  # a scoped profile lives in a context variable, which a child does not inherit
     env['PYTHONPATH'] = os.pathsep.join(p for p in sys.path if p)
-    args = [sys.executable, str(Path(__file__).resolve()), '--days', str(days), '--root', str(root)]
+    args = [sys.executable, str(Path(__file__).with_name('plugin_api.py').resolve()), '--days', str(days), '--root', str(root)]
     if start_date:
         args += ['--start-date', start_date, '--end-date', end_date]
     return subprocess.Popen(args, env=env, stdin=subprocess.DEVNULL,
@@ -607,7 +605,7 @@ def read(api, days, start_date=None, end_date=None):
                 missed=missed_goals(result and result['window'], goals))
 
 
-def main():
+def main(api):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--days', type=int, default=7)
     parser.add_argument('--root', type=Path, default=None, help='Hermes root; the dashboard passes its own')
@@ -625,10 +623,6 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
             return
-        spec = importlib.util.spec_from_file_location('pilotage_indicators_api', Path(__file__).with_name('plugin_api.py'))
-        api = importlib.util.module_from_spec(spec)
-        sys.modules[spec.name] = api
-        spec.loader.exec_module(api)
         result = calculate(api, days, root=root, start_date=args.start_date, end_date=args.end_date)
         with closing(turns_cache(root)) as db:
             db.execute('INSERT OR REPLACE INTO range_results VALUES (?,?,?)' if args.start_date else 'INSERT OR REPLACE INTO results VALUES (?,?,?)', (key, time.time(), json.dumps(result)))
@@ -636,4 +630,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    os.execv(sys.executable, [sys.executable, str(Path(__file__).with_name('plugin_api.py')), *sys.argv[1:]])
