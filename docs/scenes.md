@@ -1,6 +1,6 @@
-# Queue, Forge and Workshop: change their version
+# Factory scenes: change their version
 
-For contributors. These three views come from [`havesome-factories`](https://github.com/Zacaria/havesome-factories). Its file sits in `desktop/plugin.js` between two `havesome-factories` marker comments; `scripts/factories.json` holds its version and fingerprint. Line is Pilotage's own view, described [below](#line).
+For contributors. Queue, Forge, Trattoria, Bistrot and Workshop come from [`havesome-factories`](https://github.com/Zacaria/havesome-factories). Its file sits in `desktop/plugin.js` between two `havesome-factories` marker comments; `scripts/factories.json` holds its version and fingerprint. Line is Pilotage's own view, described [below](#line).
 
 1. Run `python scripts/embed_factories.py <version>`. It checks the fingerprint, then updates the block, the pin and the choices in `plugin.yaml`.
 2. Read that version's release notes and the « Contract » section of its README. If the contract changed, adapt `Scene` in `desktop/plugin.js`.
@@ -8,6 +8,7 @@ For contributors. These three views come from [`havesome-factories`](https://git
 
 - Never edit the block by hand: `tests/test_factories.py` compares it with the pin. Fix a scene in its own repository.
 - The bubble shows the card's title, then its thinking level on a second line. `Scene` passes both as `about.name`, with empty `thinking…` labels so that the level is read once, and leaves `title` out: the module adds the bubble's name to the button's label, so a screen reader would read a title given twice.
+- The component injects its own CSS. Pilotage overrides need greater specificity, since the injected styles appear after the plugin's stylesheet. `Scene` uses `capabilities` and sends turns, not aura.
 - Never add a `package.json` at the root: Hermes would offer every user a Node installation.
 - A test that slices `desktop/plugin.js` by text starts after `// <<< havesome-factories`: the module has its own `Queue` function.
 

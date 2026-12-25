@@ -30,10 +30,10 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
   };
   const fits = p => p.evaluate(() => { const e = document.querySelector('.queue-section'); return e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().right <= innerWidth; });
   try {
-    for (const width of [1280,390]) for (const [view,selector] of [['Queue','.house-bot.is-work'],['Forge','.forge-bot.is-work'],['Workshop','.shop-bot.is-work']]) {
+    for (const width of [1280,390]) for (const [view,selector] of [['Queue','.house-bot.is-work'],['Forge','.forge-bot.is-work'],['Trattoria','.forge-bot.is-work'],['Bistrot','.forge-bot.is-work'],['Workshop','.shop-bot.is-work']]) {
       const p = await open(width,'view='+view); await p.locator(selector).first().waitFor();
       for (const [index,title] of [[0,'Card 0'],[2,'Move the recipe search to the new index and keep every saved filter, including those shared by link between two households']]) {
-        const robot = p.locator(selector).nth(index); await robot.hover(); const bubble = p.locator('.queue-section .hsf .about'); await bubble.waitFor();
+        const robot = p.locator(selector).nth(index); await robot.hover(); const bubble = p.locator('.queue-section .hsf .about'); await bubble.waitFor(); assert.equal(await bubble.locator('.about-name').evaluate(e => getComputedStyle(e).whiteSpace), 'pre-line');
         if (view !== 'Queue') await p.waitForFunction(() => reads.includes('/card-models'));
         const words = view === 'Queue' ? '' : index === 0 ? 'Light thinking' : 'Intense thinking · set to high';
         if (words) await bubble.getByText(words, {exact:false}).waitFor();
@@ -42,13 +42,21 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
         const box = await bubble.boundingBox(), scene = await p.locator('.queue-section .hsf').boundingBox(); assert(box.x >= scene.x - 1 && box.x + box.width <= scene.x + scene.width + 1);
         assert(await bubble.evaluate(e => { const name = e.querySelector('.about-name'), r = name.getBoundingClientRect(); return name.scrollWidth <= name.clientWidth && [[r.left+1,r.top+1],[r.right-1,r.bottom-1]].every(([x,y]) => e.contains(document.elementFromPoint(x,y))); }),'a long title is not cut');
       }
+      if (view === 'Trattoria' || view === 'Bistrot') {
+        assert(await fits(p));
+        await p.waitForFunction(() => document.querySelector('.forge-bot.is-work').dataset.hero === 'opus');
+        assert.deepEqual(await p.locator(selector).evaluateAll(l => l.map(e => e.dataset.hero + e.dataset.level)), ['opus3', 'gpt2', 'sonnet1', 'other0', 'haiku0', 'haiku0']);
+        await p.locator('.house-size').click(); await p.locator('.house-dialog canvas').waitFor();
+        assert.equal(await p.locator('.house-dialog .forge-bot').count(), 13);
+      }
+      assert.deepEqual(p.errors, []);
       await p.close();
     }
     for (const width of [1280, 390]) {
       const p = await open(width, 'view=Forge'); await p.locator('.queue-section canvas').waitFor();
       assert.equal(await p.locator('.forge-bot').count(), 13); assert(await fits(p));
       await p.waitForFunction(() => document.querySelector('.forge-bot.is-work').dataset.hero === 'opus');
-      const looks = kind => p.locator('.forge-bot.is-' + kind).evaluateAll(l => l.map(e => e.dataset.hero + e.dataset.aura));
+      const looks = kind => p.locator('.forge-bot.is-' + kind).evaluateAll(l => l.map(e => e.dataset.hero + e.dataset.level));
       assert.deepEqual(await looks('work'), ['opus3', 'gpt2', 'sonnet1', 'other0', 'haiku0', 'haiku0']);
       assert.deepEqual(await looks('ready'), ['haiku0', 'haiku0'], 'a card without a turn shows its planned model');
       assert.match(await p.locator('.label-work').innerText(), /At work · 6\/8/); assert.match(await p.locator('.label-scheduled').innerText(), /\+3/);
@@ -97,7 +105,7 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
       assert.equal(await f.locator('.line-desks .desk .line-card').count(), 6); assert.equal(await f.locator('.queue-section .hsf').count(), 0);
       await f.evaluate(() => { window.repaired = true; }); await f.getByRole('button', {name:'Retry', exact:true}).click(); await f.locator('.shop-bot').first().waitFor(); await f.close();
     }
-    for (const [view,selector] of [['Queue','.house-bot.is-work'],['Forge','.forge-bot.is-work'],['Workshop','.shop-bot.is-work']]) {
+    for (const [view,selector] of [['Queue','.house-bot.is-work'],['Forge','.forge-bot.is-work'],['Trattoria','.forge-bot.is-work'],['Bistrot','.forge-bot.is-work'],['Workshop','.shop-bot.is-work']]) {
       const p = await open(390,'view='+view,true), card = p.locator(selector).first(); await card.waitFor();
       await card.tap(); await p.locator('.queue-section .hsf .about').waitFor(); assert.equal(await p.locator('.card-sheet').count(),0);
       await card.tap(); await p.locator('.card-sheet').waitFor(); await p.close();
