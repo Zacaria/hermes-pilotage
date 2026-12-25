@@ -27,6 +27,13 @@ from types import SimpleNamespace
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
+if __name__ == '__main__':
+    import hermes_constants
+    sys.path.insert(0, str(Path(hermes_constants.__file__).resolve().parent))
+
+from hermes_constants import get_hermes_home
+from plugins.plugin_storage import plugin_data_dir
+from persistence_assembly import profile_scope, store_location
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from hermes_cli import kanban_db as kb, kanban_db_connect as kbc, projects_db
@@ -60,11 +67,47 @@ for _name, _module in list(sys.modules.items()):
     if _name.startswith('pilotage_') and _name != __name__ and Path(getattr(_module, '__file__', None) or '/').parent == _here:
         del sys.modules[_name]
 sys.path.insert(0, str(_here))
+import pilotage_config
 from pilotage_config import load_config, queue_view, timezone_name, state_dir, communications_dir
 import pilotage_events
 import pilotage_indicators
 import pilotage_queue
 import pilotage_models
+import pilotage_load
+import pilotage_restart
+import pilotage_store
+pilotage_config.host_home = pilotage_events._paths.host_home = get_hermes_home
+pilotage_config.host_data_dir = lambda: plugin_data_dir('pilotage')
+pilotage_indicators.store_path = lambda home: store_location(profile_scope(home=home))
+pilotage_restart.boards_root = lambda: kb.boards_root()
+pilotage_restart.kanban_home = lambda: kb.kanban_home()
+
+
+def _write_kanban(values, expected):
+    from hermes_cli.config import atomic_config_replace, get_config_path, is_managed, user_config_edit
+    from hermes_cli.config_store import check_key_write_locks
+    path = get_config_path()
+    if is_managed():
+        raise ValueError('its configuration is managed')
+    with user_config_edit(path) as doc:
+        kanban = doc.get('kanban', {})
+        if not isinstance(kanban, dict):
+            raise ValueError('its kanban configuration is not a mapping')
+        if any(kanban.get(key) != value for key, value in expected.items()):
+            return False
+        check_key_write_locks(path.parent, sets=[f'kanban.{k}' for k, v in values.items() if v is not None],
+                              unsets=[f'kanban.{k}' for k, v in values.items() if v is None])
+        for key, value in values.items():
+            if value is None:
+                kanban.pop(key, None)
+            else:
+                kanban[key] = value
+        doc['kanban'] = kanban
+        atomic_config_replace(path, doc)
+    return True
+
+
+pilotage_store._write_kanban = _write_kanban
 pilotage_queue.kb, pilotage_queue.projects_db = kb, projects_db
 pilotage_queue.ATTACHMENT_MAX = kb.KANBAN_ATTACHMENT_MAX_BYTES
 pilotage_queue.dispatch, pilotage_queue.check_respawn_guard = dispatch, check_respawn_guard
@@ -1829,4 +1872,12 @@ def product(slug: str):
 
 
 if __name__ == '__main__':
-    pilotage_indicators.main(sys.modules[__name__])
+    command, *args = sys.argv[1:]
+    if command == 'indicators':
+        pilotage_indicators.main(sys.modules[__name__], args)
+    elif command == 'load':
+        sys.exit(pilotage_load.main(args))
+    elif command == 'restart':
+        sys.exit(pilotage_restart.main(args))
+    else:
+        sys.exit(f'Unknown command: {command}')

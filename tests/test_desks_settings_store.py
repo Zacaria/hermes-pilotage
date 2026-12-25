@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'dashboard'))
+import plugin_api
 import pilotage_config
 
 
@@ -49,13 +50,11 @@ def test_guarded_write_is_atomic_and_preserves_comments(tmp_path, monkeypatch):
 
 
 def test_pause_hooks_read_root_not_named_profile(tmp_path, monkeypatch):
-    import hermes_constants
     import pilotage_pause
     root = tmp_path / 'root'
     profile = root / 'profiles' / 'example'
     profile.mkdir(parents=True)
     monkeypatch.setenv('HERMES_HOME', str(profile))
-    monkeypatch.setattr(hermes_constants, 'get_default_hermes_root', lambda: root)
     (root / 'config.yaml').write_text('kanban:\n  max_spawn: 1\n')
     (profile / 'config.yaml').write_text('kanban:\n  max_spawn: 0\n')
     assert pilotage_pause.pre_llm_call() is None

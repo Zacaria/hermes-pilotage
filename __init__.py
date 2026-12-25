@@ -23,6 +23,9 @@ recorder = None
 @plugin.setup
 def setup(ctx):
     global recorder
+    home = ctx.services.profile_home
+    for config in (pause._config, events._paths, sync._config):
+        config.host_home = lambda: home
     recorder = events.EventRecorder()
     ctx.on_cleanup(recorder.close)
 

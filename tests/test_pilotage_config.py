@@ -11,6 +11,18 @@ def load_module():
     return module
 
 
+def test_roots_match_hermes(tmp_path, monkeypatch):
+    from hermes_constants import get_default_hermes_root
+    monkeypatch.delenv('PILOTAGE_DATA_DIR', raising=False)
+    config = load_module()
+    for home in (tmp_path / '.hermes', tmp_path / '.hermes/profiles/alex', tmp_path / 'custom'):
+        expected = get_default_hermes_root(home=home)
+        assert config.root_of(home) == expected
+        assert config.shared_dir(home) == expected / 'plugin-data' / 'pilotage'
+        monkeypatch.setenv('HERMES_HOME', f'  {home}  ')
+        assert config.shared_dir() == expected / 'plugin-data' / 'pilotage'
+
+
 def test_queue_view_reads_supplied_settings_without_host_access():
     queue_view = load_module().queue_view
     assert queue_view({'plugins': {'entries': {'pilotage': {'settings': {'queue_view': 'Queue'}}}}}) == 'Queue'

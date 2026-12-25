@@ -10,8 +10,7 @@ _spec.loader.exec_module(_config)
 
 def _note():
     try:
-        from hermes_constants import get_default_hermes_root
-        if _config.read_kanban(get_default_hermes_root() / 'config.yaml').get('max_spawn') != 0:
+        if _config.read_kanban(_config.root_of(_config.home()) / 'config.yaml').get('max_spawn') != 0:
             return None
         script = Path(__file__).with_name('pilotage_restart.py').resolve()
         return ('Kanban pause active: kanban.max_spawn is 0, so no new card starts and '

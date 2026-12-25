@@ -17,7 +17,7 @@ from pathlib import Path
 
 from pilotage_config import load_config, read_kanban, state_dir
 from pilotage_messages import MESSAGES
-from pilotage_store import live_hermes, lock, write, write_kanban
+from pilotage_store import exec_api, lock, write, write_kanban
 
 ERRORS = (OSError, subprocess.SubprocessError)
 # Allowed by a polkit rule the owner installs (docs/configuration.md); without it, refused rather than asking.
@@ -91,7 +91,6 @@ def set_spawn(old, new):
 
 def running_cards():
     """(cards at work on every board, oldest start), or None: an unknown count must never look idle."""
-    from hermes_cli.kanban_db import boards_root, kanban_home
     count, oldest = 0, None
     try:
         try:
@@ -505,5 +504,4 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
-    live_hermes()
-    sys.exit(main())
+    exec_api('restart')
