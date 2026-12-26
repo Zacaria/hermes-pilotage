@@ -14,4 +14,6 @@ Icons use `HOST` → `sdk.icons`, then `PIXEL` → `sdk.PixelIcon` in the portal
 
 ## Loading states
 
-Each read should show `sk` / `loadingBox` shaped like its component from the first frame. Keep old content with one skeleton row during refresh; distinguish errors from empty results. Glints run even under reduced motion.
+Each read should show `sk` / `loadingBox` shaped like its component from the first frame. Keep old content with a small skeleton during refresh; distinguish errors from empty results. Glints run even under reduced motion.
+
+The overview deck keeps cached questions readable and navigable while checking them. Reply and other card-changing controls stay disabled until a fresh overview arrives; a failed check leaves them disabled and shows the read error. Later refreshes retain access to the already verified questions.

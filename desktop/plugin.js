@@ -3317,12 +3317,12 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const thumbs = (images.length>0 || reading) && h('div',{className:'composer-images'},...images.map((image,i)=>h('div',{className:'composer-thumb',key:i},h('img',{src:image.preview,alt:''}),h('button',{type:'button',className:'composer-remove','aria-label':t('removeImage'),title:t('removeImage'),disabled:busy,onClick:()=>remove(i)},'×'))),reading && loadingBox(t('sheetLoading'),'composer-thumb composer-reading',sk('100%','composer-reading-sk')));
     return {images, error, reading, clear, payload, zone, input, button, thumbs};
   }
-  function Row({item, triage, profiles, reload, deck, outbox, focusReply}) {
+  function Row({item, triage, profiles, reload, deck, outbox, focusReply, stale}) {
     const rowRef = useRef(null), key = cardDraft('reply',item), entry = outbox && outbox.find(key);
     useEffect(() => { if (focusReply === key && rowRef.current) { const send = rowRef.current.querySelector('.composer-send'); if (send) send.focus(); } }, [focusReply, key]);
     // An abandon reason being written reopens its field after a reload.
     const [reason,setReason,clearReason] = useDraft(cardDraft('abandon',item));
-    const [mode,setMode] = useState(() => reason ? 'abandon' : ''), [value,setValue] = useState(''), [pending,setPending] = useState(false), [message,setMessage] = useState('');
+    const [mode,setMode] = useState(() => reason ? 'abandon' : ''), [value,setValue] = useState(''), [working,setPending] = useState(false), [message,setMessage] = useState(''), pending = working || stale;
     async function action(name, extra) {
       setPending(true); setMessage('');
       try {
@@ -3344,7 +3344,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       mode === 'reassign' && h('div',{className:'reply',key:'a',style:{display:'flex'}},h('select',{value,onChange:e=>setValue(e.target.value),disabled:pending},h('option',{value:''},t('chooseProfile')),...profiles.map(p=>h('option',{key:p,value:p},text(p)))),button(t('reassign'),()=>action('reassign',{assignee:value}),'btn primary',pending || !value)),
       mode === 'park' && h('div',{className:'reply',key:'k',style:{display:'flex'}},park),
       entry && entry.phase === 'failed' && h('div',{className:'composer-error',key:'e',role:'alert'},t('replyFailed') + ' · ' + text(entry.error)),
-      (pending || message) && h('div',{className:'feedback',key:'m',role:'status'},text(pending ? t('sending') : message))];
+      (working || message) && h('div',{className:'feedback',key:'m',role:'status'},text(working ? t('sending') : message))];
     const acts = h('div',{className:'acts',key:'x'},...extra);
     // In the deck the card body scrolls inside a fixed frame; actions and navigation never move.
     if (deck) return h('div',{ref:rowRef,className:'ask deck-ask'+(mode ? ' deck-open' : '')},h('div',{className:'deck-body'},...head),h('div',{className:'deck-panels'},...panels),acts);
@@ -3471,7 +3471,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     async function run(months) {setBusy(true);setError('');try {await SDK.fetchJSON(API+'projects/'+encodeURIComponent(slug)+'/'+(parked?'reprendre':'de-cote'),{method:'POST',body:JSON.stringify(parked?{}:{months})});await reload();}catch(e){setError(readError(e));}finally{setBusy(false);}}
     return h('div',{className:'park'},parked?button(t('resume'),()=>run(null),'btn',busy):h(Menu,{label:compact?'⋯':t('parkMenu'),ariaLabel:compact?t('park'):undefined,disabled:busy},button(t('month1'),()=>run(1)),button(t('month3'),()=>run(3)),button(t('undated'),()=>run(null))),error&&h('p',{role:'alert'},text(error)));
   }
-  function Deck({items,profiles,reload,index,setIndex,all,setAll,outbox,focusReply}) {
+  function Deck({items,profiles,reload,index,setIndex,all,setAll,outbox,focusReply,stale,loading}) {
     const frame=useRef(null);
     const at=Math.min(index,Math.max(0,items.length-1)),current=items[at];
     const move=d=>setIndex(i=>(Math.min(i,items.length-1)+d+items.length)%items.length);
@@ -3481,10 +3481,10 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     useEffect(()=>{const runs=frame.current ? enter(frame.current.querySelectorAll('.deck-body,.deck-count b')) : null;return()=>runs&&runs.forEach(r=>r.cancel());},[shown,all]);
     const pad=n=>String(n).padStart(2,'0');
     let x=null;
-    return h('section',{className:'section deck-section'},h('div',{className:'section-head'},h('div',null,h('div',{className:'eyebrow'},t('oneAtATime')),h('h2',null,t('waitingOnYou'),h('span',{className:'count'},items.length))),items.length>1&&button(all?t('seeOne'):t('seeAll'),()=>setAll(!all),'btn')),
+    return h('section',{className:'section deck-section'},h('div',{className:'section-head'},h('div',null,h('div',{className:'eyebrow'},t('oneAtATime')),h('h2',null,t('waitingOnYou'),h('span',{className:'count'},items.length)),loading && loadingBox(t('sheetLoading'),'deck-refresh',sk('100%'))),items.length>1&&button(all?t('seeOne'):t('seeAll'),()=>setAll(!all),'btn')),
       !current?h('p',{className:'none'},t('noneWaiting')):all?h('div',{className:'compact-list'},...items.map((item,i)=>h('button',{key:item.board+item.task_id,type:'button',onClick:()=>{setIndex(i);setAll(false);}},h('span',{className:'ptag'},text(item.project)),' ',text(item.title || item.question)))):
       h('div',{className:'deck',ref:frame,onTouchStart:e=>{x=e.touches[0].clientX;},onTouchEnd:e=>{if(x!==null && Math.abs(e.changedTouches[0].clientX-x)>50)move(e.changedTouches[0].clientX<x?1:-1);}},
-        h(Row,{key:shown,item:current,profiles,reload,deck:true,outbox,focusReply}),
+        h(Row,{key:shown,item:current,profiles,reload,deck:true,outbox,focusReply,stale}),
         h('div',{className:'deck-nav'},button(t('previous'),()=>move(-1),'btn',items.length<2),h('span',{className:'deck-count','aria-live':'polite'},h('b',null,pad(at+1)),' / '+pad(items.length)),button(t('nextCard'),()=>move(1),'btn',items.length<2))));
   }
   // The page compares itself with the version deployed on the VM (overview.version). A client that
@@ -4759,9 +4759,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
           h('div',{className:'deck-nav'},sk('80px','deck-action-sk'),sk('45px'),sk('80px','deck-action-sk')))),
       h('aside',{className:'next-up'},h('h3',null,sk('90px')),h('div',{className:'next-up-list'},...Array.from({length:5},(_,i)=>h('div',{className:'next-up-sk-row',key:i},sk('70%'),sk('90%'))))));
   }
-  function Overview({data, fresh, error, products, loading, productError, onPick, onHistory, onRefresh, reload, part, onBack, metrics, metricPending, metricError, onMetricRetry, metricDays, onMetricDays, outbox, focusReply, indicators, indicatorError, onIndicatorRetry}) {
-    const [index,setIndex] = useState(0), [all,setAll] = useState(false), deckRef = useRef(null), listRef = useRef(null);
-    useEffect(() => { if (deckRef.current) deckRef.current.inert = !fresh; }, [fresh,!!data,part]);
+  function Overview({data, fresh, error, overviewPending, products, loading, productError, onPick, onHistory, onRefresh, reload, part, onBack, metrics, metricPending, metricError, onMetricRetry, metricDays, onMetricDays, outbox, focusReply, indicators, indicatorError, onIndicatorRetry}) {
+    const [index,setIndex] = useState(0), [all,setAll] = useState(false), listRef = useRef(null);
     const next = data ? data.a_toi : [], at = Math.min(index,Math.max(0,next.length-1)), parked = data?.de_cote || [];
     useEffect(() => {
       const list = listRef.current, row = list && list.querySelector('[aria-current="true"]');
@@ -4777,11 +4776,12 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       return () => grow.disconnect();
     }, [at,all,next.length,part]);
     const pulse = h(Pulse,{metrics,metricPending,days:metricDays,onDays:onMetricDays,onPick,indicators,indicatorError,onIndicatorRetry,metricError,onMetricRetry});
-    const deck = data ? h('div',{className:'deck-layout',ref:deckRef,'aria-busy':!fresh},
-      h(Deck,{items:data.a_toi,profiles:data.profiles,reload,index,setIndex,all,setAll,outbox,focusReply}),
+    const deckLoading = !!overviewPending || !fresh && !error;
+    const deck = data ? h('div',{className:'deck-layout','aria-busy':deckLoading},
+      h(Deck,{items:data.a_toi,profiles:data.profiles,reload,index,setIndex,all,setAll,outbox,focusReply,stale:!fresh,loading:deckLoading}),
       !all && next.length > 1 && h('aside',{className:'next-up'},h('h3',null,t('overviewNext')),
         h('div',{className:'next-up-list',ref:listRef},...next.map((i, n) => h('button',{key:i.board + i.task_id,type:'button','aria-current':n === at ? 'true' : undefined,onClick:() => setIndex(n)},
-          h('small',null,text(i.project)),h('span',null,text(i.title || i.question)),h(CardModels,{board:i.board,task_id:i.task_id}),i.title && i.question !== i.title && h('em',null,...linked(i.question))))))) : error ? h(LoadError,{error,reload}) : h(DeckSkeleton);
+          h('small',null,text(i.project)),h('span',null,text(i.title || i.question)),h(CardModels,{board:i.board,task_id:i.task_id}),i.title && i.question !== i.title && h('em',null,...linked(i.question))))))) : error && !overviewPending ? h(LoadError,{error,reload}) : h(DeckSkeleton);
     const queue = h(Queue,{onPick,refresh:data?.generated_at});
     // On a phone the house comes first, so it shows whole without scrolling.
     if (part === 'deck') return h('div',{className:'overview'},queue,pulse,deck);
@@ -5178,7 +5178,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       const parts = (address.carte || '').split('~');
       return parts.length === 2 && parts.every(Boolean) ? {board:parts[0],task_id:parts[1],title:''} : null;
     };
-    const [sel, setSel] = useState(() => initialHasKeys ? addressSelection(initialAddress.current) : storage.get('page','') || ''), [rawData, setData] = useState(overviewSnapshot), [fresh,setFresh] = useState(false), [error, setError] = useState('');
+    const [sel, setSel] = useState(() => initialHasKeys ? addressSelection(initialAddress.current) : storage.get('page','') || ''), [rawData, setData] = useState(overviewSnapshot), [fresh,setFresh] = useState(false), [error, setError] = useState(''), [overviewPending,setOverviewPending] = useState(0);
     const [focusReply,setFocusReply] = useState('');
     const [history, setHistory] = useState(() => initialHasKeys && initialAddress.current.historique ? {project:initialAddress.current.historique === '1' ? '' : initialAddress.current.historique} : null);
     const [point,setPoint] = useState(() => initialHasKeys ? initialAddress.current.point : '');
@@ -5294,7 +5294,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       return () => { watch && watch.disconnect(); window.removeEventListener('resize', fit); };
     }, []);
     const reload = useCallback(async () => {
-      try { const value = await SDK.fetchJSON(API + 'overview?done_days=' + doneDays + (since.current ? '&since=' + since.current : '')); setData(value); syncLogos(value.projects); snapshot.set('overview',{...value,projets:value.projets.map(({changes,...p})=>p)}); setFresh(true); setError(''); } catch (e) { setError(readError(e)); }
+      setOverviewPending(n => n+1);
+      try { const value = await SDK.fetchJSON(API + 'overview?done_days=' + doneDays + (since.current ? '&since=' + since.current : '')); setData(value); syncLogos(value.projects); snapshot.set('overview',{...value,projets:value.projets.map(({changes,...p})=>p)}); setFresh(true); setError(''); } catch (e) { setError(readError(e)); } finally { setOverviewPending(n => n-1); }
     }, [doneDays]);
     // The four figures load on their own: an older API without /metrics simply shows no band.
     const metricsLatest = useRef(null), metricsSequence = useRef(0);
@@ -5370,7 +5371,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const asked = sel.startsWith('#projet/') ? sel.slice(8) : '';
     const slug = data && asked && (data.projets.some(p => p.slug === asked) || (data.de_cote || []).some(p => p.slug === asked) || (data.projects || []).some(p => p.slug === asked)) ? asked : '';
     const list = sel.startsWith('#liste/') && (sel !== '#liste/communications' || settings.modules.communications) ? sel.slice(7) : '', indOpen = sel === '#indicateurs', open = slug || list || (indOpen ? 'indicateurs' : '') || (narrow && sel === '#ensemble' ? 'ensemble' : '');
-    const common = {data,fresh,error,products,generatedAt,loading,productError,onPick:s => select('#projet/' + s),onHistory:openHistory,onRefresh:loadProducts,reload,metrics,metricPending,metricError,onMetricRetry:loadMetrics,metricDays,onMetricDays:pickMetricDays,point,onPoint:choosePoint,outbox,focusReply,indicators,indicatorError,onIndicatorRetry:retryIndicators};
+    const common = {data,fresh,error,overviewPending,products,generatedAt,loading,productError,onPick:s => select('#projet/' + s),onHistory:openHistory,onRefresh:loadProducts,reload,metrics,metricPending,metricError,onMetricRetry:loadMetrics,metricDays,onMetricDays:pickMetricDays,point,onPoint:choosePoint,outbox,focusReply,indicators,indicatorError,onIndicatorRetry:retryIndicators};
     return h('div',{className:'pilotage' + (open || asked && !fresh ? ' has-selection' : '')},
       h(VersionBanner,{deployed:data?.version}),
       configError && h(ReadFailed,{what:t('configReadFailed'),retry:() => setConfigAttempt(n => n+1)}),
@@ -5606,6 +5607,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
 `;
   // Skeletons take the place and size of the component they announce (docs/hermes-shape-and-icons.md, « Loading states »).
   const CSS_LOADING = `
+.pilotage .deck-refresh{width:120px}.pilotage .deck-refresh .sk{height:3px;margin:6px 0 0}
 /* figures, logos, project page */
 .pilotage .logo-loading.sk{height:100%;margin:0}.pilotage .logo-tile-sk.sk{height:40px;margin:0}.pilotage .logo-picker-loading{width:40px;height:40px}.pilotage .strip-badge-loading{flex:none}.pilotage .strip-badge-sk.sk{height:20px;margin:0;border-radius:var(--r-round)}
 .pilotage .departure-board .section-head{position:relative}.pilotage .board-refresh{position:absolute;left:0;right:0;bottom:-3px}.pilotage .board-refresh .sk{height:3px;margin:0}.pilotage .board-loading .board-label{width:100%}.pilotage .board-loading .sk{margin:0}.pilotage .board-sk-value.sk{height:28px}.pilotage .board-sk-label.sk,.pilotage .board-sk-prev.sk{height:10px}

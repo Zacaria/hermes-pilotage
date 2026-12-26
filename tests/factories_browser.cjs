@@ -39,6 +39,7 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
         if (words) await bubble.getByText(words, {exact:false}).waitFor();
         assert.equal(await bubble.innerText(),title + (words ? '\n' + words : ''),'the bubble holds title and thinking'); assert.equal(await bubble.locator('a').count(),0);
         const label = await robot.getAttribute('aria-label'); assert.equal(label.split(title).length,2,'the title is read once'); assert(label.includes('Example '+index)); if (words) assert.equal(label.split(words.split(' · ')[0]).length,2,'thinking is read once');
+        await bubble.scrollIntoViewIfNeeded();
         const box = await bubble.boundingBox(), scene = await p.locator('.queue-section .hsf').boundingBox(); assert(box.x >= scene.x - 1 && box.x + box.width <= scene.x + scene.width + 1);
         assert(await bubble.evaluate(e => { const name = e.querySelector('.about-name'), r = name.getBoundingClientRect(); return name.scrollWidth <= name.clientWidth && [[r.left+1,r.top+1],[r.right-1,r.bottom-1]].every(([x,y]) => e.contains(document.elementFromPoint(x,y))); }),'a long title is not cut');
       }

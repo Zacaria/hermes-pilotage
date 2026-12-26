@@ -27,7 +27,7 @@ const snapshots = (names, age) => ({'pilotage:config': JSON.stringify(config), '
 (async () => {
   const browser = await chromium.launch({executablePath: process.env.CHROMIUM || '/usr/bin/chromium', args: ['--no-sandbox']});
   const open = async (stored, address = '#/pilotage') => {
-    const context = await browser.newContext({viewport: {width: 1280, height: 900}}), page = await context.newPage(), errors = [];
+    const context = await browser.newContext({viewport: {width: 1280, height: 900}, reducedMotion:'reduce'}), page = await context.newPage(), errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.addInitScript(items => Object.entries(items).forEach(([k, v]) => localStorage.setItem(k, v)), stored);
     await page.route('http://pilotage.test/**', route => {
@@ -64,15 +64,34 @@ const snapshots = (names, age) => ({'pilotage:config': JSON.stringify(config), '
       await p.page.keyboard.press('Escape'); await p.page.locator('.card-sheet').waitFor({state:'detached'}); await p.done();
     },
     'reopening shows the last figures at once, then the fresh ones': async () => {
-      const p = await open(snapshots(['Atlas'])); await p.lists('Atlas'); await p.page.locator('.rack-updating[aria-label]').waitFor();
+      const stored=snapshots(['Atlas']), cached=JSON.parse(stored['pilotage:snapshot:overview']);
+      cached.value.a_toi.push({...question,task_id:'t_second',title:'Second question',question:'Second question'});
+      stored['pilotage:snapshot:overview']=JSON.stringify(cached);
+      const p = await open(stored); await p.lists('Atlas'); await p.page.locator('.rack-updating[aria-label]').waitFor();
       await p.page.locator('.pulse-value', {hasText: '41 / day'}).waitFor(); await p.page.locator('.queue-section').waitFor();
-      assert.equal(await p.inert(), true, 'an old question cannot be answered');
+      const deck = p.page.locator('.deck-layout');
+      await deck.locator('.deck-refresh[role=status][aria-busy=true] .sk-glint').waitFor();
+      assert.equal(await p.inert(), false, 'cached content stays accessible');
+      assert(await deck.locator('.deck .q').isVisible());
+      assert(await deck.locator('.composer-send').isDisabled(), 'an old question cannot be answered');
+      await deck.getByRole('button',{name:'Next →'}).click(); assert(await deck.locator('.deck .q').getByText('Second question').isVisible());
+      await deck.getByRole('button',{name:'← Previous'}).click(); assert(await deck.locator('.deck .q').getByText('Pick a colour').isVisible());
+      const glint=deck.locator('.deck-refresh .sk-glint'); const before=await glint.evaluate(n=>getComputedStyle(n).transform); await p.page.waitForTimeout(400); assert.notEqual(before,await glint.evaluate(n=>getComputedStyle(n).transform));
       assert.equal(await p.page.evaluate(() => localStorage.getItem('store:lastVisit')), null);
       await p.page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
       assert.equal(await p.page.evaluate(() => localStorage.getItem('store:lastVisit')), null, 'old data is not a visit');
       await p.reply('/overview', overview(['Boreal'])); await p.lists('Boreal');
       assert.equal(await p.page.getByText('updating…').count(), 0); assert.equal(await p.inert(), false);
+      assert.equal(await deck.locator('.deck-refresh').count(),0); assert(await deck.locator('.composer-send').isEnabled());
       assert(!await p.page.evaluate(() => localStorage.getItem('pilotage:snapshot:overview').includes('changes'))); await p.done();
+    },
+    'a refresh keeps the current question and controls available': async () => {
+      const p=await open({}); await p.reply('/config',config);
+      const data={...overview(['Atlas']),done_days:7}; await p.reply('/overview',data); await p.sees('Blue or red?');
+      await p.page.locator('.rack-legend select').selectOption('30');
+      const deck=p.page.locator('.deck-layout'); await deck.locator('.deck-refresh[role=status]').waitFor();
+      assert(await deck.locator('.deck .q').isVisible()); assert(await deck.locator('.composer-send').isEnabled());
+      await p.reply('/overview',{...data,done_days:30}); await deck.locator('.deck-refresh').waitFor({state:'detached'}); await p.done();
     },
     'an address to a new project survives the old figures': async () => {
       const p = await open(snapshots(['Atlas']), '#/pilotage?project=boreal'); await p.lists('Atlas'); await p.page.waitForTimeout(200);
@@ -87,13 +106,14 @@ const snapshots = (names, age) => ({'pilotage:config': JSON.stringify(config), '
     'a failed overview leaves the other blocks and a retry': async () => {
       const p = await open({}); await p.reply('/config', config); await p.reply('/queue', queue); await p.fail('/overview');
       await p.page.locator('.load-error button').waitFor({timeout: 5000}); assert.equal(await p.page.locator('.queue-section').count(), 1);
-      await p.page.locator('.load-error button').click(); await p.reply('/overview', overview(['Atlas'])); await p.lists('Atlas');
+      await p.page.locator('.load-error button').click(); await p.page.locator('.deck-skeleton[role=status]').waitFor(); await p.reply('/overview', overview(['Atlas'])); await p.lists('Atlas');
       assert.equal(await p.page.locator('.load-error').count(), 0); await p.done();
     },
     'a failed refresh keeps the last figures': async () => {
       const p = await open(snapshots(['Atlas'])); await p.fail('/overview'); await p.fail('/metrics');
       await p.page.locator('.stale').waitFor({timeout: 5000}); await p.lists('Atlas'); await p.page.locator('.pulse-value', {hasText: '41 / day'}).waitFor();
-      assert.equal(await p.page.getByText('updating…').count(), 0); assert.equal(await p.inert(), true); await p.done();
+      assert.equal(await p.page.getByText('updating…').count(), 0); assert.equal(await p.inert(), false);
+      assert.equal(await p.page.locator('.deck-refresh').count(),0); assert.equal(await p.page.locator('.deck-layout').getAttribute('aria-busy'),'false'); assert(await p.page.locator('.composer-send').isDisabled()); await p.done();
     },
     'unreadable or old snapshots are ignored': async () => {
       for (const stored of [{'pilotage:snapshot:overview': '{oops', 'pilotage:snapshot:metrics': 'null', 'pilotage:snapshot:queue': saved({limit: 1}), 'pilotage:snapshot:products': saved({products: 3})}, snapshots(['Oldies'], 8 * 86400000)]) {
