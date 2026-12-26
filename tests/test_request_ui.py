@@ -14,7 +14,7 @@ let slots=[], i=0, calls=[];
 const useState=init=>{const k=i++;if(!(k in slots))slots[k]=typeof init==='function'?init():init;return [slots[k],v=>{slots[k]=v}];};
 const useDraft=()=>{const [v,set]=useState('');return [v,set,()=>set('')];};
 const ProjectPicker=()=>{};
-const ctx={ProjectPicker,useState,useDraft,useRef:v=>({current:v}),useEffect:()=>{},useImages:()=>({payload:()=>[],clear(){},zone:{}}),
+const ctx={useVoice:()=>({state:'idle',seconds:0,error:'',cancel(){}}),ProjectPicker,useState,useDraft,useRef:v=>({current:v}),useEffect:()=>{},useImages:()=>({payload:()=>[],clear(){},zone:{}}),
  h:(type,props,...kids)=>({type,props:props||{},kids:kids.flat().filter(x=>x!=null&&x!==false)}),
  t:k=>k,text:s=>s,button:(label,fn,cls,disabled)=>({type:'button',props:{onClick:fn,disabled,className:cls},kids:[label]}),
  cardId:(board,id)=>({type:'copy',props:{board,id},kids:[]}),API:'/',readError:e=>e.message,

@@ -1109,6 +1109,40 @@ def create_request_card(text, project=None, source=None, idempotency_key=None, i
     return tid
 
 
+class Recording(BaseModel):
+    data: str
+    type: str
+
+
+@router.post('/transcribe', dependencies=[Depends(lambda: require_module('requests'))])
+def transcribe(b: Recording):
+    extensions = {'audio/webm': '.webm', 'audio/mp4': '.mp4', 'audio/ogg': '.ogg', 'audio/wav': '.wav', 'audio/mpeg': '.mp3'}
+    ext = extensions.get(b.type.split(';', 1)[0].lower())
+    if not ext:
+        raise HTTPException(400, _tr('recording_type'))
+    data = b.data.split(',', 1)[1] if b.data.startswith('data:') and ',' in b.data else b.data
+    limit = 25 * 1024 * 1024
+    if not data or len(data) > 4 * ((limit + 2) // 3):
+        raise HTTPException(400, _tr('recording_data'))
+    try:
+        audio = base64.b64decode(data, validate=True)
+    except (ValueError, binascii.Error):
+        raise HTTPException(400, _tr('recording_data'))
+    if not audio or len(audio) > limit:
+        raise HTTPException(400, _tr('recording_data'))
+    try:
+        from speech.voice.mode import transcribe_recording
+        with tempfile.NamedTemporaryFile(suffix=ext) as recording:
+            recording.write(audio)
+            recording.flush()
+            result = transcribe_recording(recording.name)
+        if not result.get('success'):
+            raise RuntimeError(result.get('error') or '')
+        return {'text': (result.get('transcript') or '').strip()}
+    except Exception as exc:
+        raise HTTPException(502, _tr('recording_failed', error=str(exc))) from exc
+
+
 @router.post('/feedback', dependencies=[Depends(lambda: require_module('requests'))])
 def feedback(b: Feedback):
     tid = create_request_card(b.text, project=b.project, images=decode_images(b.images))

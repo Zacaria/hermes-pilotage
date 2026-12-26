@@ -9,6 +9,7 @@ const css = vm.runInNewContext(part('  const CSS = ', '\n  // 3.3:') + '\nCSS + 
 const entry = `import React,{useState,useEffect,useRef} from 'react'; import {createRoot} from 'react-dom/client';
 const h=React.createElement, text=x=>x, t=k=>({request:'Request',requestQuestion:'A request?',close:'Close',requestOpen:'A request?',requestPlaceholder:'Message',project:'Project',noProject:'No project',historySearch:'Search',send:'Send'})[k]||k;
 const useDraft=k=>{const [v,s]=useState('');return [v,s,()=>s('')]};
+const useVoice=()=>({state:'idle',seconds:0,error:'',cancel(){}});
 const useImages=()=>({zone:{},input:null,button:h('button',{className:'composer-btn'},'+'),thumbs:null,error:null,reading:false,payload:()=>[],clear:()=>{}});
 const button=(label,fn,cls,disabled)=>h('button',{className:cls,onClick:fn,disabled},label), SDK={fetchJSON:async(u,o)=>{window.payload=JSON.parse(o.body);return {board:'test',task_id:'t_1'}}},API='/',readError=String,cardId=()=>null;
 ${ask}\n${picker}\ncreateRoot(document.getElementById('root')).render(h(Ask,{projects:[{slug:'alpha',name:'Alpha'},{slug:'beta',name:'Beta'}],reload:async()=>{}}));`;

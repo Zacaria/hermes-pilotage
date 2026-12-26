@@ -2,6 +2,7 @@
 
 MESSAGES = {
     'en': {
+        'recording_type': 'Unsupported audio type.', 'recording_data': 'Invalid or oversized recording.', 'recording_failed': 'Transcription failed: {error}',
         'image_type': 'Unsupported image type.', 'image_data': 'Invalid image data.', 'image_large': 'Image exceeds 10 MB.',
         'image_attached': 'Attached image: {name} ({path})', 'logo_large': 'Logo exceeds 256 KB.',
         'queue_parent_open': 'Waiting for parent: {detail}', 'queue_no_assignee': 'No profile assigned',
@@ -37,6 +38,7 @@ MESSAGES = {
         'source_wa': 'Cloudflare Web Analytics', 'source_crm': 'CRM',
     },
     'fr': {
+        'recording_type': 'Type audio non pris en charge.', 'recording_data': 'Enregistrement invalide ou trop volumineux.', 'recording_failed': 'Échec de la transcription : {error}',
         'image_type': "Type d’image non pris en charge.", 'image_data': 'Données image invalides.', 'image_large': 'Image supérieure à 10 Mo.',
         'image_attached': 'Image jointe : {name} ({path})', 'logo_large': 'Logo supérieur à 256 Ko.',
         'queue_parent_open': 'Attend une carte parente : {detail}', 'queue_no_assignee': 'Aucun profil assigné',

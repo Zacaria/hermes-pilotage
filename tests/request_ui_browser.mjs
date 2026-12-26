@@ -11,6 +11,7 @@ const main=`import React from '/react.js'; import {createRoot} from '/react-dom.
 const {useState,useEffect,useRef}=React, h=React.createElement;
 const t=k=>({searchProjects:'Rechercher un projet',project:'Projet',noProject:'Sans projet',send:'Envoyer',request:'Une demande',requestQuestion:'Une demande ?',requestOpen:'Une demande ?',close:'Fermer',requestSent:'Demande envoyée.',requestFollowup:'Si une précision est nécessaire.',cardPrefix:'Carte ',another:'Une autre'}[k]||k), text=x=>x;
 const useDraft=()=>{const [v,s]=useState('');return [v,s,()=>s('')]};
+const useVoice=()=>({state:'idle',seconds:0,error:'',cancel(){}});
 const useImages=()=>({payload:()=>[],clear(){},zone:{}});
 const button=(label,fn,cls,disabled)=>h('button',{type:'button',onClick:fn,className:cls,disabled},label);
 const cardId=(board,id)=>h('button',{className:'card-id'},h('span',null,id),'◻');

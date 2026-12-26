@@ -13,6 +13,7 @@ const React = require('react'); const {createRoot} = require('react-dom/client')
 const {createElement:h,useState,useEffect,useRef} = React;
 const t=k=>k, text=s=>s, icon=()=>null, cardId=()=>null, button=(label,fn,cls,disabled)=>h('button',{type:'button',onClick:fn,disabled},label);
 const useDraft=key=>{const [v,s]=useState(key==='request'?'Feedback':'');return [v,s,()=>s('')];};
+const useVoice=()=>({state:'idle',seconds:0,error:'',cancel(){}});
 const useImages=()=>({zone:{},input:null,button:null,thumbs:null,reading:false,payload:()=>[],clear:()=>{}});
 const API='/api/plugins/pilotage/';
 const SDK={fetchJSON:async (url,opts)=>{window.requests.push(JSON.parse(opts.body));return {board:'example',task_id:'t_example'}}};

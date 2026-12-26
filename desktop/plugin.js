@@ -2706,7 +2706,7 @@ const Factory = HavesomeFactories.withReact({createElement:h, Fragment, useEffec
 const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === name);
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.56.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.57.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -2743,6 +2743,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   // inline Lucide paths remain for brand logos and older clients (ISC, https://lucide.dev).
   // LinkedIn and X show the text marks « in » and « 𝕏 » instead (channelMark).
   const ICONS = {
+    mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/>',
     image:'<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
     more:'<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
     'send-arrow':'<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
@@ -2798,7 +2799,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   ICONS['act-stale'] = '<path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/>';
   const LINK_ICONS = {readme:'readme', analytics:'analytics', site:'site', retours:'retours', crm:'crm', 'd\u00e9p\u00f4t':'repo', depot:'repo', gatus:'gatus', logs:'logs', admin:'admin', 'base de donn\u00e9es':'database', utilisateurs:'users'};
   const HOST = {comms:'Send', thread:'MessageSquarePlus', 'refresh-cw':'RefreshCw', edit:'Pencil', up:'ChevronUp', down:'ChevronDown', plus:'Plus', xmark:'X', more:'MoreHorizontal', search:'Search', retours:'Message', prospects:'Users', users:'Users', securite:'ShieldCheck', supervision:'Activity', site:'Globe', admin:'Settings', database:'Database', analytics:'BarChart3', repo:'GitBranch', readme:'Book', out:'ExternalLink', copy:'Copy', check:'Check', ready:'Play', running:'Loader2', todo:'CircleIcon', review:'Eye', done:'CheckCircle2', ok:'CheckCircle2', toi:'HelpCircle', manque:'AlertCircle'};
-  HOST.image = 'Image'; HOST.more = 'MoreHorizontal'; HOST['send-arrow'] = 'ArrowUp'; HOST.download = 'Download';
+  HOST.mic = 'Mic'; HOST.image = 'Image'; HOST.more = 'MoreHorizontal'; HOST['send-arrow'] = 'ArrowUp'; HOST.download = 'Download';
   const PIXEL = {comms:'mail-open', thread:'message-plus', minus:'minus', strategie:'target', acquisition:'user-plus', usage:'square-cursor', revenus:'coins', logs:'script', crm:'user', gatus:'heart', back:'arrow-left', blocked:'cancel', triage:'inbox', scheduled:'calendar', avance:'forward', rien:'minus-box', na:'minus-box', encours:'loader'};
   function useShell() {
     const current = () => typeof document !== 'undefined' && document.documentElement.dataset.shell === 'portal';
@@ -2844,7 +2845,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   const sk = (width, cls) => h('i',{className:'sk' + (cls ? ' ' + cls : ''),style:width ? {width} : null,'aria-hidden':true},h(Glint));
   const loadingBox = (label, cls, ...kids) => h('div',{className:cls,role:'status','aria-busy':true,'aria-label':label},...kids);
   // ctx.rest takes the path under /api/plugins/pilotage and an object body; it throws `Error("409: …")`.
-  const SDK = {fetchJSON: (url, opts) => rest(url.slice(API.length - 1), opts && opts.body ? {method: opts.method, body: JSON.parse(opts.body)} : {})};
+  const SDK = {fetchJSON: (url, opts) => rest(url.slice(API.length - 1), opts && opts.body ? {method: opts.method, body: JSON.parse(opts.body), timeoutMs: opts.timeoutMs} : {})};
   const defaultConfig = () => ({language:'en', timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', owner:'user', queue_view:'Line', modules:{requests:false,products:false,communications:false}, steward:null, warnings:[]});
   function normalizeConfig(value) {
     const defaults = defaultConfig(), raw = value && typeof value === 'object' ? value : {};
@@ -2877,6 +2878,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       sheetLatest:'Latest update', sheetNoNews:'No news from the agent yet.', sheetWaiting:'Waiting for your answer', sheetAnswered:'You replied', sheetWorking:'An agent is on it', sheetDone:'Done', sheetReplied:'Your reply, {date}: {body}',
       sheetSave:'Save', sheetLoading:'Loading…', sheetEdit:'Edit description', sheetResult:'Result', sheetComment:'Comment', sheetCommentPlaceholder:'Add a comment…', sheetRequeue:'Note & requeue', sheetStatus:'Status', sheetLocked:'This status is managed by the dispatcher.', sheetCopyId:'Copy id', sheetCopyTitle:'Copy title', sheetArchive:'Archive', sheetProfileDefault:'Profile default', sheetUnassigned:'Unassigned', sheetPriority:'Priority', sheetBlockReason:'Block reason', sheetRecurrences:'Block recurrences', sheetFailures:'Consecutive failures', sheetWorkspace:'Workspace', sheetBlockedBy:'Blocked by', sheetBlocks:'Blocks', sheetCreatedBy:'Created by', sheetWorker:'Worker pid', sheetAttach:'Attach a file',
       logoChoose:'Project image: choose or change', logoChange:'Change image', logoRemove:'Remove image', logoChanged:'Image changed', logoRemoved:'Image removed', logoUndo:'Undo', logoType:'Choose a PNG, JPEG, GIF, WebP or SVG image.',
+      voiceRecord:'Record a voice note', voiceStop:'Stop', voiceCancel:'Cancel', voiceRecording:'Recording {time}', voiceTranscribing:'Transcribing…', voiceBlocked:'Microphone permission blocked.', voiceMissing:'No microphone found.', voiceUnavailable:'Microphone unavailable.', voiceEmpty:'Nothing heard. Try again.',
       attachImage:'Attach an image', removeImage:'Remove image', moreActions:'More actions', imageType:'Choose a PNG, JPEG, GIF or WebP image.', imageSize:'Images must be at most 10 MB.', imageCount:'You can attach up to 4 images.', imageRead:'Could not read the image.',
       searchButton:'Search', searchLabel:'Quick search', searchPlaceholder:'Project or card title', searchEmpty:'Nothing found.',
       searchHint:'A few letters of a project or a card', searchProject:'Project', searchAction:'Action', searchNewThread:'New thread · {project}',
@@ -2918,6 +2920,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       sheetLatest:'Dernier point', sheetNoNews:"Pas encore de nouvelles de l'agent.", sheetWaiting:'En attente de ta réponse', sheetAnswered:'Tu as répondu', sheetWorking:'Un agent y travaille', sheetDone:'Terminé', sheetReplied:'Ta réponse, {date} : {body}',
       sheetSave:'Enregistrer', sheetLoading:'Chargement…', sheetEdit:'Modifier la description', sheetResult:'Résultat', sheetComment:'Commenter', sheetCommentPlaceholder:'Ajouter un commentaire…', sheetRequeue:'Note et relance', sheetStatus:'Statut', sheetLocked:'Ce statut est géré par le répartiteur.', sheetCopyId:'Copier l’identifiant', sheetCopyTitle:'Copier le titre', sheetArchive:'Archiver', sheetProfileDefault:'Par défaut du profil', sheetUnassigned:'Non affectée', sheetPriority:'Priorité', sheetBlockReason:'Motif du blocage', sheetRecurrences:'Blocages répétés', sheetFailures:'Échecs consécutifs', sheetWorkspace:'Espace de travail', sheetBlockedBy:'Bloquée par', sheetBlocks:'Bloque', sheetCreatedBy:'Créée par', sheetWorker:'PID de l’agent', sheetAttach:'Joindre un fichier',
       logoChoose:'Image du projet : choisir ou modifier', logoChange:'Changer l’image', logoRemove:'Retirer l’image', logoChanged:'Image modifiée', logoRemoved:'Image retirée', logoUndo:'Annuler', logoType:'Choisis une image PNG, JPEG, GIF, WebP ou SVG.',
+      voiceRecord:'Enregistrer un vocal', voiceStop:'Arrêter', voiceCancel:'Annuler', voiceRecording:'Enregistrement {time}', voiceTranscribing:'Transcription…', voiceBlocked:'Accès au micro refusé.', voiceMissing:'Aucun micro détecté.', voiceUnavailable:'Micro indisponible.', voiceEmpty:'Rien entendu. Réessaie.',
       attachImage:'Joindre une image', removeImage:'Retirer l’image', moreActions:'Plus d’actions', imageType:'Choisis une image PNG, JPEG, GIF ou WebP.', imageSize:'Une image ne peut pas dépasser 10 Mo.', imageCount:'4 images maximum.', imageRead:'Impossible de lire l’image.',
       searchButton:'Rechercher', searchLabel:'Recherche rapide', searchPlaceholder:'Projet ou titre de carte', searchEmpty:'Rien trouvé.',
       searchHint:'Quelques lettres d’un projet ou d’une carte', searchProject:'Projet', searchAction:'Action', searchNewThread:'Nouveau thread · {project}',
@@ -3348,15 +3351,53 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     return h('div',{ref:rowRef,className:'ask' + (mode === 'reply' || mode === 'abandon' ? ' open' : '')},...head,acts,...panels);
   }
 
+  function useVoice(onText) {
+    const [state,setState] = useState('idle'), [seconds,setSeconds] = useState(0), [error,setError] = useState('');
+    const current = useRef({generation:0, stream:null, recorder:null, timer:null}), callback = useRef(onText);
+    callback.current = onText;
+    const release = () => { const c=current.current; clearInterval(c.timer); c.timer=null; if(c.stream) c.stream.getTracks().forEach(track=>track.stop()); c.stream=null; };
+    const cancel = () => { const c=current.current; c.generation++; if(c.recorder && c.recorder.state !== 'inactive') c.recorder.stop(); c.recorder=null; release(); setState('idle'); };
+    useEffect(()=>()=>{ const c=current.current; c.generation++; if(c.recorder && c.recorder.state !== 'inactive') c.recorder.stop(); release(); },[]);
+    const stop = () => { const c=current.current; if(c.recorder && c.recorder.state !== 'inactive') { setState('transcribing'); c.recorder.stop(); release(); } };
+    async function start() {
+      const c=current.current, generation=++c.generation; setState('starting'); setSeconds(0); setError('');
+      try {
+        const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+        if(generation!==c.generation) { stream.getTracks().forEach(track=>track.stop()); return; }
+        c.stream=stream;
+        const mimeType=['audio/webm;codecs=opus','audio/mp4','audio/webm'].find(type=>MediaRecorder.isTypeSupported(type));
+        const recorder=c.recorder=new MediaRecorder(stream,mimeType ? {mimeType} : undefined), chunks=[];
+        recorder.ondataavailable=e=>{if(e.data.size) chunks.push(e.data);};
+        recorder.onerror=()=>{ if(generation!==c.generation) return; c.generation++; if(recorder.state !== 'inactive') recorder.stop(); release(); setState('idle'); setError(t('voiceUnavailable')); };
+        recorder.onstop=async()=>{
+          if(generation!==c.generation) return;
+          release(); setState('transcribing');
+          try {
+            const blob=new Blob(chunks,{type:recorder.mimeType || mimeType});
+            const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob);});
+            const result=await SDK.fetchJSON(API+'transcribe',{method:'POST',body:JSON.stringify({data,type:blob.type}),timeoutMs:180000});
+            if(result.text && result.text.trim()) callback.current(result.text.trim()); else setError(t('voiceEmpty'));
+          } catch(e) { setError(readError(e)); }
+          finally { setState('idle'); }
+        };
+        recorder.start(); setState('recording'); let elapsed=0;
+        c.timer=setInterval(()=>{ elapsed++; setSeconds(elapsed); if(elapsed>=300) { clearInterval(c.timer); setState('transcribing'); recorder.stop(); release(); } },1000);
+      } catch(e) { if(generation!==c.generation) return; release(); setState('idle'); setError(t(e.name==='NotAllowedError'||e.name==='SecurityError'?'voiceBlocked':e.name==='NotFoundError'?'voiceMissing':'voiceUnavailable')); }
+    }
+    return {state,seconds,error,start,stop,cancel};
+  }
   function Ask({projects, reload, loading}) {
     // A request being written survives a reload: its panel reopens with the text and the project.
     const [value,setValue,clearValue] = useDraft('request'), [project,setProject,clearProject] = useDraft('request-project');
     const [open,setOpen] = useState(() => !!value.trim()), [pending,setPending] = useState(false), [message,setMessage] = useState(''), [sent,setSent] = useState(null), [pickerOpen,setPickerOpen] = useState(false);
     // Images go with the request and land on its card as attachments (owner, 20/12). Not kept as a draft.
-    const area = useRef(null), pick = useImages(pending);
+    const area = useRef(null), pick = useImages(pending), voice = useVoice(spoken=>setValue(value ? value + '\n' + spoken : spoken));
+    const voiceBusy = voice.state !== 'idle';
+    useEffect(()=>{ if(area.current) { area.current.style.height='auto'; area.current.style.height=Math.min(area.current.scrollHeight, window.innerHeight * .4)+'px'; } },[value,open]);
     useEffect(()=>{ const show=()=>setOpen(true); window.addEventListener('pilotage-open-request',show); return ()=>window.removeEventListener('pilotage-open-request',show); },[]);
-    useEffect(()=>{ if (!open) return; const esc=e=>{if (e.key === 'Escape') { setOpen(false); setPickerOpen(false); }}; window.addEventListener('keydown',esc); return ()=>window.removeEventListener('keydown',esc); },[open]);
+    useEffect(()=>{ if (!open) return; const esc=e=>{if (e.key === 'Escape') close();}; window.addEventListener('keydown',esc); return ()=>window.removeEventListener('keydown',esc); },[open,voice.state]);
     async function send() {
+      if (voiceBusy || pending || pick.reading || !value.trim()) return;
       setPending(true); setMessage('');
       try {
         const r = await SDK.fetchJSON(API + 'feedback', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:value,project:project || null,images:pick.payload()})});
@@ -3365,20 +3406,24 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       } catch (e) { setMessage(readError(e)); }
       finally { setPending(false); }
     }
-    const close = () => { setOpen(false); setPickerOpen(false); setSent(null); setMessage(''); };
+    const close = () => { if(voice.state === 'starting' || voice.state === 'recording') voice.cancel(); setOpen(false); setPickerOpen(false); setSent(null); setMessage(''); };
     return h('div',{className:'ask-fab'},
       open && h('div',{className:'ask-panel',role:'dialog','aria-label':t('request')},
         h('div',{className:'ask-head'},h('h3',null,t('requestQuestion')),h('button',{type:'button',className:'ask-x','aria-label':t('close'),onClick:close},'×')),
         sent ? h('div',{className:'ask-sent',role:'status'},h('p',{className:'ok'},t('requestSent')),h('p',null,text(t('requestFollowup'))),
             h('div',{className:'ask-row'},h('span',{className:'ask-card'},t('cardPrefix'),cardId(sent.board,sent.task_id)),button(t('another'),()=>setSent(null),'btn'))) :
         h('div',{className:'ask-form',...pick.zone},
-          h('textarea',{ref:area,value,autoFocus:true,disabled:pending,placeholder:t('requestPlaceholder'),onChange:e=>setValue(e.target.value),onKeyDown:e=>{if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && value.trim() && !pick.reading) send();}}),
+          h('textarea',{ref:area,value,autoFocus:true,disabled:pending,placeholder:t('requestPlaceholder'),onChange:e=>setValue(e.target.value),onKeyDown:e=>{if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); if(!voiceBusy) send(); }}}),
           pick.thumbs,
+          voice.state === 'recording' && h('div',{className:'voice-row'},h('span',{className:'voice-dot','aria-hidden':true}),h('span',null,t('voiceRecording',{time:Math.floor(voice.seconds/60)+':'+String(voice.seconds%60).padStart(2,'0')})),button(t('voiceStop'),voice.stop,'btn'),button(t('voiceCancel'),voice.cancel,'btn')),
+          voice.state === 'transcribing' && loadingBox(t('voiceTranscribing'),'voice-loading',h('span',null,t('voiceTranscribing')),sk('100%'),sk('75%')),
           h('div',{className:'ask-tools'},pick.input,pick.button,
+            typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined' && h('button',{type:'button',className:'composer-btn','aria-label':t('voiceRecord'),title:t('voiceRecord'),disabled:pending || voiceBusy,onClick:voice.start},icon('mic')),
             h(ProjectPicker,{loading,projects:[{slug:'',name:t('noProject')},...projects],selected:[project],onChange:values=>setProject(values[0]),open:pickerOpen,setOpen:setPickerOpen,single:true,disabled:pending,onKeyboardSelect:()=>area.current && area.current.focus()})),
+          voice.error && h('p',{className:'ask-err',role:'alert'},voice.error),
           pick.error && h('p',{className:'ask-err',role:'alert'},pick.error),
           message && h('p',{className:'ask-err',role:'alert'},text(message)),
-          button(pending ? t('sending') : t('send'),send,'btn primary',pending || pick.reading || !value.trim()))),
+          button(pending ? t('sending') : t('send'),send,'btn primary',pending || voiceBusy || pick.reading || !value.trim()))),
       h('button',{type:'button',className:'ask-open','aria-expanded':open,onClick:()=>open ? close() : setOpen(true)},open ? t('close') : text(t('requestOpen'))));
   }
   const metrics = [['visites','visits'],['actions','actions'],['inscrits','signups'],['prospects','prospects'],['retours','feedback']];
@@ -5401,6 +5446,13 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
 .pilotage .comms-moves{display:flex;gap:2px}.pilotage .comms-sync{color:var(--amber);font-size:12px;flex:none}
 /* The request button floats in the corner on every page (3.10.1): the pane keeps room under its last block,
    and on a phone it sits above the pinned Communications footer. */
+.pilotage .ask-form textarea{max-height:40vh;resize:vertical;overflow-y:auto}
+.pilotage .voice-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pilotage .voice-row>span:not(.voice-dot){flex:1 1 auto;white-space:nowrap}.pilotage .voice-row .btn{margin:0;padding:0 8px}
+.pilotage .voice-dot{width:10px;height:10px;border-radius:var(--r-round);background:var(--red);animation:voice-pulse 2s ease-in-out infinite}
+.pilotage .voice-loading{padding:8px;border:1px solid var(--line);border-radius:var(--r-control)}
+@keyframes voice-pulse{50%{transform:scale(.7)}}
+@media(prefers-reduced-motion:reduce){.pilotage .voice-dot{animation-duration:5s}}
 .pilotage .ask-tools .picker-single{position:relative;flex:1 1 0;min-width:0;max-width:none}
 .pilotage .ask-tools .picker-single .picker-field{height:44px}
 .pilotage .ask-tools .picker-single .picker-popover{top:auto;bottom:calc(100% + 4px);width:100%;box-sizing:border-box}
