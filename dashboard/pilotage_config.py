@@ -19,7 +19,7 @@ DEFAULTS = {
     'router': {'provider': None, 'receipts': None, 'session_prefix': ''},
     'owner': {'name': 'user', 'authors': ['user', 'desktop']},
     'requests': {'enabled': False, 'board': 'default', 'assignee': None,
-                 'workspace_root': None, 'repos_root': None, 'default_repo': None, 'rule': None},
+                 'workspace_root': None, 'repos_root': None, 'default_repo': None, 'rule': None, 'transcribe_command': []},
     'products': {'enabled': False, 'board': 'default', 'assignee': None, 'marketing_assignee': None, 'strategy_assignee': None, 'launch_skill': None,
                  'cloudflare': {'account_id': None, 'token_env': 'CLOUDFLARE_API_TOKEN'},
                  'feedback': {'name': 'feedback', 'database_id': None, 'admin_url': None},

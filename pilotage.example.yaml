@@ -37,6 +37,7 @@ requests:
   repos_root: null           # canonical repositories directory
   default_repo: null         # fallback repository name
   rule: null                 # null uses the built-in text
+  transcribe_command: []     # voice notes: command run with the audio path as last argument; empty uses Hermes stt:
 products:
   enabled: false
   board: default

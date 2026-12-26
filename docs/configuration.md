@@ -162,6 +162,13 @@ Adds a « What do you need? » button on every page; it opens a box that files a
 
 The microphone button records a voice note (at most 5 minutes; the page needs HTTPS or localhost and microphone access). Hermes transcribes it with the speech-to-text set under `stt:` and appends the text to the box, to read and correct before sending. The audio is not kept or attached.
 
+`requests.transcribe_command` replaces that transcription with a command of your own, for example one that runs on a faster machine. It is a list of arguments, run without a shell; Pilotage adds the path of the audio file as the last one. The command prints the text on its standard output and exits with 0. When it exits with another code, cannot start or takes more than 170 seconds, Pilotage transcribes with `stt:` instead. Give absolute paths: the command runs with the environment of the Hermes process. The file is deleted afterwards.
+
+```yaml
+requests:
+  transcribe_command: [python3, /opt/stt/transcribe.py]
+```
+
 ```yaml
 requests:
   enabled: true

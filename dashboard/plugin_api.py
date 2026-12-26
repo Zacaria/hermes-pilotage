@@ -4,6 +4,7 @@ import binascii
 import fcntl
 import importlib.util
 import json
+import logging
 from functools import lru_cache
 from threading import RLock
 import os
@@ -1206,10 +1207,19 @@ def transcribe(b: Recording):
     if not audio or len(audio) > limit:
         raise HTTPException(400, _tr('recording_data'))
     try:
-        from speech.voice.mode import transcribe_recording
         with tempfile.NamedTemporaryFile(suffix=ext) as recording:
             recording.write(audio)
             recording.flush()
+            command = config()['requests']['transcribe_command']
+            if command:
+                try:
+                    completed = subprocess.run([*command, recording.name], capture_output=True, encoding='utf-8', errors='replace', timeout=170)
+                    if completed.returncode == 0:
+                        return {'text': completed.stdout.strip()}
+                    logging.getLogger(__name__).warning('Transcription command failed (exit %s): %s', completed.returncode, completed.stderr[-2000:])
+                except (OSError, subprocess.TimeoutExpired) as exc:
+                    logging.getLogger(__name__).warning('Transcription command failed: %s', exc)
+            from speech.voice.mode import transcribe_recording
             result = transcribe_recording(recording.name)
         if not result.get('success'):
             raise RuntimeError(result.get('error') or '')

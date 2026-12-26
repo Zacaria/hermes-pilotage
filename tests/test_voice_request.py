@@ -1,8 +1,12 @@
 import base64
+import os
 import subprocess
 import sys
 import types
 from pathlib import Path
+
+import pytest
+import yaml
 
 from test_pilotage_api import env
 
@@ -31,6 +35,46 @@ def test_transcribe(env, monkeypatch):
     api = sys.modules['pilotage_test_api']
     monkeypatch.setattr(api, 'config', lambda: {'requests': {'enabled': False}})
     assert client.post('/transcribe', json=payload).status_code == 404
+
+
+@pytest.mark.parametrize('case', ['success', 'empty', 'nonzero', 'timeout', 'missing'])
+def test_transcribe_command(env, monkeypatch, caplog, case):
+    client, _ = env
+    paths = []
+    def transcribe(path):
+        paths.append(Path(path))
+        assert paths[-1].read_bytes() == b'audio'
+        return {'success': True, 'transcript': ' fallback '}
+    speech = types.ModuleType('speech'); speech.__path__ = []
+    voice = types.ModuleType('speech.voice'); voice.__path__ = []
+    mode = types.ModuleType('speech.voice.mode'); mode.transcribe_recording = transcribe
+    for name, module in [('speech', speech), ('speech.voice', voice), ('speech.voice.mode', mode)]:
+        monkeypatch.setitem(sys.modules, name, module)
+
+    script = "import pathlib, sys; assert len(sys.argv) == 2 and pathlib.Path(sys.argv[-1]).read_bytes() == b'audio'; "
+    script += {'success': "print(' command text ')", 'empty': 'pass',
+               'nonzero': "print('command failed', file=sys.stderr); sys.exit(7)"}.get(case, 'pass')
+    command = [sys.executable, '-c', script] if case != 'missing' else ['/nonexistent/transcriber']
+    config_path = Path(os.environ['PILOTAGE_CONFIG'])
+    config = yaml.safe_load(config_path.read_text())
+    config['requests']['transcribe_command'] = command
+    config_path.write_text(yaml.safe_dump(config))
+    if case == 'timeout':
+        def timeout(args, **kwargs):
+            assert args[:-1] == command and Path(args[-1]).read_bytes() == b'audio'
+            assert kwargs['timeout'] == 170
+            raise subprocess.TimeoutExpired(args, kwargs['timeout'])
+        monkeypatch.setattr(subprocess, 'run', timeout)
+    response = client.post('/transcribe', json={'type': 'audio/webm', 'data': base64.b64encode(b'audio').decode()})
+    assert response.status_code == 200, response.text
+    if case in ('success', 'empty'):
+        assert response.json() == {'text': 'command text' if case == 'success' else ''}
+        assert not paths
+    else:
+        assert response.json() == {'text': 'fallback'}
+        assert len(paths) == 1 and not paths[0].exists()
+        assert len(caplog.records) == 1
+        assert ('command failed' if case == 'nonzero' else 'timed out' if case == 'timeout' else 'No such file') in caplog.text
 
 
 def test_voice_ui():
