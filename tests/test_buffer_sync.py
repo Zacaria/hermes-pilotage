@@ -9,6 +9,7 @@ import time
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from types import SimpleNamespace
+from hermes_sdk import McpResult
 
 import pytest
 import yaml
@@ -47,18 +48,19 @@ class Buffer:
 
 
 class Ctx:
-    """The two plugin APIs the sync uses, with the envelope ``ctx.call_mcp`` really returns."""
+    """The SDK services used by the sync."""
     def __init__(self, buffer, reply='Adapted https://example.com'):
         self.buffer, self.reply, self.prompts = buffer, reply, []
         self.llm = SimpleNamespace(complete=self.complete)
+        self.mcp = SimpleNamespace(call=self.call_mcp)
     def call_mcp(self, server, tool, arguments=None, timeout=30):
         assert server == 'buffer'
         try: data = self.buffer(tool, arguments)
-        except RuntimeError as exc: return {'ok': False, 'error': str(exc)}
-        return {'ok': True, 'result': json.dumps(data) + '\n\nA note after the JSON.'}
+        except RuntimeError as exc: return McpResult(ok=False, error=str(exc))
+        return McpResult(ok=True, result=json.dumps(data) + '\n\nA note after the JSON.')
     def complete(self, messages, **kw):
         self.prompts.append((messages, kw))
-        return SimpleNamespace(text=self.reply)
+        return self.reply
 
 
 def configure(tmp_path, monkeypatch, **communications):
@@ -237,12 +239,12 @@ def test_pages_are_small_and_followed(env):
 
 
 class Cut(Ctx):
-    """Answers over ``limit`` posts, or for ``tools``, come back cut at 64 KB."""
+    """Answers over ``limit`` posts, or for ``tools``, come back truncated."""
     def __init__(self, buffer, limit=0, tools=('list_posts',)):
         super().__init__(buffer); self.limit, self.tools = limit, tools
     def call_mcp(self, server, tool, arguments=None, timeout=30):
         if tool in self.tools and (tool != 'list_posts' or arguments['first'] > self.limit):
-            return {'ok': True, 'result': '{"edges": [… [truncated]', 'truncated': True}
+            return McpResult(ok=True, result='{"edges": [… [truncated]', truncated=True)
         return super().call_mcp(server, tool, arguments, timeout)
 
 

@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'dashboard'))
+import plugin_api
 import pilotage_load as load_limit
 import pilotage_restart as restart_window
 import pilotage_slots as slots

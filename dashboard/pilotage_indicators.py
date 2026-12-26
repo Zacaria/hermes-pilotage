@@ -8,7 +8,6 @@ import argparse
 import collections
 import fcntl
 import heapq
-import importlib.util
 import json
 import os
 import re
@@ -99,10 +98,9 @@ def retry(read, attempts=3):
 
 def session_stores(root):
     """(profile, session store) of every profile, located by Hermes itself."""
-    from persistence_assembly import profile_scope, store_location
     homes = [('default', root)] + [(p.name, p) for p in sorted((root / 'profiles').glob('*')) if p.is_dir() and not p.name.startswith('.')]
     for name, home in homes:
-        path = store_location(profile_scope(home=home))
+        path = store_path(home)
         if path and path.exists():
             yield name, path
 
@@ -162,7 +160,6 @@ def api_cost(usage, errors):
     key = (model, provider)
     if key not in _prices:
         try:
-            from agent.usage_pricing import get_pricing_entry
             _prices[key] = get_pricing_entry(model, provider=provider)
         except Exception:
             errors.add('pricing')
@@ -558,7 +555,7 @@ def start_child(days, root, start_date=None, end_date=None):
     env = {k: v for k, v in os.environ.items() if k not in KANBAN_ENV}
     env['HERMES_HOME'] = str(active_home())  # a scoped profile lives in a context variable, which a child does not inherit
     env['PYTHONPATH'] = os.pathsep.join(p for p in sys.path if p)
-    args = [sys.executable, str(Path(__file__).resolve()), '--days', str(days), '--root', str(root)]
+    args = [sys.executable, str(Path(__file__).with_name('plugin_api.py').resolve()), 'indicators', '--days', str(days), '--root', str(root)]
     if start_date:
         args += ['--start-date', start_date, '--end-date', end_date]
     return subprocess.Popen(args, env=env, stdin=subprocess.DEVNULL,
@@ -607,13 +604,13 @@ def read(api, days, start_date=None, end_date=None):
                 missed=missed_goals(result and result['window'], goals))
 
 
-def main():
+def main(api, argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--days', type=int, default=7)
     parser.add_argument('--root', type=Path, default=None, help='Hermes root; the dashboard passes its own')
     parser.add_argument('--start-date')
     parser.add_argument('--end-date')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     days, root = args.days, args.root or root_path()
     os.nice(10)
     for name in KANBAN_ENV:  # a worker's own board must not stand for every board
@@ -625,10 +622,6 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
             return
-        spec = importlib.util.spec_from_file_location('pilotage_indicators_api', Path(__file__).with_name('plugin_api.py'))
-        api = importlib.util.module_from_spec(spec)
-        sys.modules[spec.name] = api
-        spec.loader.exec_module(api)
         result = calculate(api, days, root=root, start_date=args.start_date, end_date=args.end_date)
         with closing(turns_cache(root)) as db:
             db.execute('INSERT OR REPLACE INTO range_results VALUES (?,?,?)' if args.start_date else 'INSERT OR REPLACE INTO results VALUES (?,?,?)', (key, time.time(), json.dumps(result)))
@@ -636,4 +629,5 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    from pilotage_store import exec_api
+    exec_api('indicators')

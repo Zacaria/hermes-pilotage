@@ -8,7 +8,7 @@ from pathlib import Path
 PKG = Path(__file__).resolve().parents[1]
 
 SCRIPT = r"""
-import asyncio, json, os, sys, time
+import asyncio, json, os, sqlite3, sys, threading, time
 from pathlib import Path
 from types import SimpleNamespace
 sys.path.insert(0, sys.argv[1])
@@ -83,6 +83,24 @@ assert item['state'] == 'done', item
 saved = json.loads((data / 'communications.json').read_text())
 assert saved['error'] is None and sorted(p['id'] for p in saved['posts']) == ['a', 'new'], saved
 assert 'create_post' in calls and routed == ['pilotage_post_adaptation'], (calls, routed)
+
+(home / 'config.yaml').write_text(yaml.safe_dump({'kanban': {'max_spawn': 0}}))
+manager.invoke_hook('on_human_input_request', request_id='r', kind='clarify', session_id='s', platform='test', prompt='private')
+manager.invoke_hook('on_human_input_resolved', request_id='r', kind='clarify', prompt='private', outcome='ok')
+manager.invoke_hook('post_approval_response', session_id='s', surface='test', pattern_key='p', description='label', choice='allow', command='private')
+turn = manager.invoke_hook('pre_llm_call', user_message='hi', conversation_history=[], is_first_turn=True)
+assert len(turn) == 1 and 'Kanban pause active' in turn[0]['context'], turn
+output = manager.invoke_hook('transform_terminal_output', command='hermes kanban dispatch', output='Spawned: 0')
+assert len(output) == 1 and 'Kanban pause active' in output[0], output
+assert manager.invoke_hook('transform_terminal_output', command='echo ok', output='ok') == []
+recorder, = (t for t in threading.enumerate() if t.name == 'pilotage-events')
+assert manager.unload('pilotage') and not recorder.is_alive()
+with sqlite3.connect(data / 'events.db') as db:
+    assert db.execute('select request_id, outcome from waits').fetchall() == [('r', 'ok')]
+    assert db.execute('select pattern_key, choice from approvals').fetchall() == [('p', 'allow')]
+    assert 'private' not in '\\n'.join(db.iterdump())
+assert plugin_rpc_handler('plugin.pilotage.communications.sync') is None
+assert 'pilotage:buffer-sync' not in registered_idle_tasks(manager)
 print('OK')
 """
 

@@ -13,37 +13,15 @@ from contextlib import closing
 from pathlib import Path
 
 from ruamel.yaml.error import YAMLError
-from hermes_cli import kanban_db as kb, projects_db
 
 import pilotage_slots
 from pilotage_config import read_yaml
 
-try:
-    from hermes_cli import kanban_db_dispatch as dispatch
-except ImportError:
-    dispatch = None
-try:
-    from hermes_cli.kanban_db_respawn_guard import check_respawn_guard
-except ImportError:
-    check_respawn_guard = lambda conn, task_id, lane='ready': None
-try:
-    from hermes_cli.config import load_config_readonly
-except ImportError:
-    load_config_readonly = lambda: {}
-try:
-    from hermes_cli.profiles import get_profile_dir, list_profile_names
-except ImportError:
-    get_profile_dir = lambda name: None
-    list_profile_names = lambda: []
-
-
 def editable(kanban):
     try:
-        from hermes_cli.config import atomic_config_replace, get_config_path, is_managed, user_config_edit  # noqa: F401 (the write needs them)
-        from hermes_cli.config_store import check_key_write_locks
-        if is_managed() or not isinstance(kanban, dict):
+        if config_module.is_managed() or not isinstance(kanban, dict):
             return False
-        check_key_write_locks(get_config_path().parent, sets=('kanban.max_in_progress', 'kanban.max_spawn'))
+        config_store.check_key_write_locks(config_module.get_config_path().parent, sets=('kanban.max_in_progress', 'kanban.max_spawn'))
         return True
     except Exception:
         return False
@@ -345,7 +323,6 @@ HISTORY_KINDS = ('created', 'assigned', 'claimed', 'blocked', 'unblocked', 'prom
                  'reclaimed', 'crashed', 'gave_up', 'review_requested', 'changes_requested', 'completed', 'archived', 'linked', 'unlinked')
 HISTORY_LIMIT = 60
 COMMENT_LIMIT = 200
-ATTACHMENT_MAX = kb.KANBAN_ATTACHMENT_MAX_BYTES
 
 
 def card_conn(board, task_id, ro):

@@ -38,9 +38,17 @@ def read_yaml(text):
     return parser.load(text)
 
 
+host_home = None
+host_data_dir = None
+
+
 def home():
-    from hermes_constants import get_hermes_home
-    return get_hermes_home()
+    return Path(host_home()) if host_home else Path(os.environ.get('HERMES_HOME', '').strip() or '~/.hermes').expanduser()
+
+
+def root_of(home):
+    home = Path(home)
+    return home.parent.parent if home.parent.name == 'profiles' else home
 
 
 # The plugin's data folders, resolved on every call. PILOTAGE_DATA_DIR replaces all of them.
@@ -53,8 +61,7 @@ def state_dir():
     """This profile's plugin data: set-aside projects and project images."""
     if _override():
         return _override()
-    from plugins.plugin_storage import plugin_data_dir
-    return plugin_data_dir('pilotage')
+    return Path(host_data_dir()) if host_data_dir else home() / 'plugin-data' / 'pilotage'
 
 
 def communications_dir(settings=None):
@@ -68,8 +75,7 @@ def shared_dir(root=None):
     there and one dashboard reads it."""
     if _override():
         return _override()
-    from hermes_constants import get_default_hermes_root
-    return get_default_hermes_root(home=root) / 'plugin-data' / 'pilotage'
+    return root_of(root or home()) / 'plugin-data' / 'pilotage'
 
 
 def _merge(default, supplied, warnings, prefix=''):
@@ -202,10 +208,8 @@ def _read(path):
     return config, warnings
 
 
-def queue_view():
+def queue_view(value):
     """``queue_view`` of plugin.yaml's ``config_schema``, as Hermes's plugin settings store it."""
-    from hermes_cli import config
-    value = config.load_config_readonly()
     for key in ('plugins', 'entries', 'pilotage', 'settings', 'queue_view'):
         value = value.get(key) if isinstance(value, dict) else None
     return value if isinstance(value, str) and value else 'Line'

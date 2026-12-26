@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 
 from pilotage_config import load_config, read_kanban, state_dir
-from pilotage_store import live_hermes, lock, write, write_kanban
+from pilotage_store import exec_api, lock, write, write_kanban
 
 DEFAULTS = {'active': False, 'min': 4, 'max': 16, 'drop': 2, 'high': 1.5,
             'swap': 85, 'rise': 1, 'calm': 10, 'low': 1.0}
@@ -219,5 +219,4 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
-    live_hermes()
-    sys.exit(main())
+    exec_api('load')

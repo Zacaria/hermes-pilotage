@@ -1,7 +1,7 @@
 """Apply queued dashboard changes to Buffer and keep a local snapshot, through the plugin API.
 
-Buffer is reached with ``ctx.call_mcp`` (refused until the user lists the server in
-``mcp_allowlist``) and posts are adapted with ``ctx.llm``: this module holds no credential.
+Buffer is reached with ``services.mcp`` (refused until the user lists the server in
+``mcp_allowlist``) and posts are adapted with ``services.llm``: this module holds no credential.
 It edits scheduled posts and creates drafts; it never publishes and never deletes.
 """
 import contextvars
@@ -23,7 +23,7 @@ from zoneinfo import ZoneInfo
 SERVER = 'buffer'
 TASK = 'pilotage_post_adaptation'
 # Buffer counts requests (2,000 per 30 days on a free plan with two channels), so pages are as large as
-# usual posts allow; a page over the 64 KB that ``ctx.call_mcp`` returns is asked again smaller.
+# usual posts allow; a truncated page is asked again smaller.
 PAGE = 25
 REFRESH = 6 * 3600  # seconds between two reads when no change waits
 TIMEOUT = 60
@@ -53,7 +53,7 @@ class BufferFailure(Exception):
 
 
 class Truncated(BufferFailure):
-    """The answer was cut at 64 KB, so it cannot be trusted."""
+    """The answer was truncated, so it cannot be trusted."""
 
 
 @dataclass(frozen=True)
@@ -139,10 +139,10 @@ class Sync:
     # --- Buffer and the model, through the plugin API ---------------------------------------
 
     def buffer(self, tool, args):
-        answer = self.ctx.call_mcp(SERVER, tool, args, timeout=TIMEOUT)
-        if answer.get('truncated'): raise Truncated(self.s.tr('buffer_truncated'))
-        if not answer.get('ok'): raise BufferFailure(str(answer.get('error')))
-        data = answer.get('result')
+        answer = self.ctx.mcp.call(SERVER, tool, args, timeout=TIMEOUT)
+        if answer.truncated: raise Truncated(self.s.tr('buffer_truncated'))
+        if not answer.ok: raise BufferFailure(str(answer.error))
+        data = answer.result
         if isinstance(data, str):
             # The server may follow the JSON with other text.
             try: data, _ = json.JSONDecoder().raw_decode(data.lstrip())
@@ -154,7 +154,7 @@ class Sync:
         if not self.s.adapt: raise Refusal(self.s.tr('buffer_adapt_off'))
         result = self.ctx.llm.complete(messages=[{'role': 'user', 'content': prompt}], task=TASK,
                                        purpose='communications.adapt')
-        return (result.text or '').strip()
+        return (result or '').strip()
 
     def posts(self, statuses, channels=None):
         found = []; after = None; seen = set(); size = PAGE
