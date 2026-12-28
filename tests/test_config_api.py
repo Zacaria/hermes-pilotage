@@ -10,7 +10,7 @@ def test_config_and_data_follow_context_home(tmp_path, monkeypatch):
     monkeypatch.delenv('PILOTAGE_CONFIG', raising=False)
     monkeypatch.delenv('PILOTAGE_DATA_DIR', raising=False)
     config = plugin_api.pilotage_config
-    for language in ('en', 'fr'):
+    for language in ('en', 'fr', 'de'):
         home = tmp_path / language
         home.mkdir()
         (home / 'pilotage.yaml').write_text('language: ' + language)

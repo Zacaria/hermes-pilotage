@@ -40,7 +40,7 @@ The objective from the project's README, its figures against the previous week, 
 
 ### Publish a milestone to your testers
 
-Switch a project to **With testers** and its `stable` branch only moves when you publish from its page. **Prepare a milestone** asks an agent for a changelog written for testers, in French or English as set for that project, and a list of things to try; choose the draft or an eligible existing version tag, review its notes, then publish, or send a remark back. Publishing runs the project's own tests again, tags the version and moves `stable`; one click goes back to the previous version. For a site, publishing also [deploys and verifies the selected version](docs/features.md#sites), and going back redeploys the previous one. See [the whole flow](docs/features.md#milestones).
+Switch a project to **With testers** and its `stable` branch only moves when you publish from its page. **Prepare a milestone** asks an agent for a changelog written for testers, in French, English or German as set for that project, and a list of things to try; choose the draft or an eligible existing version tag, review its notes, then publish, or send a remark back. Publishing runs the project's own tests again, tags the version and moves `stable`; one click goes back to the previous version. For a site, publishing also [deploys and verifies the selected version](docs/features.md#sites), and going back redeploys the previous one. See [the whole flow](docs/features.md#milestones).
 
 ### See how much runs without you
 
@@ -85,7 +85,7 @@ Queue reasons are a read-only snapshot, not a launch forecast. The dispatcher ch
 Settings live in `~/.hermes/pilotage.yaml` (or the path in `PILOTAGE_CONFIG`). Every key is optional; copy [`pilotage.example.yaml`](pilotage.example.yaml) and keep what you change:
 
 ```yaml
-language: fr                 # en (default) or fr
+language: fr                 # en (default), fr or de
 timezone: Europe/Paris
 owner:
   name: alex                 # your name in card comments

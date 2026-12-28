@@ -415,7 +415,7 @@ def test_api_prepare_draft_revise_cancel(api):
     assert card.project_id and len(card.body.split()) < 220
     assert pending['language'] == 'fr' and 'changelog écrit en français pour les testeurs' in card.body
     assert api.post('language', {'language': 'en'})['pending']['language'] == 'fr'
-    api.post('language', {'language': 'de'}, status=422)
+    api.post('language', {'language': 'es'}, status=422)
     assert 'hermes -p default pilotage draft example --changelog-file' in card.body
     assert pending['status'] == 'drafting' and pending['version'] == '0.1.0'
     assert [s['state'] for s in pending['steps']] == ['waiting'] * 3 and [s['key'] for s in pending['steps']] == list(release.STEPS)
@@ -443,6 +443,15 @@ def test_api_language_survives_stage_changes(api):
     pending = api.post('prepare')['pending']
     assert pending['language'] == 'en'
     assert 'changelog écrit en anglais pour les testeurs' in cards()[0].body
+    assert api.post('language', {'language': 'de'})['language'] == 'de'
+
+
+def test_german_release_messages():
+    assert release.message('card_title', 'de', name='Example') == 'Meilenstein für Example entwerfen'
+    body = release.message('card_body', 'de', folder='/tmp/p', range='v1..v2',
+                           log_language=release.message('language_de', 'de'), sha='abc', branch='main',
+                           profile='default', slug='example')
+    assert 'geschrieben auf Deutsch' in body and 'zum Ausprobieren auf Deutsch' in body
 
 
 def test_api_publish_once_then_back(api):

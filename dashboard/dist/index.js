@@ -232,13 +232,128 @@
       "webWaiting": "Attend",
       "yes": "Oui",
       "yesterday": "hier"
+    },
+    de: {
+      "Yesterday": "Gestern",
+      "abandon": "Verwerfen",
+      "abandonPlaceholder": "Warum verwerfen?",
+      "actions": "Nutzung",
+      "another": "Eine weitere",
+      "aspectDone": "Erledigt",
+      "blocked": "Blockiert",
+      "cardCreated": "Karte erstellt · ",
+      "cardPrefix": "Karte ",
+      "check": "Zu prüfen",
+      "chooseProfile": "Profil wählen",
+      "close": "Schließen",
+      "confirmAbandon": "Verwerfen bestätigen",
+      "createCard": "Karte erstellen: {title}",
+      "definitionMissing": "Keine Definition in der pilotage.json des Produkts",
+      "done": "Erledigt",
+      "doneMessage": "Erledigt.",
+      "feedback": "Feedback",
+      "linkDatabase": "Datenbank",
+      "linkRepo": "Repository",
+      "linkUsers": "Benutzer",
+      "missing": "Fehlt",
+      "month1": "1 Monat",
+      "month3": "3 Monate",
+      "never": "Nie",
+      "next": "Als Nächstes",
+      "no": "Nein",
+      "noProject": "Ohne Projekt",
+      "noneWaiting": "Nichts wartet auf dich.",
+      "notApplicable": "Nicht zutreffend",
+      "park": "Zurückstellen",
+      "parkMenu": "Zurückstellen ▾",
+      "previousWeek": "Vorwoche: {value}",
+      "project": "Projekt",
+      "prospects": "Interessenten",
+      "queueKanban": "Kanban öffnen",
+      "rackProjects": "Projekte",
+      "rackUnassigned": "Ohne Projekt",
+      "readFailed": "Laden fehlgeschlagen.",
+      "readRetry": "Erneut versuchen",
+      "ready": "Bereit",
+      "reassign": "Neu zuweisen",
+      "refresh": "Aktualisieren",
+      "replyPlaceholder": "Deine Antwort geht mit der Karte zurück",
+      "request": "Eine Anfrage",
+      "requestFollowup": "Falls mehr Details nötig sind, erscheint die Frage unter „Du bist dran“.",
+      "requestOpen": "Eine Anfrage?",
+      "requestPlaceholder": "Was du ändern möchtest, in deinen Worten",
+      "requestQuestion": "Eine Anfrage?",
+      "requestSent": "Anfrage gesendet.",
+      "restart": "Neu starten",
+      "restartRequired": "Dieser Bereich erscheint nach dem nächsten Neustart von Hermes.",
+      "resume": "Fortsetzen",
+      "review": "In Prüfung",
+      "running": "In Arbeit",
+      "scheduled": "Zurückgestellt",
+      "send": "Senden",
+      "sendUnblock": "Senden und entsperren",
+      "sending": "Wird gesendet…",
+      "signups": "Anmeldungen",
+      "since": "seit {time}",
+      "statusNone": "Nichts geplant",
+      "statusProgress": "In Bewegung",
+      "statusWaiting": "Du bist dran",
+      "timeSeparator": ":",
+      "today": "Heute",
+      "todayAt": "heute, {time}",
+      "todo": "Offen",
+      "triage": "Triage",
+      "undated": "Kein Datum",
+      "usageSource": "Quelle: {source}",
+      "before": " zuvor",
+      "usageNone": "Keine Nutzung in den letzten 14 Tagen.",
+      "visits": "Besuche",
+      "waitingOnYou": "Du bist dran ",
+      "webAdmin": "Admin",
+      "webAllProjects": "← Alle Projekte",
+      "webAnalytics": "Analytics",
+      "webAspects": "Überblick nach Aspekt",
+      "webChecking": "Prüfe…",
+      "webCloseTimeline": "Zeitleiste schließen",
+      "webCreateError": "Erstellung fehlgeschlagen.",
+      "webError": "Etwas ist schiefgelaufen.",
+      "webLast7": "Letzte 7 Tage",
+      "webLastDelivery": "Letzte Lieferung",
+      "webLinks": "Links",
+      "webLoading": "Kanban wird gelesen…",
+      "webLogs": "Logs",
+      "webMore": "Mehr",
+      "webMoreOne": "Und {count} weitere.",
+      "webMoreOther": "Und {count} weitere.",
+      "webNoDelivery": "Keine Lieferungen",
+      "webNoMode": "Kein Modus gewählt",
+      "webNoProjectCards": "Diese Karten gehören zu keinem Projekt.",
+      "webNothing": "Nichts",
+      "webNothingCurrent": "Nichts in Arbeit",
+      "webNothingSort": "Nichts zu sortieren.",
+      "webOlder": "Ältere Tage stehen im Kanban.",
+      "webOtherProjects": "Andere Projekte",
+      "webPublicProducts": "Öffentliche Produkte",
+      "webReadAt": "live gelesen um",
+      "webReadingFigures": "Zahlen werden gelesen…",
+      "webReply": "Antworten",
+      "webSeeCard": "Karte ansehen ",
+      "webSendError": "Senden fehlgeschlagen.",
+      "webSite": "Website",
+      "webTimeline": "Zeitleiste ansehen",
+      "webTimelineDays": "Zeitleiste tageweise ansehen",
+      "webTitle": "Wie läuft es?",
+      "webViewCard": "Karte ansehen",
+      "webWaiting": "Wartet",
+      "yes": "Ja",
+      "yesterday": "gestern"
     }
   };
   let config = {language:'en',timezone:undefined,modules:{}};
   function t(key, vars = {}) { return (I18N[config.language][key] || I18N.en[key] || key).replace(/\{(\w+)\}/g, (m,k) => Object.prototype.hasOwnProperty.call(vars,k) ? String(vars[k]) : m); }
   const typo = s => config.language === 'fr' ? String(s == null ? '' : s).replace(/\s*([:;?!€%»])/g, '\u00a0$1') : String(s == null ? '' : s);
   const text = s => typo(s);
-  const fmt = (date, options) => new Intl.DateTimeFormat(config.language === 'fr' ? 'fr-FR' : 'en-GB', Object.assign({timeZone:config.timezone}, options)).format(date);
+  const fmt = (date, options) => new Intl.DateTimeFormat(config.language === 'fr' ? 'fr-FR' : config.language === 'de' ? 'de-DE' : 'en-GB', Object.assign({timeZone:config.timezone}, options)).format(date);
   const dayKey = date => new Intl.DateTimeFormat('en-CA', {timeZone:config.timezone,year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
   const time = date => fmt(date,{hour:'numeric',minute:'2-digit'}).replace(':',t('timeSeparator'));
   const plural = n => (config.language === 'fr' ? n > 1 : n !== 1) ? 'Other' : 'One';
@@ -354,11 +469,12 @@
   }
   const usageWords = {
     fr:{launch:['lancement','lancements'],daily:['jour d’utilisation','jours d’utilisation'],analysis:['analyse','analyses'],visit:['visite','visites'],view:['contenu ouvert','contenus ouverts'],click:['clic','clics'],upload:['fichier envoyé','fichiers envoyés'],feedback:['retour envoyé','retours envoyés'],signup:['inscription','inscriptions'],download:['téléchargement','téléchargements'],start:['partie lancée','parties lancées'],success:['partie réussie','parties réussies'],fail:['partie ratée','parties ratées'],quit:['abandon','abandons'],chapter:['chapitre terminé','chapitres terminés'],session_end:['session terminée','sessions terminées'],crash:['plantage','plantages']},
-    en:{launch:['launch','launches'],daily:['day of use','days of use'],analysis:['analysis','analyses'],visit:['visit','visits'],view:['content opened','content opened'],click:['click','clicks'],upload:['file uploaded','files uploaded'],feedback:['feedback sent','feedback sent'],signup:['sign-up','sign-ups'],download:['download','downloads'],start:['game started','games started'],success:['game won','games won'],fail:['game lost','games lost'],quit:['game abandoned','games abandoned'],chapter:['chapter completed','chapters completed'],session_end:['session ended','sessions ended'],crash:['crash','crashes']}
+    en:{launch:['launch','launches'],daily:['day of use','days of use'],analysis:['analysis','analyses'],visit:['visit','visits'],view:['content opened','content opened'],click:['click','clicks'],upload:['file uploaded','files uploaded'],feedback:['feedback sent','feedback sent'],signup:['sign-up','sign-ups'],download:['download','downloads'],start:['game started','games started'],success:['game won','games won'],fail:['game lost','games lost'],quit:['game abandoned','games abandoned'],chapter:['chapter completed','chapters completed'],session_end:['session ended','sessions ended'],crash:['crash','crashes']},
+    de:{launch:['Start','Starts'],daily:['Nutzungstag','Nutzungstage'],analysis:['Analyse','Analysen'],visit:['Besuch','Besuche'],view:['Inhalt geöffnet','Inhalte geöffnet'],click:['Klick','Klicks'],upload:['Datei hochgeladen','Dateien hochgeladen'],feedback:['Feedback gesendet','Feedback gesendet'],signup:['Anmeldung','Anmeldungen'],download:['Download','Downloads'],start:['Spiel gestartet','Spiele gestartet'],success:['Spiel gewonnen','Spiele gewonnen'],fail:['Spiel verloren','Spiele verloren'],quit:['Spiel abgebrochen','Spiele abgebrochen'],chapter:['Kapitel abgeschlossen','Kapitel abgeschlossen'],session_end:['Sitzung beendet','Sitzungen beendet'],crash:['Absturz','Abstürze']}
   };
   function usageDetail(figure) {
     if (Array.isArray(figure.events)) return figure.events.length ? figure.events.map(e => {
-      const words = usageWords[config.language === 'fr' ? 'fr' : 'en'];
+      const words = usageWords[config.language] || usageWords.en;
       return h('span',{className:'usage-item',key:e.code != null ? 'code:' + e.code : 'event:' + e.event},h('b',null,e.week),' ',text(e.code != null ? e.label : Object.hasOwn(words,e.event) ? words[e.event][plural(e.week) === 'One' ? 0 : 1] : e.event),h('small',null,t('before'),' ',e.before));
     }) : t('usageNone');
     const about = figure.about || {};
@@ -411,7 +527,7 @@
   }
   function Page() {
     const [ready,setReady]=useState(false);
-    useEffect(()=>{SDK.fetchJSON(API+'config').then(c=>{config={language:c.language === 'fr' ? 'fr' : 'en',timezone:c.timezone,modules:c.modules || {}}; try {new Intl.DateTimeFormat('en-GB',{timeZone:config.timezone});} catch (_) {config.timezone=undefined;}},()=>{}).finally(()=>setReady(true));},[]);
+    useEffect(()=>{SDK.fetchJSON(API+'config').then(c=>{config={language:['en','fr','de'].includes(c.language) ? c.language : 'en',timezone:c.timezone,modules:c.modules || {}}; try {new Intl.DateTimeFormat('en-GB',{timeZone:config.timezone});} catch (_) {config.timezone=undefined;}},()=>{}).finally(()=>setReady(true));},[]);
     const [hash,setHash]=useState(location.hash);
     useEffect(()=>{const update=()=>setHash(location.hash);window.addEventListener('hashchange',update);return ()=>window.removeEventListener('hashchange',update);},[]);
     const [data,setData] = useState(null), [error,setError] = useState('');

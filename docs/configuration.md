@@ -3,7 +3,7 @@
 Settings live in `~/.hermes/pilotage.yaml` (or the path in `PILOTAGE_CONFIG`). Every key is optional. Copy [`pilotage.example.yaml`](pilotage.example.yaml), which lists each key with its default, and keep only what you change:
 
 ```yaml
-language: fr                 # en (default) or fr
+language: fr                 # en (default), fr or de
 timezone: Europe/Paris
 queue:
   stale_hours: 2             # running cards without a heartbeat for this long

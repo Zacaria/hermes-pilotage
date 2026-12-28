@@ -1,5 +1,5 @@
 # All settings are optional; the values below are the defaults.
-language: en                 # en | fr
+language: en                 # en | fr | de
 timezone: null               # IANA zone; null uses the server's local zone
 goals:                       # targets of the indicators; null removes one
   without_owner: null        # % of deliveries made without you, at least

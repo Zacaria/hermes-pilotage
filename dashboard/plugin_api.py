@@ -965,7 +965,7 @@ class ReleaseStage(BaseModel):
 
 
 class ReleaseLanguage(BaseModel):
-    language: Literal['fr', 'en']
+    language: Literal['fr', 'en', 'de']
 
 
 class ReleasePublish(BaseModel):
@@ -1627,7 +1627,7 @@ def launch_mode(readme):
     first = lines[0]
     letter = re.search(r'\b(?:(?i:mode)\s*)?([ABC])\b', first)
     labels = {k: _tr('launch_mode_' + k) for k in 'ABC'}
-    mode = letter.group(1) if letter else next((k for k in labels if any(norm(MESSAGES[lang]['launch_mode_' + k]) in norm(first) for lang in ('fr', 'en'))), None)
+    mode = letter.group(1) if letter else next((k for k in labels if any(norm(MESSAGES[lang]['launch_mode_' + k]) in norm(first) for lang in ('fr', 'en', 'de'))), None)
     return {'mode':mode, 'label':labels[mode], 'why':readable(first)} if mode else None
 
 
@@ -2158,7 +2158,7 @@ def aspects(entry, cards, endpoints, home, paths, extra, urls, crm):
         elif key == 'retours':
             metric(_tr('aspect_text_20'),k['retours']); numbers.append(dict(label=_tr('aspect_text_21'),value=extra.get('feedback','—'))); check(_tr('aspect_text_22'),widget); check(_tr('aspect_text_23') + config()['products']['feedback']['name'],bool(row)); check(_tr('aspect_text_24'),bool(row)); state='ok' if widget and row else 'encours' if widget or row else 'manque'; summary=plural(k['retours'].get('week',0),_tr('aspect_text_25'))+_tr('feedback_summary_tail', count=extra.get('feedback','—'))+('' if widget else _tr('aspect_text_28')); addlink(_tr('aspect_text_20'),config()['products']['feedback']['admin_url'])
         elif key == 'prospects':
-            confirmed=extra.get('interest') or {}; numbers.append(dict(label=_tr('aspect_text_29'),value=confirmed.get('total','—'))); numbers.append(dict(label=_tr('aspect_text_30'),value=confirmed.get('week') or 0 if confirmed else '—')); numbers.extend(extra.get('utm') or []); check(_tr('aspect_text_31'),bool(confirmed['any']) if 'any' in confirmed else None); check(_tr('aspect_text_32'),crm[1].status == 'done' if crm else False); state='ok' if crm and crm[1].status == 'done' and (confirmed.get('total') or 0) else 'encours' if (confirmed.get('total') or 0) or opened else 'manque'; summary=plural(confirmed.get('total',0) or 0,_tr('aspect_text_33'))+_tr('aspect_text_34')+('s' if (confirmed.get('total') or 0) > 1 and config()['language'] == 'fr' else '')+_tr('aspect_text_35')+(status_label(crm[1].status) if crm else _tr('aspect_text_36'))+'.'; addlink('CRM',config()['products']['crm']['url']); addlink(_tr('aspect_text_20'),config()['products']['feedback']['admin_url'])
+            confirmed=extra.get('interest') or {}; numbers.append(dict(label=_tr('aspect_text_29'),value=confirmed.get('total','—'))); numbers.append(dict(label=_tr('aspect_text_30'),value=confirmed.get('week') or 0 if confirmed else '—')); numbers.extend(extra.get('utm') or []); check(_tr('aspect_text_31'),bool(confirmed['any']) if 'any' in confirmed else None); check(_tr('aspect_text_32'),crm[1].status == 'done' if crm else False); state='ok' if crm and crm[1].status == 'done' and (confirmed.get('total') or 0) else 'encours' if (confirmed.get('total') or 0) or opened else 'manque'; summary=plural(confirmed.get('total',0) or 0,_tr('aspect_text_33'))+('en' if (confirmed.get('total') or 0) > 1 and config()['language'] == 'de' else '')+_tr('aspect_text_34')+('s' if (confirmed.get('total') or 0) > 1 and config()['language'] == 'fr' else '')+_tr('aspect_text_35')+(status_label(crm[1].status) if crm else _tr('aspect_text_36'))+'.'; addlink('CRM',config()['products']['crm']['url']); addlink(_tr('aspect_text_20'),config()['products']['feedback']['admin_url'])
         elif key == 'securite':
             audits=[x for x in matches if x[1].assignee == 'reviewer' or re.search(r'audit|securite|security',norm(x[1].title))]; cardcheck(_tr('aspect_text_37'),audits)
             for path in m.get('legal') or []: check(path,paths.get(path) == 200)

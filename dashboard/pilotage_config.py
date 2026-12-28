@@ -199,9 +199,9 @@ def _read(path):
         restart['machine'] = False
         idle['assignee'] = None
         warnings.append('queue: restart gateway, machine and idle card require a watcher')
-    if config['language'] not in ('en', 'fr'):
+    if config['language'] not in ('en', 'fr', 'de'):
         config['language'] = 'en'
-        warnings.append('language: expected en or fr')
+        warnings.append('language: expected en, fr or de')
     if config['timezone']:
         try:
             ZoneInfo(config['timezone'])

@@ -93,7 +93,7 @@ A milestone is what you choose to hand to your testers: a version tag, a changel
 
 **Stages.** Every project starts in **Building**: nothing changes and no Git command runs. In **With testers**, the project page shows the version on `stable`, the one on the default branch and what you can do. Going back to Building closes the milestone in progress (undo brings it back); `stable`, tags and history stay as they are. The stage cannot change while a publication runs.
 
-**Release notes language.** Next to the stage, **Release notes: Français | English** sets the language of the changelog for that project, applied at once. Without a choice it is `language` from `pilotage.yaml`; the list of things to try always stays in that language. The next card, including the one filed by **Not yet**, asks for it; a milestone already waiting is not rewritten, and publishing never translates: the text you read is the text published.
+**Release notes language.** Next to the stage, **Release notes: Français | English | Deutsch** sets the language of the changelog for that project, applied at once. Without a choice it is `language` from `pilotage.yaml`; the list of things to try always stays in that language. The next card, including the one filed by **Not yet**, asks for it; a milestone already waiting is not rewritten, and publishing never translates: the text you read is the text published.
 
 **Flow.**
 
