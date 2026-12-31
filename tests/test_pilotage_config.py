@@ -101,3 +101,19 @@ def test_edits_apply_and_warnings_are_independent(monkeypatch, tmp_path):
     path.write_text('language: fr\n', encoding='utf-8')
     os.utime(path, ns=(1, 1))
     assert module.load_config()[0]['language'] == 'fr'
+
+
+def test_communications_slots_are_local_times(tmp_path):
+    module = load_module()
+    path = tmp_path / 'pilotage.yaml'
+    for value in ('9h', '25:99', '07:45+01:00', '07:45Z', '07:45'):
+        path.write_text(f'communications:\n  slots:\n    x: "{value}"\n    linkedin: "10:30"\n', encoding='utf-8')
+        config, warnings = module._read(path)
+        slots = config['communications']['slots']
+        assert slots['linkedin'] == '10:30'
+        if value == '07:45':
+            assert slots['x'] == value
+            assert not warnings
+        else:
+            assert slots['x'] == '18:30'
+            assert len(warnings) == 1 and 'communications.slots.x' in warnings[0]
