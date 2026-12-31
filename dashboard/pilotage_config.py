@@ -161,9 +161,14 @@ def read_kanban(path=None):
         key = (str(path), stat.st_mtime_ns, stat.st_size, stat.st_ino)
         if _kanban_cache.get('key') != key:
             value = read_yaml(path.read_text(encoding='utf-8'))
-            if not isinstance(value, dict) or not isinstance(value.get('kanban', {}), dict):
+            if not isinstance(value, dict):
                 raise ValueError('invalid kanban configuration')
-            _kanban_cache.update(key=key, value=value.get('kanban', {}))
+            kanban = value.get('kanban')
+            if kanban is None:
+                kanban = {}
+            elif not isinstance(kanban, dict):
+                raise ValueError('invalid kanban configuration')
+            _kanban_cache.update(key=key, value=kanban)
         return deepcopy(_kanban_cache['value'])
     except FileNotFoundError:
         return {}

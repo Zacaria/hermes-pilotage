@@ -23,6 +23,21 @@ def test_queue_defaults_and_invalid_services(monkeypatch, tmp_path):
     assert not warnings
 
 
+@pytest.mark.parametrize('text', ['kanban:\n', 'kanban: null\n'])
+def test_read_kanban_accepts_empty_section(tmp_path, text):
+    path = tmp_path / 'config.yaml'
+    path.write_text(text)
+    assert pilotage_config.read_kanban(path) == {}
+
+
+@pytest.mark.parametrize('value', ['[1, 2]', '[]', 'false'])
+def test_read_kanban_rejects_non_mapping(tmp_path, value):
+    path = tmp_path / 'config.yaml'
+    path.write_text(f'kanban: {value}\n')
+    with pytest.raises(OSError, match='Unable to read kanban configuration'):
+        pilotage_config.read_kanban(path)
+
+
 def test_read_kanban_detects_atomic_replacement(tmp_path):
     path = tmp_path / 'config.yaml'
     path.write_text('kanban:\n  max_spawn: 1\n')
