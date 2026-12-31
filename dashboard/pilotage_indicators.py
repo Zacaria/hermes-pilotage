@@ -36,7 +36,7 @@ CARDS_MAX = 100
 CHART_DAYS = 14
 DAILY_FIELDS = ('deliveries', 'without_owner_pct', 'tokens_per_card', 'cost_per_card_usd', 'autonomy_pct',
                 'approvals', 'correction_pct', 'parallelism', 'blocked_s', 'relaunch_s')
-TURNS_VERSION = 1
+TURNS_VERSION = 2
 KANBAN_ENV = ('HERMES_KANBAN_DB', 'HERMES_KANBAN_BOARD', 'HERMES_KANBAN_HOME')
 BUCKETS = ('input', 'output', 'cache_read', 'cache_write')
 # goal key -> (value in VALUES, scale, True when the goal is a minimum)
@@ -48,6 +48,7 @@ GOALS = {'without_owner': ('without_owner_pct', 1, True), 'autonomy': ('autonomy
 # --- messages and turns ---------------------------------------------------------------------------
 
 CORRECTION = re.compile(r"^(non\b|no\b|nope\b|pas (ça|ca|comme)|plut[oô]t\b|en fait\b|attention\b|(ah )?(oui )?mais\b|(ça|ca) ne\b|ce n'?est pas\b|c'?est pas\b|corrige|erreur\b|faux\b|tu as oubli|tu n'?as pas\b|il manque\b|(ça|ca) (marche|fonctionne) pas|ne (marche|fonctionne) pas|bug\b|wrong\b|that'?s not\b|revert|annule)")
+CORRECTION_EXCLUSION = re.compile(r'^(no (problems?|worries|need to|rush)|non merci|bug reports?)\b')
 CORRECTION_ANYWHERE = re.compile(r'\bau lieu de\b|\bpas ce que\b|\bne correspond pas\b')
 CONTINUE = re.compile(r"^(ok|okay|oui|yes|yep|go|vas[- ]y|continue|continuer|poursuis|on y va|let'?s go|parfait|super|top|merci|d'accord|valid[eé]|fais[- ]le|lance|approuv[eé]|c'?est bon|ça marche|ca marche)\b")
 
@@ -58,7 +59,7 @@ def classify_message(content):
     text = re.sub(r'\s+', ' ', text).strip().lower()
     if not text:
         return 'continue'
-    if CORRECTION.search(text) or CORRECTION_ANYWHERE.search(text):
+    if (CORRECTION.search(text) and not CORRECTION_EXCLUSION.search(text)) or CORRECTION_ANYWHERE.search(text):
         return 'correction'
     return 'continue' if len(text) <= 40 and CONTINUE.search(text) else 'new'
 
