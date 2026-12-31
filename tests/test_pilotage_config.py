@@ -135,3 +135,23 @@ def test_communications_slots_are_local_times(tmp_path):
         else:
             assert slots['x'] == '18:30'
             assert len(warnings) == 1 and 'communications.slots.x' in warnings[0]
+
+
+def test_empty_sections_use_defaults_without_warning(tmp_path):
+    module = load_module()
+    path = tmp_path / 'pilotage.yaml'
+    path.write_text('owner:\n  # name: alex\nqueue:\ncommunications:\n  channels:\n', encoding='utf-8')
+    config, warnings = module._read(path)
+    assert warnings == []
+    assert config['owner'] == module.DEFAULTS['owner']
+    assert config['queue'] == module.DEFAULTS['queue']
+    assert config['communications']['channels'] == {}
+
+
+def test_non_mapping_section_still_warns(tmp_path):
+    module = load_module()
+    path = tmp_path / 'pilotage.yaml'
+    path.write_text('queue: 3\n', encoding='utf-8')
+    config, warnings = module._read(path)
+    assert config['queue'] == module.DEFAULTS['queue']
+    assert warnings == ['queue: expected mapping']
