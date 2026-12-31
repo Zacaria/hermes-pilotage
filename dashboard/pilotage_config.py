@@ -113,6 +113,11 @@ def _merge(default, supplied, warnings, prefix=''):
                 result[key] = value
             else:
                 warnings.append(f'{name}: expected a number')
+        elif name == 'queue.stale_hours':
+            if (type(value) is int or (type(value) is float and math.isfinite(value))) and value > 0:
+                result[key] = value
+            else:
+                warnings.append(f'{name}: expected a positive finite number')
         elif isinstance(original, dict):
             if not original and isinstance(value, dict):
                 if all(isinstance(k, str) and isinstance(v, str) for k, v in value.items()):

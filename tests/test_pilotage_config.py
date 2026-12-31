@@ -2,6 +2,8 @@
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 
 def load_module():
     path = Path(__file__).resolve().parents[1] / 'dashboard' / 'pilotage_config.py'
@@ -9,6 +11,22 @@ def load_module():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+@pytest.mark.parametrize('value, expected', [
+    ('1.5', 1.5), ('3', 3), ('0', None), ('-1', None), ('true', None),
+    ('.inf', None), ('.nan', None), ('"3"', None),
+])
+def test_stale_hours_requires_a_positive_finite_number(tmp_path, value, expected):
+    path = tmp_path / 'pilotage.yaml'
+    path.write_text(f'queue:\n  stale_hours: {value}\n', encoding='utf-8')
+    config, warnings = load_module()._read(path)
+    if expected is None:
+        assert config['queue']['stale_hours'] == 2
+        assert len(warnings) == 1 and 'queue.stale_hours' in warnings[0]
+    else:
+        assert config['queue']['stale_hours'] == expected
+        assert not warnings
 
 
 def test_windows_disables_linux_settings(tmp_path, monkeypatch):
