@@ -100,7 +100,8 @@ def database(name, at=None):
 
 def _merge(default, supplied, warnings, prefix=''):
     if not isinstance(supplied, dict):
-        warnings.append(f'{prefix or "config"}: expected mapping')
+        if supplied is not None:
+            warnings.append(f'{prefix or "config"}: expected mapping')
         return deepcopy(default)
     result = deepcopy(default)
     for key, value in supplied.items():
