@@ -3135,6 +3135,36 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   const backdrop = close => ({
     onPointerDown:e => { pressedBackdrop = e.target; },
     onClick:e => { const pressed = pressedBackdrop === e.currentTarget; pressedBackdrop = null; if (pressed && e.target === e.currentTarget) close(e); }});
+  // A busy control can lose focus to the page. Keep listening while the dialog is
+  // mounted, even for a Tab that starts on the document body.
+  const dialogs = [];
+  function focusDialog(initial) {
+    const root = initial.closest('[aria-modal="true"]');
+    const doc = root.ownerDocument, previous = doc.activeElement;
+    dialogs.push(root);
+    doc.addEventListener('keydown', keepTab);
+    initial.focus();
+    return () => {
+      const top = dialogs[dialogs.length - 1] === root;
+      dialogs.splice(dialogs.indexOf(root), 1);
+      if (!dialogs.length) doc.removeEventListener('keydown', keepTab);
+      if (top && previous?.isConnected) previous.focus();
+    };
+  }
+  function keepTab(e) {
+    if (e.key !== 'Tab' || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    // Zoom sits inside a sheet, while a confirmation sits beside its parent.
+    const root = dialogs[dialogs.length - 1];
+    const stops = Array.from(root.querySelectorAll('button,input,select,textarea,a[href],summary,[tabindex],[contenteditable="true"],video[controls]'))
+      .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && !el.closest('[hidden],[inert]') &&
+        el.getClientRects().length && getComputedStyle(el).visibility === 'visible');
+    const first = stops[0] || root, last = stops[stops.length - 1] || root;
+    const current = root.ownerDocument.activeElement;
+    if (!stops.includes(current) || current === (e.shiftKey ? first : last)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    }
+  }
   // A card title opens its sheet (CardSheet) wherever it appears; Body registers the opener. A title holding an
   // address is a button-like span, so its link stays a real link (a link cannot sit inside a button).
   let cardOpener = null;
@@ -3863,14 +3893,14 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const cancelButton = useRef(null), cancel = useRef(onCancel);
     cancel.current = onCancel;
     useEffect(() => {
-      if (cancelButton.current) cancelButton.current.focus();
+      const restore = focusDialog(cancelButton.current);
       const esc = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); cancel.current(); } };
-      window.addEventListener('keydown',esc,true); return () => window.removeEventListener('keydown',esc,true);
+      window.addEventListener('keydown',esc,true); return () => { window.removeEventListener('keydown',esc,true); restore(); };
     }, []);
     const channel = {linkedin:'LinkedIn',x:'X',facebook:'Facebook',instagram:'Instagram'}[post.channel] || post.channel;
     const where = [channel,text(post.project_name || post.tag || post.project || ''),post.due_at ? fmt(new Date(post.due_at),{day:'numeric',month:'short'}) : ''].filter(Boolean).join(' · ');
     return h('div',(() => { const b = backdrop(onCancel); return {className:'comms-overlay comms-confirm-overlay',onPointerDown:b.onPointerDown,onClick:e => { e.stopPropagation(); b.onClick(e); }}; })(),
-      h('div',{className:'comms-dialog comms-confirm',role:'alertdialog','aria-modal':'true','aria-labelledby':'comms-confirm-title','aria-describedby':'comms-confirm-help'},
+      h('div',{className:'comms-dialog comms-confirm',role:'alertdialog',tabIndex:-1,'aria-modal':'true','aria-labelledby':'comms-confirm-title','aria-describedby':'comms-confirm-help'},
         h('h2',{id:'comms-confirm-title'},t('comDiscardAsk')),
         h('p',{className:'comms-confirm-post'},h('small',null,where),h('strong',null,text(post.hook || ''))),
         h('p',{id:'comms-confirm-help',className:'caption'},t('comDiscardHelp')),
@@ -3886,6 +3916,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   }
   let syncAskedAt = 0;  // opening a page asks at most once per quarter of an hour
   function CommunicationDialog({post, items, close, load}) {
+    const panel = useRef(null);
+    useEffect(() => focusDialog(panel.current), []);
     const [expected,setExpected] = useState(post.text || ''), [value,setValue] = useDraft('post:' + post.id, expected), [request,setRequest] = useState(null), [sending,setSending] = useState(false), [error,setError] = useState(''), [approved,setApproved] = useState(!!post.validated), [confirming,setConfirming] = useState(false), [later,setLater] = useState(false);
     useEffect(() => { const esc = e => { if (e.key === 'Escape') close(); }; window.addEventListener('keydown',esc); return () => window.removeEventListener('keydown',esc); }, [close]);
     const entry = request && items.find(i => i.id === request.id);
@@ -3909,7 +3941,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const date = post.due_at ? fmt(new Date(post.due_at),{weekday:'long',day:'numeric',month:'short'}) + ' · ' + fmt(new Date(post.due_at),{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}) : t('undated');
     const safe = url => typeof url === 'string' && url.startsWith('https://');
     return h('div',Object.assign({className:'comms-overlay'},backdrop(() => close())),
-      h('div',{className:'comms-dialog',role:'dialog','aria-modal':'true','aria-labelledby':'comms-dialog-title'},
+      h('div',{className:'comms-dialog',role:'dialog',ref:panel,tabIndex:-1,'aria-modal':'true','aria-labelledby':'comms-dialog-title'},
         h('header',null,h('h2',{id:'comms-dialog-title'},[channel,text(post.project_name || post.tag || post.project || ''),date].filter(Boolean).join(' · ')),h('button',{type:'button',className:'btn','aria-label':t('close'),onClick:close},icon('xmark'))),
         h('p',null,post.status === 'scheduled' ? t('comScheduled') : approved ? t('comApprovedFull') : t('comReview')),
         ...(post.assets || []).filter(a => safe(a.url)).map((a,i) => a.type === 'image' || a.type === 'video' ? h(CommunicationMedia,{key:i,asset:a,poster:safe(a.thumbnail) ? a.thumbnail : undefined}) : null),
@@ -4088,7 +4120,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const [width,setWidth] = useState(() => clamp(storage.get('historyWidth',560)));
     const panel = useRef(null), drag = useRef(false), widthRef = useRef(width);
     const updateWidth = w => { const v = clamp(w); widthRef.current = v; setWidth(v); return v; };
-    useEffect(() => { panel.current.focus(); const animation = !reduced() && MotionMini.animate(panel.current,{transform:['translateX(24px)','none'],opacity:[0,1]},{duration:0.2,ease:'easeOut'}); const resize=()=>updateWidth(widthRef.current); window.addEventListener('resize',resize); return ()=>{window.removeEventListener('resize',resize); if(animation) animation.cancel(); delete document.documentElement.dataset.pilotageResizing;}; },[]);
+    useEffect(() => { const restore = focusDialog(panel.current); const animation = !reduced() && MotionMini.animate(panel.current,{transform:['translateX(24px)','none'],opacity:[0,1]},{duration:0.2,ease:'easeOut'}); const resize=()=>updateWidth(widthRef.current); window.addEventListener('resize',resize); return ()=>{window.removeEventListener('resize',resize); if(animation) animation.cancel(); delete document.documentElement.dataset.pilotageResizing; restore();}; },[]);
     useEffect(() => { let live=true; setBusy(true); setError(''); const params=new URLSearchParams(); if(day) params.set('day',day); if(selected.length) params.set('project',selected.join(',')); SDK.fetchJSON(API+'history'+(params.size ? '?'+params.toString() : '')).then(r=>{if(live)setResult(r);}).catch(e=>{if(live)setError(readError(e));}).finally(()=>{if(live)setBusy(false);}); return ()=>{live=false;}; },[day,selected]);
     const filter = value => {setResult(null);setDay('');setSelected(value);};
     const key = e => { if(e.key==='Escape'){e.preventDefault();e.stopPropagation(); if(pickerOpen) { setPickerOpen(false); panel.current.querySelector('.picker-toggle').focus(); } else close(); return;} if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || e.target.closest('.history-resize')) return; const target=e.key==='ArrowLeft' ? result && result.previous : e.key==='ArrowRight' ? result && result.next : null; if(target && !busy){e.preventDefault();setDay(target);} };
@@ -4398,6 +4430,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   // The opened attachment (owner, 20/12: « faudrait pouvoir zoomer dedans, ça évite de télécharger »): wheel or
   // pinch zooms around the pointer, drag pans, double click toggles, − / + / fit buttons and keys − + 0.
   function ZoomViewer({zoom, close}) {
+    const panel = useRef(null);
+    useEffect(() => focusDialog(panel.current), []);
     const [view,setView] = useState({s:1,x:0,y:0}), img = useRef(null), stage = useRef(null), pointers = useRef(new Map());
     const live = useRef(view); live.current = view;
     const at = (px, py, next) => {
@@ -4428,7 +4462,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     };
     const up = e => pointers.current.delete(e.pointerId);
     const tool = (label, name, fn, content) => h('button',{type:'button',className:'sheet-icon','aria-label':label,title:label,onClick:fn},content || icon(name));
-    return h('div',{className:'sheet-zoom',role:'dialog','aria-modal':'true','aria-label':zoom.name},
+    return h('div',{className:'sheet-zoom',role:'dialog',ref:panel,tabIndex:-1,'aria-modal':'true','aria-label':zoom.name},
       h('div',{className:'sheet-zoom-stage' + (view.s > 1 ? ' zoomed' : ''),ref:stage,onPointerDown:down,onPointerMove:move,onPointerUp:up,onPointerCancel:up,onClick:back.onClick,
           onDoubleClick:e => e.target === img.current && at(e.clientX, e.clientY, live.current.s > 1 ? 1 : 2.5)},
         h('img',{ref:img,src:zoom.src,alt:zoom.name,draggable:false,style:{transform:'translate(' + view.x + 'px,' + view.y + 'px) scale(' + view.s + ')'}})),
@@ -4482,9 +4516,9 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const reload = async () => { try { const value = await read(); if (active.current) { setCard(value); setError(''); } } catch (e) { if (active.current) { if (onMissing && /\b404\b/.test(String(e && e.message))) onMissing(); else setError(readError(e)); } } };
     useEffect(() => {
       active.current = true; setCard(null); setError(''); setMessage(''); setEditing(false); setFolds({comments:true,description:true,result:false});
-      reload(); const timer = setInterval(reload, 30000); const previous = document.activeElement;
-      if (panel.current) panel.current.focus();
-      return () => { active.current = false; clearInterval(timer); if (previous && previous.focus) previous.focus(); };
+      reload(); const timer = setInterval(reload, 30000);
+      const restore = focusDialog(panel.current);
+      return () => { active.current = false; clearInterval(timer); restore(); };
     }, [item.board,item.task_id]);
     async function write(path, fields) {
       setBusy(true); setMessage('');
@@ -4641,13 +4675,6 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     if (reading.load > auto.high || reading.swap > auto.swap) return limit <= auto.min ? t('slotsBusyMin') : t('slotsBusy',{min:auto.min});
     if (reading.load < auto.low) return limit >= auto.max ? t('slotsCalmMax') : t('slotsCalmUp',{max:auto.max});
     return t('slotsSteady');
-  }
-  // Tab stays inside a dialog.
-  function keepTab(e, root) {
-    if (e.key !== 'Tab') return;
-    const stops = Array.from(root.querySelectorAll('button:not(:disabled),input,a[href]')), first = stops[0], end = stops[stops.length - 1];
-    if (e.shiftKey && (document.activeElement === first || document.activeElement === root)) { e.preventDefault(); end.focus(); }
-    else if (!e.shiftKey && document.activeElement === end) { e.preventDefault(); first.focus(); }
   }
   // − number +. An out-of-range number never reaches the draft; `onWrong` tells the panel.
   function Stepper({name, label, value, min, max, step = 1, unit, onChange, onWrong}) {
@@ -4843,10 +4870,9 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   const House = props => { const factory = factoryNamed(config.queue_view); return factory ? h(SceneOrLine,{key:factory.id,factory,...props}) : h(Line,props); };
   function HouseDialog({data, onPick, close}) {
     const panel = useRef(null);
-    useEffect(() => { const before = document.activeElement; panel.current.focus(); return () => { if (before && before.isConnected) before.focus(); }; },[]);
+    useEffect(() => focusDialog(panel.current), []);
     const key = e => {
       if (e.key === 'Escape') { e.stopPropagation(); close(); }
-      keepTab(e,panel.current);
     };
     return h('div',Object.assign({className:'comms-overlay house-overlay'},backdrop(close)),h('div',{ref:panel,className:'house-dialog',role:'dialog','aria-modal':'true','aria-label':t('queueTitle'),tabIndex:-1,onKeyDown:key},
       h('div',{className:'house-head'},h('h2',null,t('queueTitle')),h('button',{type:'button',className:'btn house-size',onClick:close},t('houseReduce'))),
@@ -5145,9 +5171,9 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const [query, setQuery] = useState(''), [found, setFound] = useState({q:'', results:[]}), [error, setError] = useState(''), [active, setActive] = useState(0);
     const input = useRef(null), list = useRef(null);
     useEffect(() => {
-      const previous = document.activeElement, focus = () => input.current && input.current.focus();
-      focus(); const frame = requestAnimationFrame(focus), late = setTimeout(focus, 120);
-      return () => { cancelAnimationFrame(frame); clearTimeout(late); if (previous && previous.focus && document.contains(previous)) previous.focus(); };
+      const restore = focusDialog(input.current), focus = () => input.current && input.current.focus();
+      const frame = requestAnimationFrame(focus), late = setTimeout(focus, 120);
+      return () => { cancelAnimationFrame(frame); clearTimeout(late); restore(); };
     }, []);
     useEffect(() => {
       const q = query.trim();
@@ -5178,7 +5204,6 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
       else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (items.length) setActive((index + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length); }
       else if (e.key === 'Enter') { e.preventDefault(); run(items[index]); }
-      else if (e.key === 'Tab') e.preventDefault();
     }
     const row = (item, i) => h('div',{key:item.key,id:'qs-' + i,role:'option','aria-selected':i === index,className:'qs-row is-' + item.kind,
         onMouseMove:() => { if (i !== index) setActive(i); },onMouseDown:e => e.preventDefault(),onClick:() => run(item)},
