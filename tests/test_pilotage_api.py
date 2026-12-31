@@ -641,6 +641,15 @@ def test_past_parked_in_triage(env):
     assert any(x['task_id'] == tid and x['origin'] == 'parked' for x in client.get('/overview').json()['a_trier'])
 
 
+@pytest.mark.parametrize('reason', ["Mis de côté jusqu'au 2020-01-01", 'Parked until 2020-01-01', 'Zurückgestellt bis 2020-01-01'])
+def test_past_parked_in_triage_any_language(env, reason):
+    client, _ = env
+    tid = create(initial_status='ready')
+    with kbc.connect_closing(board='default') as conn:
+        assert kb.schedule_task(conn, tid, reason=reason)
+    assert any(x['task_id'] == tid and x['origin'] == 'parked' for x in client.get('/overview').json()['a_trier'])
+
+
 def test_reply_comments_and_unblocks(env):
     client, _ = env
     tid = create(initial_status='ready')

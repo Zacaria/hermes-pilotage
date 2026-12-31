@@ -186,6 +186,10 @@ def readable(text):
     return text
 
 
+# Matches the "parked until" reason in every language, whatever the current setting.
+PARKED_REASON = re.compile('|'.join(re.escape(m['park_until']).replace(re.escape('{date}'), r'(\d{4}-\d{2}-\d{2})') for m in MESSAGES.values() if 'park_until' in m))
+
+
 @lru_cache(maxsize=8192)
 def norm(s):
     s = ''.join(c for c in unicodedata.normalize('NFKD', (s or '').lower()) if not unicodedata.combining(c))
@@ -527,11 +531,11 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7, since: Annotate
                 question = reason if reason and reason != 'initial_status' else line(t.body, 'Next action') or t.title
                 asks.append({'board': slug, 'task_id': t.id, 'project': pname, 'title': essential(t.title), 'question': readable(question), 'sub': readable(line(t.body, 'Outcome')), 'assignee': t.assignee, 'since': since, 'kind': t.block_kind})
             reason, since = scheduled.get(t.id, ('', t.created_at))
-            match = re.fullmatch(r"(?:Mis de côté jusqu'au |Parked until )(\d{4}-\d{2}-\d{2})", reason)
+            match = PARKED_REASON.fullmatch(reason)
             parked = False
             if t.status == 'scheduled' and match:
                 try:
-                    parked = datetime.strptime(match.group(1), '%Y-%m-%d').date() <= today
+                    parked = datetime.strptime(next(g for g in match.groups() if g), '%Y-%m-%d').date() <= today
                 except ValueError:
                     pass
             if t.status == 'triage' or parked:
