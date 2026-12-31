@@ -38,5 +38,5 @@ Use the Hermes runtime's Python (it provides `hermes_cli`). Tests use throwaway 
 - Take Hermes dependencies from `hermes_sdk` services or bind them in `dashboard/plugin_api.py`; never import them elsewhere.
 - When adding an automation for your own setup, put it in your own repository and read your own `pilotage.yaml` section; the plugin only ships what works for everyone.
 - When a test needs a Kanban, set `HERMES_HOME` to a temp dir and clear `HERMES_KANBAN_DB` / `HERMES_KANBAN_HOME` / `HERMES_KANBAN_BOARD` (see `tests/test_pilotage_api.py`); the env alone otherwise reaches the live boards.
-- The API and the Buffer sync lock files with `fcntl`: keep `platforms: [linux, macos]` until that changes.
+- Take state-file locks through `dashboard/pilotage_lock.py` in both the API and Buffer sync. It uses `fcntl` on POSIX and `msvcrt` on Windows. Keep all three platforms in `plugin.yaml` working (Linux, macOS and Windows).
 - The dashboard backend (`plugin_api.py`) is loaded by the gateway: a change goes live at the next gateway restart, while `desktop/plugin.js` only needs the client to reload.
