@@ -76,3 +76,16 @@ Only errors fail; Biome's warnings do not. Optional: with [lefthook](https://lef
 3. Open a pull request describing the change, why it is needed and how you tested it. Include screenshots for visible changes when useful.
 
 For vulnerabilities, do not open a public issue or pull request with sensitive details. Follow [SECURITY.md](SECURITY.md) for private reporting.
+
+## Releases
+
+Update the version in `plugin.yaml`, `dashboard/manifest.json`, `desktop/plugin.js` and `tests/test_pilotage_package.py`. Set `VERSION` to the new version without `v`, then update `CHANGELOG.md` from the repository root:
+
+```sh
+VERSION=3.0.0 # replace with the new version
+printf '{"version":"%s"}\n' "$VERSION" > "${TMPDIR:-/tmp}/pilotage-version.json"
+npx --yes --package conventional-changelog@8.1.3 --package conventional-changelog-conventionalcommits@10.4.3 \
+  conventional-changelog -p conventionalcommits -c "${TMPDIR:-/tmp}/pilotage-version.json"
+```
+
+Move `# Changelog` back to the first line and remove generated repository-owner URLs, keeping the commit hashes. Review the changelog for sensitive information, merge the changes, then publish with `gh release create "v$VERSION" --generate-notes`.
