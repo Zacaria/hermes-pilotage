@@ -1,11 +1,12 @@
-(function () {
+(() => {
+  // biome-ignore lint/suspicious/noRedundantUseStrict: loaded as a classic script, not a module
   'use strict';
   const SDK = window.__HERMES_PLUGIN_SDK__;
   if (!SDK) return;
   const h = SDK.React.createElement;
   const {useState, useEffect, useCallback} = SDK.hooks;
   // biome-ignore lint/suspicious/noControlCharactersInRegex: refuses addresses that hold them
-  const webUrl = u => { try { if (typeof u !== 'string' || /[\s\x00-\x1f\x7f\\]/.test(u)) return null; const x = new URL(u); return (x.protocol === 'http:' || x.protocol === 'https:') && !x.username && !x.password && /^https?:\/\/[^/?#@]+(?:[/?#]|$)/i.test(u) ? u : null; } catch (e) { return null; } };
+  const webUrl = u => { try { if (typeof u !== 'string' || /[\s\x00-\x1f\x7f\\]/.test(u)) return null; const x = new URL(u); return (x.protocol === 'http:' || x.protocol === 'https:') && !x.username && !x.password && /^https?:\/\/[^/?#@]+(?:[/?#]|$)/i.test(u) ? u : null; } catch (_e) { return null; } };
   const API = '/api/plugins/pilotage/';
   const I18N = {
     en: {
@@ -351,7 +352,7 @@
     }
   };
   let config = {language:'en',timezone:undefined,modules:{}};
-  function t(key, vars = {}) { return (I18N[config.language][key] || I18N.en[key] || key).replace(/\{(\w+)\}/g, (m,k) => Object.prototype.hasOwnProperty.call(vars,k) ? String(vars[k]) : m); }
+  function t(key, vars = {}) { return (I18N[config.language][key] || I18N.en[key] || key).replace(/\{(\w+)\}/g, (m,k) => Object.hasOwn(vars,k) ? String(vars[k]) : m); }
   const typo = s => config.language === 'fr' ? String(s == null ? '' : s).replace(/\s*([:;?!€%»])/g, '\u00a0$1') : String(s == null ? '' : s);
   const text = s => typo(s);
   const fmt = (date, options) => new Intl.DateTimeFormat(config.language === 'fr' ? 'fr-FR' : config.language === 'de' ? 'de-DE' : 'en-GB', Object.assign({timeZone:config.timezone}, options)).format(date);
@@ -412,7 +413,7 @@
         await SDK.fetchJSON(API + name, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({board:item.board,task_id:item.task_id},extra || {}))});
         setValue(''); setMode(''); setMessage(t('doneMessage'));
         await reload();
-      } catch (e) { setMessage(t('webError')); }
+      } catch (_e) { setMessage(t('webError')); }
       finally { setPending(false); }
     }
     const park = h(Menu,{label:t('parkMenu'),disabled:pending},
@@ -452,7 +453,7 @@
         const r = await SDK.fetchJSON(API + 'feedback', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:value,project:project || null})});
         setSent(r); setValue(''); setProject('');
         await reload();
-      } catch (e) { setMessage(t('webSendError')); }
+      } catch (_e) { setMessage(t('webSendError')); }
       finally { setPending(false); }
     }
     const close = () => { setOpen(false); setSent(null); setMessage(''); };
@@ -482,7 +483,7 @@
     return [text(about.counts || t('definitionMissing')), ' · ', text(t('usageSource',{source:about.source || '—'}))];
   }
   function UsageSummary({values}) {
-    const useCases = ((values.actions || {}).events || []).filter(e => e.code != null && e.week > 0);
+    const useCases = (values.actions?.events || []).filter(e => e.code != null && e.week > 0);
     return useCases.length > 0 ? h('div',{className:'pp-usage'},text(useCases.map(e => e.week + ' ' + e.label).join(' · '))) : null;
   }
   function Kpis({values}) {
@@ -501,7 +502,7 @@
     async function create() {
       setBusy(true);setError('');
       try { const result=await SDK.fetchJSON(API+'products/'+encodeURIComponent(slug)+'/card',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({aspect:item.key})}); setCreated(result); await reload(); }
-      catch(e) {setError(t('webCreateError'));} finally {setBusy(false);}
+      catch(_e) {setError(t('webCreateError'));} finally {setBusy(false);}
     }
     const states={ok:t('aspectDone'),encours:t('running'),manque:t('missing'),na:t('notApplicable')};
     const status={running:t('running'),ready:t('ready'),todo:t('todo'),review:t('review'),blocked:t('blocked'),triage:t('triage'),scheduled:t('scheduled'),done:t('done')};
@@ -523,7 +524,7 @@
     return h('div',{className:'op-page'},button(t('webAllProjects'),()=>{location.hash='';},'op-back'),h('h1',null,text(data.name)),webUrl(data.site) && h('p',null,h('a',{href:data.site,target:'_blank',rel:'noopener'},data.site.replace(/^https?:\/\//,"").replace(/\/$/,""))),h(Mode,{mode:data.mode}),data.objective && h('p',{className:'op-objective'},text(data.objective)),h('p',{className:'pp-caption'},t('webLast7')),h(Kpis,{values:data.kpis}),h('section',{className:'section'},h('h2',null,t('webLinks')),h('div',{className:'op-links'},...Object.entries(labels).map(([key,label])=>{const l=data.links[key];return h('div',{className:'op-link',key},webUrl(l.url) ? h('a',{className:'btn',href:l.url,target:'_blank',rel:'noopener'},label) : h('span',{className:'btn op-muted',title:l.missing},label),l.missing && h('small',null,text(l.missing)));}))),h('section',{className:'section'},h('h2',null,t('webAspects')),h('div',{className:'op-grid'},...(data.aspects || []).map(item=>h(Aspect,{key:item.key,item,slug,reload:load})))));
   }
   function readError(e) {
-    const message=String((e && e.message) || '');
+    const message=String((e?.message) || '');
     return /\b404\b/.test(message) ? t('restartRequired') : t('readFailed');
   }
   function Page() {
@@ -532,7 +533,7 @@
     const [hash,setHash]=useState(location.hash);
     useEffect(()=>{const update=()=>setHash(location.hash);window.addEventListener('hashchange',update);return ()=>window.removeEventListener('hashchange',update);},[]);
     const [data,setData] = useState(null), [error,setError] = useState('');
-    const reload = useCallback(async()=>{try {const result=await SDK.fetchJSON(API+'overview');setData(result);setError('');} catch(e){setError(t('readFailed'));}},[]);
+    const reload = useCallback(async()=>{try {const result=await SDK.fetchJSON(API+'overview');setData(result);setError('');} catch(_e){setError(t('readFailed'));}},[]);
     useEffect(()=>{if (!ready) return; reload();const timer=setInterval(()=>{const areas=Array.from(document.querySelectorAll('.pilotage textarea'));if (!areas.some(a=>a === document.activeElement || a.value.trim())) reload();},60000);return ()=>clearInterval(timer);},[reload,ready]);
     if (!ready) return null;
     if (error && !data) return h('div',{className:'pilotage'},h('div',{className:'wrap'},h('p',null,text(error)),button(t('readRetry'),reload)));

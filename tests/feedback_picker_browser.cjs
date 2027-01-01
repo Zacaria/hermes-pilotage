@@ -27,7 +27,7 @@ createRoot(document.getElementById('root')).render(h('form',{onSubmit:e=>{e.prev
   try {
     const page=await browser.newPage({viewport:{width:390,height:844}}); await page.setContent('<style>'+css+'</style><div class="pilotage"><div id="root"></div></div>');
     await page.addScriptTag({content:built.outputFiles[0].text});
-    const cross=page.locator('.ask-x'), area=page.locator('textarea');
+    const cross=page.locator('.ask-x');
     const geometry=await cross.evaluate(el=>{const b=el.getBoundingClientRect(), a=document.querySelector('textarea').getBoundingClientRect(), s=getComputedStyle(el);return {w:b.width,h:b.height,gap:a.top-b.bottom,border:s.borderTopWidth};});
     assert(geometry.w>=44 && geometry.h>=44 && geometry.gap>=8 && geometry.border==='0px',JSON.stringify(geometry));
     const toggle=page.locator('.picker-toggle'); await toggle.click();

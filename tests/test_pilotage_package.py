@@ -270,7 +270,7 @@ cleanup(); assert(disconnected);
 def test_quick_search_hides_internal_card_and_board_labels():
     js = (PKG / 'desktop' / 'plugin.js').read_text()
     search = js.split('function QuickSearch(', 1)[1].split('\n  function ProjectPane(', 1)[0]
-    assert '[item.project && item.project.name, CARD_STATUS[item.status] || item.status]' in search
+    assert '[item.project?.name, CARD_STATUS[item.status] || item.status]' in search
     assert "searchPlaceholder:'Projet ou titre de carte'" in js
 
 
