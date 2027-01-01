@@ -5182,7 +5182,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const [query, setQuery] = useState(''), [found, setFound] = useState({q:'', results:[]}), [error, setError] = useState(''), [active, setActive] = useState(0);
     const input = useRef(null), list = useRef(null);
     useEffect(() => {
-      const restore = focusDialog(input.current), focus = () => input.current && input.current.focus();
+      const restore = focusDialog(input.current), focus = () => input.current?.focus();
       const frame = requestAnimationFrame(focus), late = setTimeout(focus, 120);
       return () => { cancelAnimationFrame(frame); clearTimeout(late); restore(); };
     }, []);
