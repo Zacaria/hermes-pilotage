@@ -10,7 +10,7 @@ const useDraft=(_key,initial='')=>{const [v,set]=useState(initial);return [v,set
 const ctx={useState,useRef,useDraft,useEffect:()=>{},cardDraft:()=>'',h:(type,props,...kids)=>({type,props:props||{},kids}),
   t:x=>x,text:x=>x,richBody:x=>x,icon:()=>null,backdrop:()=>({}),latestUpdate:()=>null,
   sheetPreview:x=>x,isMine:()=>false,when:()=>'',stateIcon:()=>null,linked:x=>[x],ref:()=>'',
-  button:(label,onClick,cls,disabled)=>({type:'button',props:{onClick,disabled},kids:[label]}),
+  button:(label,onClick,_cls,disabled)=>({type:'button',props:{onClick,disabled},kids:[label]}),
   SDK:{fetchJSON:async (url,options)=>{if(options)writes.push({url,body:JSON.parse(options.body)});return card;}},API:'/api/',
   CARD_STATUS:{},Menu:()=>{},CopyButton:()=>{},CardModels:()=>{},Composer:()=>{},SheetAttachment:()=>{},ZoomViewer:()=>{},
   document:{activeElement:null},setInterval:()=>0,clearInterval:()=>{},Promise,Math,Number,String,Array,Object};
@@ -22,8 +22,8 @@ const getButton=(tree,label)=>find(tree,n=>n.type==='button' && n.kids.includes(
 (async()=>{
  let tree=render(), fold=getFold(tree);
  assert.equal(fold.props.open,true); assert.equal(fold.kids[0].kids[0],'Original description');
- let heading=ctx.SheetFold({...fold.props,children:fold.kids});
- let pencil=find(heading,n=>n.type==='button' && n.props['aria-label']==='sheetEdit');
+ const heading=ctx.SheetFold({...fold.props,children:fold.kids});
+ const pencil=find(heading,n=>n.type==='button' && n.props['aria-label']==='sheetEdit');
  assert(pencil); assert.equal(pencil.props.title,'sheetEdit'); assert.equal(pencil.props.disabled,false);
  assert.equal(find(heading,n=>n.props.className==='sheet-fold-heading').kids[1],pencil);
  fold.props.onToggle(); fold=getFold(render()); assert.equal(fold.props.open,false);

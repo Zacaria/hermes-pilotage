@@ -2821,7 +2821,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   function Ico({name, cls}) {
     const portal = useShell();
     const className = 'ico' + (cls ? ' ' + cls : '');
-    if (HOST[name] && sdk.icons && sdk.icons[HOST[name]]) return h(sdk.icons[HOST[name]], {className, 'aria-hidden':true});
+    if (HOST[name] && sdk.icons?.[HOST[name]]) return h(sdk.icons[HOST[name]], {className, 'aria-hidden':true});
     if (portal && PIXEL[name] && sdk.PixelIcon) return h(sdk.PixelIcon, {name:PIXEL[name], className, 'aria-hidden':true});
     return h('svg',{className,viewBox:'0 0 24 24',width:18,height:18,fill:'none',stroke:'currentColor',strokeWidth:1.6,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true,dangerouslySetInnerHTML:{__html:ICONS[name] || ICONS.out}});
   }
@@ -2852,7 +2852,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   // (slower, opacity only, never a flash).
   const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   function enter(nodes, stagger) {
-    if (!nodes || !nodes.length) return null;
+    if (!nodes?.length) return null;
     const list = Array.from(nodes), calm = reduced();
     return list.map((n, i) => MotionMini.animate(n, calm ? {opacity:[0.25,1]} : {opacity:[0,1], transform:['translateY(10px)','none']}, {duration:calm ? 0.6 : 0.45, delay:(stagger || 0) * i, ease:'easeOut'}));
   }
@@ -2873,10 +2873,10 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   // Hermes mounts a plugin's API on its first request (first opening after it is switched on): the others
   // sent meanwhile get a bare 404 « Not Found », never handled, so they are sent once more.
   const SDK = {fetchJSON: (url, opts) => {
-    const at = profileScope(), write = !!(opts && opts.body);
+    const at = profileScope(), write = !!(opts?.body);
     const send = () => rest(url.slice(API.length - 1), write ? {method: opts.method, body: JSON.parse(opts.body), timeoutMs: opts.timeoutMs} : {});
     const same = () => { if (at !== profileScope()) throw new Error('profile changed'); };
-    const reply = send().catch(e => { if (!/\b404\b.*"Not Found"/.test(e && e.message)) throw e; return new Promise(done => setTimeout(done, 500)).then(() => { same(); return send(); }); });
+    const reply = send().catch(e => { if (!/\b404\b.*"Not Found"/.test(e?.message)) throw e; return new Promise(done => setTimeout(done, 500)).then(() => { same(); return send(); }); });
     return write ? reply : reply.then(value => { same(); return value; });
   }};
   const defaultConfig = () => ({language:'en', timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', owner:'user', queue_view:'Line', modules:{requests:false,products:false,communications:false}, steward:null, warnings:[]});
@@ -3055,7 +3055,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   };
   function t(key, params = {}) {
     const value = I18N[config.language][key] ?? I18N.en[key] ?? key;
-    return value.replace(/\{(\w+)\}/g, (match, name) => Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match);
+    return value.replace(/\{(\w+)\}/g, (match, name) => Object.hasOwn(params, name) ? String(params[name]) : match);
   }
   const plural = n => (config.language === 'fr' ? n > 1 : n !== 1) ? 'Other' : 'One';
   const typo = s => config.language === 'fr' ? String(s == null ? '' : s).replace(/\s*([:;?!€%\u00bb])/g, '\u00a0$1') : String(s == null ? '' : s);
@@ -3086,13 +3086,13 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   // to paste in the Kanban's search. The host's OS door (ctx.os) first, then the browser clipboard,
   // then a selection copy (plain http pages have no navigator.clipboard).
   async function copyText(value) {
-    try { if (os && typeof os.writeClipboard === 'function' && await os.writeClipboard(value) !== false) return true; } catch (e) {}
-    try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(value); return true; } } catch (e) {}
+    try { if (os && typeof os.writeClipboard === 'function' && await os.writeClipboard(value) !== false) return true; } catch (_e) {}
+    try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(value); return true; } } catch (_e) {}
     const area = document.createElement('textarea');
     area.value = value; area.setAttribute('readonly', ''); area.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
     if (area.value !== value) return false;
     document.body.appendChild(area); area.select();
-    let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+    let ok = false; try { ok = document.execCommand('copy'); } catch (_e) {}
     area.remove();
     return ok;
   }
@@ -3115,7 +3115,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   // (openOutside), and stopping it here keeps a surrounding card title from opening the sheet too.
   // (The regex also permits the isolated card-text renderer to run without a URL global.)
   // biome-ignore lint/suspicious/noControlCharactersInRegex: refuses addresses that hold them
-  const webUrl = u => { try { if (typeof u !== 'string' || /[\s\x00-\x1f\x7f\\]/.test(u) || !/^https?:\/\/[^/?#@]+(?:[/?#]|$)/i.test(u)) return null; if (typeof URL === 'undefined') return u; const x = new URL(u); return (x.protocol === 'http:' || x.protocol === 'https:') && !x.username && !x.password ? u : null; } catch (e) { return null; } };
+  const webUrl = u => { try { if (typeof u !== 'string' || /[\s\x00-\x1f\x7f\\]/.test(u) || !/^https?:\/\/[^/?#@]+(?:[/?#]|$)/i.test(u)) return null; if (typeof URL === 'undefined') return u; const x = new URL(u); return (x.protocol === 'http:' || x.protocol === 'https:') && !x.username && !x.password ? u : null; } catch (_e) { return null; } };
   const LINK = /(https?:\/\/[^\s<>"'`«»]+)/;
   const countOf = (s, c) => s.split(c).length - 1;
   function linked(value, plain, prefix) {
@@ -3140,7 +3140,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   let cardOpener = null;
   const cardLink = (item, label) => {
     if (!item.board || !item.task_id) return h('span',null,...linked(label));
-    const open = () => cardOpener && cardOpener({board:item.board,task_id:item.task_id,title:label}), title = t('sheetOpen',{title:label});
+    const open = () => cardOpener?.({board:item.board,task_id:item.task_id,title:label}), title = t('sheetOpen',{title:label});
     if (!LINK.test(String(label == null ? '' : label))) return h('button',{type:'button',className:'card-open',title,onClick:open},text(label));
     return h('span',{className:'card-open',role:'button',tabIndex:0,title,onClick:open,
       onKeyDown:e => { if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); open(); }},...linked(label));
@@ -3213,7 +3213,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   const thinkingKey = level => ['thinkingLight','thinkingNormal','thinkingIntense'][level - 1];
   function modelSummary({models = [],unmeasured = 0}) {
     const parts = models.map(m => {
-      const level = thinkingKey(m.thinking), effort = m.efforts && m.efforts.length ? ' (' + t('modelEffort',{effort:m.efforts.join(', ')}) + ')' : '';
+      const level = thinkingKey(m.thinking), effort = m.efforts?.length ? ' (' + t('modelEffort',{effort:m.efforts.join(', ')}) + ')' : '';
       return [m.model,modelTurns(m.turns) + (!level ? effort : ''),level && t(level).toLowerCase() + effort,m.tokens && t('modelTokens',{count:indValue(m.tokens,'compact')})].filter(Boolean).join(' · ');
     });
     if (parts.length && unmeasured) parts.push(t('unmeasured') + ' · ' + modelTurns(unmeasured));
@@ -3245,7 +3245,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     keys.forEach(k => { modelFlights.add(k); });
     SDK.fetchJSON(API + 'card-models?cards=' + encodeURIComponent(keys.join(','))).then(reply => {
       keys.forEach(key => { modelCache.set(key,reply.cards[key] ? {value:reply.cards[key],at:Date.now()} : {error:true,at:Date.now()}); });
-    }).catch(() => keys.forEach(key => { const known = modelCache.get(key); modelCache.set(key,known && known.value ? {...known,at:Date.now()} : {error:true,at:Date.now()}); })).finally(() => {
+    }).catch(() => keys.forEach(key => { const known = modelCache.get(key); modelCache.set(key,known?.value ? {...known,at:Date.now()} : {error:true,at:Date.now()}); })).finally(() => {
       keys.forEach(key => { modelFlights.delete(key); const callbacks = modelPending.get(key); modelPending.delete(key); if (callbacks) callbacks.forEach(fn => { fn(modelCache.get(key)); }); });
       if (modelPending.size && modelBatchTimer === null) modelBatchTimer = setTimeout(flushCardModels,50);
     });
@@ -3285,7 +3285,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   const DRAFT = 'pilotage:draft:', DRAFT_DAYS = 14;
   // Browser storage is kept per Hermes profile. `default` keeps the old keys; none of those starts with '@'.
   function profileScope() {
-    const name = typeof host !== 'undefined' && host?.state?.profile?.get();
+    const name = host?.state?.profile?.get();
     return name && name !== 'default' ? '@' + encodeURIComponent(name) + ':' : '';
   }
   function draftRead(key, initial = '') {
@@ -3302,7 +3302,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     try { if (value.trim() && value !== initial) localStorage.setItem(DRAFT + key, JSON.stringify({v:value, at:Date.now()})); else localStorage.removeItem(DRAFT + key); } catch (_) {}
   }
   function draftSweep() {
-    try { const keys = []; for (let n = 0; n < localStorage.length; n++) keys.push(localStorage.key(n)); keys.forEach(k => { if (k && k.startsWith(DRAFT)) draftRead(k.slice(DRAFT.length)); }); } catch (_) {}
+    try { const keys = []; for (let n = 0; n < localStorage.length; n++) keys.push(localStorage.key(n)); keys.forEach(k => { if (k?.startsWith(DRAFT)) draftRead(k.slice(DRAFT.length)); }); } catch (_) {}
   }
   // [value, setValue, clear, key]: like useState for a text field, kept under `key` until sent.
   // `initial` is the text the field starts from (a post's text); a value equal to it is no draft.
@@ -3335,7 +3335,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const update = fn => { store.current = fn(store.current); if (alive.current) setEntries(store.current); };
     const send = (id, leaving = false) => {
       const entry = store.current.find(e => e.id === id);
-      if (!entry || entry.phase !== 'held') return;
+      if (entry?.phase !== 'held') return;
       clearTimeout(timers.current.get(id)); timers.current.delete(id);
       const body = JSON.stringify({board:entry.item.board,task_id:entry.item.task_id,text:entry.text,images:entry.images});
       const keepalive = leaving && body.length < 20000;
@@ -3376,7 +3376,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       timers.current.set(entry.id,setTimeout(() => sendRef.current(entry.id),UNDO_MS));
       return 'held';
     };
-    const cancel = id => { const entry = store.current.find(e => e.id === id); if (!entry || entry.phase !== 'held') return; clearTimeout(timers.current.get(id)); timers.current.delete(id); update(old => old.filter(e => e.id !== id)); };
+    const cancel = id => { const entry = store.current.find(e => e.id === id); if (entry?.phase !== 'held') return; clearTimeout(timers.current.get(id)); timers.current.delete(id); update(old => old.filter(e => e.id !== id)); };
     const dismiss = id => { const entry = store.current.find(e => e.id === id); if (entry && entry.phase === 'failed') update(old => old.filter(e => e.id !== id)); };
     return {entries,find:key => [...entries].reverse().find(e => e.key === key) || null,hold,cancel,dismiss};
   }
@@ -3463,7 +3463,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     return {images, error, reading, clear, payload, zone, input, button, thumbs};
   }
   function Row({item, triage, profiles, reload, deck, outbox, focusReply, stale}) {
-    const rowRef = useRef(null), key = cardDraft('reply',item), entry = outbox && outbox.find(key);
+    const rowRef = useRef(null), key = cardDraft('reply',item), entry = outbox?.find(key);
     useEffect(() => { if (focusReply === key && rowRef.current) { const send = rowRef.current.querySelector('.composer-send'); if (send) send.focus(); } }, [focusReply, key]);
     // An abandon reason being written reopens its field after a reload.
     const [reason,setReason,clearReason] = useDraft(cardDraft('abandon',item));
@@ -3521,7 +3521,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
             const blob=new Blob(chunks,{type:recorder.mimeType || mimeType});
             const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob);});
             const result=await SDK.fetchJSON(API+'transcribe',{method:'POST',body:JSON.stringify({data,type:blob.type}),timeoutMs:180000});
-            if(result.text && result.text.trim()) callback.current(result.text.trim()); else setError(t('voiceEmpty'));
+            if(result.text?.trim()) callback.current(result.text.trim()); else setError(t('voiceEmpty'));
           } catch(e) { setError(readError(e)); }
           finally { setState('idle'); }
         };
@@ -3566,7 +3566,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
           voice.status,
           h('div',{className:'ask-tools'},pick.input,pick.button,
             voice.mic,
-            h(ProjectPicker,{loading,projects:[{slug:'',name:t('noProject')},...projects],selected:[project],onChange:values=>setProject(values[0]),open:pickerOpen,setOpen:setPickerOpen,single:true,disabled:pending,onKeyboardSelect:()=>area.current && area.current.focus()})),
+            h(ProjectPicker,{loading,projects:[{slug:'',name:t('noProject')},...projects],selected:[project],onChange:values=>setProject(values[0]),open:pickerOpen,setOpen:setPickerOpen,single:true,disabled:pending,onKeyboardSelect:()=>area.current?.focus()})),
           voice.error && h('p',{className:'ask-err',role:'alert'},voice.error),
           pick.error && h('p',{className:'ask-err',role:'alert'},pick.error),
           message && h('p',{className:'ask-err',role:'alert'},text(message)),
@@ -3608,10 +3608,10 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   // A next-up card: its number copies to paste in the Kanban; when it waits on the owner,
   // the owner answers here (same /reply as Waiting on you: comment + unblock).
   function NextCard({card, label, outbox, reload}) {
-    const [answered,setAnswered]=useState(false), key=cardDraft('reply',card), entry=outbox && outbox.find(key);
+    const [answered,setAnswered]=useState(false), key=cardDraft('reply',card), entry=outbox?.find(key);
     const waiting=card.status==='blocked' && card.me!==false, active=entry && ['held','sending','sent'].includes(entry.phase);
     // The project's data still says « blocked » right after the reply: the field stays away until it changes.
-    useEffect(()=>{if(entry && entry.phase==='sent') {setAnswered(true);reload();}},[entry && entry.phase]);
+    useEffect(()=>{if(entry && entry.phase==='sent') {setAnswered(true);reload();}},[entry?.phase]);
     useEffect(()=>{if(!waiting) setAnswered(false);},[waiting]);
     const send=(value,images,quick)=>outbox.hold(card,value,images,quick?'ok':'text');
     return h('li',{className:'next-card'+(waiting ? ' waiting' : '')},
@@ -3621,11 +3621,11 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       entry && entry.phase==='failed' && h('p',{className:'composer-error',role:'alert'},t('replyFailed') + ' · ' + text(entry.error)));
   }
   function readError(e) {
-    const message=String((e && e.message) || '');
+    const message=String((e?.message) || '');
     if (e instanceof TypeError || /Failed to fetch|NetworkError|Load failed/i.test(message)) return t('networkReadFailed');
     if (/\b404\b/.test(message)) return t('restartRequired');
     // The host words an HTTP refusal « 409: {"detail":"…"} »: show the sentence alone.
-    try { const {detail} = JSON.parse(message.slice(message.indexOf('{'))); if (typeof detail === 'string' && detail) return detail; } catch (e) { /* not a JSON body */ }
+    try { const {detail} = JSON.parse(message.slice(message.indexOf('{'))); if (typeof detail === 'string' && detail) return detail; } catch (_e) { /* not a JSON body */ }
     return message || t('readFailed');
   }
   function ReadFailed({what, retry}) {
@@ -3653,7 +3653,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     },[items.length]);
     // Each new question lands like the next line on a board; the frame, actions and arrows stay put.
     const shown=current ? current.board+current.task_id : '';
-    useEffect(()=>{const runs=frame.current ? enter(frame.current.querySelectorAll('.deck-body,.deck-count b')) : null;return()=>runs&&runs.forEach(r=>{ r.cancel(); });},[shown,all]);
+    useEffect(()=>{const runs=frame.current ? enter(frame.current.querySelectorAll('.deck-body,.deck-count b')) : null;return()=>runs?.forEach(r=>{ r.cancel(); });},[shown,all]);
     const pad=n=>String(n).padStart(2,'0');
     let x=null;
     return h('section',{className:'section deck-section'},h('div',{className:'section-head'},h('div',null,h('div',{className:'eyebrow'},t('oneAtATime')),h('h2',null,icon('toi','sec-ico'),t('waitingOnYou'),h('span',{className:'count'},items.length)),loading && loadingBox(t('sheetLoading'),'deck-refresh',sk('100%'))),items.length>1&&button(all?t('seeOne'):t('seeAll'),()=>setAll(!all),'btn')),
@@ -3705,7 +3705,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const [expanded,setExpanded] = useState(false);
     const away = slug => (parked || []).some(x => x.slug === slug);
     const list = (products || []).filter(p => !only || p.project === only).sort((a, b) => Number(away(a.project)) - Number(away(b.project)));
-    const allEmpty = !!products && list.length > 0 && list.every(p => !metrics.some(([key]) => measured((p.kpis || {})[key])));
+    const allEmpty = !!products && list.length > 0 && list.every(p => !metrics.some(([key]) => measured(p.kpis?.[key])));
     if (only && products && !list.length) return null;   // not a public product: no figures to show
     return h('section',{className:'section departure-board' + (only ? ' board-single' : '')},
       h('div',{className:'section-head'},
@@ -3715,13 +3715,13 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         products && loading && loadingBox(t('sheetLoading'),'board-refresh',sk('100%'))),
       error && h('p',{role:'alert'},text(error)),
       allEmpty && h('p',{className:'figures-empty'},only ? t('figuresEmpty') : t('figuresEmptyMany',{count:list.length}),!only && h('small',null,text(list.map(p => p.name).join(' · ')))),
-      !allEmpty && h('div',{className:'board-head','aria-hidden':true},h('span',null,t('product')),...metrics.map(([key, label]) => h('span',{key,title:key === 'actions' ? undefined : (list.map(p => (p.kpis || {})[key]).find(k => k && k.about && k.about.counts) || {}).about?.counts || (t(label) + ' · ' + (((list[0] || {}).kpis || {})[key]?.about?.source || ''))},t(label)))),
+      !allEmpty && h('div',{className:'board-head','aria-hidden':true},h('span',null,t('product')),...metrics.map(([key, label]) => h('span',{key,title:key === 'actions' ? undefined : list.map(p => p.kpis?.[key]).find(k => k?.about?.counts)?.about?.counts || (t(label) + ' · ' + (list[0]?.kpis?.[key]?.about?.source || ''))},t(label)))),
       !allEmpty && (!products ? (error ? null : loadingBox(t('sheetLoading'),'board-loading',...Array.from({length:only ? 1 : 3},(_,i) => h('div',{key:i,className:'board-row'},
         !only && h('div',{className:'board-name'},sk('70%','board-sk-name')),
         ...metrics.map(([key]) => h('div',{key,className:'board-cell'},h('span',{className:'board-label'},sk('70%','board-sk-label')),sk('55%','board-sk-value'),sk('75%','board-sk-prev')))))))
         : (expanded ? list : list.slice(0, 6)).map(p => {
           const kpis = p.kpis || {}, none = !metrics.some(([key]) => measured(kpis[key]));
-          const useCases = ((kpis.actions || {}).events || []).filter(e => e.code != null && e.week > 0);
+          const useCases = (kpis.actions?.events || []).filter(e => e.code != null && e.week > 0);
           return h('div',{className:'board-row' + (none ? ' board-empty' : ''),key:p.slug,'data-slug':p.slug},
             h('div',{className:'board-name'},
               only ? h('strong',null,text(p.name)) : h('button',{type:'button',onClick:() => onPick(p.project)},projectName(p.name,p.project)),
@@ -3730,8 +3730,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
             ...metrics.map(([key, label]) => {
               const k = kpis[key], ok = measured(k);
               const more = key === 'actions' && ok;
-              return h(more ? 'button' : 'div',{className:'board-cell' + (more ? ' board-more' : ''),key,'data-metric':key,title:(k && k.about && k.about.counts) || (((k && k.label) || t(label)) + ' · ' + ((k && k.about && k.about.source) || '')), ...(more ? {type:'button','aria-expanded':open === p.slug,'aria-controls':'usage-' + p.slug,onClick:()=>setOpen(open === p.slug ? null : p.slug)} : {})},
-                h('span',{className:'board-label' + (k && k.label ? ' board-custom' : '')},text((k && k.label) || t(label)), k && k.label && k.about && h('small',{className:'board-source'},text(k.about.source))),
+              return h(more ? 'button' : 'div',{className:'board-cell' + (more ? ' board-more' : ''),key,'data-metric':key,title:(k?.about?.counts) || (((k?.label) || t(label)) + ' · ' + ((k?.about?.source) || '')), ...(more ? {type:'button','aria-expanded':open === p.slug,'aria-controls':'usage-' + p.slug,onClick:()=>setOpen(open === p.slug ? null : p.slug)} : {})},
+                h('span',{className:'board-label' + (k?.label ? ' board-custom' : '')},text((k?.label) || t(label)), k?.label && k.about && h('small',{className:'board-source'},text(k.about.source))),
                 h(Flap,{value:ok ? k.week : null}),
                 h('small',{className:'board-prev'},!ok ? t('unmeasured') : k.before == null ? t('beforeUnmeasured')
                   : [k.week > k.before ? '▲' : k.week < k.before ? '▼' : '=',h('span',{key:'w',className:'board-avant'},t('before')),' ' + k.before], more && h('span',{'aria-hidden':true},open === p.slug ? ' ▴' : ' ▾')));
@@ -3741,7 +3741,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         })),
       !allEmpty && list.length > 6 && h('button',{type:'button',className:'btn','aria-expanded':expanded,onClick:()=>setExpanded(!expanded)},t(expanded ? 'boardLess' : 'boardMore')),
       h('details',{className:'figures-how'},h('summary',null,t('figuresHow')),
-      list.map(p => h('dl',{className:'figures-list',key:p.slug},...metrics.map(([key,label]) => { const k=(p.kpis || {})[key] || {}, about=k.about || {}; return h('div',{key},h('dt',null,text(k.label || t(label))),h('dd',null,h('span',{className:about.counts ? '' : 'figure-muted'},text(about.counts || t('definitionMissing'))),h('small',{className:'figure-muted'},text(t('figureSource',{source:about.source || '—',time:generatedAt ? formatTime(new Date(generatedAt * 1000)) : '—'}))))); })))));
+      list.map(p => h('dl',{className:'figures-list',key:p.slug},...metrics.map(([key,label]) => { const k=p.kpis?.[key] || {}, about=k.about || {}; return h('div',{key},h('dt',null,text(k.label || t(label))),h('dd',null,h('span',{className:about.counts ? '' : 'figure-muted'},text(about.counts || t('definitionMissing'))),h('small',{className:'figure-muted'},text(t('figureSource',{source:about.source || '—',time:generatedAt ? formatTime(new Date(generatedAt * 1000)) : '—'}))))); })))));
   }
   const usageWords = {
     fr:{launch:['lancement','lancements'],daily:['jour d’utilisation','jours d’utilisation'],analysis:['analyse','analyses'],visit:['visite','visites'],view:['contenu ouvert','contenus ouverts'],click:['clic','clics'],upload:['fichier envoyé','fichiers envoyés'],feedback:['retour envoyé','retours envoyés'],signup:['inscription','inscriptions'],download:['téléchargement','téléchargements'],start:['partie lancée','parties lancées'],success:['partie réussie','parties réussies'],fail:['partie ratée','parties ratées'],quit:['abandon','abandons'],chapter:['chapitre terminé','chapitres terminés'],session_end:['session terminée','sessions terminées'],crash:['plantage','plantages']},
@@ -3760,7 +3760,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   // 3.6 « Depuis ta dernière visite ». The visit time lives in the page's local storage, never on the
   // server; /overview?since= returns per project the cards delivered, blocked or created since then.
   const VISIT_DWELL = 60000;
-  const changed = p => (p.changes && p.changes.total) || 0;
+  const changed = p => (p.changes?.total) || 0;
   const visitTotals = data => [...(data.projets || []), ...(data.autres || [])].reduce((sum, p) => {
     const c = p.changes || {};
     return {done:sum.done + (c.done || 0), me:sum.me + (c.me || 0), blocked:sum.blocked + (c.blocked || 0) - (c.me || 0), new:sum.new + (c.new || 0)};
@@ -3800,7 +3800,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       ...states.map(([k]) => h('span',{key:k,className:'sc sc-' + k + (p.counts[k] ? '' : ' zero')},icon(k),p.counts[k])));
   }
   // Posts still waiting for his approval (drafts not validated), counted on each board refresh.
-  const comTodoCount = r => ((r && r.posts) || []).filter(p => p.status === 'draft' && !p.validated && !p.discarded).length;
+  const comTodoCount = r => ((r?.posts) || []).filter(p => p.status === 'draft' && !p.validated && !p.discarded).length;
   let comLast = null;
   function useComTodo(enabled, stamp) {
     const [count, setCount] = useState(null), [error,setError] = useState(false), [attempt,setAttempt] = useState(0);
@@ -3820,7 +3820,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   }
   function Rack({data, updating, selected, onSelect, counts, narrow, doneDays, onDoneDays, visit, onSeen, onlyChanged, onOnlyChanged, indicators}) {
     const box = useRef(null);
-    useEffect(() => { const runs = enter(box.current ? box.current.querySelectorAll('.strip') : [], 0.03); return () => runs && runs.forEach(r => { r.cancel(); }); }, []);
+    useEffect(() => { const runs = enter(box.current ? box.current.querySelectorAll('.strip') : [], 0.03); return () => runs?.forEach(r => { r.cancel(); }); }, []);
     const parked = data.de_cote || [], filtering = !!visit && onlyChanged;
     const list = data.projets.filter(p => !parked.some(x => x.slug === p.slug) && (!filtering || changed(p)));
     const strip = p => h('button',{key:p.slug,type:'button',className:'strip','data-slug':p.slug,
@@ -3892,15 +3892,15 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   async function requestSync() {
     if (typeof host === 'undefined' || !host || typeof host.request !== 'function') return false;
     try { await host.request('plugin.pilotage.communications.sync', {}); return true; }
-    catch (e) { return false; }
+    catch (_e) { return false; }
   }
   let syncAskedAt = 0;  // opening a page asks at most once per quarter of an hour
   function CommunicationDialog({post, items, close, load}) {
     const [expected,setExpected] = useState(post.text || ''), [value,setValue] = useDraft('post:' + post.id, expected), [request,setRequest] = useState(null), [sending,setSending] = useState(false), [error,setError] = useState(''), [approved,setApproved] = useState(!!post.validated), [confirming,setConfirming] = useState(false), [later,setLater] = useState(false);
     useEffect(() => { const esc = e => { if (e.key === 'Escape') close(); }; window.addEventListener('keydown',esc); return () => window.removeEventListener('keydown',esc); }, [close]);
     const entry = request && items.find(i => i.id === request.id);
-    const pending = sending || items.some(i => ['pending','creating'].includes(i.state) && ['a','b','post_id'].some(k => (i.args || {})[k] === post.id)) || (request && (!entry || entry.state === 'pending' || entry.state === 'creating'));
-    useEffect(() => { if (entry && entry.state === 'done') { if (entry.result && entry.result.edited) { setExpected(request.text); setValue(request.text); } if (entry.result && entry.result.validated) setApproved(true); } }, [entry && entry.state, request]);
+    const pending = sending || items.some(i => ['pending','creating'].includes(i.state) && ['a','b','post_id'].some(k => i.args?.[k] === post.id)) || (request && (!entry || entry.state === 'pending' || entry.state === 'creating'));
+    useEffect(() => { if (entry && entry.state === 'done') { if (entry.result?.edited) { setExpected(request.text); setValue(request.text); } if (entry.result?.validated) setApproved(true); } }, [entry?.state, request]);
     const trimmed = value.trim(), changed = value !== expected, count = Array.from(value).length, limit = post.channel === 'x' ? 280 : 3000, valid = !!trimmed && Array.from(trimmed).length <= limit;
     async function submit(validate) {
       setSending(true); setError(''); setRequest(null); setLater(false);
@@ -3926,7 +3926,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         h('textarea',{rows:12,value,onChange:e => setValue(e.target.value),'aria-label':t('comText')}),
         h('p',{className:count > limit ? 'comms-counter over' : 'comms-counter'},post.channel === 'x' ? count + ' / 280' : t('comCharacters' + plural(count),{count})),
         pending && h('p',{role:'status'},t(later ? 'comSyncLater' : 'comSync')),
-        entry && entry.state === 'done' && h('p',{role:'status'},entry.result && entry.result.edited ? t('comEdited') : '',entry.result && entry.result.validated ? t('comValidated') : ''),
+        entry && entry.state === 'done' && h('p',{role:'status'},entry.result?.edited ? t('comEdited') : '',entry.result?.validated ? t('comValidated') : ''),
         (error || (entry && (entry.state === 'failed' || entry.state === 'uncertain') && entry.error)) && h('p',{role:'alert'},text(error || entry.error)),
         h('div',{className:'comms-dialog-actions'},
           h('button',{type:'button',className:'btn',disabled:pending || !changed || !valid,onClick:() => submit(false)},icon('edit'),t('comSave')),
@@ -3959,7 +3959,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       if (!result || Date.now() - (result.synced_at || 0) * 1000 < 900000 || Date.now() - syncAskedAt < 900000) return;
       syncAskedAt = Date.now(); requestSync();
     }); }, [load]);
-    const items = (data && data.items) || [];
+    const items = (data?.items) || [];
     const active = items.some(i => i.state === 'pending' || i.state === 'creating');
     useEffect(() => { const timer = setInterval(load, active ? 3000 : 60000); return () => clearInterval(timer); }, [active, load]);
     async function action(path, body, id) {
@@ -3975,7 +3975,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     async function manualSync() {
       setSyncing(true); setSyncMessage('');
       try {
-        const before = ((await load()) || {}).attempted_at || 0;
+        const before = (await load())?.attempted_at || 0;
         if (!await requestSync()) { setSyncMessage(t('comSyncLater')); return; }
         const end = Date.now() + 90000;
         while (Date.now() < end) {
@@ -3989,14 +3989,14 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         setSyncMessage(t('comSyncContinues'));
       } catch (e) { setError(readError(e)); } finally { setSyncing(false); }
     }
-    const all = (data && data.posts) || [], now = Date.now();
+    const all = (data?.posts) || [], now = Date.now();
     // A set-aside post leaves the list and the count; « Écartés (n) » shows them with « Remettre ».
     const inScope = all.filter(p => scope === 'all' || p.project === scope), discarded = inScope.filter(p => p.discarded);
     const scoped = inScope.filter(p => !p.discarded), todo = p => p.status === 'draft' && !p.validated && !p.discarded;
     const todoCount = scoped.filter(todo).length, listing = showDiscarded && discarded.length;
     const posts = (listing ? discarded : scoped.filter(p => (!onlyTodo || todo(p)) && (todo(p) || !p.due_at || Date.parse(p.due_at) >= now)))
       .sort((a,b) => (a.due_at ? Date.parse(a.due_at) : Infinity) - (b.due_at ? Date.parse(b.due_at) : Infinity));
-    const touched = (i,id) => ['a','b','post_id'].some(k => (i.args || {})[k] === id);
+    const touched = (i,id) => ['a','b','post_id'].some(k => i.args?.[k] === id);
     const failures = items.filter(i => i.state === 'failed' || i.state === 'uncertain');
     if (scope !== 'all' && data && !inScope.length && !error && !syncing && !selected) return null;
     const groups = {};
@@ -4011,7 +4011,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       syncMessage && h('p',{role:data && data.error === syncMessage ? 'alert' : 'status'},data && data.error === syncMessage ? text(syncMessage) : syncMessage),
       selected && h(CommunicationDialog,{post:selected,items,close:() => setSelected(null),load}),
       confirming && h(ConfirmDiscard,{post:confirming,onCancel:() => setConfirming(null),onConfirm:() => { setConfirming(null); action('discard',{post_id:confirming.id},confirming.id); }}),
-      (error || (data && data.error)) && h('p',{role:'alert'},text(error || data.error)),
+      (error || (data?.error)) && h('p',{role:'alert'},text(error || data.error)),
       ...failures.map(i => { const p = all.find(p => touched(i,p.id)); return h('p',{role:'alert',key:i.id},text((p ? p.hook + ' : ' : '') + (i.error || t('comSyncFailed')))); }),
       !data && !error && loadingBox(t('sheetLoading'),'comms-day comms-loading',h('h3',null,sk('120px')),...Array.from({length:4},(_,i)=>h('div',{className:'comms-row',key:i},h('span',{className:'comms-time'},sk('40px')),h('span',{className:'comms-channel'},sk('70px')),h('span',{className:'comms-hook'},sk('80%')),h('span',{className:'comms-status'},sk('65px')),h('span',{className:'comms-moves'},sk('80px'))))),
       data && !posts.length && h('p',{className:'none'},t('comEmpty')),
@@ -4074,11 +4074,11 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     useEffect(() => { if (!open && single) {setQuery('');setActive(0);} },[open,single]);
     useEffect(() => { if (!open) return; const outside=e => { if (root.current && !root.current.contains(e.target)) setOpen(false); }; document.addEventListener('pointerdown',outside); return () => document.removeEventListener('pointerdown',outside); },[open]);
     const fold = value => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-    const label = !selected.length ? t('historyProjects') : selected.length === 1 ? ((projects.find(p => p.slug === selected[0]) || {}).name || selected[0]) : t('historyMany',{count:selected.length});
+    const label = !selected.length ? t('historyProjects') : selected.length === 1 ? (projects.find(p => p.slug === selected[0])?.name || selected[0]) : t('historyMany',{count:selected.length});
     const matches = projects.filter(p=>fold(p.name + ' ' + p.slug).includes(fold(query.trim())));
     const choose = p => {onChange([p.slug]);setOpen(false);setQuery('');setActive(0);root.current.querySelector('.picker-toggle').focus();};
     const searchKey = e => {
-      if (!single || (e.nativeEvent && e.nativeEvent.isComposing)) return;
+      if (!single || (e.nativeEvent?.isComposing)) return;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault(); const next=Math.max(0,Math.min(matches.length-1,active+(e.key==='ArrowDown'?1:-1))); setActive(next);
         const options=root.current.querySelectorAll('.picker-choice'); if(options[next]) options[next].scrollIntoView({block:'nearest'});
@@ -4101,13 +4101,13 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     useEffect(() => { panel.current.focus(); const animation = !reduced() && MotionMini.animate(panel.current,{transform:['translateX(24px)','none'],opacity:[0,1]},{duration:0.2,ease:'easeOut'}); const resize=()=>updateWidth(widthRef.current); window.addEventListener('resize',resize); return ()=>{window.removeEventListener('resize',resize); if(animation) animation.cancel(); delete document.documentElement.dataset.pilotageResizing;}; },[]);
     useEffect(() => { let live=true; setBusy(true); setError(''); const params=new URLSearchParams(); if(day) params.set('day',day); if(selected.length) params.set('project',selected.join(',')); SDK.fetchJSON(API+'history'+(params.size ? '?'+params.toString() : '')).then(r=>{if(live)setResult(r);}).catch(e=>{if(live)setError(readError(e));}).finally(()=>{if(live)setBusy(false);}); return ()=>{live=false;}; },[day,selected]);
     const filter = value => {setResult(null);setDay('');setSelected(value);};
-    const key = e => { if(e.key==='Escape'){e.preventDefault();e.stopPropagation(); if(pickerOpen) { setPickerOpen(false); panel.current.querySelector('.picker-toggle').focus(); } else close(); return;} if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || e.target.closest('.history-resize')) return; const target=e.key==='ArrowLeft' ? result && result.previous : e.key==='ArrowRight' ? result && result.next : null; if(target && !busy){e.preventDefault();setDay(target);} };
+    const key = e => { if(e.key==='Escape'){e.preventDefault();e.stopPropagation(); if(pickerOpen) { setPickerOpen(false); panel.current.querySelector('.picker-toggle').focus(); } else close(); return;} if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || e.target.closest('.history-resize')) return; const target=e.key==='ArrowLeft' ? result?.previous : e.key==='ArrowRight' ? result?.next : null; if(target && !busy){e.preventDefault();setDay(target);} };
     return h('div',Object.assign({className:'history-overlay'},backdrop(() => { if (!drag.current) close(); })),
       h('div',{className:'history-panel',ref:panel,style:{'--history-width':width+'px'},role:'dialog','aria-modal':'true','aria-labelledby':'history-title',tabIndex:-1,onKeyDown:key},
         h('div',{className:'history-resize',role:'separator',tabIndex:0,'aria-orientation':'vertical','aria-label':t('historyWidth'),'aria-valuenow':Math.round(width),'aria-valuemin':420,'aria-valuemax':limit(),
           onPointerDown:e=>{drag.current=true;e.currentTarget.setPointerCapture(e.pointerId);document.documentElement.dataset.pilotageResizing='1';},onPointerMove:e=>{if(drag.current)updateWidth(innerWidth-e.clientX);},onPointerUp:e=>{if(!drag.current)return;updateWidth(innerWidth-e.clientX);storage.set('historyWidth',widthRef.current);drag.current=false;delete document.documentElement.dataset.pilotageResizing;},onPointerCancel:()=>{drag.current=false;delete document.documentElement.dataset.pilotageResizing;},onKeyDown:e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();storage.set('historyWidth',updateWidth(widthRef.current+(e.key==='ArrowLeft'?20:-20)));}}}),
         h('header',{className:'history-header'},h('h2',{id:'history-title'},t('history')),h(ProjectPicker,{loading,projects,selected,onChange:filter,open:pickerOpen,setOpen:setPickerOpen}),h('button',{type:'button',className:'btn history-close','aria-label':t('close'),onClick:close},'×'),
-          h('div',{className:'history-date'},h('button',{type:'button',className:'btn','aria-label':t('historyPrevious'),disabled:busy || !result || !result.previous,onClick:()=>setDay(result.previous)},'←'),h('span',{'aria-live':'polite'},result && result.day ? fmt(new Date(result.day+'T12:00:00Z'),{weekday:'long',day:'numeric',month:'long'}) : busy && !error ? sk('160px') : '—'),h('button',{type:'button',className:'btn','aria-label':t('historyNext'),disabled:busy || !result || !result.next,onClick:()=>setDay(result.next)},'→'))),
+          h('div',{className:'history-date'},h('button',{type:'button',className:'btn','aria-label':t('historyPrevious'),disabled:busy || !result || !result.previous,onClick:()=>setDay(result.previous)},'←'),h('span',{'aria-live':'polite'},result?.day ? fmt(new Date(result.day+'T12:00:00Z'),{weekday:'long',day:'numeric',month:'long'}) : busy && !error ? sk('160px') : '—'),h('button',{type:'button',className:'btn','aria-label':t('historyNext'),disabled:busy || !result || !result.next,onClick:()=>setDay(result.next)},'→'))),
         h('div',{className:'history-body'},error ? h('p',{role:'alert'},text(error)) : busy ? h(TimelineSkeleton,{rows:5,projects:true}) :
           result && !result.items.length ? h('p',{className:'none'},t('historyEmpty')) :
           result && result.items.length > 0 && h('div',{className:'timeline-day'},...result.items.map((i,n)=>h('div',{className:'timeline-line',key:i.board+i.task_id+n},newsProject(i.project,slug=>{onPick(slug);close();}),h('span',{className:'timeline-text',title:i.text},cardTitle(i, i.text)),cardId(i.board,i.task_id)))))));
@@ -4147,7 +4147,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     useEffect(() => {
       if (!open) return;
       const outside = e => { if (root.current && !root.current.contains(e.target)) setOpen(false); };
-      const key = e => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); trigger.current && trigger.current.focus(); } };
+      const key = e => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); trigger.current?.focus(); } };
       document.addEventListener('pointerdown',outside); document.addEventListener('keydown',key);
       return () => { document.removeEventListener('pointerdown',outside); document.removeEventListener('keydown',key); };
     }, [open]);
@@ -4160,8 +4160,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   }
   function Pulse({metrics, metricPending, days, onDays, onPick, indicators, indicatorError, onIndicatorRetry, metricError, onMetricRetry}) {
     const [open, setOpen] = useState(null), [more, setMore] = useState(false), box = useRef(null);
-    useEffect(() => { const runs = enter(box.current ? box.current.querySelectorAll('.pulse-tile') : [], 0.06); return () => runs && runs.forEach(r => { r.cancel(); }); }, [metrics != null]);
-    const w = metrics && metrics.window, shown = metrics && METRICS.find(m => m.key === open);
+    useEffect(() => { const runs = enter(box.current ? box.current.querySelectorAll('.pulse-tile') : [], 0.06); return () => runs?.forEach(r => { r.cancel(); }); }, [metrics != null]);
+    const w = metrics?.window, shown = metrics && METRICS.find(m => m.key === open);
     return h('section',{className:'pulse',ref:box,'aria-label':t('metricAria')},
       h('div',{className:'pulse-head'},h('span',{className:'pulse-title'},h('span',{className:'eyebrow'},icon('analytics','sec-ico'),t('metricPace')),metricError && h(MetricError,{error:metricError,retry:onMetricRetry,stale:!!metrics,label:t('metricsErrorLabel')})),
         h('label',{className:'pulse-days'},t('metricOver'),h('select',{value:String(days),onChange:e => onDays(Number(e.target.value)),title:t('metricPeriod')},
@@ -4175,7 +4175,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         w ? h(Curve,{values:metrics.curve.map(m.curve),days:Math.min(metrics.days, 14)}) : metricPending && sk('100%','pulse-curve pulse-curve-sk'))),
         ...indicatorTiles(indicators)),
       h('button',{type:'button',className:'btn pulse-toggle','aria-controls':'pulse-tiles','aria-expanded':more,onClick:()=>setMore(!more)},t(more ? 'pulseLess' : 'pulseMore')),
-      indicators && indicators.failed && h(ReadFailed,{what:t('indFailed'),retry:onIndicatorRetry}),
+      indicators?.failed && h(ReadFailed,{what:t('indFailed'),retry:onIndicatorRetry}),
       shown && h('div',{className:'pulse-detail'},
         h('h3',null,text(t('metricByProject',{label:t(shown.label)})),h('small',null,' · ' + t('rackDays',{days:metrics.days}))),
         ...metrics.projects.filter(shown.has).map(p => h('div',{key:p.slug || p.name,className:'pulse-row'},
@@ -4200,16 +4200,16 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     if (kind === 'seconds') return v < 60 ? num(v,0) + ' s' : duration(v / 3600);
     return num(v,0);
   };
-  const indRead = (w, key) => w && w[IND_FIELDS[key].field || key];
+  const indRead = (w, key) => w?.[IND_FIELDS[key].field || key];
   const indMissed = d => (d && Array.isArray(d.missed) ? d.missed : []);
   const indBadge = d => { const n = indMissed(d).length, label = t('indMissed' + plural(n),{count:n}); return n ? h('span',{className:'ind-badge',role:'img','aria-label':label,title:label},icon('manque')) : null; };
   const indGoal = (d, key) => {
-    const goal = d && d.goals && d.goals[key], f = IND_FIELDS[key];
+    const goal = d?.goals?.[key], f = IND_FIELDS[key];
     if (goal == null || !f) return null;
     return t('indGoal',{op:f.min ? '≥' : '≤',value:indValue(key === 'relaunch_minutes' ? goal * 60 : goal,f.kind)});
   };
   function indicatorTiles(d) {
-    const w = d && d.window, first = d && !w && (d.warming || d.pending);
+    const w = d?.window, first = d && !w && (d.warming || d.pending);
     return ['without_owner','autonomy','parallelism','tokens_per_card'].map(key => {
       const f = IND_FIELDS[key], goal = indGoal(d,key), missed = !d?.pending && indMissed(d).includes(key);
       const sub = key === 'without_owner' && w && w.without_owner != null && w.deliveries != null ? t('indOf',{n:num(w.without_owner,0),total:num(w.deliveries,0)}) : key === 'autonomy' && w && w.requests ? t('indRequest' + plural(w.requests),{count:num(w.requests,0)}) : '';
@@ -4279,7 +4279,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const enough = key => daily.filter(row=>indRead(row,key)!=null && Number.isFinite(Number(indRead(row,key)))).length >= 2;
     const missing = keys.filter(k=>!enough(k)), day = key => fmt(new Date(key+'T12:00:00Z'),{day:'numeric',month:'short',timeZone:'UTC'});
     return h('section',{className:'ind-trend'},h('h2',null,t('indTrend')),h('p',{className:'caption'},dates.at(-1) === dayKey(new Date()) ? t('indTrendDays',{days:daily.length}) : day(dates[0])+' → '+day(dates.at(-1))),
-      h('div',{className:'ind-trend-grid'},...keys.filter(key=>enough(key) || !Array.isArray(d.daily)).map(key=>{const f=IND_FIELDS[key], goal=d.goals && d.goals[key]; return h(TrendChart,{key,onRange,loading:!enough(key),pending:d.pending,label:t(f.label),kind:f.kind,minimum:f.min,values:daily.map(row=>indRead(row,key)),dates,goal:goal == null ? null : goal*(key==='relaunch_minutes'?60:1),goalText:indGoal(d,key),bars:['deliveries','approvals','blocked_s'].includes(key)});})),
+      h('div',{className:'ind-trend-grid'},...keys.filter(key=>enough(key) || !Array.isArray(d.daily)).map(key=>{const f=IND_FIELDS[key], goal=d.goals?.[key]; return h(TrendChart,{key,onRange,loading:!enough(key),pending:d.pending,label:t(f.label),kind:f.kind,minimum:f.min,values:daily.map(row=>indRead(row,key)),dates,goal:goal == null ? null : goal*(key==='relaunch_minutes'?60:1),goalText:indGoal(d,key),bars:['deliveries','approvals','blocked_s'].includes(key)});})),
       Array.isArray(d.daily) && missing.length>0 && h('p',{className:'caption'},t('indTrendFew',{labels:missing.map(k=>t(IND_FIELDS[k].label)).join(', ')})),keys.includes('tokens_per_card') && enough('tokens_per_card') && h('p',{className:'caption'},t('indTrendUsage')));
   }
   function pendingIndicators(old, known, days, range, todayKey) {
@@ -4297,15 +4297,15 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     useEffect(() => { setFrom(range?.start || ''); setTo(range?.end || ''); }, [range?.start,range?.end]);
     const [showAll,setShowAll] = useState(false), [showProjects,setShowProjects] = useState(false), tab = IND_TABS.includes(point) ? point : 'delivery';
     const labels = {delivery:'indDelivery',autonomy:'indAutonomy',flow:'indFlow',goals:'indGoals'};
-    const pending = !!d?.pending, w = d && d.window, prev = d && d.previous, approvals = (d && d.approvals) || {};
+    const pending = !!d?.pending, w = d?.window, prev = d?.previous, approvals = (d?.approvals) || {};
     const choose = key => { onPoint(key); setShowAll(false); setShowProjects(false); };
     const keyDown = (e,i) => { let n; if (e.key === 'ArrowRight') n=(i+1)%IND_TABS.length; else if (e.key === 'ArrowLeft') n=(i+IND_TABS.length-1)%IND_TABS.length; else if (e.key === 'Home') n=0; else if (e.key === 'End') n=IND_TABS.length-1; else return; e.preventDefault(); choose(IND_TABS[n]); e.currentTarget.parentElement.querySelectorAll('[role=tab]')[n].focus(); };
     const since = d && d.recorded_since != null && d.start != null && d.recorded_since > d.start && d.recorded_since < d.end ? t('indSince',{date:fmt(new Date(d.recorded_since*1000),{day:'numeric',month:'short'})}) : '';
     const sub = key => !w ? '' : key === 'deliveries' ? t('indCompleted',{completed:indValue(w.completed),abandoned:indValue(w.abandoned)}) : key === 'without_owner' ? t('indOf',{n:indValue(w.without_owner),total:indValue(w.deliveries)}) : key === 'tokens_per_card' ? t('indTasks') : key === 'cost_per_card_usd' ? t('indPrice') : key === 'autonomy' ? [t('indRequest'+plural(w.requests),{count:indValue(w.requests)}),since].filter(Boolean).join(' · ') : key === 'approvals' ? [approvals.unanswered ? t('indUnanswered',{count:num(approvals.unanswered,0)}) : '',approvals.denied ? t('indDenied',{count:num(approvals.denied,0)}) : '',since].filter(Boolean).join(' · ') : key === 'correction' ? t('indFollow'+plural(w.follow_ups),{count:indValue(w.follow_ups)}) : key === 'blocked_s' ? [w.waits == null ? '' : t('indWait'+plural(w.waits),{count:num(w.waits,0)}),since].filter(Boolean).join(' · ') : key === 'relaunch_minutes' ? t('indRelaunch'+plural(w.relaunches),{count:indValue(w.relaunches)}) : '';
     const figures = {delivery:['deliveries','without_owner','tokens_per_card','cost_per_card_usd'],autonomy:['autonomy','approvals','correction','without_owner'],flow:['parallelism','blocked_s','relaunch_minutes']}[tab] || [];
-    const projectRows = (d && d.projects || []).map(p => [p.slug ? h('button',{type:'button',className:'news-project',onClick:() => onPick(p.slug)},projectName(p.name,p.slug)) : text(p.name || t('noProject')),...(tab === 'delivery' ? ['deliveries','without_owner','cost_per_card_usd'] : tab === 'autonomy' ? ['autonomy','correction','requests'] : ['parallelism','relaunch_minutes']).map(k => k === 'requests' ? indValue(p.requests) : indValue(indRead(p,k),IND_FIELDS[k].kind))]);
+    const projectRows = (d?.projects || []).map(p => [p.slug ? h('button',{type:'button',className:'news-project',onClick:() => onPick(p.slug)},projectName(p.name,p.slug)) : text(p.name || t('noProject')),...(tab === 'delivery' ? ['deliveries','without_owner','cost_per_card_usd'] : tab === 'autonomy' ? ['autonomy','correction','requests'] : ['parallelism','relaunch_minutes']).map(k => k === 'requests' ? indValue(p.requests) : indValue(indRead(p,k),IND_FIELDS[k].kind))]);
     const projectCols = tab === 'delivery' ? ['indProject','indDelivered','indWithout','indCost'] : tab === 'autonomy' ? ['indProject','indRequests','indCorrection','indRequestCount'] : ['indProject','indParallel','indRelaunch'];
-    const cards = d && d.cards || [], allGoals = Object.keys(IND_FIELDS).filter(k => d && d.goals && d.goals[k] != null);
+    const cards = d?.cards || [], allGoals = Object.keys(IND_FIELDS).filter(k => d && d.goals && d.goals[k] != null);
     return h('div',{className:'ind-view'},h('header',{className:'pane-bar ind-header'},h('button',{type:'button',className:'pane-back','aria-label':t('historyBack'),onClick:onBack},'←'),h('h1',null,t('indTitle')),
       h('label',null,t('metricOver'),h('select',{value:range?'custom':String(days),onChange:e=>onDays(Number(e.target.value)),title:t('metricPeriod')},range && h('option',{value:'custom',disabled:true},t('metricCustom')),...METRIC_DAYS.map(n=>h('option',{key:n,value:String(n)},t('rackDays',{days:n}))))),
       d && (d.generated_at || pending) && h('small',{className:'ind-computed'},d.generated_at ? t('indComputed',{time:formatTime(new Date(d.generated_at*1000))}) : sk('100%')),
@@ -4316,8 +4316,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       d && d.warming && loadingBox(t('indUpdating'),'ind-refresh',sk('100%'))),
       d && d.shared === false && h('p',{className:'caption'},t('indOwnProfile')),
       error && h(MetricError,{error,retry,stale:!!d,label:t('indicatorErrorLabel')}),
-      d && d.failed ? h(ReadFailed,{what:t('indFailed'),retry}) : null,
-      d && d.errors && d.errors.length ? h('p',{className:'caption'},text(t('indErrors',{errors:d.errors.map(e => t('indError' + e[0].toUpperCase() + e.slice(1))).join(', ')}))) : null,
+      d?.failed ? h(ReadFailed,{what:t('indFailed'),retry}) : null,
+      d?.errors?.length ? h('p',{className:'caption'},text(t('indErrors',{errors:d.errors.map(e => t('indError' + e[0].toUpperCase() + e.slice(1))).join(', ')}))) : null,
       h('div',{role:'tablist',className:'op-index ind-tabs','aria-label':t('indTitle')},...IND_TABS.map((key,i)=>h('button',{type:'button',key,id:'ind-tab-'+key,role:'tab','aria-selected':tab===key,'aria-controls':'ind-panel-'+key,tabIndex:tab===key?0:-1,className:'op-chip',onClick:()=>choose(key),onKeyDown:e=>keyDown(e,i)},t(labels[key]),key==='goals' && indBadge(d)))),
       h('div',{role:'tabpanel',id:'ind-panel-'+tab,'aria-labelledby':'ind-tab-'+tab,className:'ind-panel'},
         (w || pending) && figures.length > 0 && h('div',{className:'ind-figures'},...figures.map(key=>{const f=IND_FIELDS[key], v=indRead(w,key), before=indRead(prev,key), goal=indGoal(d,key), missed=!pending && indMissed(d).includes(key); return h('div',{key,className:'ind-figure'},h('span',null,t(f.label)),h('strong',null,pending ? sk('60%','sk-title') : indValue(v,f.kind)),pending ? h('small',null,sk('80%')) : sub(key) && h('small',null,text(sub(key))),pending ? h('small',null,sk('65%')) : before != null && h('small',null,text(t('indBefore',{value:indValue(before,f.kind)}))),goal && h('small',{className:missed?'ind-missed':''},text(goal+(missed?' · '+t('indMissed'):''))));})),
@@ -4485,11 +4485,11 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const [editing,setEditing] = useState(false), [models,setModels] = useState(null), [modelsLoading,setModelsLoading] = useState(false);
     const panel = useRef(null), file = useRef(null), active = useRef(true), modelsPending = useRef(false);
     const [folds,setFolds] = useState({comments:true,description:true,result:false});
-    const [body,setBody,clearBody] = useDraft(cardDraft('body',item), card && card.body || '');
+    const [body,setBody,clearBody] = useDraft(cardDraft('body',item), card?.body || '');
     const [comment,setComment,clearComment] = useDraft(cardDraft('comment',item));
     const query = 'board=' + encodeURIComponent(item.board) + '&task_id=' + encodeURIComponent(item.task_id);
     const read = () => SDK.fetchJSON(API + 'card?' + query);
-    const reload = async () => { try { const value = await read(); if (active.current) { setCard(value); setError(''); } } catch (e) { if (active.current) { if (onMissing && /\b404\b/.test(String(e && e.message))) onMissing(); else setError(readError(e)); } } };
+    const reload = async () => { try { const value = await read(); if (active.current) { setCard(value); setError(''); } } catch (e) { if (active.current) { if (onMissing && /\b404\b/.test(String(e?.message))) onMissing(); else setError(readError(e)); } } };
     useEffect(() => {
       active.current = true; setCard(null); setError(''); setMessage(''); setEditing(false); setFolds({comments:true,description:true,result:false});
       reload(); const timer = setInterval(reload, 30000); const previous = document.activeElement;
@@ -4508,9 +4508,9 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       const old = card; setCard({...card,status:next,task:{...card.task,status:next}});
       if (!await write('card/move',{status:next})) setCard(old);
     }
-    const replyKey = cardDraft('reply',item), replyEntry = outbox && outbox.find(replyKey), replying = !!replyEntry && replyEntry.phase !== 'failed';
+    const replyKey = cardDraft('reply',item), replyEntry = outbox?.find(replyKey), replying = !!replyEntry && replyEntry.phase !== 'failed';
     useEffect(() => { if (!replying && panel.current && document.activeElement === document.body) panel.current.focus(); }, [replying]); // Escape keeps closing the sheet
-    useEffect(() => { if (replyEntry && replyEntry.phase === 'sent') reload(); }, [replyEntry && replyEntry.phase]);
+    useEffect(() => { if (replyEntry && replyEntry.phase === 'sent') reload(); }, [replyEntry?.phase]);
     const reply = (value,images,quick) => {
       const result = outbox ? outbox.hold({...item,title:card.title,fromSheet:true},value,images,quick?'ok':'text') : false;
       if (result === 'held') close();
@@ -4522,7 +4522,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       try { if (await write('card/comment',{text:comment,requeue})) clearComment(); } finally { setCommenting(''); }
     }
     async function upload(e) {
-      const chosen = e.target.files && e.target.files[0]; e.target.value = ''; if (!chosen) return;
+      const chosen = e.target.files?.[0]; e.target.value = ''; if (!chosen) return;
       try {
         const data = await new Promise((resolve,reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(',')[1]); reader.onerror = reject; reader.readAsDataURL(chosen); });
         await write('card/attach',{name:chosen.name,type:chosen.type || 'application/octet-stream',data});
@@ -4540,15 +4540,15 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     }
     const section = (label, content, action, beside) => h('section',{className:'sheet-part'},h('div',{className:'sheet-part-head'},beside ? h('div',{className:'sheet-part-title'},h('h3',null,t(label)),action) : h('h3',null,t(label)),!beside && action),content);
     const meta = (label,value) => value != null && value !== '' ? h('div',{className:'sheet-meta'},h('div',{className:'sheet-meta-label'},t(label)),h('div',{className:'sheet-meta-value'},value)) : null;
-    const task = card && (card.task || card), comments = card && card.comments || [];
+    const task = card && (card.task || card), comments = card?.comments || [];
     const update = card && latestUpdate(card), ordered = [...comments].reverse().sort((a,b)=>(Number(b.created_at)||0)-(Number(a.created_at)||0));
     const ownerReply = update && ordered.find(c => isMine(c) && Number(c.created_at) > Number(update.at));
     const waiting = card && (card.status === 'blocked' || card.status === 'triage' && task.block_kind === 'needs_input');
     const updateState = waiting ? (ownerReply ? 'sheetAnswered' : !['dependency','transient','capability'].includes(task.block_kind) ? 'sheetWaiting' : null) : card && card.status === 'done' ? 'sheetDone' : card && card.status === 'running' ? 'sheetWorking' : null;
     const foldProps = id => ({id,open:folds[id],onToggle:()=>setFolds(f=>({...f,[id]:!f[id]}))});
-    const links = card && card.links || {parents:[],children:[]}, linkedTasks = card && card.link_tasks || [];
-    const chips = ids => h('div',{className:'sheet-links'},...(ids || []).map(id => { const found = linkedTasks.find(x => x.id === id) || {}; const label = found.title || String(id).replace(/^t_/, '').slice(0,6); return h('button',{key:id,type:'button',className:'btn sheet-link',title:label,onClick:() => onOpen && onOpen({board:item.board,task_id:id,title:label})},stateIcon(found.status),h('span',null,text(label))); }));
-    const modelItems = models && models.providers || [];
+    const links = card?.links || {parents:[],children:[]}, linkedTasks = card?.link_tasks || [];
+    const chips = ids => h('div',{className:'sheet-links'},...(ids || []).map(id => { const found = linkedTasks.find(x => x.id === id) || {}; const label = found.title || String(id).replace(/^t_/, '').slice(0,6); return h('button',{key:id,type:'button',className:'btn sheet-link',title:label,onClick:() => onOpen?.({board:item.board,task_id:id,title:label})},stateIcon(found.status),h('span',null,text(label))); }));
+    const modelItems = models?.providers || [];
     const statusMenu = () => h(Menu,{leading:stateIcon(card.status),label:(CARD_STATUS[card.status] || card.status) + ' ▾',disabled:busy},...['triage','todo','ready','running','blocked','review','done'].map(s=>h('button',{key:s,type:'button',className:'btn' + (s === card.status ? ' on' : ''),'aria-current':s === card.status ? 'true' : undefined,disabled:busy || (s !== card.status && ['running','review'].includes(s)),title:['running','review'].includes(s) && s !== card.status ? t('sheetLocked') : '',onClick:()=>move(s)},stateIcon(s),text(CARD_STATUS[s] || s))));
     const modelLabel = task && [task.model_override,task.provider_override,task.reasoning_effort].filter(Boolean).join(' · ') || t('sheetProfileDefault');
     return h('div',Object.assign({className:'comms-overlay'},backdrop(close)),
@@ -4580,12 +4580,12 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
             meta('sheetPriority',task.priority),task.status === 'blocked' && meta('sheetBlockReason',task.block_kind),task.block_recurrences > 0 && meta('sheetRecurrences','×' + task.block_recurrences),task.consecutive_failures > 0 && meta('sheetFailures',task.consecutive_failures),
             meta('queueFailure',task.last_failure_error && h('span',{className:'sheet-mono queue-pre'},...linked(task.last_failure_error))),
             meta('sheetWorkspace',task.workspace_path && h('div',{className:'sheet-ws'},h('div',null,task.workspace_kind && task.workspace_kind !== 'dir' && h('span',{className:'queue-chip sheet-badge'},text(task.workspace_kind)),h('span',{className:'sheet-mono sheet-ws-path'},text(task.workspace_path))),h(CopyButton,{value:task.workspace_path,cls:'card-id sheet-copy'}))),
-            meta('plannedModel',h('div',{onClick:e=>{const toggle=e.target.closest('button[aria-expanded]'); if (!toggle || toggle.getAttribute('aria-expanded') !== 'false' || models || modelsPending.current) return; modelsPending.current=true; setModelsLoading(true); SDK.fetchJSON(API + 'card/models').then(setModels).catch(e=>setMessage(readError(e))).finally(()=>{modelsPending.current=false;setModelsLoading(false);});}},h(Menu,{leading:task.model_override && modelMark(task.model_override),label:modelLabel + ' ▾',disabled:busy},
+            meta('plannedModel',h('div',{onClick:e=>{const toggle=e.target.closest('button[aria-expanded]'); if (toggle?.getAttribute('aria-expanded') !== 'false' || models || modelsPending.current) return; modelsPending.current=true; setModelsLoading(true); SDK.fetchJSON(API + 'card/models').then(setModels).catch(e=>setMessage(readError(e))).finally(()=>{modelsPending.current=false;setModelsLoading(false);});}},h(Menu,{leading:task.model_override && modelMark(task.model_override),label:modelLabel + ' ▾',disabled:busy},
               h(ModelSearch,{providers:modelItems,loaded:!!models,loading:modelsLoading,busy,write})))),
-            Object.prototype.hasOwnProperty.call(card,'models') && meta('modelsUsed',h('details',{className:'sheet-model-runs'},h('summary',null,t('modelsByRun')),(card.runs || []).length ? card.runs.map((run,i)=>h('div',{key:i,className:'sheet-model-run'},h('div',null,[run.started_at ? when(run.started_at) : '',run.profile].filter(Boolean).join(' · ')),modelRows(run))) : h('div',null,t('modelNotMeasured')))),
+            Object.hasOwn(card,'models') && meta('modelsUsed',h('details',{className:'sheet-model-runs'},h('summary',null,t('modelsByRun')),(card.runs || []).length ? card.runs.map((run,i)=>h('div',{key:i,className:'sheet-model-run'},h('div',null,[run.started_at ? when(run.started_at) : '',run.profile].filter(Boolean).join(' · ')),modelRows(run))) : h('div',null,t('modelNotMeasured')))),
             links.parents && links.parents.length > 0 && meta('sheetBlockedBy',chips(links.parents)),links.children && links.children.length > 0 && meta('sheetBlocks',chips(links.children)),
             meta('sheetCreatedBy',task.created_by),meta('queueCreated',task.created_at && h('span',{title:new Date(task.created_at * 1000).toLocaleString()},when(task.created_at))),task.status === 'running' && meta('sheetWorker',task.worker_pid),
-            section('sheetAttachments',h('div',null,h('ul',{className:'sheet-atts'},...(card.attachments || []).map(a=>h(SheetAttachment,{key:a.id,card,att:a,onZoom:setZoom}))),h('input',{ref:file,type:'file',hidden:true,onChange:upload}),h('div',{className:'sheet-att-actions'},button(t('sheetAttach'),()=>file.current && file.current.click(),'btn',busy))),
+            section('sheetAttachments',h('div',null,h('ul',{className:'sheet-atts'},...(card.attachments || []).map(a=>h(SheetAttachment,{key:a.id,card,att:a,onZoom:setZoom}))),h('input',{ref:file,type:'file',hidden:true,onChange:upload}),h('div',{className:'sheet-att-actions'},button(t('sheetAttach'),()=>file.current?.click(),'btn',busy))),
               (card.attachments || []).length >= 2 && h('button',{type:'button',className:'sheet-icon sheet-download-all',disabled:zipBusy,'aria-busy':zipBusy,'aria-label':zipBusy ? t('sheetPreparing') : t('sheetDownloadAllTitle',{count:card.attachments.length}),title:zipBusy ? t('sheetPreparing') : t('sheetDownloadAllTitle',{count:card.attachments.length}),onClick:downloadAll},zipBusy ? sk('18px','sheet-icon-sk') : icon('download')),true))),
         zoom && h(ZoomViewer,{zoom,close:()=>setZoom(null)})));
   }
@@ -4610,12 +4610,12 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   }
   const houseState = (item,kind) => kind === 'work' ? t(item.stale ? 'houseStale' : 'houseDo_' + (item.activity || 'think')) : kind === 'mine' ? t(item.since ? 'houseMineSince' : 'houseMine',{time:when(item.since)}) : kind === 'blocked' ? t(item.since ? 'houseBlockedSince' : 'houseBlocked',{time:when(item.since)}) + (item.reason ? ' · ' + text(item.reason) : '')
     : kind === 'scheduled' ? t(item.until ? 'houseUntil' : 'houseScheduled',{date:when(item.until)}) : item.reason ? t('houseReady',{reason:item.reason}) : t('houseReadyBare');
-  const openItem = (item, onPick) => item.anonymous ? item.project_slug && onPick && onPick(item.project_slug) : cardOpener && cardOpener({board:item.board,task_id:item.task_id,title:item.title});
+  const openItem = (item, onPick) => item.anonymous ? item.project_slug && onPick?.(item.project_slug) : cardOpener?.({board:item.board,task_id:item.task_id,title:item.title});
   const itemLabel = (item, kind, closes) => text(item.title) + ' — ' + text(item.project) + ' · ' + houseState(item,kind) + (closes ? ' · ' + t('deskCloses') : '');
   // The desks to draw: `open` take a new card, the others are dark or close after their card.
   function desksOf(data, status) {
     const max = status ? status.limit : data.limit.max, blocked = status ? status.mode === 'blocked' : data.limit.max_spawn === 0;
-    return {max, blocked, open:blocked ? 0 : max, drawn:Math.max(max || 0,(status && status.auto && status.auto.max) || 0)};
+    return {max, blocked, open:blocked ? 0 : max, drawn:Math.max(max || 0,(status?.auto?.max) || 0)};
   }
   // The running cards whose desk closes behind them: those past the open number, highest desks first.
   const closingCards = (work, open) => new Set(work.map(houseKey).sort((a,b) => houseDesks.get(b) - houseDesks.get(a)).slice(0,Math.max(0,work.length - open)));
@@ -4689,9 +4689,9 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       const on = panel.current.querySelector('[role=radio][tabindex="0"]'); if (on) on.focus({preventScroll:true});
       const runs = enter([panel.current]);
       const key = e => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); closing.current(true); } };
-      const out = e => { if (e.target.isConnected && panel.current && !panel.current.contains(e.target) && !(opener.current && opener.current.contains(e.target))) closing.current(false); };
+      const out = e => { if (e.target.isConnected && panel.current && !panel.current.contains(e.target) && !(opener.current?.contains(e.target))) closing.current(false); };
       document.addEventListener('keydown',key); document.addEventListener('click',out);
-      return () => { runs && runs.forEach(r => { r.cancel(); }); document.removeEventListener('keydown',key); document.removeEventListener('click',out); };
+      return () => { runs?.forEach(r => { r.cancel(); }); document.removeEventListener('keydown',key); document.removeEventListener('click',out); };
     },[]);
     const edit = changes => { clearError(); setDraft(d => ({...d,...changes})); };
     const choose = mode => { if (mode === selected) return; setWrong({}); edit({mode,...(mode === 'fixed' && draft.count === undefined ? {count:status.limit ?? 1} : {})}); };
@@ -4708,7 +4708,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const reading = status.mode === 'auto' && selected === 'auto' && status.reading, share = v => v == null ? t('slotsNotMeasured') : t('slotsPercent',{value:Math.round(v)});
     const describe = value => value.mode === 'fixed' ? value.count == null ? t('slotsNotMeasured') : t('slotsDesks' + plural(value.count),{count:value.count}) : value.mode === 'auto' ? t('slotsAutoSummary',{min:value.auto.min,max:value.auto.max}) : t('slotsModeBlocked');
     const onlyRules = changed && setting.mode === 'auto' && current.mode === 'auto' && setting.auto.min === current.auto.min && setting.auto.max === current.auto.max;
-    const message = busy ? t('slotsSending') : said && said.error ? said.error : changed ? onlyRules ? t('slotsNewRule') : describe(current) + ' → ' + describe(setting) : t('slotsInPlace',{setting:describe(current)});
+    const message = busy ? t('slotsSending') : said?.error ? said.error : changed ? onlyRules ? t('slotsNewRule') : describe(current) + ' → ' + describe(setting) : t('slotsInPlace',{setting:describe(current)});
     const help = selected === 'fixed' ? count != null && running != null && count < running ? t('desksClose' + plural(running-count),{count:running-count}) : limit.advised && count > limit.advised && count > status.limit ? t('houseAdvised',{count:limit.advised}) : t('slotsFixedHelp') : selected === 'auto' ? auto ? t('slotsAutoHelp') : t('slotsAutoNone') : t('slotsBlockedHelp');
     const submit = e => { e.preventDefault(); if (!unavailable) onApply(setting).then(result => { if (result === 'changed') { setDraft({}); setWrong({}); setReset(n => n + 1); } }); };
     return h('div',{className:'slots-layer'},h('form',{ref:panel,id:'slots-panel',className:'slots-panel',role:'dialog','aria-label':t('slotsTitle'),onSubmit:submit},
@@ -4721,7 +4721,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         h('details',{className:'slots-rules'},h('summary',null,h('span',null,t('slotsRules'),h('small',null,t('slotsRulesNow',{drop:auto.drop,high:Math.round(auto.high * 100),rise:auto.rise,calm:auto.calm})))),
           h('fieldset',null,h('legend',null,t('slotsClose')),share100('high','slotsHigh',Math.round(auto.low * 100) + 1,2000),rule('swap','slotsSwap',10,100,{step:5,unit:'%'}),rule('drop','slotsDrop',1,16,{unit:''})),
           h('fieldset',null,h('legend',null,t('slotsReopen')),share100('low','slotsLow',1,Math.round(auto.high * 100) - 1),rule('calm','slotsCalm',1,120,{unit:t('slotsMinutes')}),rule('rise','slotsRise',1,16,{unit:''})),h('p',null,h('small',null,t('slotsRulesHelp'))))),
-      h('div',{className:'slots-foot'},h('span',{role:said && said.error ? 'alert' : 'status',className:said && said.error ? 'slots-error' : ''},text(message)),h('button',{type:'submit',className:'btn primary','aria-disabled':unavailable},t('slotsApply')))));
+      h('div',{className:'slots-foot'},h('span',{role:said?.error ? 'alert' : 'status',className:said?.error ? 'slots-error' : ''},text(message)),h('button',{type:'submit',className:'btn primary','aria-disabled':unavailable},t('slotsApply')))));
   }
   // Blocked: what is still running, what happens next, and the way out. Always in sight while it lasts.
   function SlotsBlock({status, running, sending, editable, onResume}) {
@@ -4735,13 +4735,13 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   const lineAct = item => item.stale ? 'stale' : item.activity || 'think';
   // Model and turns, in words: the bubble and the button's label say the same.
   function modelWords(item, kind) {
-    const read = (modelCache.get(item.board + ':' + item.task_id) || {}).value, {turns} = modelLook(item), models = read && read.models || [];
+    const read = modelCache.get(item.board + ':' + item.task_id)?.value, {turns} = modelLook(item), models = read?.models || [];
     const level = models.length && thinkingKey(models[0].thinking), tokens = models.length && !read.unmeasured && models.every(m => m.tokens != null) && models.reduce((sum,m) => sum + m.tokens,0);
     return [modelName(item),turns != null && modelTurns(turns),!thinkingWords(item,kind) && level && t(level).toLowerCase(),tokens && t('modelTokens',{count:indValue(tokens,'compact')}),kind === 'work' && read && !models.length && !read.unmeasured && t('modelNotMeasured')].filter(Boolean);
   }
   // How hard a card at work thinks, as measured, then the setting it runs with.
   function thinkingWords(item, kind) {
-    const read = (modelCache.get(item.board + ':' + item.task_id) || {}).value, thinking = read && read.thinking, key = thinking && thinkingKey(thinking.level);
+    const read = modelCache.get(item.board + ':' + item.task_id)?.value, thinking = read?.thinking, key = thinking && thinkingKey(thinking.level);
     return kind === 'work' && key ? [t(key),thinking.effort && t('thinkingSetting',{effort:thinking.effort})].filter(Boolean).join(' · ') : '';
   }
   function LineTip({item, kind, closes, button, onGone}) {
@@ -4802,11 +4802,11 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     return h('div',{className:'line-view'},big ? h(Fragment,null,work,...['mine','blocked','ready','scheduled'].filter(k => k !== 'blocked' || house[k].length).map(room)) : h('div',{className:'line-rail'},room('scheduled'),room('ready'),work,h('div',{className:'line-column'},room('mine'),house.blocked.length > 0 && room('blocked'))));
   }
   const MODEL_FAMILIES = ['haiku','sonnet','opus','gpt'];
-  const modelRaw = item => { const read = (modelCache.get(item.board + ':' + item.task_id) || {}).value, models = read && read.models || []; return models.length ? models[0].model : item.planned_model; };
+  const modelRaw = item => { const read = modelCache.get(item.board + ':' + item.task_id)?.value, models = read?.models || []; return models.length ? models[0].model : item.planned_model; };
   const modelName = item => { const name = modelRaw(item); if (!name) return ''; const family = MODEL_FAMILIES.find(f => name.toLowerCase().includes(f)); return family ? family === 'gpt' ? 'GPT' : family[0].toUpperCase() + family.slice(1) : name; };
   // A card's model family, its turns once read, and how long it has worked, 0 to 3: 20, 50 then 100 turns.
   function modelLook(item) {
-    const read = (modelCache.get(item.board + ':' + item.task_id) || {}).value, known = read || {}, models = known.models || [], name = modelRaw(item);
+    const read = modelCache.get(item.board + ':' + item.task_id)?.value, known = read || {}, models = known.models || [], name = modelRaw(item);
     const turns = models.reduce((sum,m) => sum + m.turns,known.unmeasured || 0);
     return {model:name ? MODEL_FAMILIES.find(f => name.toLowerCase().includes(f)) || 'other' : undefined, turns:read && turns, aura:[20,50,100].filter(n => turns >= n).length, thinking:known.thinking && [1,2,3].includes(known.thinking.level) ? known.thinking.level : undefined};
   }
@@ -4826,7 +4826,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const house = houseOf(data), {max,open,drawn} = data.desks, models = factory.capabilities.includes('model'), projects = {}, cards = [];
     HOUSE_KINDS.forEach(room => { house[room].forEach(item => {
       const project = item.project_slug || item.project, logo = logoStore.get(item.project_slug);
-      if (project) projects[project] = {name:text(item.project),logo:logo && logo.src};
+      if (project) projects[project] = {name:text(item.project),logo:logo?.src};
       // The title goes to the bubble alone: the scene adds the bubble's name to what a screen reader says, and would read it twice.
       const words = models && thinkingWords(item,room);
       const look = models && modelLook(item);
@@ -4864,15 +4864,15 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   }
   const queueHeadline = (data, desks) => t(desks.blocked ? 'queueBlocked' : desks.max == null ? 'queueUnknownLimit' : data.running.total >= desks.max ? 'queueFull' : 'queueHeadline',{max:desks.max,agents:t('queueAgents' + plural(data.running.total),{running:data.running.total}),queued:t('queueQueued' + (data.counts.ready === 0 ? 'Zero' : plural(data.counts.ready)),{ready:data.counts.ready})});
   function Queue({onPick, refresh, onWorkChange, overviewRunning, overviewPending, fresh}) {
-    const [data,setData] = useState(() => { const d = snapshot.get('queue'); return d && d.limit && d.running && d.counts && Array.isArray(d.running.by_project) && ['ready','stale','quota'].every(k=>Array.isArray(d[k])) ? d : null; }), [error,setError] = useState('');
+    const [data,setData] = useState(() => { const d = snapshot.get('queue'); return d?.limit && d.running && d.counts && Array.isArray(d.running.by_project) && ['ready','stale','quota'].every(k=>Array.isArray(d[k])) ? d : null; }), [error,setError] = useState('');
     const [sending,setSending] = useState(false), [said,setSaid] = useState(null), fade = useRef(null), opener = useRef(null), saving = useRef(false), known = useRef(null), viewRef = useRef('');
     // The open panel or the enlarged drawing sits in the address, so « Back » closes it and a link opens it.
-    const [view,setView] = useState(() => (readAddress() || {}).file || '');
+    const [view,setView] = useState(() => readAddress()?.file || '');
     viewRef.current = view;
     const go = next => { viewRef.current = next; setView(next); const address = readAddress(); if (address && address.file !== next) writeAddress({...address,file:next}); };
     useEffect(() => { const apply = () => { const address = readAddress(); if (address) setView(address.file); }; window.addEventListener('hashchange',apply); window.addEventListener('popstate',apply); return () => { window.removeEventListener('hashchange',apply); window.removeEventListener('popstate',apply); }; },[]);
     useEffect(() => () => clearTimeout(fade.current),[]);
-    const status = data && data.slots;
+    const status = data?.slots;
     if (!saving.current) known.current = status;
     const lastLoad = useRef(0), alive = useRef(false), flight = useRef(false), sequence = useRef(0), work = useRef(null), changed = useRef(onWorkChange), mismatch = useRef(null), deferred = useRef(false), ready = useRef(false);
     changed.current = onWorkChange;
@@ -4896,16 +4896,16 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     useEffect(() => { if (Date.now() - lastLoad.current >= 10000) load(); }, [refresh]);
     useEffect(() => {
       if (!fresh || overviewPending || work.current === null || !data) return;
-      if (deferred.current) { deferred.current = false; mismatch.current = JSON.stringify([work.current,data.running.total,overviewRunning]); onWorkChange && onWorkChange(); return; }
+      if (deferred.current) { deferred.current = false; mismatch.current = JSON.stringify([work.current,data.running.total,overviewRunning]); onWorkChange?.(); return; }
       if (overviewRunning == null) return;
       if (data.running.total === overviewRunning) { mismatch.current = null; return; }
       const state = JSON.stringify([work.current,data.running.total,overviewRunning]);
-      if (mismatch.current !== state) { mismatch.current = state; onWorkChange && onWorkChange(); }
+      if (mismatch.current !== state) { mismatch.current = state; onWorkChange?.(); }
     }, [data, overviewRunning, overviewPending, fresh, onWorkChange]);
-    const limit = data && data.limit, running = data ? data.running.total : null, desks = data && desksOf(data,status);
+    const limit = data?.limit, running = data ? data.running.total : null, desks = data && desksOf(data,status);
     const notes = !limit || limit.max == null ? [] : [limit.per_profile && limit.per_profile < limit.max && t('housePerProfile',{cap:limit.per_profile,max:limit.max})].filter(Boolean);
     const say = value => { clearTimeout(fade.current); setSaid(value); if (value && !value.error) fade.current = setTimeout(() => setSaid(null),8000); };
-    const close = back => { go(''); if (said && said.error) say(null); if (back && opener.current) opener.current.focus({preventScroll:true}); };
+    const close = back => { go(''); if (said?.error) say(null); if (back && opener.current) opener.current.focus({preventScroll:true}); };
     const apply = async (params, undone = false) => {
       if (saving.current || !known.current) return 'busy';
       const before = known.current, back = undone ? null : slotsBefore(before), action = params ? 'set' : 'resume', was = JSON.stringify(slotsSetting(before));
@@ -4921,28 +4921,28 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         if (viewRef.current === 'desks') close(true);
         if (params && params.mode === 'blocked') say(null);
         else {
-          const sameBounds = params && params.auto && before.mode === 'auto' && params.auto.min === before.auto.min && params.auto.max === before.auto.max;
+          const sameBounds = params?.auto && before.mode === 'auto' && params.auto.min === before.auto.min && params.auto.max === before.auto.max;
           say({back,text:undone ? t('slotsBack') : !params ? t('slotsResumed',{seconds:limit.interval}) : params.auto ? sameBounds ? t('slotsRuleSet') : t('slotsSetAuto',{min:params.auto.min,max:params.auto.max}) : t('slotsSetFixed' + plural(params.count),{count:params.count,seconds:limit.interval})});
         }
         return 'ok';
       } catch (_) { if (alive.current) say({error:t('slotsErrFailed')}); return 'failed'; }
       finally { saving.current = false; if (alive.current) { setSending(false); lastLoad.current = 0; flight.current = false; load(); } }
     };
-    const undo = () => { if (said && said.back) apply(said.back,true); if (opener.current) opener.current.focus({preventScroll:true}); };
+    const undo = () => { if (said?.back) apply(said.back,true); if (opener.current) opener.current.focus({preventScroll:true}); };
     const editable = !!status && limit && limit.editable, open = view === 'desks' && editable, big = view === 'large';
     useEffect(() => { if (!open && said && said.error && !sending) say(null); },[open]);
     const scene = data && Object.assign({},data,{desks}), blocked = data && houseOf(data).blocked || [];
     const rows = (items,kind) => items.map(i=>h('div',{className:'queue-row',key:kind+i.board+i.task_id},
-      h('button',{type:'button',className:'queue-row-button',onClick:()=>cardOpener && cardOpener(i)},icon(kind==='ready'?'ready':kind==='stale'?'manque':'blocked','st st-' + (kind==='ready'?'ready':'blocked')),h('span',null,h('b',null,text(i.title),' ',kind==='ready' && !i.assignee && h('span',{className:'queue-unassigned-warning',role:'img','aria-label':t('queueUnassignedWarning'),title:t('queueUnassignedWarning')},icon('manque'))),h(CardModels,{board:i.board,task_id:i.task_id}),h('small',null,text(kind==='ready'?i.reason:kind==='stale'?t('queueSeen',{hours:Math.max(1,Math.round(i.hours))}):[kind==='blocked' && i.reason,i.model,i.provider,i.project,i.since?t('queueSince',{time:when(i.since)}):''].filter(Boolean).join(' · '))))),
+      h('button',{type:'button',className:'queue-row-button',onClick:()=>cardOpener?.(i)},icon(kind==='ready'?'ready':kind==='stale'?'manque':'blocked','st st-' + (kind==='ready'?'ready':'blocked')),h('span',null,h('b',null,text(i.title),' ',kind==='ready' && !i.assignee && h('span',{className:'queue-unassigned-warning',role:'img','aria-label':t('queueUnassignedWarning'),title:t('queueUnassignedWarning')},icon('manque'))),h(CardModels,{board:i.board,task_id:i.task_id}),h('small',null,text(kind==='ready'?i.reason:kind==='stale'?t('queueSeen',{hours:Math.max(1,Math.round(i.hours))}):[kind==='blocked' && i.reason,i.model,i.provider,i.project,i.since?t('queueSince',{time:when(i.since)}):''].filter(Boolean).join(' · '))))),
       kind==='quota' && h('div',{className:'queue-command'},i.alias && h('small',null,t('queueOther',{alias:i.alias})),h('code',null,i.command),h(CopyButton,{value:i.command,cls:'btn',label:t('copyCommand')}))));
     return h('section',{className:'section queue-section'},
       h('div',{className:'house-head'},h('h2',null,icon('running','sec-ico'),t('queueTitle')),
         data ? h('p',null,queueHeadline(data,desks)) : !error && h('p',null,sk('220px','house-head-sk')),
         editable && h('button',{type:'button',ref:opener,className:'btn slots-open' + (status.mode === 'blocked' ? ' blocked' : ''),'aria-haspopup':'dialog','aria-expanded':open,'aria-controls':open ? 'slots-panel' : undefined,onClick:() => open ? close(true) : go('desks')},slotsButton(status),icon(open ? 'up' : 'down')),
         data && h('button',{type:'button',className:'btn house-size','aria-haspopup':'dialog',title:t('houseEnlarge'),'aria-label':t('houseEnlarge'),onClick:() => go('large')},icon('enlarge'),h('span',null,t('houseEnlarge'))),
-        open && h(SlotsPanel,{status,limit,running,busy:sending,said,opener,onApply:apply,onClose:close,clearError:() => { if (said && said.error) say(null); }})),
+        open && h(SlotsPanel,{status,limit,running,busy:sending,said,opener,onApply:apply,onClose:close,clearError:() => { if (said?.error) say(null); }})),
       !open && (sending || said) && h('div',{className:'reply-toasts','aria-live':'polite'},h('div',{className:'undo-toast'},h(SlotsSaid,{busy:sending,said,onUndo:undo,onDismiss:() => say(null)}))),
-      data && status && status.block && h(SlotsBlock,{status,running,sending,editable,onResume:() => apply(null)}),
+      data && status?.block && h(SlotsBlock,{status,running,sending,editable,onResume:() => apply(null)}),
       error && h('p',{role:'alert'},error), !data && !error && loadingBox(t('sheetLoading'),'queue-loading',config.queue_view === 'Line' ? h(LineSkeleton) : sk('100%','house-wait')),data && h('div',null,
         ...notes.map(note => h('p',{key:note,className:'house-note'},text(note))),
         h(House,{data:scene,onPick,onEnlarge:() => go('large')}),
@@ -4974,7 +4974,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const [index,setIndex] = useState(0), [all,setAll] = useState(false), listRef = useRef(null);
     const next = data ? data.a_toi : [], at = Math.min(index,Math.max(0,next.length-1)), parked = data?.de_cote || [];
     useEffect(() => {
-      const list = listRef.current, row = list && list.querySelector('[aria-current="true"]');
+      const list = listRef.current, row = list?.querySelector('[aria-current="true"]');
       if (!row) return;
       const show = () => {
         const top = row.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop, bottom = top + row.offsetHeight;
@@ -5035,7 +5035,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       SDK.fetchJSON(API + 'projects/' + encodeURIComponent(slug)).then(r => { if (live) setGoal(r.objective || null); }, () => { if (live) setFailed(true); });
       return () => { live = false; };
     }, [slug,attempt]);
-    const target = goal && goal.target, vision = goal && goal.vision;
+    const target = goal?.target, vision = goal?.vision;
     return h('section',{className:'goal' + (target ? '' : ' goal-none')},
       h('h2',null,icon('strategie','sec-ico'),t('goal')),
       failed ? h(ReadFailed,{what:t('goalReadFailed'),retry:() => setAttempt(n => n+1)}) : goal === undefined ? loadingBox(t('goalReading'),'goal-reading',sk('70%','goal-target-sk'),sk('50%','goal-vision-sk')) : h('p',{className:'goal-target'},target ? text(target) : t('goalUndefined')),
@@ -5059,7 +5059,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       if (!projectId || !canOpenSessions()) return undefined;
       let live = true; setRows(null); setError('');
       host.request('projects.project_sessions', {project_id:projectId, limit:20})
-        .then(r => live && setRows(sessionRows(r && r.project).slice(0, 5)), e => { if (live) { if (/\b404\b/.test(String(e && e.message))) setRows(false); else setError(readError(e)); } });
+        .then(r => live && setRows(sessionRows(r?.project).slice(0, 5)), e => { if (live) { if (/\b404\b/.test(String(e?.message))) setRows(false); else setError(readError(e)); } });
       return () => { live = false; };
     }, [projectId,attempt]);
     if (!projectId || !canOpenSessions()) return null;
@@ -5103,7 +5103,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   // Sidebar, under each agent's name: its cards at work and those waiting on the owner. One reading of
   // /queue shared by every agent's line, refreshed every 30 s while the window is visible.
   const agentCards = (data, profile) => {
-    const house = data && data.house || {}, own = list => (Array.isArray(list) ? list : []).filter(i => i.assignee === profile);
+    const house = data?.house || {}, own = list => (Array.isArray(list) ? list : []).filter(i => i.assignee === profile);
     return {work:own(house.work), mine:own(house.mine)};
   };
   const activity = {data:null, subs:new Set(), timer:null};
@@ -5176,7 +5176,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     ].filter(a => a && fits(a.label + ' ' + (a.key === 'thread' ? 'thread' : 'card carte nouvelle new')));
     const items = actions.map(a => Object.assign({kind:'action'}, a)).concat(found.results.map(r => Object.assign({key:r.kind === 'project' ? 'p:' + r.slug : r.board + ':' + r.task_id}, r)));
     const index = Math.min(active, Math.max(0, items.length - 1));
-    useEffect(() => { const row = list.current && list.current.querySelector('[aria-selected="true"]'); if (row && row.scrollIntoView) row.scrollIntoView({block:'nearest'}); }, [index, items.length]);
+    useEffect(() => { const row = list.current?.querySelector('[aria-selected="true"]'); if (row?.scrollIntoView) row.scrollIntoView({block:'nearest'}); }, [index, items.length]);
     function run(item) {
       if (!item) return;
       if (item.kind === 'action') { item.run(); if (item.key === 'thread') close(); return; }
@@ -5197,7 +5197,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         h('span',{className:'qs-title'},text(item.kind === 'action' ? item.label : item.kind === 'project' ? item.name : item.title)),
         item.kind === 'card' && h(CardModels,{board:item.board,task_id:item.task_id}),
         h('small',null,item.kind === 'action' ? t('searchAction') : item.kind === 'project' ? t('searchProject')
-          : [item.project && item.project.name, CARD_STATUS[item.status] || item.status].filter(Boolean).join(' · '))));
+          : [item.project?.name, CARD_STATUS[item.status] || item.status].filter(Boolean).join(' · '))));
     const q = query.trim(), waiting = !!q && found.q !== q && !error;
     const empty = q && !error && found.q === q && !items.length;
     const placeholder = i => h('div',{className:'qs-row qs-loading-row',key:i},
@@ -5217,7 +5217,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         h('p',{className:'qs-keys','aria-hidden':true},t('searchKeys'))));
   }
   function CheckpointTabs({aspects,slug,reload,point,onPoint,outbox}) {
-    const [selected,setSelected] = useState(() => (aspects.find(a => a.key === point) || aspects.find(a => a.state === 'manque') || aspects[0] || {}).key);
+    const [selected,setSelected] = useState(() => (aspects.find(a => a.key === point) || aspects.find(a => a.state === 'manque') || aspects[0])?.key);
     useEffect(() => { if (point && aspects.some(a => a.key === point)) setSelected(point); }, [point, aspects]);
     const choose = key => { setSelected(key); onPoint(key); };
     const current = aspects.find(a => a.key === selected) || aspects.find(a => a.state === 'manque') || aspects[0];
@@ -5275,7 +5275,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         const scale=Math.min(128/w,128/ht);
         ctx.drawImage(img,(128-w*scale)/2,(128-ht*scale)/2,w*scale,ht*scale);
         await send({name:'logo.png',type:'image/png',data:canvas.toDataURL('image/png')},logo || null);
-      } catch (err) {setError(t('imageRead'));setBusy(false);}
+      } catch (_err) {setError(t('imageRead'));setBusy(false);}
     }
     const oldImage = previous => previous ? {name:'logo.png',type:previous.src.slice(5,previous.src.indexOf(';')),data:previous.src} : null;
     return h('span',{className:'logo-picker menu',ref:wrap},
@@ -5361,7 +5361,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       try { const value = await SDK.fetchJSON(url + (deliverable != null ? '?deliverable=' + encodeURIComponent(deliverable) : '')); if (n === serial.current) { setView(value); setUnread(''); } }
       catch (e) { if (n === serial.current) setUnread(readError(e)); }
     }, [url,deliverable]);
-    const pending = view && view.pending, status = pending && pending.status, returning = view && view.returning, running = status === 'publishing' || !!returning;
+    const pending = view?.pending, status = pending?.status, returning = view?.returning, running = status === 'publishing' || !!returning;
     // The key carries the agent's text: a new draft replaces what was typed over the previous one.
     const [selected,setSelected] = useState(null), [historySelection,setHistorySelection] = useState(null);
     const target = status === 'ready' && (pending.targets || []).find(x => x.sha + ':' + x.version === selected);
@@ -5396,8 +5396,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       sk('100%','release-log-sk'),h('div',{className:'release-actions'},sk('200px','release-button-sk'),sk('110px','release-button-sk'))));
     const {back, published, site, back_error} = view;
     const unpublished = view.unpublished || [];
-    const version = returning ? returning.version : target ? target.version : pending ? pending.version : '', steps = (returning || pending || {}).steps || [];
-    const drift = site && site.drift && (site.online ? t('siteDrift',site) : t('siteUnknown'));
+    const version = returning ? returning.version : target ? target.version : pending ? pending.version : '', steps = (returning || pending)?.steps || [];
+    const drift = site?.drift && (site.online ? t('siteDrift',site) : t('siteUnknown'));
     const recorded = view.history || [];
     const older = recorded.slice(-4);
     const mainNotes = view.main_sha && [pending, ...(pending?.targets || [])].find(item => item && item.sha === view.main_sha);
@@ -5485,9 +5485,9 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       catch (e) { setError(readError(e)); }
     }, [slug]);
     useEffect(() => { setDetail(null); if (isProduct) load(); }, [isProduct, load]);
-    const name = (p && p.name) || (parked && parked.name) || (detail && detail.name) || slug, status = (p && p.status) || 'rien';
-    const waiting = data.a_toi.filter(i => i.project === name), others = ((p && p.attend) || []).filter(a => !a.me);
-    const release = (data.releases || {})[slug];
+    const name = (p?.name) || (parked?.name) || (detail?.name) || slug, status = (p?.status) || 'rien';
+    const waiting = data.a_toi.filter(i => i.project === name), others = ((p?.attend) || []).filter(a => !a.me);
+    const release = data.releases?.[slug];
     const native = (data.projects || []).find(x => x.slug === slug) || {}, [cardOpen, setCardOpen] = useState(() => !!(draftRead(profileScope() + 'card-title:' + slug) || draftRead(profileScope() + 'card-text:' + slug)));
     useEffect(() => { const open = () => setCardOpen(true); window.addEventListener('pilotage-new-card', open); return () => window.removeEventListener('pilotage-new-card', open); }, []);
     // One column of the project's work: its state picto and count, then the same picto on each card.
@@ -5508,11 +5508,11 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       h(ProjectGoal,{slug}),
       // A backend not yet restarted sends no `releases`: offer nothing rather than a control that fails.
       data.releases && h(Release,{key:slug, slug, name, testers:!!release, generatedAt:data.generated_at, reload}),
-      p && p.objective && h('p',{className:'op-objective'},...linked(p.objective)),
+      p?.objective && h('p',{className:'op-objective'},...linked(p.objective)),
       h(RecentThreads,{projectId:native.id}),
       isProduct && !detail && !error && loadingBox(t('sheetLoading'),'op-links op-links-loading',...LINKS.map(([key]) => h('span',{key,className:'btn op-link-sk'},sk('64px')))),
       detail && h('div',{className:'op-links'},...LINKS.map(([key, label]) => {
-        const link = (detail.links && detail.links[key]) || {}, picto = ICONS[key] ? icon(key) : null;
+        const link = (detail.links?.[key]) || {}, picto = ICONS[key] ? icon(key) : null;
         const reason = link.missing && link.missing !== I18N.fr.projectMissingSentinel ? link.missing : OFF[key];
         return webUrl(link.url) ? h('a',{key,className:'btn',href:link.url,target:'_blank',rel:'noopener'},picto,label)
           : h('button',{key,type:'button',className:'btn op-muted','aria-disabled':'true',title:reason,'aria-label':t('projectUnavailable',{label,reason}),
@@ -5728,10 +5728,10 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const choosePoint = key => { setPoint(key); const address = readAddress(); if (address) writeAddress({...address,point:key},{replace:true}); };
     useEffect(() => {
       const onClick = e => {
-        const a = e.target.closest && e.target.closest('.pilotage a[href]');
+        const a = e.target.closest?.('.pilotage a[href]');
         if (!a) return;
         const href = a.getAttribute('href');
-        if (href.startsWith('#aspect-')) { e.preventDefault(); const target = document.getElementById(href.slice(1)); target && target.scrollIntoView({behavior:reduced() ? 'auto' : 'smooth',block:'start'}); }
+        if (href.startsWith('#aspect-')) { e.preventDefault(); const target = document.getElementById(href.slice(1)); target?.scrollIntoView({behavior:reduced() ? 'auto' : 'smooth',block:'start'}); }
         else openOutside(e, a);
       };
       document.addEventListener('click', onClick, true);
@@ -5744,9 +5744,9 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       const fit = () => { const root = scroller(); outer.style.setProperty('--pane-h', (root ? root.clientHeight : innerHeight) + 'px'); };
       fit();
       const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
-      watch && watch.observe(outer);
+      watch?.observe(outer);
       window.addEventListener('resize', fit);
-      return () => { watch && watch.disconnect(); window.removeEventListener('resize', fit); };
+      return () => { watch?.disconnect(); window.removeEventListener('resize', fit); };
     }, []);
     const overviewSequence = useRef(0);
     const reload = useCallback(async () => {
@@ -5765,13 +5765,13 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         metricsLatest.current = result; setMetrics(result); snapshot.set('metrics',{days:metricDays,value:result}); setMetricError('');
       } catch (e) {
         if (sequence !== metricsSequence.current) return;
-        const missing = !metricsLatest.current && /\b404\b/.test(String(e && e.message)); if (missing) setMetrics(null);
+        const missing = !metricsLatest.current && /\b404\b/.test(String(e?.message)); if (missing) setMetrics(null);
         setMetricError(missing ? '' : readError(e));
       } finally { if (sequence === metricsSequence.current) setMetricPending(false); }
     }, [metricDays]);
     useEffect(() => { if (!configReady) return; loadMetrics(); const timer = setInterval(loadMetrics, 300000); return () => { clearInterval(timer); metricsSequence.current++; }; }, [configReady, loadMetrics]);
     const savedIndicators = () => { const d = !range && periodSnapshot('indicators',metricDays); return d?.window != null ? d : null; };
-    const [indicators,setIndicators] = useState(() => { const saved = savedIndicators(); if (saved) return saved; const prior = snapshot.get('indicators')?.value, rows = snapshot.get('indicator-days'); return pendingIndicators(prior,new Map([...(Array.isArray(rows) ? rows : []),...(Array.isArray(prior?.daily) ? prior.daily : [])].filter(row=>row && row.day).map(row=>[row.day,row])),metricDays,range,dayKey(new Date())); }), [indicatorError,setIndicatorError] = useState(false), [indicatorAttempt,setIndicatorAttempt] = useState(0);
+    const [indicators,setIndicators] = useState(() => { const saved = savedIndicators(); if (saved) return saved; const prior = snapshot.get('indicators')?.value, rows = snapshot.get('indicator-days'); return pendingIndicators(prior,new Map([...(Array.isArray(rows) ? rows : []),...(Array.isArray(prior?.daily) ? prior.daily : [])].filter(row=>row?.day).map(row=>[row.day,row])),metricDays,range,dayKey(new Date())); }), [indicatorError,setIndicatorError] = useState(false), [indicatorAttempt,setIndicatorAttempt] = useState(0);
     const indicatorSnapshot = snapshot.get('indicators')?.value, savedDays = snapshot.get('indicator-days');
     const indicatorQuery = useRef(''), indicatorLatest = useRef(indicators || indicatorSnapshot || null), indicatorKnown = useRef(new Map([...(Array.isArray(savedDays) ? savedDays : []),...(Array.isArray(indicatorSnapshot?.daily) ? indicatorSnapshot.daily : [])].filter(row=>row && typeof row.day === 'string').map(row=>[row.day,row])));
     useEffect(() => {
@@ -5789,7 +5789,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
           timer = setTimeout(load, result.warming ? (result.window == null ? 4000 : 15000) : 300000);
         } catch (e) {
           if (!live) return;
-          const missing = /\b404\b/.test(String(e && e.message));
+          const missing = /\b404\b/.test(String(e?.message));
           setIndicators(current => missing || current?.pending ? null : current);
           setIndicatorError(missing ? '' : readError(e));
           if (!missing) timer = setTimeout(load, 300000);
@@ -5821,11 +5821,11 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         select('', true); setSheet(null); setHistory(null); setPoint(''); writeAddress({}, {replace:true});
       }
     }, [rawData, fresh, settings.modules.communications]);
-    useEffect(() => { const runs = enter(pane.current ? pane.current.children : []); return () => runs && runs.forEach(r => { r.cancel(); }); }, [sel]);
+    useEffect(() => { const runs = enter(pane.current ? pane.current.children : []); return () => runs?.forEach(r => { r.cancel(); }); }, [sel]);
     boardNames = data?.boards || {};
     projectSlugs = Object.fromEntries([...(data?.projects || []),...(data?.projets || []),...(data?.de_cote || [])].map(p => [p.name,p.slug]));
     const today = data && dayKey(new Date(data.generated_at * 1000)), delivered = data ? [...data.projets,{frise:data.hors_projet_frise}].reduce((n, p) => n + (p.frise || []).filter(d => d.day === today).reduce((m, d) => m + d.items.length, 0), 0) : 0;
-    const counts = data ? [[data.a_trier.length,t('countRackSort'),t('countSort')],[data.counts?.ready ?? '—',t('countQueued')],[data.counts ? data.counts.running : data.projets.reduce((n, p) => n + p.en_cours.length, 0),t('countRackRunning'),t('rackRunningOther')],...(data.counts && data.counts.review ? [[data.counts.review,t('countRackReview'),t('rackReviewOther')]] : []),[data.a_toi.length,t('countRackWaiting'),t('countWaiting')],[delivered,t('countRackDelivered'),t('countDelivered' + plural(delivered))]] : [];
+    const counts = data ? [[data.a_trier.length,t('countRackSort'),t('countSort')],[data.counts?.ready ?? '—',t('countQueued')],[data.counts ? data.counts.running : data.projets.reduce((n, p) => n + p.en_cours.length, 0),t('countRackRunning'),t('rackRunningOther')],...(data.counts?.review ? [[data.counts.review,t('countRackReview'),t('rackReviewOther')]] : []),[data.a_toi.length,t('countRackWaiting'),t('countWaiting')],[delivered,t('countRackDelivered'),t('countDelivered' + plural(delivered))]] : [];
     const asked = sel.startsWith('#projet/') ? sel.slice(8) : '';
     const slug = data && asked && (data.projets.some(p => p.slug === asked) || (data.de_cote || []).some(p => p.slug === asked) || (data.projects || []).some(p => p.slug === asked)) ? asked : '';
     const list = sel.startsWith('#liste/') && (sel !== '#liste/communications' || settings.modules.communications) ? sel.slice(7) : '', indOpen = sel === '#indicateurs', open = slug || list || (indOpen ? 'indicateurs' : '') || (narrow && sel === '#ensemble' ? 'ensemble' : '');
@@ -5846,8 +5846,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       settings.modules.requests && h(Ask,{projects:data?.projects || [],reload,loading:!data && !error}),
       history && h(HistoryPanel,{key:history.project,initialProject:history.project,projects:data?.projects || [],loading:!data && !error,close:closeHistory,onPick:common.onPick}),
       searchOpen && h(QuickSearch,{project:slug ? {slug, name:((data?.projects || []).find(x => x.slug === slug) || data?.projets.find(x => x.slug === slug) || {name:slug}).name} : null,
-        folder:slug ? ((data?.projects || []).find(x => x.slug === slug) || {}).path : null,
-        onProject:common.onPick,onCard:item => cardOpener && cardOpener(item),close:() => setSearchOpen(false)}),
+        folder:slug ? (data?.projects || []).find(x => x.slug === slug)?.path : null,
+        onProject:common.onPick,onCard:item => cardOpener?.(item),close:() => setSearchOpen(false)}),
       sheet && h(CardSheet,{key:sheet.board + sheet.task_id,item:sheet,close:closeSheet,onChanged:reload,onOpen:cardOpener,focusReply,outbox,profiles:data?.profiles || [],onMissing:() => { setSheet(null); setHistory(null); setPoint(''); select('',true); writeAddress({}, {replace:true}); }}));
   }
   // The Webapp page is a pane, not the document: Pilotage scrolls inside it.

@@ -20,7 +20,7 @@ function page() {
     useEffect: fn => { index++; if (!mounted) { mounted = true; cleanup = fn(); } },
     Date:{now:() => now}, keptImages, UNDO_MS:5000, API:'/', cardDraft:(kind, i) => kind + ':' + i.board + ':' + i.task_id,
     draftWrite:(k, v) => { if (v.trim()) drafts.set(k, v); else drafts.delete(k); }, readError:e => e.message,
-    SDK:{fetchJSON:(url, options) => new Promise((resolve, reject) => requests.push({options, body:JSON.parse(options.body), resolve, reject}))},
+    SDK:{fetchJSON:(_url, options) => new Promise((resolve, reject) => requests.push({options, body:JSON.parse(options.body), resolve, reject}))},
     setTimeout:(fn, ms) => { timers.set(++seq, {fn, at:now + ms}); return seq; }, clearTimeout:id => timers.delete(id),
     window:{addEventListener:(k, f) => { listeners[k] = f; }, removeEventListener() {}}, document,
   };
@@ -29,7 +29,7 @@ function page() {
   box();
   return {box, requests, reloads, drafts, keptImages, listeners, document,
     tick:ms => { now += ms; for (const [id, timer] of [...timers]) if (timer.at <= now) { timers.delete(id); timer.fn(); } },
-    unmount:() => { unmounted = true; cleanup(); }, find:id => box().find(key(id)), phase:id => { const e = box().find(key(id)); return e && e.phase; }};
+    unmount:() => { unmounted = true; cleanup(); }, find:id => box().find(key(id)), phase:id => { const e = box().find(key(id)); return e?.phase; }};
 }
 
 const cases = {

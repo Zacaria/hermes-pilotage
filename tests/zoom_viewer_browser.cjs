@@ -26,7 +26,7 @@ try { for (const width of [1280,390]) {
   const moved=(a,b,dx,dy)=>assert(Math.abs(b.x-a.x-dx)<2&&Math.abs(b.y-a.y-dy)<2,width+': moved '+(b.x-a.x)+','+(b.y-a.y)+' instead of '+dx+','+dy);
   let a=await zoomed();
   await page.mouse.move(width/2,400); await page.mouse.down(); await page.mouse.move(width/2+80,450,{steps:5}); await page.mouse.up();
-  let b=await box(); moved(a,b,80,50);
+  const b=await box(); moved(a,b,80,50);
   // A drag released on the backdrop, outside the picture's frame, neither closes the viewer nor keeps dragging.
   await page.mouse.move(width/2,400); await page.mouse.down(); await page.mouse.move(2,2,{steps:5}); await page.mouse.up();
   a=await box(); await page.mouse.move(width/2,500,{steps:3}); moved(a,await box(),0,0);

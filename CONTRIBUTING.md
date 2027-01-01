@@ -57,16 +57,20 @@ Write commit messages and pull request titles in English using [Conventional Com
 - `feat: add a dashboard`
 - `fix(api): handle errors`
 
-### Checks on every pull request
+### Checks on every pull request and on `main`
 
-CI checks the pull request title, every commit message in it, and the code (`.github/workflows/lint.yml`). Run the same code checks from the repository root, with [uv](https://docs.astral.sh/uv/) and Node.js:
+CI checks the pull request title, every commit message, the workflows and the code (`.github/workflows/lint.yml`). Run the same checks from the repository root, with [uv](https://docs.astral.sh/uv/) and Node.js:
 
 ```sh
 uvx ruff@0.17.8 check .
 npx --yes @biomejs/biome@2.6.12 lint .
+npx --yes @biomejs/biome@2.6.12 lint --error-on-warnings --skip=lint/complexity/useOptionalChain .
+uvx --from actionlint-py==1.7.12.25 actionlint
 ```
 
-Only errors fail; Biome's warnings do not. Optional: with [lefthook](https://lefthook.dev) installed, `lefthook install` runs these checks when you commit and push.
+Warnings fail. One exception for now: `useOptionalChain` in `desktop/plugin.js`, where a few fixes would conflict with open pull requests. `biome.json` also turns off two rules where they are false positives: `useDomNodeTextContent` in `tests/` (they assert the rendered text) and `noDescendingSpecificity` in `dashboard/dist/style.css` (the selectors target different components). Formatting is not checked yet.
+
+Optional: with [lefthook](https://lefthook.dev) installed, `lefthook install` runs these checks when you commit and push.
 
 ### Steps
 
