@@ -34,7 +34,7 @@ if __name__ == '__main__':
 from hermes_constants import get_hermes_home
 from plugins.plugin_storage import plugin_data_dir
 from persistence_assembly import profile_scope, store_location
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from hermes_cli import kanban_db as kb, kanban_db_connect as kbc, projects_db
 from hermes_cli.profiles import list_profile_names
@@ -120,9 +120,26 @@ for _dependency in ('config_module', 'config_store'):
 pilotage_models.kb = kb
 pilotage_indicators.get_pricing_entry = lambda *args, **kwargs: usage_pricing.get_pricing_entry(*args, **kwargs)
 from pilotage_urls import authenticated_open, fetch, legal_url, web_url
-from agent.secret_scope import get_secret
-
 router = APIRouter()
+
+
+class DashboardBackend:
+    def build_router(self, services):
+        def bind_services(request: Request):
+            request.state.pilotage_services = services
+        result = APIRouter(dependencies=[Depends(bind_services)])
+        result.include_router(_router)
+        return result
+
+
+dashboard_backend = DashboardBackend()
+
+
+def cloudflare_token(request: Request):
+    name = config()['products']['cloudflare']['token_env']
+    if name not in ('CLOUDFLARE_API_TOKEN', 'PILOTAGE_CLOUDFLARE_TOKEN'):
+        raise HTTPException(400, 'Unsupported Cloudflare token_env; use CLOUDFLARE_API_TOKEN or PILOTAGE_CLOUDFLARE_TOKEN')
+    return safely(lambda: request.state.pilotage_services.services.secrets.get(name), '') or ''
 
 def config():
     return load_config()[0]
@@ -1768,9 +1785,8 @@ def product_rows(token):
     return d1_query(token, config()['products']['feedback']['database_id'], "SELECT slug,name,hermes_project,repo,site_url,analytics_url,releases_repo,enabled FROM projects WHERE enabled=1 AND slug!='demo'")
 
 
-def _products_data():
+def _products_data(token):
     now = int(time.time()); start = now - WEEK
-    token = safely(lambda: get_secret(config()['products']['cloudflare']['token_env']), '') or ''
     native = native_projects()
     with ThreadPoolExecutor(max_workers=32) as pool:
         manifests_f = {p.slug:pool.submit(read_manifest, p) for p in native}
@@ -2063,8 +2079,8 @@ def channel_communication(body: CommunicationChannel):
 
 
 @router.get('/products', dependencies=[Depends(lambda: require_module('products'))])
-def products():
-    now, _, entries = _products_data()
+def products(request: Request):
+    now, _, entries = _products_data(cloudflare_token(request))
     return {'generated_at':now, 'products':[e['product'] for e in entries]}
 
 
@@ -2222,9 +2238,9 @@ class AspectBody(BaseModel):
 
 
 @router.post('/products/{slug}/card', dependencies=[Depends(lambda: require_module('products'))])
-def create_aspect_card(slug: str, body: AspectBody):
+def create_aspect_card(slug: str, body: AspectBody, request: Request):
     if body.aspect not in ASPECTS: raise HTTPException(400,_tr('aspect_unknown'))
-    _, _, entries = _products_data()
+    _, _, entries = _products_data(cloudflare_token(request))
     entry = next((e for e in entries if e['product']['slug'] == slug),None)
     if not entry: raise HTTPException(404,_tr('product_missing'))
     project=entry['native']
@@ -2246,12 +2262,12 @@ def create_aspect_card(slug: str, body: AspectBody):
     return {'ok':True,'board':board,'task_id':tid}
 
 @router.get('/products/{slug}', dependencies=[Depends(lambda: require_module('products'))])
-def product(slug: str):
-    now, native, entries = _products_data()
+def product(slug: str, request: Request):
+    token = cloudflare_token(request)
+    now, native, entries = _products_data(token)
     entry = next((e for e in entries if e['product']['slug'] == slug),None)
     if not entry: raise HTTPException(404,_tr('product_missing'))
     p = entry['product']; m = entry['manifest'] or {}; row = entry['row'] or {}; fs = entry['feedback_slug']
-    token = safely(lambda: get_secret(config()['products']['cloudflare']['token_env']), '') or ''
     rawlinks = m.get('links') or {}; notes = m.get('notes') or {}
     urls = {'site':p['site'], **{k:rawlinks.get(k) for k in ('admin','database','logs','users','analytics','repo')}}
     urls['analytics'] = urls['analytics'] or row.get('analytics_url'); urls['repo'] = urls['repo'] or remote_url(entry['native'])
@@ -2276,6 +2292,9 @@ def product(slug: str):
     links = {k:({'url':valid} if (valid := web_url(v)) else {'missing':notes.get(k) or _tr('aspect_text_66')}) for k,v in urls.items()}
     return {**p,'links':links,'aspects':data}
 
+
+_router = router
+del router
 
 if __name__ == '__main__':
     command, *args = sys.argv[1:]

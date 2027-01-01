@@ -298,7 +298,7 @@ def test_route_answers_at_once_and_calculates_in_a_child(home):
     api = load_api()
     kb.init_db(board='default')
     app = FastAPI()
-    app.include_router(api.router)
+    app.include_router(api.dashboard_backend.build_router(None))
     client = TestClient(app)
     assert client.get('/indicators?days=31').status_code == 422
     first = client.get('/indicators?days=7').json()
@@ -316,7 +316,7 @@ def test_route_validates_and_separates_explicit_ranges(home, monkeypatch):
     api = load_api()
     import pilotage_indicators as pi
     app = FastAPI()
-    app.include_router(api.router)
+    app.include_router(api.dashboard_backend.build_router(None))
     client = TestClient(app)
     for query in ('start_date=2026-02-30&end_date=2026-03-01', 'start_date=2026-01-01',
                   'start_date=2026-03-02&end_date=2026-03-01', 'start_date=bad&end_date=2026-03-01'):

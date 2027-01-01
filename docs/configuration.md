@@ -247,7 +247,7 @@ products:
     url: http://gatus.local:8080
 ```
 
-Tokens are never read from this file. Pilotage asks Hermes for the secret named in `token_env` (the active profile's `.env`, or the environment).
+Tokens are never read from this file. Pilotage asks the Hermes SDK for the secret named in `token_env` (the active profile's `.env`, or the environment). The supported names are `CLOUDFLARE_API_TOKEN` (default) and `PILOTAGE_CLOUDFLARE_TOKEN`; another name produces an error on product requests. Both are optional when Cloudflare is not used.
 
 Each figure covers the last 7 days against the 7 before. Each project's usage cell and usage checkpoint show what its own figure counts and its source; the figure definitions section also shows the last read time. By default:
 

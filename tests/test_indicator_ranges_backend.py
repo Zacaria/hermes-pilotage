@@ -120,7 +120,7 @@ def test_extreme_date_ranges_are_rejected_without_starting_child(home, monkeypat
     import pilotage_indicators as pi
     monkeypatch.setattr(pi, 'start_child', lambda *args: pytest.fail('must not start'))
     app = FastAPI()
-    app.include_router(api.router)
+    app.include_router(api.dashboard_backend.build_router(None))
     client = TestClient(app)
     for query in ('start_date=0001-01-01&end_date=0001-01-01',
                   'start_date=0001-01-01&end_date=2020-01-01'):
@@ -233,7 +233,7 @@ def test_real_child_caches_independent_historical_ranges(home):
     finished_card('First day', stamp(1), stamp(1) + 60)
     finished_card('Second day', stamp(2), stamp(2) + 60)
     app = FastAPI()
-    app.include_router(api.router)
+    app.include_router(api.dashboard_backend.build_router(None))
     client = TestClient(app)
 
     def get(day):

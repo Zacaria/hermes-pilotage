@@ -28,7 +28,7 @@ def install(home, monkeypatch):
     api = load_api()
     kb.init_db(board='default')
     app = FastAPI()
-    app.include_router(api.router)
+    app.include_router(api.dashboard_backend.build_router(None))
     t0 = time.time() - DAY
 
     with kbc.connect_closing(board='default') as conn:

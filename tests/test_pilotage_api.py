@@ -54,8 +54,58 @@ def env(tmp_path, monkeypatch):
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     app = FastAPI()
-    app.include_router(module.router)
+    from types import SimpleNamespace
+    services = SimpleNamespace(services=SimpleNamespace(secrets=SimpleNamespace(get=lambda name: None)))
+    app.include_router(module.dashboard_backend.build_router(services))
     return TestClient(app), pid
+
+
+def test_sdk_cloudflare_secret_is_bound_per_router(env, monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    import yaml
+    api = sys.modules['pilotage_test_api']
+    calls = []
+    requested_names = []
+    monkeypatch.setattr(api, 'native_projects', lambda: [])
+    monkeypatch.setattr(api, 'product_rows', lambda token: calls.append(token) or [])
+    monkeypatch.setattr(api, 'd1_query', lambda *args: [])
+    monkeypatch.setattr(api, 'database_names', lambda token: {})
+    def client(value):
+        def get(name):
+            requested_names.append(name)
+            return value
+        services = SimpleNamespace(services=SimpleNamespace(secrets=SimpleNamespace(get=get)))
+        app = FastAPI()
+        app.include_router(api.dashboard_backend.build_router(services))
+        return TestClient(app)
+    first, second = client('fixture-one'), client('fixture-two')
+    assert first.get('/products').status_code == 200
+    assert second.get('/products').status_code == 200
+    assert first.get('/products').status_code == 200
+    assert calls == ['fixture-one', 'fixture-two', 'fixture-one']
+    assert requested_names == ['CLOUDFLARE_API_TOKEN'] * 3
+    from hermes_cli.plugin_events import dashboard_router
+    assert 'router' not in vars(api)
+    host_router = dashboard_router(api, 'pilotage')
+    assert [(r.path, r.methods) for r in host_router.routes] == [(r.path, r.methods) for r in api._router.routes]
+    cfg_path = tmp_path / 'pilotage.yaml'
+    cfg = yaml.safe_load(cfg_path.read_text())
+    cfg['products']['cloudflare'] = {'token_env': 'PILOTAGE_CLOUDFLARE_TOKEN'}
+    cfg_path.write_text(yaml.safe_dump(cfg))
+    assert first.get('/products').status_code == 200
+    assert calls[-1] == 'fixture-one'
+    assert requested_names[-1] == 'PILOTAGE_CLOUDFLARE_TOKEN'
+    assert client(None).get('/products').status_code == 200
+    assert calls[-1] == ''
+    cfg['products']['cloudflare'] = {'token_env': 'NOT_ALLOWED'}
+    cfg_path.write_text(yaml.safe_dump(cfg))
+    response = first.get('/products')
+    assert response.status_code == 400
+    assert 'token_env' in response.json()['detail']
+    assert 'NOT_ALLOWED' not in response.text
+    assert 'fixture-one' not in response.text
+    assert first.get('/products/missing').status_code == 400
+    assert first.post('/products/missing/card', json={'aspect': 'usage'}).status_code == 400
 
 
 def create(**kwargs):
@@ -1458,7 +1508,7 @@ def test_english_aspect_labels_and_optional_launch_skill(env, tmp_path, monkeypa
     assert by_key['securite']['label'] == 'Security'
     assert by_key['prospects']['summary'].startswith('2 sign-ups confirmed;')
     assert by_key['strategie']['create']['title'] == 'Choose the launch mode for Recipe Box'
-    monkeypatch.setattr(api, '_products_data', lambda: (0, [], [entry]))
+    monkeypatch.setattr(api, '_products_data', lambda token: (0, [], [entry]))
     response = env[0].post('/products/recipe-box/card', json={'aspect':'strategie'})
     assert response.status_code == 200, response.text
     with kbc.connect_closing(board='default') as conn:

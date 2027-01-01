@@ -1,9 +1,16 @@
 name: pilotage
 label: Pilotage
-version: 3.80.0
+version: 3.80.1
 requires_hermes: ">=1.1.0"
 # State-file locking supports Linux, macOS and Windows.
 platforms: [linux, macos, windows]
+optional_env:
+  - name: CLOUDFLARE_API_TOKEN
+    description: Cloudflare API token for product analytics and feedback
+    password: true
+  - name: PILOTAGE_CLOUDFLARE_TOKEN
+    description: Alternative Cloudflare API token for Pilotage
+    password: true
 config_schema:
   queue_view:
     type: str

@@ -89,7 +89,7 @@ def test_fresh_home_copied_plugin(tmp_path, monkeypatch):
     spec.loader.exec_module(module)
     assert Path(sys.modules['pilotage_config'].__file__).is_relative_to(plugin)
     app = FastAPI()
-    app.include_router(module.router)
+    app.include_router(module.dashboard_backend.build_router(None))
     client = TestClient(app)
     outputs = []
     for route in ('/overview', '/metrics?days=7', '/indicators?days=7', '/config', '/queue'):
