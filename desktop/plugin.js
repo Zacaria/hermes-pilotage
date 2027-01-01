@@ -3640,7 +3640,17 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const frame=useRef(null);
     const at=Math.min(index,Math.max(0,items.length-1)),current=items[at];
     const move=d=>setIndex(i=>(Math.min(i,items.length-1)+d+items.length)%items.length);
-    useEffect(()=>{const key=e=>{if(/^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName)||!items.length)return;if(e.key==='ArrowRight')move(1);if(e.key==='ArrowLeft')move(-1);};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[items.length]);
+    useEffect(()=>{
+      const key=e=>{
+        if(!items.length || (e.key!=='ArrowRight' && e.key!=='ArrowLeft')) return;
+        if(e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        if(e.target.isContentEditable || e.target.closest?.('textarea,input,select,[role="slider"],[role="separator"],[role="tab"]')) return;
+        if(document.querySelector('[aria-modal="true"]')) return;
+        move(e.key==='ArrowRight' ? 1 : -1);
+      };
+      window.addEventListener('keydown',key);
+      return()=>window.removeEventListener('keydown',key);
+    },[items.length]);
     // Each new question lands like the next line on a board; the frame, actions and arrows stay put.
     const shown=current ? current.board+current.task_id : '';
     useEffect(()=>{const runs=frame.current ? enter(frame.current.querySelectorAll('.deck-body,.deck-count b')) : null;return()=>runs&&runs.forEach(r=>{ r.cancel(); });},[shown,all]);
