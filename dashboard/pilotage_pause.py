@@ -18,7 +18,7 @@ def _note():
                 'The desks were blocked in Pilotage or by hand; this is not a fault: '
                 'do not debug it and do not change max_spawn. For a throwaway board only, use '
                 f'`hermes kanban dispatch --max 1`. Read the state with `python {script}`.')
-    except Exception:
+    except Exception:  # noqa: BLE001 (a hook must never break the turn)
         return None
 
 
@@ -32,6 +32,6 @@ def transform_terminal_output(command='', output='', **kwargs):
         if re.search(r'\bkanban\b.*\bdispatch\b', command) and re.search(r'Spawned:\s+0\b|"spawned":\s*\[\]', output):
             note = _note()
             return f'{output}\n{note}' if note else None
-    except Exception:
+    except Exception:  # noqa: BLE001, S110 (a hook must never break the turn)
         pass
     return None

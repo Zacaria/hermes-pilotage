@@ -42,7 +42,7 @@ class EventRecorder:
     def _enqueue(self, kind, payload):
         try:
             self.queue.put_nowait((kind, payload))
-        except Exception:
+        except Exception:  # noqa: BLE001, S110 (recording an event must never disturb Hermes)
             pass
 
     def request(self, **kw):
@@ -84,11 +84,11 @@ class EventRecorder:
                 elif kind == 'approval' and p.get('choice'):
                     db.execute('INSERT INTO approvals VALUES (?,?,?,?,?)', (now, p.get('session_id'), p.get('pattern_key'), str(p.get('description') or '')[:120], p.get('choice')))
                 db.commit()
-            except Exception:
+            except Exception:  # noqa: BLE001 (the recording thread must survive any event)
                 if db:
                     try:
                         db.rollback()
-                    except Exception:
+                    except Exception:  # noqa: BLE001, S110 (the recording thread must survive any event)
                         pass
             finally:
                 self.queue.task_done()

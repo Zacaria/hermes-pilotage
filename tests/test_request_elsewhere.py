@@ -1,8 +1,9 @@
 import subprocess
 from pathlib import Path
 
-from hermes_cli import kanban_db as kb, kanban_db_connect as kbc, projects_db
-from test_pilotage_api import env
+from hermes_cli import kanban_db as kb
+from hermes_cli import kanban_db_connect as kbc
+from hermes_cli import projects_db
 
 
 def test_projects_picker(env):

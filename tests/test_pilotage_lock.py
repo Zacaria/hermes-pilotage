@@ -68,8 +68,6 @@ def test_retry_only_on_windows(monkeypatch):
 
 def test_nonblocking_lock_raises(tmp_path):
     path = tmp_path / 'lock'
-    with path.open('a+') as first, path.open('a+') as second:
-        with pilotage_lock.locked(first):
-            with pytest.raises(BlockingIOError):
-                with pilotage_lock.locked(second, nonblocking=True):
-                    pass
+    with (path.open('a+') as first, path.open('a+') as second, pilotage_lock.locked(first),
+          pytest.raises(BlockingIOError), pilotage_lock.locked(second, nonblocking=True)):
+        pass

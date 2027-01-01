@@ -2,7 +2,6 @@
 from pathlib import Path
 
 import pytest
-from test_pilotage_api import env
 
 PKG = Path(__file__).resolve().parents[1]
 

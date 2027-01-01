@@ -1,12 +1,12 @@
 import importlib.util
-import json
 import re
 import sys
 from pathlib import Path
 
 import yaml
-from hermes_cli import kanban_db as kb, kanban_db_connect as kbc
-from test_pilotage_api import env, public_fixture
+from hermes_cli import kanban_db as kb
+from hermes_cli import kanban_db_connect as kbc
+from test_pilotage_api import public_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -70,4 +70,4 @@ def test_settings_are_read_with_the_yaml_library_hermes_ships(tmp_path, monkeypa
     path.write_text('language: [')
     assert module._read(path)[1] == ['Unable to read configuration']
     shipped = [p for p in ROOT.rglob('*.py') if 'tests' not in p.relative_to(ROOT).parts]
-    assert not [p.name for p in shipped if re.search(r'^\s*(import yaml|from yaml)\b', p.read_text(), re.M)]
+    assert not [p.name for p in shipped if re.search(r'^\s*(import yaml|from yaml)\b', p.read_text(), re.MULTILINE)]

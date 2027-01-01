@@ -2,9 +2,9 @@
 import json
 import sqlite3
 
-from persistence_assembly import profile_scope, store_location
 from hermes_cli import kanban_db_connect as kbc
-from test_pilotage_api import env, create
+from persistence_assembly import profile_scope, store_location
+from test_pilotage_api import create
 
 
 def test_thinking_level(env):
@@ -102,6 +102,7 @@ def test_direct_usage_and_missing_cards(env, tmp_path):
 def test_router_receipts_and_running_admission(env, tmp_path, monkeypatch):
     import hashlib
     import uuid
+
     import yaml
     client, _ = env
     task = create()

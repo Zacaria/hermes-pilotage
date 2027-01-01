@@ -15,7 +15,7 @@ import threading
 import time as time_mod
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone, time
+from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -115,12 +115,12 @@ def lock(path, nonblocking=False):
 
 def parse_date(value):
     if not value: return None
-    date = datetime.fromisoformat(value.replace('Z', '+00:00'))
+    date = datetime.fromisoformat(value)
     if date.tzinfo is None: raise ValueError('date has no timezone')
     return date
 
 
-def utc(date): return date.astimezone(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z') if date else None
+def utc(date): return date.astimezone(UTC).isoformat(timespec='seconds').replace('+00:00', 'Z') if date else None
 
 
 class Sync:
@@ -128,10 +128,10 @@ class Sync:
 
     def __init__(self, ctx, settings, now=None):
         self.ctx, self.s, self.fixed_now = ctx, settings, now
-        self.now = now or datetime.now(timezone.utc)
+        self.now = now or datetime.now(UTC)
 
     def clock(self):
-        return self.fixed_now or datetime.now(timezone.utc)
+        return self.fixed_now or datetime.now(UTC)
 
     # --- Buffer and the model, through the plugin API ---------------------------------------
 
@@ -373,7 +373,7 @@ class Sync:
                 item.update(state='done', error=None, result=result); applied += 1
             except Refusal as exc:
                 item.update(state='failed', error=str(exc))
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 (one failed change must not stop the queue)
                 logger.warning('Pilotage: queued change %s not applied (%s: %s)', item['id'], type(exc).__name__, exc)
                 reason = str(exc) if isinstance(exc, Truncated) else None
                 if item['state'] in ('creating', 'uncertain'):
@@ -393,7 +393,7 @@ class Sync:
             try:
                 self.buffer('list_posts', {'organizationId': self.s.organization, 'channelIds': list(self.s.channels.values()),
                                            'status': ['draft', 'scheduled'], 'first': 1})
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 (any failure is reported as the job's result)
                 return self.failed(exc)
 
         def prepare(items):
@@ -405,7 +405,7 @@ class Sync:
         while True:
             applied += self.apply(attempted)
             try: count = self.snapshot()
-            except Exception as exc: return self.failed(exc)
+            except Exception as exc: return self.failed(exc)  # noqa: BLE001 (any failure is reported as the job's result)
             self.log({'id':'snapshot','kind':'snapshot'}, 'done')
             # A change queued while the posts were being read is applied now, not an hour later.
             if not self.waiting(attempted):

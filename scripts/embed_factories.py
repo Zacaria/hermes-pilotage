@@ -31,7 +31,7 @@ def split(plugin):
 
 
 def names(module):
-    listed = re.search(r'var factories = \[(.*?)\n  \];', module, re.S).group(1)
+    listed = re.search(r'var factories = \[(.*?)\n  \];', module, re.DOTALL).group(1)
     return re.findall(r'\bname: "([^"]+)"', listed)
 
 
@@ -40,7 +40,7 @@ def embed(root, version=None):
     pin = json.loads(pin_path.read_text(encoding='utf-8'))
     if version:
         sums = fetch(f'{RELEASES}/v{version}/SHA256SUMS').decode()
-        pin = {'version': version, 'sha256': re.search(r'^([0-9a-f]{64})  havesome-factories\.js$', sums, re.M).group(1)}
+        pin = {'version': version, 'sha256': re.search(r'^([0-9a-f]{64})  havesome-factories\.js$', sums, re.MULTILINE).group(1)}
     data = fetch(f"{RELEASES}/v{pin['version']}/havesome-factories.js")
     found = hashlib.sha256(data).hexdigest()
     if found != pin['sha256']:

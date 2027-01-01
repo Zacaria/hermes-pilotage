@@ -30,7 +30,7 @@ const snapshots = (names, age) => ({'pilotage:config': JSON.stringify(config), '
     const context = await browser.newContext({viewport: {width: 1280, height: 900}, reducedMotion:'reduce'}), page = await context.newPage(), errors = [];
     if (clock) await page.clock.install();
     page.on('pageerror', e => { errors.push(e.message); console.error('pageerror:',e.message); }); page.on('console', m => { if (m.type()==='error') console.error('console:',m.text()); });
-    await page.addInitScript(items => Object.entries(items).forEach(([k, v]) => localStorage.setItem(k, v)), stored);
+    await page.addInitScript(items => Object.entries(items).forEach(([k, v]) => { localStorage.setItem(k, v); }), stored);
     await page.route('http://pilotage.test/**', route => {
       const name = new URL(route.request().url()).pathname.slice(1);
       const files = {'': html, 'entry.js': entry, 'plugin.js': source, 'sdk.js': 'export const host={}, ROUTES_AREA="routes", SIDEBAR_NAV_AREA="sidebar";'};

@@ -5,20 +5,20 @@ import json
 import os
 import threading
 import time
-from datetime import datetime, timezone, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
-from hermes_sdk import McpResult
 
 import pytest
 import yaml
+from hermes_sdk import McpResult
 
 PKG = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('buffer_sync_under_test', PKG / 'buffer_sync.py')
 s = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(s)
 
-NOW = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
+NOW = datetime(2026, 1, 1, 12, tzinfo=UTC)
 CHANNELS = {'linkedin': 'linkedin-id', 'x': 'x-id'}
 
 def post(i, channel='linkedin', status='draft', day=3, text=None):
@@ -161,9 +161,9 @@ def test_review_edit_and_retry(env):
 
 def test_review_refusals_and_validation(env):
     b = Buffer(post('a', text='changed'), post('x', 'x'), post('s', status='scheduled'))
-    for args in [dict(post_id='a', expected='old', text='new'), dict(post_id='s', expected='s', validate=True), dict(post_id='x', expected='x', text='x'*281)]:
+    for args in [{'post_id': 'a', 'expected': 'old', 'text': 'new'}, {'post_id': 's', 'expected': 's', 'validate': True}, {'post_id': 'x', 'expected': 'x', 'text': 'x'*281}]:
         queue(env, 'review', args); run(b); assert item(env)['state'] == 'failed'
-    queue(env, 'review', dict(post_id='a', expected='changed', validate=True)); run(b)
+    queue(env, 'review', {'post_id': 'a', 'expected': 'changed', 'validate': True}); run(b)
     assert item(env)['state'] == 'done' and 'a' in validations()['validated_post_ids']
 
 

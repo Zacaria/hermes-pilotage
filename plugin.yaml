@@ -1,6 +1,6 @@
 name: pilotage
 label: Pilotage
-version: 3.80.1
+version: 3.81.5
 requires_hermes: ">=1.1.0"
 # State-file locking supports Linux, macOS and Windows.
 platforms: [linux, macos, windows]

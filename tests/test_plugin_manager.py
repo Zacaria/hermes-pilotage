@@ -117,5 +117,5 @@ def test_real_plugin_manager(tmp_path):
     env.update(HOME=str(tmp_path), HERMES_HOME=str(home))
     agent = os.environ.get('HERMES_AGENT_DIR', str(Path.home() / '.hermes' / 'hermes-agent'))
     out = subprocess.run([sys.executable, '-c', SCRIPT, agent], env=env, cwd=tmp_path,
-                         capture_output=True, text=True, timeout=120)
+                         capture_output=True, check=False, text=True, timeout=120)
     assert out.returncode == 0 and out.stdout.strip().endswith('OK'), out.stdout + out.stderr

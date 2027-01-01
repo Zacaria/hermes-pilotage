@@ -4,8 +4,8 @@ import subprocess
 from pathlib import Path
 
 from hermes_sdk import Plugin, approval, input, terminal, turn
-from hermes_sdk.hooks import AddContext, ReplaceOutput
 from hermes_sdk.commands import CliArgument, CliResult
+from hermes_sdk.hooks import AddContext, ReplaceOutput
 
 
 def _load(name, relative):

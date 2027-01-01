@@ -1,3 +1,4 @@
+// biome-ignore-start lint: bundled libraries (motion, havesome-factories), checked in their own repositories
 // motion/mini 12.43.0, MIT — https://github.com/motiondivision/motion
 var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDescriptor;var re=Object.getOwnPropertyNames;var ie=Object.prototype.hasOwnProperty;var ne=(t,e)=>{for(var o in e)M(t,o,{get:e[o],enumerable:!0})},ae=(t,e,o,r)=>{if(e&&typeof e=="object"||typeof e=="function")for(let i of re(e))!ie.call(t,i)&&i!==o&&M(t,i,{get:()=>e[i],enumerable:!(r=oe(e,i))||r.enumerable});return t};var se=t=>ae(M({},"__esModule",{value:!0}),t);var le={};ne(le,{animate:()=>L});var h=()=>{};function B(t){let e;return()=>(e===void 0&&(e=t()),e)}var D=t=>t;var d=t=>t*1e3,g=t=>t/1e3;var P=t=>Array.isArray(t)&&typeof t[0]=="number";var z=(t,e,o=10)=>{let r="",i=Math.max(Math.round(e/o),2);for(let m=0;m<i;m++)r+=Math.round(t(m/(i-1))*1e4)/1e4+", ";return`linear(${r.substring(0,r.length-2)})`};var me=t=>t!==null;function j(t,{repeat:e,repeatType:o="loop"},r,i=1){let m=t.filter(me),c=i<0||e&&o!=="loop"&&e%2===1?0:m.length-1;return!c||r===void 0?m[c]:r}var V=class{constructor(){this.updateFinished()}get finished(){return this._finished}updateFinished(){this._finished=new Promise(e=>{this.resolve=e})}notifyFinished(){this.resolve()}then(e,o){return this.finished.then(e,o)}};function w(t){for(let e=1;e<t.length;e++)t[e]??(t[e]=t[e-1])}var S=t=>t.startsWith("--");function q(t,e,o){S(e)?t.style.setProperty(e,o):t.style[e]=o}var H={};function A(t,e){let o=B(t);return()=>H[e]??o()}var $=A(()=>window.ScrollTimeline!==void 0,"scrollTimeline");var E=A(()=>{try{document.createElement("div").animate({opacity:0},{easing:"linear(0, 1)"})}catch{return!1}return!0},"linearEasing");var x=([t,e,o,r])=>`cubic-bezier(${t}, ${e}, ${o}, ${r})`;var C={linear:"linear",ease:"ease",easeIn:"ease-in",easeOut:"ease-out",easeInOut:"ease-in-out",circIn:x([0,.65,.55,1]),circOut:x([.55,0,1,.45]),backIn:x([.31,.01,.66,-.59]),backOut:x([.33,1.53,.69,.99])};function F(t,e){if(t)return typeof t=="function"?E()?z(t,e):"ease-out":P(t)?x(t):Array.isArray(t)?t.map(o=>F(o,e)||C.easeOut):C[t]}function _(t,e,o,{delay:r=0,duration:i=300,repeat:m=0,repeatType:u="loop",ease:c="easeOut",times:s}={},n=void 0){let a={[e]:o};s&&(a.offset=s);let l=F(c,i);Array.isArray(l)&&(a.easing=l);let p={delay:r,duration:i,easing:Array.isArray(l)?"linear":l,fill:"both",iterations:m+1,direction:u==="reverse"?"alternate":"normal"};return n&&(p.pseudoElement=n),t.animate(a,p)}function U(t){return typeof t=="function"&&"applyToOptions"in t}function Z({type:t,...e}){return U(t)&&E()?t.applyToOptions(e):(e.duration??(e.duration=300),e.ease??(e.ease="easeOut"),e)}var y=class extends V{constructor(e){if(super(),this.finishedTime=null,this.isStopped=!1,this.manualStartTime=null,!e)return;let{element:o,name:r,keyframes:i,pseudoElement:m,allowFlatten:u=!1,finalKeyframe:c,onComplete:s}=e;this.isPseudoElement=!!m,this.allowFlatten=u,this.options=e,h(typeof e.type!="string",`Mini animate() doesn't support "type" as a string.`,"mini-spring");let n=Z(e);this.animation=_(o,r,i,n,m),n.autoplay===!1&&this.animation.pause(),this.animation.onfinish=()=>{if(this.finishedTime=this.time,!m){let a=j(i,this.options,c,this.speed);this.updateMotionValue&&this.updateMotionValue(a),q(o,r,a),this.animation.cancel()}s?.(),this.notifyFinished()}}play(){this.isStopped||(this.manualStartTime=null,this.animation.play(),this.state==="finished"&&this.updateFinished())}pause(){this.animation.pause()}complete(){this.animation.finish?.()}cancel(){try{this.animation.cancel()}catch{}}stop(){if(this.isStopped)return;this.isStopped=!0;let{state:e}=this;e==="idle"||e==="finished"||(this.updateMotionValue?this.updateMotionValue():this.commitStyles(),this.isPseudoElement||this.cancel())}commitStyles(){let e=this.options?.element;!this.isPseudoElement&&e?.isConnected&&this.animation.commitStyles?.()}get duration(){let e=this.animation.effect?.getComputedTiming?.().duration||0;return g(Number(e))}get iterationDuration(){let{delay:e=0}=this.options||{};return this.duration+g(e)}get time(){return g(Number(this.animation.currentTime)||0)}set time(e){let o=this.finishedTime!==null;this.manualStartTime=null,this.finishedTime=null,this.animation.currentTime=d(e),o&&this.animation.pause()}get speed(){return this.animation.playbackRate}set speed(e){e<0&&(this.finishedTime=null),this.animation.playbackRate=e}get state(){return this.finishedTime!==null?"finished":this.animation.playState}get startTime(){return this.manualStartTime??Number(this.animation.startTime)}set startTime(e){this.manualStartTime=this.animation.startTime=e}attachTimeline({timeline:e,rangeStart:o,rangeEnd:r,observe:i}){return this.allowFlatten&&this.animation.effect?.updateTiming({easing:"linear"}),this.animation.onfinish=null,e&&$()?(this.animation.timeline=e,o&&(this.animation.rangeStart=o),r&&(this.animation.rangeEnd=r),D):i(this)}};var b=class{constructor(e){this.stop=()=>this.runAll("stop"),this.animations=e.filter(Boolean)}get finished(){return Promise.all(this.animations.map(e=>e.finished))}getAll(e){return this.animations[0][e]}setAll(e,o){for(let r=0;r<this.animations.length;r++)this.animations[r][e]=o}attachTimeline(e){let o=this.animations.map(r=>r.attachTimeline(e));return()=>{o.forEach((r,i)=>{r&&r(),this.animations[i].stop()})}}get time(){return this.getAll("time")}set time(e){this.setAll("time",e)}get speed(){return this.getAll("speed")}set speed(e){this.setAll("speed",e)}get state(){return this.getAll("state")}get startTime(){return this.getAll("startTime")}get duration(){return J(this.animations,"duration")}get iterationDuration(){return J(this.animations,"iterationDuration")}runAll(e){this.animations.forEach(o=>o[e]())}play(){this.runAll("play")}pause(){this.runAll("pause")}cancel(){this.runAll("cancel")}complete(){this.runAll("complete")}};function J(t,e){let o=0;for(let r=0;r<t.length;r++){let i=t[r][e];i!==null&&i>o&&(o=i)}return o}var T=class extends b{then(e,o){return this.finished.finally(e).then(()=>{})}};var X=new WeakMap,I=(t,e="")=>`${t}:${e}`;function R(t){let e=X.get(t);return e||(e=new Map,X.set(t,e)),e}function Y(t,e){if(t?.inherit&&e){let{inherit:o,...r}=t;return{...e,...r}}return t}function k(t,e){let o=t?.[e]??t?.default??t;return o!==t?Y(o,t):o}var Q=["borderTopLeftRadius","borderTopRightRadius","borderBottomRightRadius","borderBottomLeftRadius"];var ee=new Set(["borderWidth","borderTopWidth","borderRightWidth","borderBottomWidth","borderLeftWidth","borderRadius",...Q,"width","maxWidth","height","maxHeight","top","right","bottom","left","inset","insetBlock","insetBlockStart","insetBlockEnd","insetInline","insetInlineStart","insetInlineEnd","padding","paddingTop","paddingRight","paddingBottom","paddingLeft","paddingBlock","paddingBlockStart","paddingBlockEnd","paddingInline","paddingInlineStart","paddingInlineEnd","margin","marginTop","marginRight","marginBottom","marginLeft","marginBlock","marginBlockStart","marginBlockEnd","marginInline","marginInlineStart","marginInlineEnd","fontSize","backgroundPositionX","backgroundPositionY"]);function O(t,e){for(let o=0;o<t.length;o++)typeof t[o]=="number"&&ee.has(e)&&(t[o]=t[o]+"px")}function N(t,e,o){if(t==null)return[];if(t instanceof EventTarget)return[t];if(typeof t=="string"){let r=document;e&&(r=e.current);let i=o?.[t]??r.querySelectorAll(t);return i?Array.from(i):[]}return Array.from(t).filter(r=>r!=null)}function v(t,e){let o=window.getComputedStyle(t);return S(e)?o.getPropertyValue(e):o[e]}function te(t,e,o,r){if(t==null)return[];let i=N(t,r),m=i.length;h(!!m,"No valid elements provided.","no-valid-elements");let u=[];for(let s=0;s<m;s++){let n=i[s],a={...o};typeof a.delay=="function"&&(a.delay=a.delay(s,m));for(let l in e){let p=e[l];Array.isArray(p)||(p=[p]);let f={...k(a,l)};f.duration&&(f.duration=d(f.duration)),f.delay&&(f.delay=d(f.delay));let W=R(n),G=I(l,f.pseudoElement||""),K=W.get(G);K&&K.stop(),u.push({map:W,key:G,unresolvedKeyframes:p,options:{...f,element:n,name:l,allowFlatten:!a.type&&!a.ease}})}}for(let s=0;s<u.length;s++){let{unresolvedKeyframes:n,options:a}=u[s],{element:l,name:p,pseudoElement:f}=a;!f&&n[0]===null&&(n[0]=v(l,p)),w(n),O(n,p),!f&&n.length<2&&n.unshift(v(l,p)),a.keyframes=n}let c=[];for(let s=0;s<u.length;s++){let{map:n,key:a,options:l}=u[s],p=new y(l);n.set(a,p),p.finished.finally(()=>n.delete(a)),c.push(p)}return c}var pe=t=>{function e(o,r,i){return new T(te(o,r,i,t))}return e},L=pe();return se(le);})();
 // >>> havesome-factories (scripts/embed_factories.py): do not edit by hand
@@ -2693,6 +2694,7 @@ var HavesomeFactories = (() => {
 HavesomeFactories = HavesomeFactories.default;
 export { HavesomeFactories };
 // <<< havesome-factories
+// biome-ignore-end lint: bundled libraries (motion, havesome-factories), checked in their own repositories
 // Pilotage, a status page in the Hermes Webapp (desktop plugin SDK, disk mode).
 // Desktop half of the `pilotage` package (plugin.yaml): `hermes plugins install` + `update` bring it
 // to ~/.hermes/desktop-plugins/pilotage/ (docs/pilotage.md). Reads
@@ -2706,7 +2708,7 @@ const Factory = HavesomeFactories.withReact({createElement:h, Fragment, useEffec
 const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === name);
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.80.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.81.5'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -2819,7 +2821,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   function Ico({name, cls}) {
     const portal = useShell();
     const className = 'ico' + (cls ? ' ' + cls : '');
-    if (HOST[name] && sdk.icons && sdk.icons[HOST[name]]) return h(sdk.icons[HOST[name]], {className, 'aria-hidden':true});
+    if (HOST[name] && sdk.icons?.[HOST[name]]) return h(sdk.icons[HOST[name]], {className, 'aria-hidden':true});
     if (portal && PIXEL[name] && sdk.PixelIcon) return h(sdk.PixelIcon, {name:PIXEL[name], className, 'aria-hidden':true});
     return h('svg',{className,viewBox:'0 0 24 24',width:18,height:18,fill:'none',stroke:'currentColor',strokeWidth:1.6,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true,dangerouslySetInnerHTML:{__html:ICONS[name] || ICONS.out}});
   }
@@ -2850,7 +2852,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   // (slower, opacity only, never a flash).
   const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   function enter(nodes, stagger) {
-    if (!nodes || !nodes.length) return null;
+    if (!nodes?.length) return null;
     const list = Array.from(nodes), calm = reduced();
     return list.map((n, i) => MotionMini.animate(n, calm ? {opacity:[0.25,1]} : {opacity:[0,1], transform:['translateY(10px)','none']}, {duration:calm ? 0.6 : 0.45, delay:(stagger || 0) * i, ease:'easeOut'}));
   }
@@ -2871,10 +2873,10 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   // Hermes mounts a plugin's API on its first request (first opening after it is switched on): the others
   // sent meanwhile get a bare 404 « Not Found », never handled, so they are sent once more.
   const SDK = {fetchJSON: (url, opts) => {
-    const at = profileScope(), write = !!(opts && opts.body);
+    const at = profileScope(), write = !!(opts?.body);
     const send = () => rest(url.slice(API.length - 1), write ? {method: opts.method, body: JSON.parse(opts.body), timeoutMs: opts.timeoutMs} : {});
     const same = () => { if (at !== profileScope()) throw new Error('profile changed'); };
-    const reply = send().catch(e => { if (!/\b404\b.*"Not Found"/.test(e && e.message)) throw e; return new Promise(done => setTimeout(done, 500)).then(() => { same(); return send(); }); });
+    const reply = send().catch(e => { if (!/\b404\b.*"Not Found"/.test(e?.message)) throw e; return new Promise(done => setTimeout(done, 500)).then(() => { same(); return send(); }); });
     return write ? reply : reply.then(value => { same(); return value; });
   }};
   const defaultConfig = () => ({language:'en', timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', owner:'user', queue_view:'Line', modules:{requests:false,products:false,communications:false}, steward:null, warnings:[]});
@@ -2900,7 +2902,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     en: {
       plannedModel:'Planned model', modelsUsed:'Models used', modelsByRun:'By run', modelTurnOne:'{count} turn', modelTurnOther:'{count} turns', modelTokens:'{count}\u00a0tokens', modelEffort:'effort {effort}', thinkingLight:'Light thinking', thinkingNormal:'Normal thinking', thinkingIntense:'Intense thinking', thinkingSetting:'set to {effort}', modelNotMeasured:'Model not measured', modelReadFailed:'Could not read models',
       indTrend:'Trend', indTrendDays:'last {days} days', indTrendToday:'today, so far', indTrendFew:'Not enough measured days yet: {labels}.', indTrendUsage:'Tokens are counted on the day usage was first seen.',
-      rackUpdating:'updating…', indBrushOne:'{count} day', indBrushOther:'{count} days',
+      rackUpdating:'updating…', indBrushOne:'{count} day', indBrushOther:'{count} days', activityWork:'{count} at work', activityMineOne:'{count} waiting on you', activityMineOther:'{count} waiting on you', activityTitle:'Pilotage: cards of {profile}',
+      pulseMore:'Show four more figures', pulseLess:'Show fewer figures',
       queueDetails:'Queue details',
       queueUnassignedWarning:'No profile assigned to this ready card',
       indOwnProfile:'Sessions, questions and approvals of this profile only; tokens and cost per card need every profile. To count the others too, set share_profiles in pilotage.yaml.',
@@ -2915,7 +2918,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       relDraftHelp:'The draft will appear here when it is ready. You can cancel it while you wait.', relCopyCard:'Copy the agent’s card number', relReadyHelp:'Review the notes, then publish or send the agent a remark.', relFailedHelp:'After checking the error, retry or send the agent a remark.',
       relTitle:'Milestone', relLoading:'Reading the versions…', relReadFailed:'The versions of this project could not be read.', relStage:'Stage', relBuilding:'Building', relTesters:'With testers', relToTesters:'Nothing is published now: the stable version only moves when you publish a milestone.', relToBuilding:'Those who follow “stable” get nothing new; published versions stay in place.', relClosed:'Pending milestone closed.', relStageLocked:'Publishing: the stage can be changed once it is done.', relReady:'Milestone ready to publish', relNone:'no stable version yet', relPrepare:'Prepare a milestone', relUnpublished:'Not yet published', relNothing:'Nothing new since the stable version.', relDrafting:'An agent is writing the milestone.', relRemark:'Your remark: {remark}', relCancel:'Cancel this milestone', relReadyTitle:'{name} {version} is ready to publish', relNothingOut:'Nothing ships until you approve it.', relChangelog:'Changelog, editable', relTries:'Try first', relPublish:'Publish {version} to stable', relNotYet:'Not yet', relMissing:'What is missing?', relMissingHelp:'Your answer goes to the project’s agent. Stable does not move.', relSend:'Send to the agent', relReturn:'Back', relPublishing:'Publishing', relStep_tests:'Tests run again on this version', relStep_release:'Tag v{version} and changelog published', relStep_stable:'The stable branch moves forward', relState_done:'done', relState_running:'running', relState_failed:'failed', relState_waiting:'waiting', relFailed:'Publishing failed', relStill:'The stable branch did not move.', relDetail:'Details', relPublished:'{version} is the stable version', relReceive:'Those who chose “stable” get it at their next update.', relLog:'Published changelog', relRevert:'Go back to {version}', relReverted:'{version} is the stable version again', relRevertedHelp:'{from} stays in {branch}. Data saved in between does not change.',
       sheetLatest:'Latest update', sheetNoNews:'No news from the agent yet.', sheetWaiting:'Waiting for your answer', sheetAnswered:'You replied', sheetWorking:'An agent is on it', sheetDone:'Done', sheetReplied:'Your reply, {date}: {body}',
-      sheetSave:'Save', sheetLoading:'Loading…', sheetEdit:'Edit description', sheetResult:'Result', sheetComment:'Comment', sheetCommentPlaceholder:'Add a comment…', sheetRequeue:'Note & requeue', sheetStatus:'Status', sheetLocked:'This status is managed by the dispatcher.', sheetCopyId:'Copy id', sheetCopyTitle:'Copy title', sheetArchive:'Archive', sheetProfileDefault:'Profile default', sheetUnassigned:'Unassigned', sheetPriority:'Priority', sheetBlockReason:'Block reason', sheetRecurrences:'Block recurrences', sheetFailures:'Consecutive failures', sheetWorkspace:'Workspace', sheetBlockedBy:'Blocked by', sheetBlocks:'Blocks', sheetCreatedBy:'Created by', sheetWorker:'Worker pid', sheetAttach:'Attach a file',
+      sheetSave:'Save', sheetLoading:'Loading…', sheetEdit:'Edit description', sheetResult:'Result', sheetComment:'Comment', sheetCommentPlaceholder:'Add a comment…', sheetRequeue:'Note & requeue', sheetStatus:'Status', sheetLocked:'This status is managed by the dispatcher.', sheetCopyId:'Copy id', sheetCopyTitle:'Copy title', sheetArchive:'Archive', sheetModelSearch:'Search models…', sheetModelSearchLabel:'Search models or providers', sheetModelClear:'Clear model search', sheetModelEmpty:'No models found. Try another search.', sheetProfileDefault:'Profile default', sheetUnassigned:'Unassigned', sheetPriority:'Priority', sheetBlockReason:'Block reason', sheetRecurrences:'Block recurrences', sheetFailures:'Consecutive failures', sheetWorkspace:'Workspace', sheetBlockedBy:'Blocked by', sheetBlocks:'Blocks', sheetCreatedBy:'Created by', sheetWorker:'Worker pid', sheetAttach:'Attach a file',
       logoChoose:'Project image: choose or change', logoChange:'Change image', logoRemove:'Remove image', logoChanged:'Image changed', logoRemoved:'Image removed', logoUndo:'Undo', logoType:'Choose a PNG, JPEG, GIF, WebP or SVG image.',
       voiceRecord:'Record a voice note', voiceStop:'Stop', voiceCancel:'Cancel', voiceRecording:'Recording {time}', voiceTranscribing:'Transcribing…', voiceBlocked:'Microphone permission blocked.', voiceMissing:'No microphone found.', voiceUnavailable:'Microphone unavailable.', voiceEmpty:'Nothing heard. Try again.',
       attachImage:'Attach an image', removeImage:'Remove image', moreActions:'More actions', imageType:'Choose a PNG, JPEG, GIF or WebP image.', imageSize:'Images must be at most 10 MB.', imageCount:'You can attach up to 4 images.', imageRead:'Could not read the image.',
@@ -2927,7 +2930,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       sceneFailed:'This view could not load: Line is shown instead.', sceneAllProjects:'Show every project', houseEnlarge:'Enlarge', houseReduce:'Reduce', houseLabelReady:'Ready · {count}', houseLabelScheduled:'Scheduled · {count}', houseLabelWork:'At work · {count}/{max}', houseLabelWorkOpen:'At work · {count}', houseLabelMine:'Waiting on you · {count}', houseLabelBlocked:'Other blocked · {count}', houseLabelExit:'Exit', houseMore:'{count} more, enlarge to see them', houseLater:'{count} more scheduled later', houseDo_write:'writing', houseDo_run:'running a command', houseDo_read:'reading', houseDo_browse:'browsing the web', houseDo_delegate:'has delegated', houseDo_think:'thinking', houseDo_idle:'silent for a while', houseStale:'no news', houseMine:'waiting on you', houseMineSince:'waiting on you since {time}', houseBlocked:'blocked', houseBlockedSince:'blocked since {time}', houseScheduled:'scheduled', houseUntil:'scheduled: {date}', houseReady:'ready: {reason}', houseReadyBare:'ready', housePerProfile:'Each profile is limited to {cap} cards at a time: the {max} desks fill up only with several profiles.', houseAdvised:'Hermes advises at most {count} desks for this machine’s memory.',
       queueUnknownLimit:'{agents} · global limit unknown · {queued}', queueTitle:'Queue', queueField:'{label}: ', queueSince:'since {time}', queueHeadline:'{agents} out of {max} · {queued}', queueFull:'{agents} out of {max}: limit reached · {queued}', queueAgentsOne:'{running} agent at work', queueAgentsOther:'{running} agents at work', queueQueuedZero:'no cards queued', queueQueuedOne:'{ready} card queued', queueQueuedOther:'{ready} cards queued', queueReady:'Ready without an agent', queueStale:'No news for {hours}\u00a0h', queueSeen:'last seen {hours}\u00a0h ago', queueQuota:'Waiting for quota', queueOther:'other provider: {alias}', queueAssignee:'Profile', queueCreated:'Created', queueStarted:'Started', queueHeartbeat:'Last heartbeat', queueParents:'Parents', queueFailure:'Last failure', queueBody:'Description', queueComments:'Last comments', queueKanban:'Open Kanban', sheetOpen:'Open the card « {title} »', sheetComments:'Comments', sheetNoComments:'No comments yet.', sheetAttachments:'Attachments', sheetHistory:'History', sheetCompleted:'Completed', sheetDownload:'Download {name}', sheetDownloadAll:'Download all', sheetPreparing:'Preparing…', sheetDownloadAllTitle:'Download the {count} attachments (zip)', sheetZoomClose:'Close the image', sheetZoomIn:'Zoom in', sheetZoomOut:'Zoom out', sheetZoomFit:'Fit to screen',                 pluginDescription:"Project status, public products, questions and timelines.",
       listEmpty:"Nothing here.", listNoProject:"Cards without a project.", listSteward:"{who} attaches them.", listIdeas:"Ideas left without a follow-up. Resume, set aside or abandon.", listUntil:"until {date}", listWaitingOne:"{count} question waiting", listWaitingOther:"{count} questions waiting", countWaiting:"Waiting on you", countQueued:'queued', countRackWaiting:'you', countRackRunning:'active', countRackReview:'review', countRackDelivered:'done', countRackSort:'sort', countDeliveredOne:"delivered today", countDeliveredOther:"delivered today", countSort:"to sort",
-      offSite:"No site connected", offAdmin:"No admin page specified", offAnalytics:"No analytics connected", offLogs:"No logs specified", offDatabase:"No database specified", offUsers:"No users page specified", offRepo:"No remote repository", linkDatabase:"Database", linkUsers:"Users", linkRepo:"Repository", statusWaiting:"Waiting on you", statusProgress:"Moving", statusNone:"Nothing planned", projectNothing:"Nothing.", newThread:"New thread", newThreadTitle:"New Hermes session in {folder}", newThreadFailed:"Could not open a session: {error}", goal:"Objective", goalUndefined:"Objective to be defined", recentThreads:"Recent threads", noThreads:"No thread in this project yet.", threadsFailed:"Threads unavailable: {error}", threadUntitled:"Untitled thread", newCard:"New card", cardTitle:"Title", cardText:"Text (optional)", cardCreate:"Create the card", cardCreating:"Creating…", cardCreated:"Card created:", projectCardCreated:"Card created in triage on {board}. Nothing is assigned or started.", cancel2:"Cancel", comTodoOne:"1 post to approve", comTodoOther:"{count} posts to approve", projectWaitingHere:"Waiting on you ", projectNoWaiting:"Nothing is waiting on you on this project.", projectWork:"Work", projectOthers:"Waiting on someone else", projectCheckpoints:"Checkpoints", projectCheckpointsAria:"Checkpoints", figuresHow:"How it is calculated", figuresEmpty:"Nothing measured yet.", figuresEmptyMany:"Nothing measured across {count} products.", projectRetry:"Retry", projectTimeline:"Timeline", projectPark:"Set this project aside", projectParkHelp:"It leaves Latest news; its questions remain in Waiting on you.", projectUnavailable:"{label} unavailable: {reason}", projectMissingSentinel:"Not yet specified",
+      offSite:"No site connected", offAdmin:"No admin page specified", offAnalytics:"No analytics connected", offLogs:"No logs specified", offDatabase:"No database specified", offUsers:"No users page specified", offRepo:"No remote repository", linkDatabase:"Database", linkUsers:"Users", linkRepo:"Repository", statusWaiting:"Waiting on you", statusProgress:"Moving", statusNone:"Nothing planned", projectNothing:"Nothing.", newThread:"New thread", newThreadTitle:"New Hermes session in {folder}", newThreadFailed:"Could not open a session: {error}", goal:"Objective", goalUndefined:"Objective to be defined", recentThreads:"Recent threads", noThreads:"No thread in this project yet.", threadsFailed:"Threads unavailable: {error}", threadUntitled:"Untitled thread", newCard:"New card", cardTitle:"Title", cardText:"Text (optional)", cardCreate:"Create the card", cardCreating:"Creating…", projectCardCreated:"Card created in triage on {board}. Nothing is assigned or started.", cancel2:"Cancel", projectWaitingHere:"Waiting on you ", projectNoWaiting:"Nothing is waiting on you on this project.", projectWork:"Work", projectOthers:"Waiting on someone else", projectCheckpoints:"Checkpoints", projectCheckpointsAria:"Checkpoints", figuresHow:"How it is calculated", figuresEmpty:"Nothing measured yet.", figuresEmptyMany:"Nothing measured across {count} products.", projectRetry:"Retry", projectTimeline:"Timeline", projectPark:"Set this project aside", projectParkHelp:"It leaves Latest news; its questions remain in Waiting on you.", projectUnavailable:"{label} unavailable: {reason}", projectMissingSentinel:"Not yet specified",
       overviewNext:"Pick a card", overviewNews:"Latest news", overviewHistory:"See history",
       metricDaysValue:"{value} d", metricDeliveries:"Deliveries", metricPerDay:"{value} / day", metricPerDayShort:"{value} / d", metricDeliveredIn:"{count} in {days} days", metricDeliveredOne:"card delivered", metricDeliveredOther:"cards delivered", metricCardOne:"card", metricCardOther:"cards", metricLeadTime:"Idea to delivery", metricLeadTimeSub:"median, from card creation to delivery", metricWaiting:"Waiting on you", metricWaitingSubOne:"median, across {count} answered", metricWaitingSubOther:"median, across {count} answered", metricQuestionOne:"question", metricQuestionOther:"questions", metricRetry:"Retry rate", metricRetriesOne:"{reprises} attempt out of {essais} to retry", metricRetriesOther:"{reprises} attempts out of {essais} to retry", metricNoRetries:"no answered attempts", metricOutOf:"{reprises} out of {essais}", metricAria:"Deliveries, lead times, waiting and retries", metricPace:"PACE", metricOver:"over ", metricPeriod:"Period for the four figures", metricCurves:"14-day trends", metricByProject:"{label} by project", metricEmpty:"Nothing in this period.",
       historyWidth:"Panel width", historyBack:"Back", history:"History", historyProjects:"All projects", historyEmpty:"No deliveries in this period.", historyPrevious:"Previous day", historyNext:"Next day", historySearch:"Search projects", historyClear:"Clear projects", historyMany:"{count} projects", usageNone:"No usage in the last 14 days.", definitionMissing:"No definition in the product’s pilotage.json", figureSource:"Source: {source} · last 7 days compared with the previous 7 · read at {time}", usageSource:"Source: {source}",
@@ -2941,15 +2944,17 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       running:'In progress', ready:'Ready', todo:'To do', review:'In review', blocked:'Blocked', triage:'To sort', scheduled:'Deferred', done:'Done',
       doneMessage:'Done.', parkMenu:'Set aside ▾', month1:'1 month', month3:'3 months', never:'Never', undated:'No date', resume:'Resume', abandon:'Abandon', restart:'Restart', reassign:'Reassign', park:'Set aside', since:'since {time}',
       replyPlaceholder:'Your reply goes back with the card', abandonPlaceholder:'Why abandon?', sendUnblock:'Send and unblock', replyOk:'Reply OK and unblock', confirmAbandon:'Confirm abandonment', chooseProfile:'Choose a profile',
-      request:'A request', requestQuestion:'A request?', requestOpen:'A request?', close:'Close', cancel:'Cancel', requestSent:'Request sent.', requestFollowup:'If more detail is needed, the question will appear in Waiting on you.', cardPrefix:'Card ', another:'Another', requestPlaceholder:'What would you like to change, in your own words', project:'Project', noProject:'No project', sending:'Sending…', send:'Send',
+      request:'A request', requestQuestion:'A request?', requestOpen:'A request?', close:'Close', requestSent:'Request sent.', requestFollowup:'If more detail is needed, the question will appear in Waiting on you.', cardPrefix:'Card ', another:'Another', requestPlaceholder:'What would you like to change, in your own words', project:'Project', noProject:'No project', sending:'Sending…', send:'Send',
       visits:'Visits', actions:'Usage', signups:'Sign-ups', prospects:'Prospects', feedback:'Feedback', aspectDone:'Done', aspectProgress:'In progress', missing:'Missing', notApplicable:'Not applicable', previousWeek:'last week: {value}', check:'To check', yes:'Yes', no:'No', next:'Next up', createCard:'Create card: {title}', cardCreated:'Card created · ',
       replySent:'Reply sent, the card is moving again.', waitingReply:'Waiting on you', cancel:'Cancel', restartRequired:'This section will appear after Hermes restarts.', readFailed:'Could not load.', oneAtATime:'ONE AT A TIME', waitingOnYou:'Waiting on you ', seeOne:'One at a time', seeAll:'See all', noneWaiting:'Nothing is waiting on you.', previous:'← Previous', nextCard:'Next →',
+      boardMore:'Show more projects', boardLess:'Show fewer projects',
       versionAvailable:'Version {deployed} available (this page: {current}).', macTerminal:'In a Mac terminal:', commandCopied:'Command copied', copyCommand:'Copy command', thenReload:'then Cmd+R.', reloadPage:'Reload the page.', unmeasured:'not measured', figures:'Its figures', departures:'Departure board', lastSeven:'Last 7 days · compared with the previous 7', legend:' · – – : not measured', refresh:'Refresh', product:'Product', setAside:'set aside', nothingMeasured:'nothing measured', beforeUnmeasured:'before: not measured', before:' before', metricCustom:'Custom', metricFrom:'From ', metricTo:' to ', metricApply:'Apply', metricUndo:'Undo'
     },
     fr: {
       plannedModel:'Modèle prévu', modelsUsed:'Modèles utilisés', modelsByRun:'Par passage', modelTurnOne:'{count} tour', modelTurnOther:'{count} tours', modelTokens:'{count}\u00a0tokens', modelEffort:'effort {effort}', thinkingLight:'Réflexion légère', thinkingNormal:'Réflexion normale', thinkingIntense:'Réflexion intense', thinkingSetting:'réglage\u00a0{effort}', modelNotMeasured:'Modèle non mesuré', modelReadFailed:'Lecture des modèles impossible',
       indTrend:'Évolution', indTrendDays:'{days} derniers jours', indTrendToday:'aujourd’hui, en cours', indTrendFew:'Pas encore assez de jours mesurés : {labels}.', indTrendUsage:'Les tokens sont comptés le jour où leur usage est apparu.',
-      rackUpdating:'mise à jour…', indBrushOne:'{count} jour', indBrushOther:'{count} jours',
+      rackUpdating:'mise à jour…', indBrushOne:'{count} jour', indBrushOther:'{count} jours', activityWork:'{count} au travail', activityMineOne:'{count} à toi', activityMineOther:'{count} à toi', activityTitle:'Pilotage : cartes de {profile}',
+      pulseMore:'Voir quatre indicateurs de plus', pulseLess:'Voir moins d’indicateurs',
       queueDetails:'Détails de la file',
       queueUnassignedWarning:'Aucun profil assigné à cette carte prête',
       indOwnProfile:'Sessions, questions et accords de ce profil seulement ; tokens et coût par carte demandent tous les profils. Pour compter aussi les autres, règle share_profiles dans pilotage.yaml.',
@@ -2964,7 +2969,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       relDraftHelp:'Le brouillon apparaîtra ici quand il sera prêt. Tu peux annuler ce jalon en attendant.', relCopyCard:'Copier le numéro de la carte de l’agent', relReadyHelp:'Relis les notes, puis publie ou envoie une remarque à l’agent.', relFailedHelp:'Après avoir vérifié l’erreur, réessaie ou envoie une remarque à l’agent.',
       relTitle:'Jalon', relLoading:'Lecture des versions…', relReadFailed:'Les versions de ce projet n’ont pas pu être lues.', relStage:'Stade', relBuilding:'En construction', relTesters:'Avec testeurs', relToTesters:'Rien n’est publié maintenant : la version stable ne bouge que quand tu publies un jalon.', relToBuilding:'Ceux qui suivent « stable » ne reçoivent rien de nouveau ; les versions publiées restent en place.', relClosed:'Jalon en attente fermé.', relStageLocked:'Publication en cours : le stade se change quand elle est finie.', relReady:'Jalon prêt à publier', relNone:'pas encore de version stable', relPrepare:'Préparer un jalon', relUnpublished:'Pas encore publié', relNothing:'Rien de nouveau depuis la version stable.', relDrafting:'Un agent rédige le jalon.', relRemark:'Ta remarque : {remark}', relCancel:'Annuler ce jalon', relReadyTitle:'{name} {version} est prêt à publier', relNothingOut:'Rien ne sort tant que tu n’as pas validé.', relChangelog:'Changelog, modifiable', relTries:'À essayer avant', relPublish:'Publier la {version} en stable', relNotYet:'Pas encore', relMissing:'Qu’est-ce qui manque ?', relMissingHelp:'Ta réponse part à l’agent du projet. Stable ne bouge pas.', relSend:'Envoyer à l’agent', relReturn:'Retour', relPublishing:'Publication en cours', relStep_tests:'Tests relancés sur cette version', relStep_release:'Tag v{version} et changelog publiés', relStep_stable:'La branche stable avance', relState_done:'fait', relState_running:'en cours', relState_failed:'en échec', relState_waiting:'en attente', relFailed:'La publication a échoué', relStill:'La branche stable n’a pas bougé.', relDetail:'Détail', relPublished:'La {version} est la version stable', relReceive:'Ceux qui ont choisi « stable » la reçoivent à leur prochaine mise à jour.', relLog:'Changelog publié', relRevert:'Revenir à la {version}', relReverted:'La {version} est de nouveau la version stable', relRevertedHelp:'La {from} reste dans {branch}. Les données enregistrées entre-temps ne changent pas.',
       sheetLatest:'Dernier point', sheetNoNews:"Pas encore de nouvelles de l'agent.", sheetWaiting:'En attente de ta réponse', sheetAnswered:'Tu as répondu', sheetWorking:'Un agent y travaille', sheetDone:'Terminé', sheetReplied:'Ta réponse, {date} : {body}',
-      sheetSave:'Enregistrer', sheetLoading:'Chargement…', sheetEdit:'Modifier la description', sheetResult:'Résultat', sheetComment:'Commenter', sheetCommentPlaceholder:'Ajouter un commentaire…', sheetRequeue:'Note et relance', sheetStatus:'Statut', sheetLocked:'Ce statut est géré par le répartiteur.', sheetCopyId:'Copier l’identifiant', sheetCopyTitle:'Copier le titre', sheetArchive:'Archiver', sheetProfileDefault:'Par défaut du profil', sheetUnassigned:'Non affectée', sheetPriority:'Priorité', sheetBlockReason:'Motif du blocage', sheetRecurrences:'Blocages répétés', sheetFailures:'Échecs consécutifs', sheetWorkspace:'Espace de travail', sheetBlockedBy:'Bloquée par', sheetBlocks:'Bloque', sheetCreatedBy:'Créée par', sheetWorker:'PID de l’agent', sheetAttach:'Joindre un fichier',
+      sheetSave:'Enregistrer', sheetLoading:'Chargement…', sheetEdit:'Modifier la description', sheetResult:'Résultat', sheetComment:'Commenter', sheetCommentPlaceholder:'Ajouter un commentaire…', sheetRequeue:'Note et relance', sheetStatus:'Statut', sheetLocked:'Ce statut est géré par le répartiteur.', sheetCopyId:'Copier l’identifiant', sheetCopyTitle:'Copier le titre', sheetArchive:'Archiver', sheetModelSearch:'Rechercher un modèle…', sheetModelSearchLabel:'Rechercher un modèle ou fournisseur', sheetModelClear:'Effacer la recherche', sheetModelEmpty:'Aucun modèle trouvé. Essayez une autre recherche.', sheetProfileDefault:'Par défaut du profil', sheetUnassigned:'Non affectée', sheetPriority:'Priorité', sheetBlockReason:'Motif du blocage', sheetRecurrences:'Blocages répétés', sheetFailures:'Échecs consécutifs', sheetWorkspace:'Espace de travail', sheetBlockedBy:'Bloquée par', sheetBlocks:'Bloque', sheetCreatedBy:'Créée par', sheetWorker:'PID de l’agent', sheetAttach:'Joindre un fichier',
       logoChoose:'Image du projet : choisir ou modifier', logoChange:'Changer l’image', logoRemove:'Retirer l’image', logoChanged:'Image modifiée', logoRemoved:'Image retirée', logoUndo:'Annuler', logoType:'Choisis une image PNG, JPEG, GIF, WebP ou SVG.',
       voiceRecord:'Enregistrer un vocal', voiceStop:'Arrêter', voiceCancel:'Annuler', voiceRecording:'Enregistrement {time}', voiceTranscribing:'Transcription…', voiceBlocked:'Accès au micro refusé.', voiceMissing:'Aucun micro détecté.', voiceUnavailable:'Micro indisponible.', voiceEmpty:'Rien entendu. Réessaie.',
       attachImage:'Joindre une image', removeImage:'Retirer l’image', moreActions:'Plus d’actions', imageType:'Choisis une image PNG, JPEG, GIF ou WebP.', imageSize:'Une image ne peut pas dépasser 10 Mo.', imageCount:'4 images maximum.', imageRead:'Impossible de lire l’image.',
@@ -2976,7 +2981,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       sceneFailed:'Cette vue n’a pas pu se charger : Line s’affiche à la place.', sceneAllProjects:'Montrer tous les projets', houseEnlarge:'Agrandir', houseReduce:'Réduire', houseLabelReady:'Prêtes · {count}', houseLabelScheduled:'Planifiées · {count}', houseLabelWork:'Au travail · {count}/{max}', houseLabelWorkOpen:'Au travail · {count}', houseLabelMine:'À toi · {count}', houseLabelBlocked:'Autres bloquées · {count}', houseLabelExit:'Sortie', houseMore:'{count} de plus, agrandis pour les voir', houseLater:'{count} autres planifiées plus tard', houseDo_write:'écrit', houseDo_run:'lance une commande', houseDo_read:'lit', houseDo_browse:'cherche sur le web', houseDo_delegate:'a délégué', houseDo_think:'réfléchit', houseDo_idle:'silencieux depuis un moment', houseStale:'sans nouvelles', houseMine:'à toi', houseMineSince:'à toi depuis {time}', houseBlocked:'bloquée', houseBlockedSince:'bloquée depuis {time}', houseScheduled:'planifiée', houseUntil:'prévue {date}', houseReady:'prête : {reason}', houseReadyBare:'prête', housePerProfile:'Chaque profil est limité à {cap} cartes à la fois : les {max} postes ne se remplissent qu’avec plusieurs profils.', houseAdvised:'Hermes conseille {count} postes au plus pour la mémoire de cette machine.',
       queueUnknownLimit:'{agents} · limite globale inconnue · {queued}', queueTitle:'File', queueField:'{label} : ', queueSince:'depuis {time}', queueHeadline:'{agents} sur {max} · {queued}', queueFull:'{agents} sur {max} : limite atteinte · {queued}', queueAgentsOne:'{running} agent au travail', queueAgentsOther:'{running} agents au travail', queueQueuedZero:'aucune carte en file', queueQueuedOne:'{ready} carte en file', queueQueuedOther:'{ready} cartes en file', queueReady:'Prêtes sans agent', queueStale:'Sans nouvelles depuis {hours}\u00a0h', queueSeen:'dernier signe il y a {hours}\u00a0h', queueQuota:'En attente de quota', queueOther:'autre fournisseur : {alias}', queueAssignee:'Profil', queueCreated:'Créée', queueStarted:'Démarrée', queueHeartbeat:'Dernier signe', queueParents:'Cartes parentes', queueFailure:'Dernier échec', queueBody:'Description', queueComments:'Derniers commentaires', queueKanban:'Ouvrir le Kanban', sheetOpen:'Ouvrir la fiche « {title} »', sheetComments:'Commentaires', sheetNoComments:'Aucun commentaire.', sheetAttachments:'Pièces jointes', sheetHistory:'Historique', sheetCompleted:'Terminée', sheetDownload:'Télécharger {name}', sheetDownloadAll:'Tout télécharger', sheetPreparing:'Préparation…', sheetDownloadAllTitle:'Télécharger les {count} pièces jointes (zip)', sheetZoomClose:'Fermer l’image', sheetZoomIn:'Zoomer', sheetZoomOut:'Dézoomer', sheetZoomFit:'Ajuster à l’écran',                 pluginDescription:"Ça en est où ? Produits publics, ce qui est à toi, les projets et leur frise.",
       listEmpty:"Rien ici.", listNoProject:"Des cartes sans projet.", listSteward:"{who} les rattache.", listIdeas:"Des idées restées sans suite. Reprendre, mettre de côté ou abandonner.", listUntil:"jusqu’au {date}", listWaitingOne:"{count} question en attente", listWaitingOther:"{count} questions en attente", countWaiting:"à toi", countQueued:'en file', countRackWaiting:'à toi', countRackRunning:'en cours', countRackReview:'revue', countRackDelivered:'livrées', countRackSort:'à trier', countDeliveredOne:"livrée aujourd’hui", countDeliveredOther:"livrées aujourd’hui", countSort:"à trier",
-      offSite:"Pas de site branché", offAdmin:"Pas d’admin déclarée", offAnalytics:"Pas d’analytics branché", offLogs:"Pas de logs déclarés", offDatabase:"Pas de base déclarée", offUsers:"Pas de page utilisateurs déclarée", offRepo:"Pas de dépôt distant", linkDatabase:"Base de données", linkUsers:"Utilisateurs", linkRepo:"Dépôt", statusWaiting:"À toi", statusProgress:"Avance", statusNone:"Rien de prévu", projectNothing:"Rien.", newThread:"Nouveau thread", newThreadTitle:"Nouvelle session Hermes dans {folder}", newThreadFailed:"Impossible d'ouvrir une session : {error}", goal:"Objectif", goalUndefined:"Objectif à définir", recentThreads:"Threads récents", noThreads:"Aucun thread dans ce projet pour l’instant.", threadsFailed:"Threads indisponibles : {error}", threadUntitled:"Thread sans titre", newCard:"Nouvelle carte", cardTitle:"Titre", cardText:"Texte (facultatif)", cardCreate:"Créer la carte", cardCreating:"Création…", cardCreated:"Carte créée :", projectCardCreated:"Carte créée en triage sur {board}. Rien n’est assigné ni lancé.", cancel2:"Annuler", comTodoOne:"1 post à valider", comTodoOther:"{count} posts à valider", projectWaitingHere:"À toi sur ce projet ", projectNoWaiting:"Rien n’attend de toi sur ce projet.", projectWork:"Le travail", projectOthers:"Attend quelqu’un d’autre", projectCheckpoints:"Les points de contrôle", projectCheckpointsAria:"Points de contrôle", figuresHow:"Comment c’est calculé", figuresEmpty:"Rien de mesuré pour l’instant.", figuresEmptyMany:"Rien de mesuré sur {count} produits.", projectRetry:"Réessayer", projectTimeline:"La frise", projectPark:"Mettre ce projet de côté", projectParkHelp:"Il quitte les Dernières nouvelles ; ses questions restent dans « À toi ».", projectUnavailable:"{label} indisponible : {reason}", projectMissingSentinel:"Pas encore renseigné",
+      offSite:"Pas de site branché", offAdmin:"Pas d’admin déclarée", offAnalytics:"Pas d’analytics branché", offLogs:"Pas de logs déclarés", offDatabase:"Pas de base déclarée", offUsers:"Pas de page utilisateurs déclarée", offRepo:"Pas de dépôt distant", linkDatabase:"Base de données", linkUsers:"Utilisateurs", linkRepo:"Dépôt", statusWaiting:"À toi", statusProgress:"Avance", statusNone:"Rien de prévu", projectNothing:"Rien.", newThread:"Nouveau thread", newThreadTitle:"Nouvelle session Hermes dans {folder}", newThreadFailed:"Impossible d'ouvrir une session : {error}", goal:"Objectif", goalUndefined:"Objectif à définir", recentThreads:"Threads récents", noThreads:"Aucun thread dans ce projet pour l’instant.", threadsFailed:"Threads indisponibles : {error}", threadUntitled:"Thread sans titre", newCard:"Nouvelle carte", cardTitle:"Titre", cardText:"Texte (facultatif)", cardCreate:"Créer la carte", cardCreating:"Création…", projectCardCreated:"Carte créée en triage sur {board}. Rien n’est assigné ni lancé.", cancel2:"Annuler", projectWaitingHere:"À toi sur ce projet ", projectNoWaiting:"Rien n’attend de toi sur ce projet.", projectWork:"Le travail", projectOthers:"Attend quelqu’un d’autre", projectCheckpoints:"Les points de contrôle", projectCheckpointsAria:"Points de contrôle", figuresHow:"Comment c’est calculé", figuresEmpty:"Rien de mesuré pour l’instant.", figuresEmptyMany:"Rien de mesuré sur {count} produits.", projectRetry:"Réessayer", projectTimeline:"La frise", projectPark:"Mettre ce projet de côté", projectParkHelp:"Il quitte les Dernières nouvelles ; ses questions restent dans « À toi ».", projectUnavailable:"{label} indisponible : {reason}", projectMissingSentinel:"Pas encore renseigné",
       overviewNext:"Choisir une carte", overviewNews:"Dernières nouvelles", overviewHistory:"Voir l’historique",
       metricDaysValue:"{value} j", metricDeliveries:"Livraisons", metricPerDay:"{value} / jour", metricPerDayShort:"{value} / j", metricDeliveredIn:"{count} en {days} j", metricDeliveredOne:"carte livrée", metricDeliveredOther:"cartes livrées", metricCardOne:"carte", metricCardOther:"cartes", metricLeadTime:"De l’idée à la livraison", metricLeadTimeSub:"médiane, de la carte créée à la carte livrée", metricWaiting:"Attente de toi", metricWaitingSubOne:"médiane, sur {count} répondue", metricWaitingSubOther:"médiane, sur {count} répondues", metricQuestionOne:"question", metricQuestionOther:"questions", metricRetry:"Taux de reprise", metricRetriesOne:"{reprises} essai sur {essais} à reprendre", metricRetriesOther:"{reprises} essais sur {essais} à reprendre", metricNoRetries:"aucun essai répondu", metricOutOf:"{reprises} sur {essais}", metricAria:"Livraisons, délais, attente et reprises", metricPace:"LE RYTHME", metricOver:"sur ", metricPeriod:"Période des quatre chiffres", metricCurves:"courbes sur 14 j", metricByProject:"{label} par projet", metricEmpty:"Rien sur cette période.",
       historyWidth:"Largeur du panneau", historyBack:"Retour", history:"Historique", historyProjects:"Tous les projets", historyEmpty:"Aucune livraison sur cette période.", historyPrevious:"Jour précédent", historyNext:"Jour suivant", historySearch:"Rechercher un projet", historyClear:"Effacer les projets", historyMany:"{count} projets", usageNone:"Aucun usage sur les 14 derniers jours.", definitionMissing:"Définition absente du pilotage.json du produit", figureSource:"Source : {source} · 7 derniers jours comparés aux 7 précédents · lu à {time}", usageSource:"Source : {source}",
@@ -2990,16 +2995,18 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       running:'En cours', ready:'Prête', todo:'À faire', review:'En revue', blocked:'Bloquée', triage:'À trier', scheduled:'Reportée', done:'Terminée',
       doneMessage:'C’est fait.', parkMenu:'Mettre de côté ▾', month1:'1 mois', month3:'3 mois', never:'Jamais', undated:'Sans date', resume:'Reprendre', abandon:'Abandonner', restart:'Relancer', reassign:'Réaffecter', park:'Mettre de côté', since:'depuis {time}',
       replyPlaceholder:'Ta réponse, elle repart avec la carte', abandonPlaceholder:'Pourquoi abandonner ?', sendUnblock:'Envoyer et débloquer', replyOk:'Répondre OK et débloquer', confirmAbandon:'Confirmer l’abandon', chooseProfile:'Choisir un profil',
-      request:'Une demande', requestQuestion:'Une demande\u00a0?', requestOpen:'Une demande ?', close:'Fermer', cancel:'Annuler', requestSent:'Demande envoyée.', requestFollowup:'Si une précision est nécessaire, la question arrivera dans « À toi ».', cardPrefix:'Carte ', another:'Une autre', requestPlaceholder:'Ce que tu veux voir changer, avec tes mots', project:'Projet', noProject:'Sans projet', sending:'Envoi…', send:'Envoyer',
+      request:'Une demande', requestQuestion:'Une demande\u00a0?', requestOpen:'Une demande ?', close:'Fermer', requestSent:'Demande envoyée.', requestFollowup:'Si une précision est nécessaire, la question arrivera dans « À toi ».', cardPrefix:'Carte ', another:'Une autre', requestPlaceholder:'Ce que tu veux voir changer, avec tes mots', project:'Projet', noProject:'Sans projet', sending:'Envoi…', send:'Envoyer',
       visits:'Visites', actions:'Usages', signups:'Inscrits', prospects:'Prospects', feedback:'Retours', aspectDone:'Fait', aspectProgress:'En cours', missing:'Manque', notApplicable:'Sans objet', previousWeek:'sem. passée : {value}', check:'À vérifier', yes:'Oui', no:'Non', next:'Ensuite', createCard:'Créer la carte : {title}', cardCreated:'Carte créée · ',
       replySent:'Réponse envoyée, la carte repart.', waitingReply:'À toi', cancel:'Annuler', restartRequired:'Cette partie s’affichera au prochain redémarrage de Hermes.', readFailed:'Lecture impossible.', oneAtATime:'UNE CHOSE À LA FOIS', waitingOnYou:'À toi ', seeOne:'Une à la fois', seeAll:'Tout voir', noneWaiting:'Rien n’attend de toi.', previous:'← Précédente', nextCard:'Suivante →',
+      boardMore:'Voir plus de projets', boardLess:'Voir moins de projets',
       versionAvailable:'Version {deployed} disponible (cette page : {current}).', macTerminal:'Dans un terminal du Mac :', commandCopied:'Commande copiée', copyCommand:'Copier la commande', thenReload:'puis Cmd+R.', reloadPage:'Recharge la page.', unmeasured:'non mesuré', figures:'Ses chiffres', departures:'Tableau des départs', lastSeven:'7 derniers jours · comparés aux 7 précédents', legend:' · – – : non mesuré', refresh:'Actualiser', product:'Produit', setAside:'de côté', nothingMeasured:'rien de mesuré', beforeUnmeasured:'avant : non mesuré', before:' avant', metricCustom:'Personnalisée', metricFrom:'Du ', metricTo:' au ', metricApply:'Appliquer', metricUndo:'Annuler'
     },
     de: {
       indOwnProfile:'Nur Sitzungen, Fragen und Freigaben dieses Profils; Tokens und Kosten pro Karte brauchen alle Profile. Um auch die anderen zu zählen, setze share_profiles in pilotage.yaml.',
       plannedModel:'Geplantes Modell', modelsUsed:'Verwendete Modelle', modelsByRun:'Pro Lauf', modelTurnOne:'{count} Runde', modelTurnOther:'{count} Runden', modelTokens:'{count} Token', modelEffort:'Aufwand {effort}', thinkingLight:'Leichtes Denken', thinkingNormal:'Normales Denken', thinkingIntense:'Intensives Denken', thinkingSetting:'gesetzt auf {effort}', modelNotMeasured:'Modell nicht gemessen', modelReadFailed:'Modelle konnten nicht gelesen werden',
       indTrend:'Verlauf', indTrendDays:'letzte {days} Tage', indTrendToday:'heute, bisher', indTrendFew:'Noch nicht genug gemessene Tage: {labels}.', indTrendUsage:'Tokens zählen an dem Tag, an dem ihre Nutzung erstmals gesehen wurde.',
-      rackUpdating:'wird aktualisiert…', indBrushOne:'{count} Tag', indBrushOther:'{count} Tage',
+      rackUpdating:'wird aktualisiert…', indBrushOne:'{count} Tag', indBrushOther:'{count} Tage', activityWork:'{count} bei der Arbeit', activityMineOne:'{count} wartet auf dich', activityMineOther:'{count} warten auf dich', activityTitle:'Pilotage: Karten von {profile}',
+      pulseMore:'Vier weitere Kennzahlen anzeigen', pulseLess:'Weniger Kennzahlen anzeigen',
       queueDetails:'Details der Warteschlange',
       queueUnassignedWarning:'Dieser bereiten Karte ist kein Profil zugewiesen',
       indTitle:'Indikatoren', indEyebrow:'DIE AUTONOMIE', indMissedOne:'{count} Ziel verpasst', indMissedOther:'{count} Ziele verpasst', indMissed:'verpasst', indDelivery:'Lieferung', indAutonomy:'Autonomie', indFlow:'Ablauf', indGoals:'Ziele', indWithout:'Ohne dich geliefert', indRequests:'Anfragen ohne Eingreifen', indParallel:'Durchschnittliche Parallelität', indTokens:'Tokens pro gelieferter Karte', indDelivered:'Gelieferte Karten', indApprovals:'Manuelle Freigaben', indCorrection:'Korrekturrate', indBlocked:'Blockiert, während nichts anderes läuft', indRelaunch:'Median bis zur Wiederaufnahme', indCost:'Kosten pro abgeschlossener Karte', indOf:'{n} von {total} Karten', indCompleted:'{completed} abgeschlossen, Fragen eingeschlossen · {abandoned} verworfen', indTasks:'Chats und geplante Aufgaben eingeschlossen', indPrice:'entspricht dem API-Preis', indRequestCount:'Anfragen', indRequestOne:'{count} Anfrage', indRequestOther:'{count} Anfragen', indFollowOne:'{count} Folgenachricht', indFollowOther:'{count} Folgenachrichten', indWaitOne:'{count} wartet auf dich', indWaitOther:'{count} warten auf dich', indRelaunchOne:'{count} Wiederaufnahme', indRelaunchOther:'{count} Wiederaufnahmen', indUnanswered:'{count} unbeantwortet', indDenied:'{count} abgelehnt', indSince:'gemessen seit {date}', indComputed:'berechnet um {time}', indUpdating:'wird aktualisiert', indBefore:'vorher: {value}', indGoal:'Ziel {op} {value}', indProject:'Projekt', indCards:'Karten', indCard:'Karte', indResult:'Ergebnis', indWhen:'Wann', indRuns:'Läufe', indAgentTime:'Agentenzeit', indTokenLabel:'Tokens', indCostLabel:'Kosten', indDeliveredResult:'Geliefert', indQuestion:'Frage', indAbandoned:'Verworfen', indShowAll:'Alle anzeigen ({count})', indShowLatest:'Die {count} neuesten anzeigen', indRepeated:'Freigaben, die du wiederholst', indNoRepeated:'Keine wiederholten Freigaben.', indRule:'Regel', indChoice:'Wahl', indTimes:'Mal', indLast:'Zuletzt', indIndicator:'Indikator', indPeriod:'Zeitraum', indPrevious:'Vorher', indGoalLabel:'Ziel', indStatus:'Status', indReached:'Erreicht', indImprove:'Zu verbessern', indNotMeasured:'Nicht gemessen', indGoalConfig:'Ziele stehen in pilotage.yaml, Abschnitt goals.', indErrors:'Ein Teil der Daten konnte nicht gelesen werden: {errors}.', indHowDelivery:'Eine gelieferte Karte ist eine abgeschlossene Karte, die keine Frage an dich ist.|Ohne dich: Die Karte hat nie auf dich gewartet und trägt keinen Kommentar von dir.|Tokens pro Karte: Alle Tokens des Zeitraums, Chats und geplante Aufgaben eingeschlossen, geteilt durch die gelieferten Karten.|Kosten: Was die Läufe der Karte zum API-Preis kosten würden, Abos eingeschlossen, im Schnitt über alle abgeschlossenen Karten, Fragen eingeschlossen.', indHowAutonomy:'Eine Anfrage gilt als ohne Eingreifen erledigt, wenn der Agent dir keine Frage gestellt und keine Freigabe verlangt hat.|Eine unbeantwortete Freigabe bis zum Ablauf zählt nicht als Freigabe.|Korrekturrate: Der Anteil deiner Folgenachrichten, die den Agenten korrigieren („nein“, „falsch“, „zurück“…).|Gespeichert werden nur Datum, Regel und deine Wahl, nie der Befehl.', indHowFlow:'Parallelität: Die mittlere Anzahl arbeitender Agenten über die Zeit, in der mindestens einer arbeitet.|Blockiert: Eine Frage oder Freigabe ist offen, während kein Agent arbeitet.|Wiederaufnahme: Die Zeit zwischen dem Ende einer Agentenantwort und deiner nächsten Nachricht zum selben Thema, bis zu vier Stunden.', indHowGoals:'Ein Ziel ist über den gewählten Zeitraum erreicht oder verpasst; der vorherige hat dieselbe Dauer.', indRequestsShort:'Ohne Eingreifen', indFailed:'Die Indikatoren konnten nicht berechnet werden.', indErrorSessions:'Sitzungen', indErrorBoards:'Boards', indErrorEvents:'Fragen und Freigaben', indErrorPricing:'Preise',
@@ -3013,7 +3020,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       relDraftHelp:'Der Entwurf erscheint hier, sobald er fertig ist. Du kannst den Meilenstein währenddessen abbrechen.', relCopyCard:'Kartennummer des Agenten kopieren', relReadyHelp:'Prüfe die Hinweise und veröffentliche oder sende dem Agenten eine Anmerkung.', relFailedHelp:'Prüfe den Fehler und versuche es erneut oder sende dem Agenten eine Anmerkung.',
       relTitle:'Meilenstein', relLoading:'Versionen werden gelesen…', relReadFailed:'Die Versionen dieses Projekts konnten nicht gelesen werden.', relStage:'Phase', relBuilding:'Im Aufbau', relTesters:'Mit Testern', relToTesters:'Jetzt wird nichts veröffentlicht: Die stabile Version bewegt sich nur, wenn du einen Meilenstein veröffentlichst.', relToBuilding:'Wer „stable“ folgt, bekommt nichts Neues; veröffentlichte Versionen bleiben bestehen.', relClosed:'Wartender Meilenstein geschlossen.', relStageLocked:'Veröffentlichung läuft: Die Phase lässt sich erst danach ändern.', relReady:'Meilenstein bereit zur Veröffentlichung', relNone:'noch keine stabile Version', relPrepare:'Meilenstein vorbereiten', relUnpublished:'Noch nicht veröffentlicht', relNothing:'Nichts Neues seit der stabilen Version.', relDrafting:'Ein Agent schreibt den Meilenstein.', relRemark:'Deine Anmerkung: {remark}', relCancel:'Diesen Meilenstein abbrechen', relReadyTitle:'{name} {version} ist bereit zur Veröffentlichung', relNothingOut:'Nichts geht raus, solange du nicht freigibst.', relChangelog:'Changelog, bearbeitbar', relTries:'Zuerst ausprobieren', relPublish:'{version} in stable veröffentlichen', relNotYet:'Noch nicht', relMissing:'Was fehlt?', relMissingHelp:'Deine Antwort geht an den Agenten des Projekts. Stable bewegt sich nicht.', relSend:'An den Agenten senden', relReturn:'Zurück', relPublishing:'Wird veröffentlicht', relStep_tests:'Tests laufen erneut auf dieser Version', relStep_release:'Tag v{version} und Changelog veröffentlicht', relStep_stable:'Der Branch stable läuft weiter', relState_done:'erledigt', relState_running:'läuft', relState_failed:'fehlgeschlagen', relState_waiting:'wartend', relFailed:'Veröffentlichung fehlgeschlagen', relStill:'Der Branch stable hat sich nicht bewegt.', relDetail:'Details', relPublished:'{version} ist die stabile Version', relReceive:'Wer „stable“ gewählt hat, bekommt sie beim nächsten Update.', relLog:'Veröffentlichter Changelog', relRevert:'Zurück zu {version}', relReverted:'{version} ist wieder die stabile Version', relRevertedHelp:'{from} bleibt in {branch}. Zwischenzeitlich gespeicherte Daten bleiben unverändert.',
       sheetLatest:'Letzter Stand', sheetNoNews:'Noch keine Nachricht vom Agenten.', sheetWaiting:'Wartet auf deine Antwort', sheetAnswered:'Du hast geantwortet', sheetWorking:'Ein Agent arbeitet daran', sheetDone:'Erledigt', sheetReplied:'Deine Antwort, {date}: {body}',
-      sheetSave:'Speichern', sheetLoading:'Wird geladen…', sheetEdit:'Beschreibung bearbeiten', sheetResult:'Ergebnis', sheetComment:'Kommentieren', sheetCommentPlaceholder:'Kommentar hinzufügen…', sheetRequeue:'Notiz & erneut einreihen', sheetStatus:'Status', sheetLocked:'Dieser Status wird vom Dispatcher verwaltet.', sheetCopyId:'ID kopieren', sheetCopyTitle:'Titel kopieren', sheetArchive:'Archivieren', sheetProfileDefault:'Standard des Profils', sheetUnassigned:'Nicht zugewiesen', sheetPriority:'Priorität', sheetBlockReason:'Grund der Blockierung', sheetRecurrences:'Wiederholte Blockierungen', sheetFailures:'Aufeinanderfolgende Fehler', sheetWorkspace:'Arbeitsbereich', sheetBlockedBy:'Blockiert durch', sheetBlocks:'Blockiert', sheetCreatedBy:'Erstellt von', sheetWorker:'Worker-PID', sheetAttach:'Datei anhängen',
+      sheetSave:'Speichern', sheetLoading:'Wird geladen…', sheetEdit:'Beschreibung bearbeiten', sheetResult:'Ergebnis', sheetComment:'Kommentieren', sheetCommentPlaceholder:'Kommentar hinzufügen…', sheetRequeue:'Notiz & erneut einreihen', sheetStatus:'Status', sheetLocked:'Dieser Status wird vom Dispatcher verwaltet.', sheetCopyId:'ID kopieren', sheetCopyTitle:'Titel kopieren', sheetArchive:'Archivieren', sheetModelSearch:'Modell suchen…', sheetModelSearchLabel:'Modell oder Anbieter suchen', sheetModelClear:'Suche löschen', sheetModelEmpty:'Keine Modelle gefunden. Versuchen Sie eine andere Suche.', sheetProfileDefault:'Standard des Profils', sheetUnassigned:'Nicht zugewiesen', sheetPriority:'Priorität', sheetBlockReason:'Grund der Blockierung', sheetRecurrences:'Wiederholte Blockierungen', sheetFailures:'Aufeinanderfolgende Fehler', sheetWorkspace:'Arbeitsbereich', sheetBlockedBy:'Blockiert durch', sheetBlocks:'Blockiert', sheetCreatedBy:'Erstellt von', sheetWorker:'Worker-PID', sheetAttach:'Datei anhängen',
       logoChoose:'Projektbild: wählen oder ändern', logoChange:'Bild ändern', logoRemove:'Bild entfernen', logoChanged:'Bild geändert', logoRemoved:'Bild entfernt', logoUndo:'Rückgängig', logoType:'Wähle ein Bild in PNG, JPEG, GIF, WebP oder SVG.',
       voiceRecord:'Sprachnachricht aufnehmen', voiceStop:'Stopp', voiceCancel:'Abbrechen', voiceRecording:'Aufnahme {time}', voiceTranscribing:'Wird transkribiert…', voiceBlocked:'Mikrofonzugriff blockiert.', voiceMissing:'Kein Mikrofon gefunden.', voiceUnavailable:'Mikrofon nicht verfügbar.', voiceEmpty:'Nichts gehört. Versuch es noch einmal.',
       attachImage:'Bild anhängen', removeImage:'Bild entfernen', moreActions:'Weitere Aktionen', imageType:'Wähle ein Bild in PNG, JPEG, GIF oder WebP.', imageSize:'Bilder dürfen höchstens 10 MB groß sein.', imageCount:'Du kannst bis zu 4 Bilder anhängen.', imageRead:'Das Bild konnte nicht gelesen werden.',
@@ -3025,7 +3032,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       sceneFailed:'Diese Ansicht konnte nicht geladen werden: Stattdessen wird Line angezeigt.', sceneAllProjects:'Alle Projekte anzeigen', houseEnlarge:'Vergrößern', houseReduce:'Verkleinern', houseLabelReady:'Bereit · {count}', houseLabelScheduled:'Geplant · {count}', houseLabelWork:'Bei der Arbeit · {count}/{max}', houseLabelWorkOpen:'Bei der Arbeit · {count}', houseLabelMine:'Du bist dran · {count}', houseLabelBlocked:'Andere blockiert · {count}', houseLabelExit:'Ausgang', houseMore:'{count} weitere, zum Ansehen vergrößern', houseLater:'{count} weitere später geplant', houseDo_write:'schreibt', houseDo_run:'führt einen Befehl aus', houseDo_read:'liest', houseDo_browse:'durchsucht das Web', houseDo_delegate:'hat delegiert', houseDo_think:'denkt nach', houseDo_idle:'seit einer Weile still', houseStale:'keine Meldung', houseMine:'wartet auf dich', houseMineSince:'wartet seit {time} auf dich', houseBlocked:'blockiert', houseBlockedSince:'blockiert seit {time}', houseScheduled:'geplant', houseUntil:'geplant: {date}', houseReady:'bereit: {reason}', houseReadyBare:'bereit', housePerProfile:'Jedes Profil ist auf {cap} Karten gleichzeitig begrenzt: Die {max} Arbeitsplätze füllen sich nur mit mehreren Profilen.', houseAdvised:'Hermes empfiehlt höchstens {count} Arbeitsplätze für den Speicher dieser Maschine.',
       queueUnknownLimit:'{agents} · globales Limit unbekannt · {queued}', queueTitle:'Warteschlange', queueField:'{label}: ', queueSince:'seit {time}', queueHeadline:'{agents} von {max} · {queued}', queueFull:'{agents} von {max}: Limit erreicht · {queued}', queueAgentsOne:'{running} Agent arbeitet', queueAgentsOther:'{running} Agenten arbeiten', queueQueuedZero:'keine Karte in der Warteschlange', queueQueuedOne:'{ready} Karte in der Warteschlange', queueQueuedOther:'{ready} Karten in der Warteschlange', queueReady:'Bereit ohne Agent', queueStale:'Seit {hours} h keine Meldung', queueSeen:'zuletzt gesehen vor {hours} h', queueQuota:'Wartet auf Kontingent', queueOther:'anderer Anbieter: {alias}', queueAssignee:'Profil', queueCreated:'Erstellt', queueStarted:'Gestartet', queueHeartbeat:'Letzter Herzschlag', queueParents:'Übergeordnete Karten', queueFailure:'Letzter Fehler', queueBody:'Beschreibung', queueComments:'Letzte Kommentare', queueKanban:'Kanban öffnen', sheetOpen:'Karte „{title}“ öffnen', sheetComments:'Kommentare', sheetNoComments:'Noch keine Kommentare.', sheetAttachments:'Anhänge', sheetHistory:'Verlauf', sheetCompleted:'Abgeschlossen', sheetDownload:'{name} herunterladen', sheetDownloadAll:'Alle herunterladen', sheetPreparing:'Wird vorbereitet…', sheetDownloadAllTitle:'Die {count} Anhänge herunterladen (ZIP)', sheetZoomClose:'Bild schließen', sheetZoomIn:'Vergrößern', sheetZoomOut:'Verkleinern', sheetZoomFit:'An Bildschirm anpassen', pluginDescription:'Projektstand, öffentliche Produkte, Fragen und Zeitleisten.',
       listEmpty:'Nichts hier.', listNoProject:'Karten ohne Projekt.', listSteward:'{who} ordnet sie zu.', listIdeas:'Ideen ohne Fortsetzung. Fortsetzen, zurückstellen oder verwerfen.', listUntil:'bis {date}', listWaitingOne:'{count} wartende Frage', listWaitingOther:'{count} wartende Fragen', countWaiting:'Du bist dran', countQueued:'bereit', countRackWaiting:'für dich', countRackRunning:'aktiv', countRackReview:'Prüf.', countRackDelivered:'fertig', countRackSort:'Triage', countDeliveredOne:'heute geliefert', countDeliveredOther:'heute geliefert', countSort:'zu sortieren',
-      offSite:'Keine Website verbunden', offAdmin:'Keine Admin-Seite angegeben', offAnalytics:'Kein Analytics verbunden', offLogs:'Keine Logs angegeben', offDatabase:'Keine Datenbank angegeben', offUsers:'Keine Benutzerseite angegeben', offRepo:'Kein Remote-Repository', linkDatabase:'Datenbank', linkUsers:'Benutzer', linkRepo:'Repository', statusWaiting:'Du bist dran', statusProgress:'In Bewegung', statusNone:'Nichts geplant', projectNothing:'Nichts.', newThread:'Neuer Thread', newThreadTitle:'Neue Hermes-Sitzung in {folder}', newThreadFailed:'Sitzung konnte nicht geöffnet werden: {error}', goal:'Ziel', goalUndefined:'Ziel noch festzulegen', recentThreads:'Letzte Threads', noThreads:'Noch kein Thread in diesem Projekt.', threadsFailed:'Threads nicht verfügbar: {error}', threadUntitled:'Thread ohne Titel', newCard:'Neue Karte', cardTitle:'Titel', cardText:'Text (optional)', cardCreate:'Karte erstellen', cardCreating:'Wird erstellt…', cardCreated:'Karte erstellt · ', projectCardCreated:'Karte in Triage auf {board} erstellt. Nichts ist zugewiesen oder gestartet.', cancel2:'Abbrechen', comTodoOne:'{count} zu prüfen', comTodoOther:'{count} zu prüfen', projectWaitingHere:'Du bist dran in diesem Projekt ', projectNoWaiting:'In diesem Projekt wartet nichts auf dich.', projectWork:'Arbeit', projectOthers:'Wartet auf jemanden anderen', projectCheckpoints:'Kontrollpunkte', projectCheckpointsAria:'Kontrollpunkte', figuresHow:'Wie es berechnet wird', figuresEmpty:'Noch nichts gemessen.', figuresEmptyMany:'Nichts gemessen über {count} Produkte.', projectRetry:'Erneut versuchen', projectTimeline:'Zeitleiste', projectPark:'Dieses Projekt zurückstellen', projectParkHelp:'Es verlässt „Neueste Meldungen“; seine Fragen bleiben unter „Du bist dran“.', projectUnavailable:'{label} nicht verfügbar: {reason}', projectMissingSentinel:'Noch nicht angegeben',
+      offSite:'Keine Website verbunden', offAdmin:'Keine Admin-Seite angegeben', offAnalytics:'Kein Analytics verbunden', offLogs:'Keine Logs angegeben', offDatabase:'Keine Datenbank angegeben', offUsers:'Keine Benutzerseite angegeben', offRepo:'Kein Remote-Repository', linkDatabase:'Datenbank', linkUsers:'Benutzer', linkRepo:'Repository', statusWaiting:'Du bist dran', statusProgress:'In Bewegung', statusNone:'Nichts geplant', projectNothing:'Nichts.', newThread:'Neuer Thread', newThreadTitle:'Neue Hermes-Sitzung in {folder}', newThreadFailed:'Sitzung konnte nicht geöffnet werden: {error}', goal:'Ziel', goalUndefined:'Ziel noch festzulegen', recentThreads:'Letzte Threads', noThreads:'Noch kein Thread in diesem Projekt.', threadsFailed:'Threads nicht verfügbar: {error}', threadUntitled:'Thread ohne Titel', newCard:'Neue Karte', cardTitle:'Titel', cardText:'Text (optional)', cardCreate:'Karte erstellen', cardCreating:'Wird erstellt…', projectCardCreated:'Karte in Triage auf {board} erstellt. Nichts ist zugewiesen oder gestartet.', cancel2:'Abbrechen', projectWaitingHere:'Du bist dran in diesem Projekt ', projectNoWaiting:'In diesem Projekt wartet nichts auf dich.', projectWork:'Arbeit', projectOthers:'Wartet auf jemanden anderen', projectCheckpoints:'Kontrollpunkte', projectCheckpointsAria:'Kontrollpunkte', figuresHow:'Wie es berechnet wird', figuresEmpty:'Noch nichts gemessen.', figuresEmptyMany:'Nichts gemessen über {count} Produkte.', projectRetry:'Erneut versuchen', projectTimeline:'Zeitleiste', projectPark:'Dieses Projekt zurückstellen', projectParkHelp:'Es verlässt „Neueste Meldungen“; seine Fragen bleiben unter „Du bist dran“.', projectUnavailable:'{label} nicht verfügbar: {reason}', projectMissingSentinel:'Noch nicht angegeben',
       overviewNext:'Wähle eine Karte', overviewNews:'Neueste Meldungen', overviewHistory:'Verlauf ansehen',
       metricDaysValue:'{value} T', metricDeliveries:'Gelieferte Karten', metricPerDay:'{value} / Tag', metricPerDayShort:'{value} / T', metricDeliveredIn:'{count} in {days} Tagen', metricDeliveredOne:'Karte geliefert', metricDeliveredOther:'Karten geliefert', metricCardOne:'Karte', metricCardOther:'Karten', metricLeadTime:'Idee bis Lieferung', metricLeadTimeSub:'Median, von der Karte bis zur Lieferung', metricWaiting:'Wartezeit auf dich', metricWaitingSubOne:'Median, über {count} beantwortete Frage', metricWaitingSubOther:'Median, über {count} beantwortete Fragen', metricQuestionOne:'Frage', metricQuestionOther:'Fragen', metricRetry:'Wiederholungsquote', metricRetriesOne:'{reprises} wiederholter Versuch von {essais}', metricRetriesOther:'{reprises} wiederholte Versuche von {essais}', metricNoRetries:'keine beantworteten Versuche', metricOutOf:'{reprises} von {essais}', metricAria:'Lieferungen, Durchlaufzeiten, Warten und Wiederholungen', metricPace:'TEMPO', metricOver:'über ', metricPeriod:'Zeitraum für die vier Kennzahlen', metricCurves:'Trends der letzten 14 Tage', metricByProject:'{label} nach Projekt', metricEmpty:'Nichts in diesem Zeitraum.',
       historyWidth:'Panelbreite', historyBack:'Zurück', history:'Verlauf', historyProjects:'Alle Projekte', historyEmpty:'Keine Lieferungen in diesem Zeitraum.', historyPrevious:'Vorheriger Tag', historyNext:'Nächster Tag', historySearch:'Projekte suchen', historyClear:'Projekte ausblenden', historyMany:'{count} Projekte', usageNone:'Keine Nutzung in den letzten 14 Tagen.', definitionMissing:'Keine Definition in der pilotage.json des Produkts', figureSource:'Quelle: {source} · letzte 7 Tage im Vergleich zu den 7 davor · gelesen um {time}', usageSource:'Quelle: {source}',
@@ -3039,15 +3046,16 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       running:'In Arbeit', ready:'Bereit', todo:'Offen', review:'In Prüfung', blocked:'Blockiert', triage:'Triage', scheduled:'Zurückgestellt', done:'Erledigt',
       doneMessage:'Erledigt.', parkMenu:'Zurückstellen ▾', month1:'1 Monat', month3:'3 Monate', never:'Nie', undated:'Kein Datum', resume:'Fortsetzen', abandon:'Verwerfen', restart:'Neu starten', reassign:'Neu zuweisen', park:'Zurückstellen', since:'seit {time}',
       replyPlaceholder:'Deine Antwort geht mit der Karte zurück', abandonPlaceholder:'Warum verwerfen?', sendUnblock:'Senden und entsperren', replyOk:'OK antworten und entsperren', confirmAbandon:'Verwerfen bestätigen', chooseProfile:'Profil wählen',
-      request:'Eine Anfrage', requestQuestion:'Eine Anfrage?', requestOpen:'Eine Anfrage?', close:'Schließen', cancel:'Abbrechen', requestSent:'Anfrage gesendet.', requestFollowup:'Falls mehr Details nötig sind, erscheint die Frage unter „Du bist dran“.', cardPrefix:'Karte ', another:'Eine weitere', requestPlaceholder:'Was du ändern möchtest, in deinen Worten', project:'Projekt', noProject:'Ohne Projekt', sending:'Wird gesendet…', send:'Senden',
+      request:'Eine Anfrage', requestQuestion:'Eine Anfrage?', requestOpen:'Eine Anfrage?', close:'Schließen', requestSent:'Anfrage gesendet.', requestFollowup:'Falls mehr Details nötig sind, erscheint die Frage unter „Du bist dran“.', cardPrefix:'Karte ', another:'Eine weitere', requestPlaceholder:'Was du ändern möchtest, in deinen Worten', project:'Projekt', noProject:'Ohne Projekt', sending:'Wird gesendet…', send:'Senden',
       visits:'Besuche', actions:'Nutzung', signups:'Anmeldungen', prospects:'Interessenten', feedback:'Feedback', aspectDone:'Erledigt', aspectProgress:'In Arbeit', missing:'Fehlt', notApplicable:'Nicht zutreffend', previousWeek:'Vorwoche: {value}', check:'Zu prüfen', yes:'Ja', no:'Nein', next:'Als Nächstes', createCard:'Karte erstellen: {title}', cardCreated:'Karte erstellt · ',
       replySent:'Antwort gesendet, die Karte läuft weiter.', waitingReply:'Du bist dran', cancel:'Abbrechen', restartRequired:'Dieser Bereich erscheint nach dem nächsten Neustart von Hermes.', readFailed:'Laden fehlgeschlagen.', oneAtATime:'EINS NACH DEM ANDEREN', waitingOnYou:'Du bist dran ', seeOne:'Eins nach dem anderen', seeAll:'Alle anzeigen', noneWaiting:'Nichts wartet auf dich.', previous:'← Zurück', nextCard:'Weiter →',
+      boardMore:'Mehr Projekte anzeigen', boardLess:'Weniger Projekte anzeigen',
       versionAvailable:'Version {deployed} verfügbar (diese Seite: {current}).', macTerminal:'In einem Mac-Terminal:', commandCopied:'Befehl kopiert', copyCommand:'Befehl kopieren', thenReload:'dann Cmd+R.', reloadPage:'Lade die Seite neu.', unmeasured:'nicht gemessen', figures:'Seine Zahlen', departures:'Abfahrtstafel', lastSeven:'Letzte 7 Tage · im Vergleich zu den 7 davor', legend:' · – – : nicht gemessen', refresh:'Aktualisieren', product:'Produkt', setAside:'zurückgestellt', nothingMeasured:'nichts gemessen', beforeUnmeasured:'vorher: nicht gemessen', before:' zuvor', metricCustom:'Benutzerdefiniert', metricFrom:'Von ', metricTo:' bis ', metricApply:'Anwenden', metricUndo:'Rückgängig'
     }
   };
   function t(key, params = {}) {
     const value = I18N[config.language][key] ?? I18N.en[key] ?? key;
-    return value.replace(/\{(\w+)\}/g, (match, name) => Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match);
+    return value.replace(/\{(\w+)\}/g, (match, name) => Object.hasOwn(params, name) ? String(params[name]) : match);
   }
   const plural = n => (config.language === 'fr' ? n > 1 : n !== 1) ? 'Other' : 'One';
   const typo = s => config.language === 'fr' ? String(s == null ? '' : s).replace(/\s*([:;?!€%\u00bb])/g, '\u00a0$1') : String(s == null ? '' : s);
@@ -3078,13 +3086,13 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   // to paste in the Kanban's search. The host's OS door (ctx.os) first, then the browser clipboard,
   // then a selection copy (plain http pages have no navigator.clipboard).
   async function copyText(value) {
-    try { if (os && typeof os.writeClipboard === 'function' && await os.writeClipboard(value) !== false) return true; } catch (e) {}
-    try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(value); return true; } } catch (e) {}
+    try { if (os && typeof os.writeClipboard === 'function' && await os.writeClipboard(value) !== false) return true; } catch (_e) {}
+    try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(value); return true; } } catch (_e) {}
     const area = document.createElement('textarea');
     area.value = value; area.setAttribute('readonly', ''); area.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
     if (area.value !== value) return false;
     document.body.appendChild(area); area.select();
-    let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+    let ok = false; try { ok = document.execCommand('copy'); } catch (_e) {}
     area.remove();
     return ok;
   }
@@ -3106,7 +3114,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   // a parenthesis the address opened. The click opens the address only: Body sends it out of Hermes
   // (openOutside), and stopping it here keeps a surrounding card title from opening the sheet too.
   // (The regex also permits the isolated card-text renderer to run without a URL global.)
-  const webUrl = u => { try { if (typeof u !== 'string' || /[\s\x00-\x1f\x7f\\]/.test(u) || !/^https?:\/\/[^/?#@]+(?:[/?#]|$)/i.test(u)) return null; if (typeof URL === 'undefined') return u; const x = new URL(u); return (x.protocol === 'http:' || x.protocol === 'https:') && !x.username && !x.password ? u : null; } catch (e) { return null; } };
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: refuses addresses that hold them
+  const webUrl = u => { try { if (typeof u !== 'string' || /[\s\x00-\x1f\x7f\\]/.test(u) || !/^https?:\/\/[^/?#@]+(?:[/?#]|$)/i.test(u)) return null; if (typeof URL === 'undefined') return u; const x = new URL(u); return (x.protocol === 'http:' || x.protocol === 'https:') && !x.username && !x.password ? u : null; } catch (_e) { return null; } };
   const LINK = /(https?:\/\/[^\s<>"'`«»]+)/;
   const countOf = (s, c) => s.split(c).length - 1;
   function linked(value, plain, prefix) {
@@ -3126,12 +3135,42 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   const backdrop = close => ({
     onPointerDown:e => { pressedBackdrop = e.target; },
     onClick:e => { const pressed = pressedBackdrop === e.currentTarget; pressedBackdrop = null; if (pressed && e.target === e.currentTarget) close(e); }});
+  // A busy control can lose focus to the page. Keep listening while the dialog is
+  // mounted, even for a Tab that starts on the document body.
+  const dialogs = [];
+  function focusDialog(initial) {
+    const root = initial.closest('[aria-modal="true"]');
+    const doc = root.ownerDocument, previous = doc.activeElement;
+    dialogs.push(root);
+    doc.addEventListener('keydown', keepTab);
+    initial.focus();
+    return () => {
+      const top = dialogs[dialogs.length - 1] === root;
+      dialogs.splice(dialogs.indexOf(root), 1);
+      if (!dialogs.length) doc.removeEventListener('keydown', keepTab);
+      if (top && previous?.isConnected) previous.focus();
+    };
+  }
+  function keepTab(e) {
+    if (e.key !== 'Tab' || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    // Zoom sits inside a sheet, while a confirmation sits beside its parent.
+    const root = dialogs[dialogs.length - 1];
+    const stops = Array.from(root.querySelectorAll('button,input,select,textarea,a[href],summary,[tabindex],[contenteditable="true"],video[controls]'))
+      .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && !el.closest('[hidden],[inert]') &&
+        el.getClientRects().length && getComputedStyle(el).visibility === 'visible');
+    const first = stops[0] || root, last = stops[stops.length - 1] || root;
+    const current = root.ownerDocument.activeElement;
+    if (!stops.includes(current) || current === (e.shiftKey ? first : last)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    }
+  }
   // A card title opens its sheet (CardSheet) wherever it appears; Body registers the opener. A title holding an
   // address is a button-like span, so its link stays a real link (a link cannot sit inside a button).
   let cardOpener = null;
   const cardLink = (item, label) => {
     if (!item.board || !item.task_id) return h('span',null,...linked(label));
-    const open = () => cardOpener && cardOpener({board:item.board,task_id:item.task_id,title:label}), title = t('sheetOpen',{title:label});
+    const open = () => cardOpener?.({board:item.board,task_id:item.task_id,title:label}), title = t('sheetOpen',{title:label});
     if (!LINK.test(String(label == null ? '' : label))) return h('button',{type:'button',className:'card-open',title,onClick:open},text(label));
     return h('span',{className:'card-open',role:'button',tabIndex:0,title,onClick:open,
       onKeyDown:e => { if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); open(); }},...linked(label));
@@ -3143,7 +3182,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const words = String(name || '').split(/[\s\-_.]+/u).filter(Boolean);
     return (words.length > 1 ? Array.from(words[0])[0] + Array.from(words[1])[0] : Array.from(words[0] || '').slice(0,2).join('')).toUpperCase() || '?';
   }
-  function logoNotify() { logoListeners.forEach(fn=>fn()); }
+  function logoNotify() { logoListeners.forEach(fn=>{ fn(); }); }
   function saveLogos() { logoRevision++; snapshot.set('logos',Object.fromEntries(logoStore)); logoNotify(); }
   function syncLogos(projects) {
     if (!Array.isArray(projects)) return Promise.resolve();
@@ -3157,7 +3196,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       const revision = logoRevision;
       logoPending = SDK.fetchJSON(API+'logos').then(r=>{
         if (revision !== logoRevision) return;
-        logoStore.clear(); Object.entries(r.logos || {}).forEach(([slug,value])=>logoStore.set(slug,value)); saveLogos();
+        logoStore.clear(); Object.entries(r.logos || {}).forEach(([slug,value])=>{ logoStore.set(slug,value); }); saveLogos();
       }).catch(()=>{}).finally(()=>{logoPending=null; logoWaiting.clear(); logoNotify();});
     }
     return logoPending;
@@ -3204,7 +3243,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   const thinkingKey = level => ['thinkingLight','thinkingNormal','thinkingIntense'][level - 1];
   function modelSummary({models = [],unmeasured = 0}) {
     const parts = models.map(m => {
-      const level = thinkingKey(m.thinking), effort = m.efforts && m.efforts.length ? ' (' + t('modelEffort',{effort:m.efforts.join(', ')}) + ')' : '';
+      const level = thinkingKey(m.thinking), effort = m.efforts?.length ? ' (' + t('modelEffort',{effort:m.efforts.join(', ')}) + ')' : '';
       return [m.model,modelTurns(m.turns) + (!level ? effort : ''),level && t(level).toLowerCase() + effort,m.tokens && t('modelTokens',{count:indValue(m.tokens,'compact')})].filter(Boolean).join(' · ');
     });
     if (parts.length && unmeasured) parts.push(t('unmeasured') + ' · ' + modelTurns(unmeasured));
@@ -3233,11 +3272,11 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     modelBatchTimer = null;
     const keys = [...modelPending.keys()].filter(k => !modelFlights.has(k)).slice(0,100);
     if (!keys.length) return;
-    keys.forEach(k => modelFlights.add(k));
+    keys.forEach(k => { modelFlights.add(k); });
     SDK.fetchJSON(API + 'card-models?cards=' + encodeURIComponent(keys.join(','))).then(reply => {
-      keys.forEach(key => modelCache.set(key,reply.cards[key] ? {value:reply.cards[key],at:Date.now()} : {error:true,at:Date.now()}));
-    }).catch(() => keys.forEach(key => { const known = modelCache.get(key); modelCache.set(key,known && known.value ? {...known,at:Date.now()} : {error:true,at:Date.now()}); })).finally(() => {
-      keys.forEach(key => { modelFlights.delete(key); const callbacks = modelPending.get(key); modelPending.delete(key); if (callbacks) callbacks.forEach(fn => fn(modelCache.get(key))); });
+      keys.forEach(key => { modelCache.set(key,reply.cards[key] ? {value:reply.cards[key],at:Date.now()} : {error:true,at:Date.now()}); });
+    }).catch(() => keys.forEach(key => { const known = modelCache.get(key); modelCache.set(key,known?.value ? {...known,at:Date.now()} : {error:true,at:Date.now()}); })).finally(() => {
+      keys.forEach(key => { modelFlights.delete(key); const callbacks = modelPending.get(key); modelPending.delete(key); if (callbacks) callbacks.forEach(fn => { fn(modelCache.get(key)); }); });
       if (modelPending.size && modelBatchTimer === null) modelBatchTimer = setTimeout(flushCardModels,50);
     });
     if ([...modelPending.keys()].some(k => !modelFlights.has(k))) modelBatchTimer = setTimeout(flushCardModels,50);
@@ -3276,6 +3315,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   const DRAFT = 'pilotage:draft:', DRAFT_DAYS = 14;
   // Browser storage is kept per Hermes profile. `default` keeps the old keys; none of those starts with '@'.
   function profileScope() {
+    // biome-ignore lint/complexity/useOptionalChain: `host` can be undeclared (tests run this slice alone)
     const name = typeof host !== 'undefined' && host?.state?.profile?.get();
     return name && name !== 'default' ? '@' + encodeURIComponent(name) + ':' : '';
   }
@@ -3293,7 +3333,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     try { if (value.trim() && value !== initial) localStorage.setItem(DRAFT + key, JSON.stringify({v:value, at:Date.now()})); else localStorage.removeItem(DRAFT + key); } catch (_) {}
   }
   function draftSweep() {
-    try { const keys = []; for (let n = 0; n < localStorage.length; n++) keys.push(localStorage.key(n)); keys.forEach(k => { if (k && k.startsWith(DRAFT)) draftRead(k.slice(DRAFT.length)); }); } catch (_) {}
+    try { const keys = []; for (let n = 0; n < localStorage.length; n++) keys.push(localStorage.key(n)); keys.forEach(k => { if (k?.startsWith(DRAFT)) draftRead(k.slice(DRAFT.length)); }); } catch (_) {}
   }
   // [value, setValue, clear, key]: like useState for a text field, kept under `key` until sent.
   // `initial` is the text the field starts from (a post's text); a value equal to it is no draft.
@@ -3326,7 +3366,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const update = fn => { store.current = fn(store.current); if (alive.current) setEntries(store.current); };
     const send = (id, leaving = false) => {
       const entry = store.current.find(e => e.id === id);
-      if (!entry || entry.phase !== 'held') return;
+      if (entry?.phase !== 'held') return;
       clearTimeout(timers.current.get(id)); timers.current.delete(id);
       const body = JSON.stringify({board:entry.item.board,task_id:entry.item.task_id,text:entry.text,images:entry.images});
       const keepalive = leaving && body.length < 20000;
@@ -3352,7 +3392,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const sendRef = useRef(send); sendRef.current = send;
     useEffect(() => {
       alive.current = true;
-      const flush = () => store.current.filter(e => e.phase === 'held').forEach(e => sendRef.current(e.id,true));
+      const flush = () => store.current.filter(e => e.phase === 'held').forEach(e => { sendRef.current(e.id,true); });
       const hidden = () => { if (document.visibilityState === 'hidden') flush(); };
       window.addEventListener('pagehide',flush); document.addEventListener('visibilitychange',hidden);
       return () => { alive.current = false; window.removeEventListener('pagehide',flush); document.removeEventListener('visibilitychange',hidden); flush(); timers.current.forEach(clearTimeout); timers.current.clear(); };
@@ -3367,7 +3407,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       timers.current.set(entry.id,setTimeout(() => sendRef.current(entry.id),UNDO_MS));
       return 'held';
     };
-    const cancel = id => { const entry = store.current.find(e => e.id === id); if (!entry || entry.phase !== 'held') return; clearTimeout(timers.current.get(id)); timers.current.delete(id); update(old => old.filter(e => e.id !== id)); };
+    const cancel = id => { const entry = store.current.find(e => e.id === id); if (entry?.phase !== 'held') return; clearTimeout(timers.current.get(id)); timers.current.delete(id); update(old => old.filter(e => e.id !== id)); };
     const dismiss = id => { const entry = store.current.find(e => e.id === id); if (entry && entry.phase === 'failed') update(old => old.filter(e => e.id !== id)); };
     return {entries,find:key => [...entries].reverse().find(e => e.key === key) || null,hold,cancel,dismiss};
   }
@@ -3454,7 +3494,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     return {images, error, reading, clear, payload, zone, input, button, thumbs};
   }
   function Row({item, triage, profiles, reload, deck, outbox, focusReply, stale}) {
-    const rowRef = useRef(null), key = cardDraft('reply',item), entry = outbox && outbox.find(key);
+    const rowRef = useRef(null), key = cardDraft('reply',item), entry = outbox?.find(key);
     useEffect(() => { if (focusReply === key && rowRef.current) { const send = rowRef.current.querySelector('.composer-send'); if (send) send.focus(); } }, [focusReply, key]);
     // An abandon reason being written reopens its field after a reload.
     const [reason,setReason,clearReason] = useDraft(cardDraft('abandon',item));
@@ -3491,7 +3531,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const [state,setState] = useState('idle'), [seconds,setSeconds] = useState(0), [error,setError] = useState('');
     const current = useRef({generation:0, stream:null, recorder:null, timer:null}), callback = useRef(onText);
     callback.current = onText;
-    const release = () => { const c=current.current; clearInterval(c.timer); c.timer=null; if(c.stream) c.stream.getTracks().forEach(track=>track.stop()); c.stream=null; };
+    const release = () => { const c=current.current; clearInterval(c.timer); c.timer=null; if(c.stream) c.stream.getTracks().forEach(track=>{ track.stop(); }); c.stream=null; };
     const cancel = () => { const c=current.current; c.generation++; if(c.recorder && c.recorder.state !== 'inactive') c.recorder.stop(); c.recorder=null; release(); setState('idle'); };
     useEffect(()=>()=>{ const c=current.current; c.generation++; if(c.recorder && c.recorder.state !== 'inactive') c.recorder.stop(); release(); },[]);
     const stop = () => { const c=current.current; if(c.recorder && c.recorder.state !== 'inactive') { setState('transcribing'); c.recorder.stop(); release(); } };
@@ -3499,10 +3539,10 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       const c=current.current, generation=++c.generation; setState('starting'); setSeconds(0); setError('');
       try {
         const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-        if(generation!==c.generation) { stream.getTracks().forEach(track=>track.stop()); return; }
+        if(generation!==c.generation) { stream.getTracks().forEach(track=>{ track.stop(); }); return; }
         c.stream=stream;
         const mimeType=['audio/webm;codecs=opus','audio/mp4','audio/webm'].find(type=>MediaRecorder.isTypeSupported(type));
-        const recorder=c.recorder=new MediaRecorder(stream,mimeType ? {mimeType} : undefined), chunks=[];
+        const recorder=new MediaRecorder(stream,mimeType ? {mimeType} : undefined), chunks=[]; c.recorder=recorder;
         recorder.ondataavailable=e=>{if(e.data.size) chunks.push(e.data);};
         recorder.onerror=()=>{ if(generation!==c.generation) return; c.generation++; if(recorder.state !== 'inactive') recorder.stop(); release(); setState('idle'); setError(t('voiceUnavailable')); };
         recorder.onstop=async()=>{
@@ -3512,7 +3552,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
             const blob=new Blob(chunks,{type:recorder.mimeType || mimeType});
             const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob);});
             const result=await SDK.fetchJSON(API+'transcribe',{method:'POST',body:JSON.stringify({data,type:blob.type}),timeoutMs:180000});
-            if(result.text && result.text.trim()) callback.current(result.text.trim()); else setError(t('voiceEmpty'));
+            if(result.text?.trim()) callback.current(result.text.trim()); else setError(t('voiceEmpty'));
           } catch(e) { setError(readError(e)); }
           finally { setState('idle'); }
         };
@@ -3557,7 +3597,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
           voice.status,
           h('div',{className:'ask-tools'},pick.input,pick.button,
             voice.mic,
-            h(ProjectPicker,{loading,projects:[{slug:'',name:t('noProject')},...projects],selected:[project],onChange:values=>setProject(values[0]),open:pickerOpen,setOpen:setPickerOpen,single:true,disabled:pending,onKeyboardSelect:()=>area.current && area.current.focus()})),
+            h(ProjectPicker,{loading,projects:[{slug:'',name:t('noProject')},...projects],selected:[project],onChange:values=>setProject(values[0]),open:pickerOpen,setOpen:setPickerOpen,single:true,disabled:pending,onKeyboardSelect:()=>area.current?.focus()})),
           voice.error && h('p',{className:'ask-err',role:'alert'},voice.error),
           pick.error && h('p',{className:'ask-err',role:'alert'},pick.error),
           message && h('p',{className:'ask-err',role:'alert'},text(message)),
@@ -3599,10 +3639,10 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   // A next-up card: its number copies to paste in the Kanban; when it waits on the owner,
   // the owner answers here (same /reply as Waiting on you: comment + unblock).
   function NextCard({card, label, outbox, reload}) {
-    const [answered,setAnswered]=useState(false), key=cardDraft('reply',card), entry=outbox && outbox.find(key);
+    const [answered,setAnswered]=useState(false), key=cardDraft('reply',card), entry=outbox?.find(key);
     const waiting=card.status==='blocked' && card.me!==false, active=entry && ['held','sending','sent'].includes(entry.phase);
     // The project's data still says « blocked » right after the reply: the field stays away until it changes.
-    useEffect(()=>{if(entry && entry.phase==='sent') {setAnswered(true);reload();}},[entry && entry.phase]);
+    useEffect(()=>{if(entry && entry.phase==='sent') {setAnswered(true);reload();}},[entry?.phase]);
     useEffect(()=>{if(!waiting) setAnswered(false);},[waiting]);
     const send=(value,images,quick)=>outbox.hold(card,value,images,quick?'ok':'text');
     return h('li',{className:'next-card'+(waiting ? ' waiting' : '')},
@@ -3612,11 +3652,11 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       entry && entry.phase==='failed' && h('p',{className:'composer-error',role:'alert'},t('replyFailed') + ' · ' + text(entry.error)));
   }
   function readError(e) {
-    const message=String((e && e.message) || '');
+    const message=String((e?.message) || '');
     if (e instanceof TypeError || /Failed to fetch|NetworkError|Load failed/i.test(message)) return t('networkReadFailed');
     if (/\b404\b/.test(message)) return t('restartRequired');
     // The host words an HTTP refusal « 409: {"detail":"…"} »: show the sentence alone.
-    try { const {detail} = JSON.parse(message.slice(message.indexOf('{'))); if (typeof detail === 'string' && detail) return detail; } catch (e) { /* not a JSON body */ }
+    try { const {detail} = JSON.parse(message.slice(message.indexOf('{'))); if (typeof detail === 'string' && detail) return detail; } catch (_e) { /* not a JSON body */ }
     return message || t('readFailed');
   }
   function ReadFailed({what, retry}) {
@@ -3631,10 +3671,20 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const frame=useRef(null);
     const at=Math.min(index,Math.max(0,items.length-1)),current=items[at];
     const move=d=>setIndex(i=>(Math.min(i,items.length-1)+d+items.length)%items.length);
-    useEffect(()=>{const key=e=>{if(/^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName)||!items.length)return;if(e.key==='ArrowRight')move(1);if(e.key==='ArrowLeft')move(-1);};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[items.length]);
+    useEffect(()=>{
+      const key=e=>{
+        if(!items.length || (e.key!=='ArrowRight' && e.key!=='ArrowLeft')) return;
+        if(e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        if(e.target.isContentEditable || e.target.closest?.('textarea,input,select,[role="slider"],[role="separator"],[role="tab"]')) return;
+        if(document.querySelector('[aria-modal="true"]')) return;
+        move(e.key==='ArrowRight' ? 1 : -1);
+      };
+      window.addEventListener('keydown',key);
+      return()=>window.removeEventListener('keydown',key);
+    },[items.length]);
     // Each new question lands like the next line on a board; the frame, actions and arrows stay put.
     const shown=current ? current.board+current.task_id : '';
-    useEffect(()=>{const runs=frame.current ? enter(frame.current.querySelectorAll('.deck-body,.deck-count b')) : null;return()=>runs&&runs.forEach(r=>r.cancel());},[shown,all]);
+    useEffect(()=>{const runs=frame.current ? enter(frame.current.querySelectorAll('.deck-body,.deck-count b')) : null;return()=>runs?.forEach(r=>{ r.cancel(); });},[shown,all]);
     const pad=n=>String(n).padStart(2,'0');
     let x=null;
     return h('section',{className:'section deck-section'},h('div',{className:'section-head'},h('div',null,h('div',{className:'eyebrow'},t('oneAtATime')),h('h2',null,icon('toi','sec-ico'),t('waitingOnYou'),h('span',{className:'count'},items.length)),loading && loadingBox(t('sheetLoading'),'deck-refresh',sk('100%'))),items.length>1&&button(all?t('seeOne'):t('seeAll'),()=>setAll(!all),'btn')),
@@ -3673,7 +3723,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       const runs = Array.from(box.current ? box.current.querySelectorAll('.flap-digit') : []).map((node, i) => MotionMini.animate(node,
         calm ? {opacity:[0.3,1]} : {transform:['rotateX(-90deg)','none'], opacity:[0,1]},
         {duration:calm ? 0.7 : 0.35, delay:calm ? 0 : i * 0.04}));
-      return () => runs.forEach(r => r.cancel());
+      return () => runs.forEach(r => { r.cancel(); });
     }, [value]);
     return h('span',{className:'flap' + (missing ? ' flap-missing' : ''),ref:box,role:'img','aria-label':missing ? t('unmeasured') : String(value)},
       ...chars.map((c, i) => h('span',{key:i + c,className:'flap-digit','aria-hidden':true},c)));
@@ -3683,9 +3733,10 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   // measures shows dashes and an unmeasured label, never 0.
   function Board({products, loading, error, onPick, onRefresh, only, parked, generatedAt}) {
     const [open,setOpen] = useState(null);
+    const [expanded,setExpanded] = useState(false);
     const away = slug => (parked || []).some(x => x.slug === slug);
     const list = (products || []).filter(p => !only || p.project === only).sort((a, b) => Number(away(a.project)) - Number(away(b.project)));
-    const allEmpty = !!products && list.length > 0 && list.every(p => !metrics.some(([key]) => measured((p.kpis || {})[key])));
+    const allEmpty = !!products && list.length > 0 && list.every(p => !metrics.some(([key]) => measured(p.kpis?.[key])));
     if (only && products && !list.length) return null;   // not a public product: no figures to show
     return h('section',{className:'section departure-board' + (only ? ' board-single' : '')},
       h('div',{className:'section-head'},
@@ -3695,13 +3746,13 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         products && loading && loadingBox(t('sheetLoading'),'board-refresh',sk('100%'))),
       error && h('p',{role:'alert'},text(error)),
       allEmpty && h('p',{className:'figures-empty'},only ? t('figuresEmpty') : t('figuresEmptyMany',{count:list.length}),!only && h('small',null,text(list.map(p => p.name).join(' · ')))),
-      !allEmpty && h('div',{className:'board-head','aria-hidden':true},h('span',null,t('product')),...metrics.map(([key, label]) => h('span',{key,title:key === 'actions' ? undefined : (list.map(p => (p.kpis || {})[key]).find(k => k && k.about && k.about.counts) || {}).about?.counts || (t(label) + ' · ' + (((list[0] || {}).kpis || {})[key]?.about?.source || ''))},t(label)))),
+      !allEmpty && h('div',{className:'board-head','aria-hidden':true},h('span',null,t('product')),...metrics.map(([key, label]) => h('span',{key,title:key === 'actions' ? undefined : list.map(p => p.kpis?.[key]).find(k => k?.about?.counts)?.about?.counts || (t(label) + ' · ' + (list[0]?.kpis?.[key]?.about?.source || ''))},t(label)))),
       !allEmpty && (!products ? (error ? null : loadingBox(t('sheetLoading'),'board-loading',...Array.from({length:only ? 1 : 3},(_,i) => h('div',{key:i,className:'board-row'},
         !only && h('div',{className:'board-name'},sk('70%','board-sk-name')),
         ...metrics.map(([key]) => h('div',{key,className:'board-cell'},h('span',{className:'board-label'},sk('70%','board-sk-label')),sk('55%','board-sk-value'),sk('75%','board-sk-prev')))))))
-        : list.map(p => {
+        : (expanded ? list : list.slice(0, 6)).map(p => {
           const kpis = p.kpis || {}, none = !metrics.some(([key]) => measured(kpis[key]));
-          const useCases = ((kpis.actions || {}).events || []).filter(e => e.code != null && e.week > 0);
+          const useCases = (kpis.actions?.events || []).filter(e => e.code != null && e.week > 0);
           return h('div',{className:'board-row' + (none ? ' board-empty' : ''),key:p.slug,'data-slug':p.slug},
             h('div',{className:'board-name'},
               only ? h('strong',null,text(p.name)) : h('button',{type:'button',onClick:() => onPick(p.project)},projectName(p.name,p.project)),
@@ -3710,8 +3761,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
             ...metrics.map(([key, label]) => {
               const k = kpis[key], ok = measured(k);
               const more = key === 'actions' && ok;
-              return h(more ? 'button' : 'div',{className:'board-cell' + (more ? ' board-more' : ''),key,'data-metric':key,title:(k && k.about && k.about.counts) || (((k && k.label) || t(label)) + ' · ' + ((k && k.about && k.about.source) || '')), ...(more ? {type:'button','aria-expanded':open === p.slug,'aria-controls':'usage-' + p.slug,onClick:()=>setOpen(open === p.slug ? null : p.slug)} : {})},
-                h('span',{className:'board-label' + (k && k.label ? ' board-custom' : '')},text((k && k.label) || t(label)), k && k.label && k.about && h('small',{className:'board-source'},text(k.about.source))),
+              return h(more ? 'button' : 'div',{className:'board-cell' + (more ? ' board-more' : ''),key,'data-metric':key,title:(k?.about?.counts) || (((k?.label) || t(label)) + ' · ' + ((k?.about?.source) || '')), ...(more ? {type:'button','aria-expanded':open === p.slug,'aria-controls':'usage-' + p.slug,onClick:()=>setOpen(open === p.slug ? null : p.slug)} : {})},
+                h('span',{className:'board-label' + (k?.label ? ' board-custom' : '')},text((k?.label) || t(label)), k?.label && k.about && h('small',{className:'board-source'},text(k.about.source))),
                 h(Flap,{value:ok ? k.week : null}),
                 h('small',{className:'board-prev'},!ok ? t('unmeasured') : k.before == null ? t('beforeUnmeasured')
                   : [k.week > k.before ? '▲' : k.week < k.before ? '▼' : '=',h('span',{key:'w',className:'board-avant'},t('before')),' ' + k.before], more && h('span',{'aria-hidden':true},open === p.slug ? ' ▴' : ' ▾')));
@@ -3719,8 +3770,9 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
             useCases.length > 0 && h('div',{className:'board-usage'},text(useCases.map(e => e.week + ' ' + e.label).join(' · '))),
             open === p.slug && measured(kpis.actions) && h('div',{className:'board-detail',id:'usage-' + p.slug},h('strong',null,text(kpis.actions.label || t('actions'))),usageDetail(kpis.actions)));
         })),
+      !allEmpty && list.length > 6 && h('button',{type:'button',className:'btn','aria-expanded':expanded,onClick:()=>setExpanded(!expanded)},t(expanded ? 'boardLess' : 'boardMore')),
       h('details',{className:'figures-how'},h('summary',null,t('figuresHow')),
-      list.map(p => h('dl',{className:'figures-list',key:p.slug},...metrics.map(([key,label]) => { const k=(p.kpis || {})[key] || {}, about=k.about || {}; return h('div',{key},h('dt',null,text(k.label || t(label))),h('dd',null,h('span',{className:about.counts ? '' : 'figure-muted'},text(about.counts || t('definitionMissing'))),h('small',{className:'figure-muted'},text(t('figureSource',{source:about.source || '—',time:generatedAt ? formatTime(new Date(generatedAt * 1000)) : '—'}))))); })))));
+      list.map(p => h('dl',{className:'figures-list',key:p.slug},...metrics.map(([key,label]) => { const k=p.kpis?.[key] || {}, about=k.about || {}; return h('div',{key},h('dt',null,text(k.label || t(label))),h('dd',null,h('span',{className:about.counts ? '' : 'figure-muted'},text(about.counts || t('definitionMissing'))),h('small',{className:'figure-muted'},text(t('figureSource',{source:about.source || '—',time:generatedAt ? formatTime(new Date(generatedAt * 1000)) : '—'}))))); })))));
   }
   const usageWords = {
     fr:{launch:['lancement','lancements'],daily:['jour d’utilisation','jours d’utilisation'],analysis:['analyse','analyses'],visit:['visite','visites'],view:['contenu ouvert','contenus ouverts'],click:['clic','clics'],upload:['fichier envoyé','fichiers envoyés'],feedback:['retour envoyé','retours envoyés'],signup:['inscription','inscriptions'],download:['téléchargement','téléchargements'],start:['partie lancée','parties lancées'],success:['partie réussie','parties réussies'],fail:['partie ratée','parties ratées'],quit:['abandon','abandons'],chapter:['chapitre terminé','chapitres terminés'],session_end:['session terminée','sessions terminées'],crash:['plantage','plantages']},
@@ -3739,7 +3791,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   // 3.6 « Depuis ta dernière visite ». The visit time lives in the page's local storage, never on the
   // server; /overview?since= returns per project the cards delivered, blocked or created since then.
   const VISIT_DWELL = 60000;
-  const changed = p => (p.changes && p.changes.total) || 0;
+  const changed = p => (p.changes?.total) || 0;
   const visitTotals = data => [...(data.projets || []), ...(data.autres || [])].reduce((sum, p) => {
     const c = p.changes || {};
     return {done:sum.done + (c.done || 0), me:sum.me + (c.me || 0), blocked:sum.blocked + (c.blocked || 0) - (c.me || 0), new:sum.new + (c.new || 0)};
@@ -3779,7 +3831,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       ...states.map(([k]) => h('span',{key:k,className:'sc sc-' + k + (p.counts[k] ? '' : ' zero')},icon(k),p.counts[k])));
   }
   // Posts still waiting for his approval (drafts not validated), counted on each board refresh.
-  const comTodoCount = r => ((r && r.posts) || []).filter(p => p.status === 'draft' && !p.validated && !p.discarded).length;
+  const comTodoCount = r => ((r?.posts) || []).filter(p => p.status === 'draft' && !p.validated && !p.discarded).length;
   let comLast = null;
   function useComTodo(enabled, stamp) {
     const [count, setCount] = useState(null), [error,setError] = useState(false), [attempt,setAttempt] = useState(0);
@@ -3799,7 +3851,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   }
   function Rack({data, updating, selected, onSelect, counts, narrow, doneDays, onDoneDays, visit, onSeen, onlyChanged, onOnlyChanged, indicators}) {
     const box = useRef(null);
-    useEffect(() => { const runs = enter(box.current ? box.current.querySelectorAll('.strip') : [], 0.03); return () => runs && runs.forEach(r => r.cancel()); }, []);
+    useEffect(() => { const runs = enter(box.current ? box.current.querySelectorAll('.strip') : [], 0.03); return () => runs?.forEach(r => { r.cancel(); }); }, []);
     const parked = data.de_cote || [], filtering = !!visit && onlyChanged;
     const list = data.projets.filter(p => !parked.some(x => x.slug === p.slug) && (!filtering || changed(p)));
     const strip = p => h('button',{key:p.slug,type:'button',className:'strip','data-slug':p.slug,
@@ -3852,14 +3904,14 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const cancelButton = useRef(null), cancel = useRef(onCancel);
     cancel.current = onCancel;
     useEffect(() => {
-      if (cancelButton.current) cancelButton.current.focus();
+      const restore = focusDialog(cancelButton.current);
       const esc = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); cancel.current(); } };
-      window.addEventListener('keydown',esc,true); return () => window.removeEventListener('keydown',esc,true);
+      window.addEventListener('keydown',esc,true); return () => { window.removeEventListener('keydown',esc,true); restore(); };
     }, []);
     const channel = {linkedin:'LinkedIn',x:'X',facebook:'Facebook',instagram:'Instagram'}[post.channel] || post.channel;
     const where = [channel,text(post.project_name || post.tag || post.project || ''),post.due_at ? fmt(new Date(post.due_at),{day:'numeric',month:'short'}) : ''].filter(Boolean).join(' · ');
     return h('div',(() => { const b = backdrop(onCancel); return {className:'comms-overlay comms-confirm-overlay',onPointerDown:b.onPointerDown,onClick:e => { e.stopPropagation(); b.onClick(e); }}; })(),
-      h('div',{className:'comms-dialog comms-confirm',role:'alertdialog','aria-modal':'true','aria-labelledby':'comms-confirm-title','aria-describedby':'comms-confirm-help'},
+      h('div',{className:'comms-dialog comms-confirm',role:'alertdialog',tabIndex:-1,'aria-modal':'true','aria-labelledby':'comms-confirm-title','aria-describedby':'comms-confirm-help'},
         h('h2',{id:'comms-confirm-title'},t('comDiscardAsk')),
         h('p',{className:'comms-confirm-post'},h('small',null,where),h('strong',null,text(post.hook || ''))),
         h('p',{id:'comms-confirm-help',className:'caption'},t('comDiscardHelp')),
@@ -3871,15 +3923,17 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   async function requestSync() {
     if (typeof host === 'undefined' || !host || typeof host.request !== 'function') return false;
     try { await host.request('plugin.pilotage.communications.sync', {}); return true; }
-    catch (e) { return false; }
+    catch (_e) { return false; }
   }
   let syncAskedAt = 0;  // opening a page asks at most once per quarter of an hour
   function CommunicationDialog({post, items, close, load}) {
+    const panel = useRef(null);
+    useEffect(() => focusDialog(panel.current), []);
     const [expected,setExpected] = useState(post.text || ''), [value,setValue] = useDraft('post:' + post.id, expected), [request,setRequest] = useState(null), [sending,setSending] = useState(false), [error,setError] = useState(''), [approved,setApproved] = useState(!!post.validated), [confirming,setConfirming] = useState(false), [later,setLater] = useState(false);
     useEffect(() => { const esc = e => { if (e.key === 'Escape') close(); }; window.addEventListener('keydown',esc); return () => window.removeEventListener('keydown',esc); }, [close]);
     const entry = request && items.find(i => i.id === request.id);
-    const pending = sending || items.some(i => ['pending','creating'].includes(i.state) && ['a','b','post_id'].some(k => (i.args || {})[k] === post.id)) || (request && (!entry || entry.state === 'pending' || entry.state === 'creating'));
-    useEffect(() => { if (entry && entry.state === 'done') { if (entry.result && entry.result.edited) { setExpected(request.text); setValue(request.text); } if (entry.result && entry.result.validated) setApproved(true); } }, [entry && entry.state, request]);
+    const pending = sending || items.some(i => ['pending','creating'].includes(i.state) && ['a','b','post_id'].some(k => i.args?.[k] === post.id)) || (request && (!entry || entry.state === 'pending' || entry.state === 'creating'));
+    useEffect(() => { if (entry && entry.state === 'done') { if (entry.result?.edited) { setExpected(request.text); setValue(request.text); } if (entry.result?.validated) setApproved(true); } }, [entry?.state, request]);
     const trimmed = value.trim(), changed = value !== expected, count = Array.from(value).length, limit = post.channel === 'x' ? 280 : 3000, valid = !!trimmed && Array.from(trimmed).length <= limit;
     async function submit(validate) {
       setSending(true); setError(''); setRequest(null); setLater(false);
@@ -3898,14 +3952,14 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const date = post.due_at ? fmt(new Date(post.due_at),{weekday:'long',day:'numeric',month:'short'}) + ' · ' + fmt(new Date(post.due_at),{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}) : t('undated');
     const safe = url => typeof url === 'string' && url.startsWith('https://');
     return h('div',Object.assign({className:'comms-overlay'},backdrop(() => close())),
-      h('div',{className:'comms-dialog',role:'dialog','aria-modal':'true','aria-labelledby':'comms-dialog-title'},
+      h('div',{className:'comms-dialog',role:'dialog',ref:panel,tabIndex:-1,'aria-modal':'true','aria-labelledby':'comms-dialog-title'},
         h('header',null,h('h2',{id:'comms-dialog-title'},[channel,text(post.project_name || post.tag || post.project || ''),date].filter(Boolean).join(' · ')),h('button',{type:'button',className:'btn','aria-label':t('close'),onClick:close},icon('xmark'))),
         h('p',null,post.status === 'scheduled' ? t('comScheduled') : approved ? t('comApprovedFull') : t('comReview')),
         ...(post.assets || []).filter(a => safe(a.url)).map((a,i) => a.type === 'image' || a.type === 'video' ? h(CommunicationMedia,{key:i,asset:a,poster:safe(a.thumbnail) ? a.thumbnail : undefined}) : null),
         h('textarea',{rows:12,value,onChange:e => setValue(e.target.value),'aria-label':t('comText')}),
         h('p',{className:count > limit ? 'comms-counter over' : 'comms-counter'},post.channel === 'x' ? count + ' / 280' : t('comCharacters' + plural(count),{count})),
         pending && h('p',{role:'status'},t(later ? 'comSyncLater' : 'comSync')),
-        entry && entry.state === 'done' && h('p',{role:'status'},entry.result && entry.result.edited ? t('comEdited') : '',entry.result && entry.result.validated ? t('comValidated') : ''),
+        entry && entry.state === 'done' && h('p',{role:'status'},entry.result?.edited ? t('comEdited') : '',entry.result?.validated ? t('comValidated') : ''),
         (error || (entry && (entry.state === 'failed' || entry.state === 'uncertain') && entry.error)) && h('p',{role:'alert'},text(error || entry.error)),
         h('div',{className:'comms-dialog-actions'},
           h('button',{type:'button',className:'btn',disabled:pending || !changed || !valid,onClick:() => submit(false)},icon('edit'),t('comSave')),
@@ -3938,7 +3992,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       if (!result || Date.now() - (result.synced_at || 0) * 1000 < 900000 || Date.now() - syncAskedAt < 900000) return;
       syncAskedAt = Date.now(); requestSync();
     }); }, [load]);
-    const items = (data && data.items) || [];
+    const items = (data?.items) || [];
     const active = items.some(i => i.state === 'pending' || i.state === 'creating');
     useEffect(() => { const timer = setInterval(load, active ? 3000 : 60000); return () => clearInterval(timer); }, [active, load]);
     async function action(path, body, id) {
@@ -3954,7 +4008,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     async function manualSync() {
       setSyncing(true); setSyncMessage('');
       try {
-        const before = ((await load()) || {}).attempted_at || 0;
+        const before = (await load())?.attempted_at || 0;
         if (!await requestSync()) { setSyncMessage(t('comSyncLater')); return; }
         const end = Date.now() + 90000;
         while (Date.now() < end) {
@@ -3968,18 +4022,18 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         setSyncMessage(t('comSyncContinues'));
       } catch (e) { setError(readError(e)); } finally { setSyncing(false); }
     }
-    const all = (data && data.posts) || [], now = Date.now();
+    const all = (data?.posts) || [], now = Date.now();
     // A set-aside post leaves the list and the count; « Écartés (n) » shows them with « Remettre ».
     const inScope = all.filter(p => scope === 'all' || p.project === scope), discarded = inScope.filter(p => p.discarded);
     const scoped = inScope.filter(p => !p.discarded), todo = p => p.status === 'draft' && !p.validated && !p.discarded;
     const todoCount = scoped.filter(todo).length, listing = showDiscarded && discarded.length;
     const posts = (listing ? discarded : scoped.filter(p => (!onlyTodo || todo(p)) && (todo(p) || !p.due_at || Date.parse(p.due_at) >= now)))
       .sort((a,b) => (a.due_at ? Date.parse(a.due_at) : Infinity) - (b.due_at ? Date.parse(b.due_at) : Infinity));
-    const touched = (i,id) => ['a','b','post_id'].some(k => (i.args || {})[k] === id);
+    const touched = (i,id) => ['a','b','post_id'].some(k => i.args?.[k] === id);
     const failures = items.filter(i => i.state === 'failed' || i.state === 'uncertain');
     if (scope !== 'all' && data && !inScope.length && !error && !syncing && !selected) return null;
     const groups = {};
-    posts.forEach(p => { const day = p.due_at ? dayKey(new Date(p.due_at)) : ''; (groups[day] || (groups[day] = [])).push(p); });
+    posts.forEach(p => { const day = p.due_at ? dayKey(new Date(p.due_at)) : ''; groups[day] = groups[day] || []; groups[day].push(p); });
     const channel = c => ({linkedin:'LinkedIn',x:'X',facebook:'Facebook',instagram:'Instagram'}[c] || c);
     const movePosts = scoped.filter(p => p.due_at && Date.parse(p.due_at) >= now).sort((a,b) => Date.parse(a.due_at) - Date.parse(b.due_at));
     return h('section',{className:'section communications'},scope !== 'all' && h('h2',null,icon('comms','sec-ico'),t('comPlanned')),
@@ -3990,7 +4044,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       syncMessage && h('p',{role:data && data.error === syncMessage ? 'alert' : 'status'},data && data.error === syncMessage ? text(syncMessage) : syncMessage),
       selected && h(CommunicationDialog,{post:selected,items,close:() => setSelected(null),load}),
       confirming && h(ConfirmDiscard,{post:confirming,onCancel:() => setConfirming(null),onConfirm:() => { setConfirming(null); action('discard',{post_id:confirming.id},confirming.id); }}),
-      (error || (data && data.error)) && h('p',{role:'alert'},text(error || data.error)),
+      (error || (data?.error)) && h('p',{role:'alert'},text(error || data.error)),
       ...failures.map(i => { const p = all.find(p => touched(i,p.id)); return h('p',{role:'alert',key:i.id},text((p ? p.hook + ' : ' : '') + (i.error || t('comSyncFailed')))); }),
       !data && !error && loadingBox(t('sheetLoading'),'comms-day comms-loading',h('h3',null,sk('120px')),...Array.from({length:4},(_,i)=>h('div',{className:'comms-row',key:i},h('span',{className:'comms-time'},sk('40px')),h('span',{className:'comms-channel'},sk('70px')),h('span',{className:'comms-hook'},sk('80%')),h('span',{className:'comms-status'},sk('65px')),h('span',{className:'comms-moves'},sk('80px'))))),
       data && !posts.length && h('p',{className:'none'},t('comEmpty')),
@@ -4024,10 +4078,10 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   // Compact news never unfolds; the complete history is in the side panel.
   function Timeline({projects, onPick}) {
     const byDay = {};
-    projects.forEach(p => (p.frise || []).forEach(d => {
-      const row = byDay[d.day] || (byDay[d.day] = {items:[]});
-      row.items.push(...d.items.map(i => Object.assign({project:p}, i)));
-    }));
+    projects.forEach(p => { (p.frise || []).forEach(d => {
+      byDay[d.day] = byDay[d.day] || {items:[]};
+      byDay[d.day].items.push(...d.items.map(i => Object.assign({project:p}, i)));
+    }); });
     const keys = Object.keys(byDay).filter(day => { const n = dayDistance(new Date(day + 'T12:00:00Z')); return n === 0 || n === 1; }).sort().reverse();
     if (!keys.length) return h('p',{className:'none'},t('timelineEmpty'));
     return h('div',{className:'timeline'},...keys.map(day => {
@@ -4053,11 +4107,11 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     useEffect(() => { if (!open && single) {setQuery('');setActive(0);} },[open,single]);
     useEffect(() => { if (!open) return; const outside=e => { if (root.current && !root.current.contains(e.target)) setOpen(false); }; document.addEventListener('pointerdown',outside); return () => document.removeEventListener('pointerdown',outside); },[open]);
     const fold = value => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-    const label = !selected.length ? t('historyProjects') : selected.length === 1 ? ((projects.find(p => p.slug === selected[0]) || {}).name || selected[0]) : t('historyMany',{count:selected.length});
+    const label = !selected.length ? t('historyProjects') : selected.length === 1 ? (projects.find(p => p.slug === selected[0])?.name || selected[0]) : t('historyMany',{count:selected.length});
     const matches = projects.filter(p=>fold(p.name + ' ' + p.slug).includes(fold(query.trim())));
     const choose = p => {onChange([p.slug]);setOpen(false);setQuery('');setActive(0);root.current.querySelector('.picker-toggle').focus();};
     const searchKey = e => {
-      if (!single || (e.nativeEvent && e.nativeEvent.isComposing)) return;
+      if (!single || (e.nativeEvent?.isComposing)) return;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault(); const next=Math.max(0,Math.min(matches.length-1,active+(e.key==='ArrowDown'?1:-1))); setActive(next);
         const options=root.current.querySelectorAll('.picker-choice'); if(options[next]) options[next].scrollIntoView({block:'nearest'});
@@ -4077,16 +4131,16 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const [width,setWidth] = useState(() => clamp(storage.get('historyWidth',560)));
     const panel = useRef(null), drag = useRef(false), widthRef = useRef(width);
     const updateWidth = w => { const v = clamp(w); widthRef.current = v; setWidth(v); return v; };
-    useEffect(() => { panel.current.focus(); const animation = !reduced() && MotionMini.animate(panel.current,{transform:['translateX(24px)','none'],opacity:[0,1]},{duration:0.2,ease:'easeOut'}); const resize=()=>updateWidth(widthRef.current); window.addEventListener('resize',resize); return ()=>{window.removeEventListener('resize',resize); if(animation) animation.cancel(); delete document.documentElement.dataset.pilotageResizing;}; },[]);
+    useEffect(() => { const restore = focusDialog(panel.current); const animation = !reduced() && MotionMini.animate(panel.current,{transform:['translateX(24px)','none'],opacity:[0,1]},{duration:0.2,ease:'easeOut'}); const resize=()=>updateWidth(widthRef.current); window.addEventListener('resize',resize); return ()=>{window.removeEventListener('resize',resize); if(animation) animation.cancel(); delete document.documentElement.dataset.pilotageResizing; restore();}; },[]);
     useEffect(() => { let live=true; setBusy(true); setError(''); const params=new URLSearchParams(); if(day) params.set('day',day); if(selected.length) params.set('project',selected.join(',')); SDK.fetchJSON(API+'history'+(params.size ? '?'+params.toString() : '')).then(r=>{if(live)setResult(r);}).catch(e=>{if(live)setError(readError(e));}).finally(()=>{if(live)setBusy(false);}); return ()=>{live=false;}; },[day,selected]);
     const filter = value => {setResult(null);setDay('');setSelected(value);};
-    const key = e => { if(e.key==='Escape'){e.preventDefault();e.stopPropagation(); if(pickerOpen) { setPickerOpen(false); panel.current.querySelector('.picker-toggle').focus(); } else close(); return;} if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || e.target.closest('.history-resize')) return; const target=e.key==='ArrowLeft' ? result && result.previous : e.key==='ArrowRight' ? result && result.next : null; if(target && !busy){e.preventDefault();setDay(target);} };
+    const key = e => { if(e.key==='Escape'){e.preventDefault();e.stopPropagation(); if(pickerOpen) { setPickerOpen(false); panel.current.querySelector('.picker-toggle').focus(); } else close(); return;} if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || e.target.closest('.history-resize')) return; const target=e.key==='ArrowLeft' ? result?.previous : e.key==='ArrowRight' ? result?.next : null; if(target && !busy){e.preventDefault();setDay(target);} };
     return h('div',Object.assign({className:'history-overlay'},backdrop(() => { if (!drag.current) close(); })),
       h('div',{className:'history-panel',ref:panel,style:{'--history-width':width+'px'},role:'dialog','aria-modal':'true','aria-labelledby':'history-title',tabIndex:-1,onKeyDown:key},
         h('div',{className:'history-resize',role:'separator',tabIndex:0,'aria-orientation':'vertical','aria-label':t('historyWidth'),'aria-valuenow':Math.round(width),'aria-valuemin':420,'aria-valuemax':limit(),
           onPointerDown:e=>{drag.current=true;e.currentTarget.setPointerCapture(e.pointerId);document.documentElement.dataset.pilotageResizing='1';},onPointerMove:e=>{if(drag.current)updateWidth(innerWidth-e.clientX);},onPointerUp:e=>{if(!drag.current)return;updateWidth(innerWidth-e.clientX);storage.set('historyWidth',widthRef.current);drag.current=false;delete document.documentElement.dataset.pilotageResizing;},onPointerCancel:()=>{drag.current=false;delete document.documentElement.dataset.pilotageResizing;},onKeyDown:e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();storage.set('historyWidth',updateWidth(widthRef.current+(e.key==='ArrowLeft'?20:-20)));}}}),
         h('header',{className:'history-header'},h('h2',{id:'history-title'},t('history')),h(ProjectPicker,{loading,projects,selected,onChange:filter,open:pickerOpen,setOpen:setPickerOpen}),h('button',{type:'button',className:'btn history-close','aria-label':t('close'),onClick:close},'×'),
-          h('div',{className:'history-date'},h('button',{type:'button',className:'btn','aria-label':t('historyPrevious'),disabled:busy || !result || !result.previous,onClick:()=>setDay(result.previous)},'←'),h('span',{'aria-live':'polite'},result && result.day ? fmt(new Date(result.day+'T12:00:00Z'),{weekday:'long',day:'numeric',month:'long'}) : busy && !error ? sk('160px') : '—'),h('button',{type:'button',className:'btn','aria-label':t('historyNext'),disabled:busy || !result || !result.next,onClick:()=>setDay(result.next)},'→'))),
+          h('div',{className:'history-date'},h('button',{type:'button',className:'btn','aria-label':t('historyPrevious'),disabled:busy || !result || !result.previous,onClick:()=>setDay(result.previous)},'←'),h('span',{'aria-live':'polite'},result?.day ? fmt(new Date(result.day+'T12:00:00Z'),{weekday:'long',day:'numeric',month:'long'}) : busy && !error ? sk('160px') : '—'),h('button',{type:'button',className:'btn','aria-label':t('historyNext'),disabled:busy || !result || !result.next,onClick:()=>setDay(result.next)},'→'))),
         h('div',{className:'history-body'},error ? h('p',{role:'alert'},text(error)) : busy ? h(TimelineSkeleton,{rows:5,projects:true}) :
           result && !result.items.length ? h('p',{className:'none'},t('historyEmpty')) :
           result && result.items.length > 0 && h('div',{className:'timeline-day'},...result.items.map((i,n)=>h('div',{className:'timeline-line',key:i.board+i.task_id+n},newsProject(i.project,slug=>{onPick(slug);close();}),h('span',{className:'timeline-text',title:i.text},cardTitle(i, i.text)),cardId(i.board,i.task_id)))))));
@@ -4126,7 +4180,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     useEffect(() => {
       if (!open) return;
       const outside = e => { if (root.current && !root.current.contains(e.target)) setOpen(false); };
-      const key = e => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); trigger.current && trigger.current.focus(); } };
+      const key = e => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); trigger.current?.focus(); } };
       document.addEventListener('pointerdown',outside); document.addEventListener('keydown',key);
       return () => { document.removeEventListener('pointerdown',outside); document.removeEventListener('keydown',key); };
     }, [open]);
@@ -4138,22 +4192,23 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         h('button',{type:'button',className:'btn',disabled:busy,onClick:run},t('readRetry'))));
   }
   function Pulse({metrics, metricPending, days, onDays, onPick, indicators, indicatorError, onIndicatorRetry, metricError, onMetricRetry}) {
-    const [open, setOpen] = useState(null), box = useRef(null);
-    useEffect(() => { const runs = enter(box.current ? box.current.querySelectorAll('.pulse-tile') : [], 0.06); return () => runs && runs.forEach(r => r.cancel()); }, [metrics != null]);
-    const w = metrics && metrics.window, shown = metrics && METRICS.find(m => m.key === open);
+    const [open, setOpen] = useState(null), [more, setMore] = useState(false), box = useRef(null);
+    useEffect(() => { const runs = enter(box.current ? box.current.querySelectorAll('.pulse-tile') : [], 0.06); return () => runs?.forEach(r => { r.cancel(); }); }, [metrics != null]);
+    const w = metrics?.window, shown = metrics && METRICS.find(m => m.key === open);
     return h('section',{className:'pulse',ref:box,'aria-label':t('metricAria')},
       h('div',{className:'pulse-head'},h('span',{className:'pulse-title'},h('span',{className:'eyebrow'},icon('analytics','sec-ico'),t('metricPace')),metricError && h(MetricError,{error:metricError,retry:onMetricRetry,stale:!!metrics,label:t('metricsErrorLabel')})),
         h('label',{className:'pulse-days'},t('metricOver'),h('select',{value:String(days),onChange:e => onDays(Number(e.target.value)),title:t('metricPeriod')},
           ...METRIC_DAYS.map(d => h('option',{key:d,value:String(d)},t('rackDays',{days:d})))),h('small',null,t('metricCurves'))),
         h('span',{className:'pulse-title compact-autonomy'},h('span',{className:'eyebrow'},t('indEyebrow')),indicatorError && h(MetricError,{error:indicatorError,retry:onIndicatorRetry,stale:!!indicators,label:t('indicatorErrorLabel')}))),
-      h('div',{className:'pulse-tiles',role:(!metrics && metricPending) || indicators?.pending ? 'status' : undefined,'aria-busy':(!metrics && metricPending) || indicators?.pending || undefined,'aria-label':(!metrics && metricPending) || indicators?.pending ? t('sheetLoading') : undefined},...METRICS.map(m => h('button',{key:m.key,type:'button',className:'pulse-tile' + (open === m.key ? ' on' : ''),'aria-expanded':open === m.key,disabled:!w,
+      h('div',{id:'pulse-tiles',className:'pulse-tiles' + (more ? ' pulse-more' : ''),role:(!metrics && metricPending) || indicators?.pending ? 'status' : undefined,'aria-busy':(!metrics && metricPending) || indicators?.pending || undefined,'aria-label':(!metrics && metricPending) || indicators?.pending ? t('sheetLoading') : undefined},...METRICS.map(m => h('button',{key:m.key,type:'button',className:'pulse-tile' + (open === m.key ? ' on' : ''),'aria-expanded':open === m.key,disabled:!w,
           onClick:() => setOpen(open === m.key ? null : m.key)},
         h('span',{className:'pulse-label'},text(t(m.label))),
         h('b',{className:'pulse-value'},w ? text(m.value(w, metrics.days)) : metricPending ? sk('60%','sk-title') : '—'),
         w ? h('small',{className:'pulse-sub'},text(m.sub(w, metrics.days))) : metricPending && h('small',{className:'pulse-sub'},sk('75%','pulse-sub-sk')),
         w ? h(Curve,{values:metrics.curve.map(m.curve),days:Math.min(metrics.days, 14)}) : metricPending && sk('100%','pulse-curve pulse-curve-sk'))),
         ...indicatorTiles(indicators)),
-      indicators && indicators.failed && h(ReadFailed,{what:t('indFailed'),retry:onIndicatorRetry}),
+      h('button',{type:'button',className:'btn pulse-toggle','aria-controls':'pulse-tiles','aria-expanded':more,onClick:()=>setMore(!more)},t(more ? 'pulseLess' : 'pulseMore')),
+      indicators?.failed && h(ReadFailed,{what:t('indFailed'),retry:onIndicatorRetry}),
       shown && h('div',{className:'pulse-detail'},
         h('h3',null,text(t('metricByProject',{label:t(shown.label)})),h('small',null,' · ' + t('rackDays',{days:metrics.days}))),
         ...metrics.projects.filter(shown.has).map(p => h('div',{key:p.slug || p.name,className:'pulse-row'},
@@ -4178,16 +4233,16 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     if (kind === 'seconds') return v < 60 ? num(v,0) + ' s' : duration(v / 3600);
     return num(v,0);
   };
-  const indRead = (w, key) => w && w[IND_FIELDS[key].field || key];
+  const indRead = (w, key) => w?.[IND_FIELDS[key].field || key];
   const indMissed = d => (d && Array.isArray(d.missed) ? d.missed : []);
   const indBadge = d => { const n = indMissed(d).length, label = t('indMissed' + plural(n),{count:n}); return n ? h('span',{className:'ind-badge',role:'img','aria-label':label,title:label},icon('manque')) : null; };
   const indGoal = (d, key) => {
-    const goal = d && d.goals && d.goals[key], f = IND_FIELDS[key];
+    const goal = d?.goals?.[key], f = IND_FIELDS[key];
     if (goal == null || !f) return null;
     return t('indGoal',{op:f.min ? '≥' : '≤',value:indValue(key === 'relaunch_minutes' ? goal * 60 : goal,f.kind)});
   };
   function indicatorTiles(d) {
-    const w = d && d.window, first = d && !w && (d.warming || d.pending);
+    const w = d?.window, first = d && !w && (d.warming || d.pending);
     return ['without_owner','autonomy','parallelism','tokens_per_card'].map(key => {
       const f = IND_FIELDS[key], goal = indGoal(d,key), missed = !d?.pending && indMissed(d).includes(key);
       const sub = key === 'without_owner' && w && w.without_owner != null && w.deliveries != null ? t('indOf',{n:num(w.without_owner,0),total:num(w.deliveries,0)}) : key === 'autonomy' && w && w.requests ? t('indRequest' + plural(w.requests),{count:num(w.requests,0)}) : '';
@@ -4257,7 +4312,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const enough = key => daily.filter(row=>indRead(row,key)!=null && Number.isFinite(Number(indRead(row,key)))).length >= 2;
     const missing = keys.filter(k=>!enough(k)), day = key => fmt(new Date(key+'T12:00:00Z'),{day:'numeric',month:'short',timeZone:'UTC'});
     return h('section',{className:'ind-trend'},h('h2',null,t('indTrend')),h('p',{className:'caption'},dates.at(-1) === dayKey(new Date()) ? t('indTrendDays',{days:daily.length}) : day(dates[0])+' → '+day(dates.at(-1))),
-      h('div',{className:'ind-trend-grid'},...keys.filter(key=>enough(key) || !Array.isArray(d.daily)).map(key=>{const f=IND_FIELDS[key], goal=d.goals && d.goals[key]; return h(TrendChart,{key,onRange,loading:!enough(key),pending:d.pending,label:t(f.label),kind:f.kind,minimum:f.min,values:daily.map(row=>indRead(row,key)),dates,goal:goal == null ? null : goal*(key==='relaunch_minutes'?60:1),goalText:indGoal(d,key),bars:['deliveries','approvals','blocked_s'].includes(key)});})),
+      h('div',{className:'ind-trend-grid'},...keys.filter(key=>enough(key) || !Array.isArray(d.daily)).map(key=>{const f=IND_FIELDS[key], goal=d.goals?.[key]; return h(TrendChart,{key,onRange,loading:!enough(key),pending:d.pending,label:t(f.label),kind:f.kind,minimum:f.min,values:daily.map(row=>indRead(row,key)),dates,goal:goal == null ? null : goal*(key==='relaunch_minutes'?60:1),goalText:indGoal(d,key),bars:['deliveries','approvals','blocked_s'].includes(key)});})),
       Array.isArray(d.daily) && missing.length>0 && h('p',{className:'caption'},t('indTrendFew',{labels:missing.map(k=>t(IND_FIELDS[k].label)).join(', ')})),keys.includes('tokens_per_card') && enough('tokens_per_card') && h('p',{className:'caption'},t('indTrendUsage')));
   }
   function pendingIndicators(old, known, days, range, todayKey) {
@@ -4275,15 +4330,15 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     useEffect(() => { setFrom(range?.start || ''); setTo(range?.end || ''); }, [range?.start,range?.end]);
     const [showAll,setShowAll] = useState(false), [showProjects,setShowProjects] = useState(false), tab = IND_TABS.includes(point) ? point : 'delivery';
     const labels = {delivery:'indDelivery',autonomy:'indAutonomy',flow:'indFlow',goals:'indGoals'};
-    const pending = !!d?.pending, w = d && d.window, prev = d && d.previous, approvals = (d && d.approvals) || {};
+    const pending = !!d?.pending, w = d?.window, prev = d?.previous, approvals = (d?.approvals) || {};
     const choose = key => { onPoint(key); setShowAll(false); setShowProjects(false); };
     const keyDown = (e,i) => { let n; if (e.key === 'ArrowRight') n=(i+1)%IND_TABS.length; else if (e.key === 'ArrowLeft') n=(i+IND_TABS.length-1)%IND_TABS.length; else if (e.key === 'Home') n=0; else if (e.key === 'End') n=IND_TABS.length-1; else return; e.preventDefault(); choose(IND_TABS[n]); e.currentTarget.parentElement.querySelectorAll('[role=tab]')[n].focus(); };
     const since = d && d.recorded_since != null && d.start != null && d.recorded_since > d.start && d.recorded_since < d.end ? t('indSince',{date:fmt(new Date(d.recorded_since*1000),{day:'numeric',month:'short'})}) : '';
     const sub = key => !w ? '' : key === 'deliveries' ? t('indCompleted',{completed:indValue(w.completed),abandoned:indValue(w.abandoned)}) : key === 'without_owner' ? t('indOf',{n:indValue(w.without_owner),total:indValue(w.deliveries)}) : key === 'tokens_per_card' ? t('indTasks') : key === 'cost_per_card_usd' ? t('indPrice') : key === 'autonomy' ? [t('indRequest'+plural(w.requests),{count:indValue(w.requests)}),since].filter(Boolean).join(' · ') : key === 'approvals' ? [approvals.unanswered ? t('indUnanswered',{count:num(approvals.unanswered,0)}) : '',approvals.denied ? t('indDenied',{count:num(approvals.denied,0)}) : '',since].filter(Boolean).join(' · ') : key === 'correction' ? t('indFollow'+plural(w.follow_ups),{count:indValue(w.follow_ups)}) : key === 'blocked_s' ? [w.waits == null ? '' : t('indWait'+plural(w.waits),{count:num(w.waits,0)}),since].filter(Boolean).join(' · ') : key === 'relaunch_minutes' ? t('indRelaunch'+plural(w.relaunches),{count:indValue(w.relaunches)}) : '';
     const figures = {delivery:['deliveries','without_owner','tokens_per_card','cost_per_card_usd'],autonomy:['autonomy','approvals','correction','without_owner'],flow:['parallelism','blocked_s','relaunch_minutes']}[tab] || [];
-    const projectRows = (d && d.projects || []).map(p => [p.slug ? h('button',{type:'button',className:'news-project',onClick:() => onPick(p.slug)},projectName(p.name,p.slug)) : text(p.name || t('noProject')),...(tab === 'delivery' ? ['deliveries','without_owner','cost_per_card_usd'] : tab === 'autonomy' ? ['autonomy','correction','requests'] : ['parallelism','relaunch_minutes']).map(k => k === 'requests' ? indValue(p.requests) : indValue(indRead(p,k),IND_FIELDS[k].kind))]);
+    const projectRows = (d?.projects || []).map(p => [p.slug ? h('button',{type:'button',className:'news-project',onClick:() => onPick(p.slug)},projectName(p.name,p.slug)) : text(p.name || t('noProject')),...(tab === 'delivery' ? ['deliveries','without_owner','cost_per_card_usd'] : tab === 'autonomy' ? ['autonomy','correction','requests'] : ['parallelism','relaunch_minutes']).map(k => k === 'requests' ? indValue(p.requests) : indValue(indRead(p,k),IND_FIELDS[k].kind))]);
     const projectCols = tab === 'delivery' ? ['indProject','indDelivered','indWithout','indCost'] : tab === 'autonomy' ? ['indProject','indRequests','indCorrection','indRequestCount'] : ['indProject','indParallel','indRelaunch'];
-    const cards = d && d.cards || [], allGoals = Object.keys(IND_FIELDS).filter(k => d && d.goals && d.goals[k] != null);
+    const cards = d?.cards || [], allGoals = Object.keys(IND_FIELDS).filter(k => d && d.goals && d.goals[k] != null);
     return h('div',{className:'ind-view'},h('header',{className:'pane-bar ind-header'},h('button',{type:'button',className:'pane-back','aria-label':t('historyBack'),onClick:onBack},'←'),h('h1',null,t('indTitle')),
       h('label',null,t('metricOver'),h('select',{value:range?'custom':String(days),onChange:e=>onDays(Number(e.target.value)),title:t('metricPeriod')},range && h('option',{value:'custom',disabled:true},t('metricCustom')),...METRIC_DAYS.map(n=>h('option',{key:n,value:String(n)},t('rackDays',{days:n}))))),
       d && (d.generated_at || pending) && h('small',{className:'ind-computed'},d.generated_at ? t('indComputed',{time:formatTime(new Date(d.generated_at*1000))}) : sk('100%')),
@@ -4294,8 +4349,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       d && d.warming && loadingBox(t('indUpdating'),'ind-refresh',sk('100%'))),
       d && d.shared === false && h('p',{className:'caption'},t('indOwnProfile')),
       error && h(MetricError,{error,retry,stale:!!d,label:t('indicatorErrorLabel')}),
-      d && d.failed ? h(ReadFailed,{what:t('indFailed'),retry}) : null,
-      d && d.errors && d.errors.length ? h('p',{className:'caption'},text(t('indErrors',{errors:d.errors.map(e => t('indError' + e[0].toUpperCase() + e.slice(1))).join(', ')}))) : null,
+      d?.failed ? h(ReadFailed,{what:t('indFailed'),retry}) : null,
+      d?.errors?.length ? h('p',{className:'caption'},text(t('indErrors',{errors:d.errors.map(e => t('indError' + e[0].toUpperCase() + e.slice(1))).join(', ')}))) : null,
       h('div',{role:'tablist',className:'op-index ind-tabs','aria-label':t('indTitle')},...IND_TABS.map((key,i)=>h('button',{type:'button',key,id:'ind-tab-'+key,role:'tab','aria-selected':tab===key,'aria-controls':'ind-panel-'+key,tabIndex:tab===key?0:-1,className:'op-chip',onClick:()=>choose(key),onKeyDown:e=>keyDown(e,i)},t(labels[key]),key==='goals' && indBadge(d)))),
       h('div',{role:'tabpanel',id:'ind-panel-'+tab,'aria-labelledby':'ind-tab-'+tab,className:'ind-panel'},
         (w || pending) && figures.length > 0 && h('div',{className:'ind-figures'},...figures.map(key=>{const f=IND_FIELDS[key], v=indRead(w,key), before=indRead(prev,key), goal=indGoal(d,key), missed=!pending && indMissed(d).includes(key); return h('div',{key,className:'ind-figure'},h('span',null,t(f.label)),h('strong',null,pending ? sk('60%','sk-title') : indValue(v,f.kind)),pending ? h('small',null,sk('80%')) : sub(key) && h('small',null,text(sub(key))),pending ? h('small',null,sk('65%')) : before != null && h('small',null,text(t('indBefore',{value:indValue(before,f.kind)}))),goal && h('small',{className:missed?'ind-missed':''},text(goal+(missed?' · '+t('indMissed'):''))));})),
@@ -4386,6 +4441,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   // The opened attachment (owner, 20/12: « faudrait pouvoir zoomer dedans, ça évite de télécharger »): wheel or
   // pinch zooms around the pointer, drag pans, double click toggles, − / + / fit buttons and keys − + 0.
   function ZoomViewer({zoom, close}) {
+    const panel = useRef(null);
+    useEffect(() => focusDialog(panel.current), []);
     const [view,setView] = useState({s:1,x:0,y:0}), img = useRef(null), stage = useRef(null), pointers = useRef(new Map());
     const live = useRef(view); live.current = view;
     const at = (px, py, next) => {
@@ -4416,7 +4473,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     };
     const up = e => pointers.current.delete(e.pointerId);
     const tool = (label, name, fn, content) => h('button',{type:'button',className:'sheet-icon','aria-label':label,title:label,onClick:fn},content || icon(name));
-    return h('div',{className:'sheet-zoom',role:'dialog','aria-modal':'true','aria-label':zoom.name},
+    return h('div',{className:'sheet-zoom',role:'dialog',ref:panel,tabIndex:-1,'aria-modal':'true','aria-label':zoom.name},
       h('div',{className:'sheet-zoom-stage' + (view.s > 1 ? ' zoomed' : ''),ref:stage,onPointerDown:down,onPointerMove:move,onPointerUp:up,onPointerCancel:up,onClick:back.onClick,
           onDoubleClick:e => e.target === img.current && at(e.clientX, e.clientY, live.current.s > 1 ? 1 : 2.5)},
         h('img',{ref:img,src:zoom.src,alt:zoom.name,draggable:false,style:{transform:'translate(' + view.x + 'px,' + view.y + 'px) scale(' + view.s + ')'}})),
@@ -4446,22 +4503,33 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const target = 'sheet-fold-' + id;
     return h('section',{className:'sheet-fold'},h('div',{className:'sheet-fold-heading'},h('h3',null,h('button',{type:'button',className:'sheet-fold-button','aria-expanded':open,'aria-controls':target,onClick:onToggle},h('span',{className:'sheet-fold-chevron' + (open ? '' : ' closed'),'aria-hidden':'true'},icon('down')),h('span',{className:'sheet-fold-text'},h('strong',null,title),!open && preview && h('span',{className:'sheet-fold-preview'},preview)))),action),h('div',{id:target,hidden:!open,className:'sheet-fold-content'},open && children));
   }
+  function ModelSearch({providers,loaded,loading,busy,write}) {
+    const [query,setQuery] = useState(''), input = useRef(null);
+    const term = query.trim().toLocaleLowerCase();
+    const matches = providers.flatMap(p=>(p.models || []).map(m=>({p,name:typeof m === 'string' ? m : m.id || m.model || m.name}))).filter(({p,name})=>name && [p.label,p.slug,name].some(s=>String(s || '').toLocaleLowerCase().includes(term)));
+    return h('div',{className:'sheet-model-options'},
+      h('div',{className:'sheet-model-search',onClick:e=>e.stopPropagation()},icon('search'),h('input',{ref:input,autoFocus:true,type:'text',value:query,placeholder:t('sheetModelSearch'), 'aria-label':t('sheetModelSearchLabel'),autoComplete:'off',onChange:e=>setQuery(e.target.value)}),query && h('button',{type:'button',className:'sheet-model-clear','aria-label':t('sheetModelClear'),onClick:()=>{setQuery('');input.current.focus();}},icon('xmark'))),
+      button(t('sheetProfileDefault'),()=>write('card/edit',{model_override:null,provider_override:null,reasoning_effort:null}),'btn',busy),
+      loading && loadingBox(t('sheetLoading'),'sheet-models-loading',...Array.from({length:4},(_,i)=>h('div',{className:'sheet-model-loading-row',key:i},sk('85%')))),
+      ...matches.map(({p,name})=>h('button',{key:p.slug + name,type:'button',className:'btn',disabled:busy,onClick:()=>write('card/edit',{model_override:name,provider_override:p.slug})},modelMark(name),text(p.label + ' · ' + name))),
+      loaded && !loading && !matches.length && h('p',{className:'sheet-model-empty',role:'status'},t('sheetModelEmpty')));
+  }
   function CardSheet({item, close, onChanged, onMissing, onOpen, outbox, focusReply, profiles = []}) {
     const [card,setCard] = useState(null), [error,setError] = useState(''), [zoom,setZoom] = useState(null);
     const [busy,setBusy] = useState(false), [message,setMessage] = useState(''), [zipBusy,setZipBusy] = useState(false), [commenting,setCommenting] = useState('');
     const [editing,setEditing] = useState(false), [models,setModels] = useState(null), [modelsLoading,setModelsLoading] = useState(false);
     const panel = useRef(null), file = useRef(null), active = useRef(true), modelsPending = useRef(false);
     const [folds,setFolds] = useState({comments:true,description:true,result:false});
-    const [body,setBody,clearBody] = useDraft(cardDraft('body',item), card && card.body || '');
+    const [body,setBody,clearBody] = useDraft(cardDraft('body',item), card?.body || '');
     const [comment,setComment,clearComment] = useDraft(cardDraft('comment',item));
     const query = 'board=' + encodeURIComponent(item.board) + '&task_id=' + encodeURIComponent(item.task_id);
     const read = () => SDK.fetchJSON(API + 'card?' + query);
-    const reload = async () => { try { const value = await read(); if (active.current) { setCard(value); setError(''); } } catch (e) { if (active.current) { if (onMissing && /\b404\b/.test(String(e && e.message))) onMissing(); else setError(readError(e)); } } };
+    const reload = async () => { try { const value = await read(); if (active.current) { setCard(value); setError(''); } } catch (e) { if (active.current) { if (onMissing && /\b404\b/.test(String(e?.message))) onMissing(); else setError(readError(e)); } } };
     useEffect(() => {
       active.current = true; setCard(null); setError(''); setMessage(''); setEditing(false); setFolds({comments:true,description:true,result:false});
-      reload(); const timer = setInterval(reload, 30000); const previous = document.activeElement;
-      if (panel.current) panel.current.focus();
-      return () => { active.current = false; clearInterval(timer); if (previous && previous.focus) previous.focus(); };
+      reload(); const timer = setInterval(reload, 30000);
+      const restore = focusDialog(panel.current);
+      return () => { active.current = false; clearInterval(timer); restore(); };
     }, [item.board,item.task_id]);
     async function write(path, fields) {
       setBusy(true); setMessage('');
@@ -4475,9 +4543,9 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       const old = card; setCard({...card,status:next,task:{...card.task,status:next}});
       if (!await write('card/move',{status:next})) setCard(old);
     }
-    const replyKey = cardDraft('reply',item), replyEntry = outbox && outbox.find(replyKey), replying = !!replyEntry && replyEntry.phase !== 'failed';
+    const replyKey = cardDraft('reply',item), replyEntry = outbox?.find(replyKey), replying = !!replyEntry && replyEntry.phase !== 'failed';
     useEffect(() => { if (!replying && panel.current && document.activeElement === document.body) panel.current.focus(); }, [replying]); // Escape keeps closing the sheet
-    useEffect(() => { if (replyEntry && replyEntry.phase === 'sent') reload(); }, [replyEntry && replyEntry.phase]);
+    useEffect(() => { if (replyEntry && replyEntry.phase === 'sent') reload(); }, [replyEntry?.phase]);
     const reply = (value,images,quick) => {
       const result = outbox ? outbox.hold({...item,title:card.title,fromSheet:true},value,images,quick?'ok':'text') : false;
       if (result === 'held') close();
@@ -4489,7 +4557,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       try { if (await write('card/comment',{text:comment,requeue})) clearComment(); } finally { setCommenting(''); }
     }
     async function upload(e) {
-      const chosen = e.target.files && e.target.files[0]; e.target.value = ''; if (!chosen) return;
+      const chosen = e.target.files?.[0]; e.target.value = ''; if (!chosen) return;
       try {
         const data = await new Promise((resolve,reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(',')[1]); reader.onerror = reject; reader.readAsDataURL(chosen); });
         await write('card/attach',{name:chosen.name,type:chosen.type || 'application/octet-stream',data});
@@ -4507,15 +4575,15 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     }
     const section = (label, content, action, beside) => h('section',{className:'sheet-part'},h('div',{className:'sheet-part-head'},beside ? h('div',{className:'sheet-part-title'},h('h3',null,t(label)),action) : h('h3',null,t(label)),!beside && action),content);
     const meta = (label,value) => value != null && value !== '' ? h('div',{className:'sheet-meta'},h('div',{className:'sheet-meta-label'},t(label)),h('div',{className:'sheet-meta-value'},value)) : null;
-    const task = card && (card.task || card), comments = card && card.comments || [];
+    const task = card && (card.task || card), comments = card?.comments || [];
     const update = card && latestUpdate(card), ordered = [...comments].reverse().sort((a,b)=>(Number(b.created_at)||0)-(Number(a.created_at)||0));
     const ownerReply = update && ordered.find(c => isMine(c) && Number(c.created_at) > Number(update.at));
     const waiting = card && (card.status === 'blocked' || card.status === 'triage' && task.block_kind === 'needs_input');
     const updateState = waiting ? (ownerReply ? 'sheetAnswered' : !['dependency','transient','capability'].includes(task.block_kind) ? 'sheetWaiting' : null) : card && card.status === 'done' ? 'sheetDone' : card && card.status === 'running' ? 'sheetWorking' : null;
     const foldProps = id => ({id,open:folds[id],onToggle:()=>setFolds(f=>({...f,[id]:!f[id]}))});
-    const links = card && card.links || {parents:[],children:[]}, linkedTasks = card && card.link_tasks || [];
-    const chips = ids => h('div',{className:'sheet-links'},...(ids || []).map(id => { const found = linkedTasks.find(x => x.id === id) || {}; const label = found.title || String(id).replace(/^t_/, '').slice(0,6); return h('button',{key:id,type:'button',className:'btn sheet-link',title:label,onClick:() => onOpen && onOpen({board:item.board,task_id:id,title:label})},stateIcon(found.status),h('span',null,text(label))); }));
-    const modelItems = models && models.providers || [];
+    const links = card?.links || {parents:[],children:[]}, linkedTasks = card?.link_tasks || [];
+    const chips = ids => h('div',{className:'sheet-links'},...(ids || []).map(id => { const found = linkedTasks.find(x => x.id === id) || {}; const label = found.title || String(id).replace(/^t_/, '').slice(0,6); return h('button',{key:id,type:'button',className:'btn sheet-link',title:label,onClick:() => onOpen?.({board:item.board,task_id:id,title:label})},stateIcon(found.status),h('span',null,text(label))); }));
+    const modelItems = models?.providers || [];
     const statusMenu = () => h(Menu,{leading:stateIcon(card.status),label:(CARD_STATUS[card.status] || card.status) + ' ▾',disabled:busy},...['triage','todo','ready','running','blocked','review','done'].map(s=>h('button',{key:s,type:'button',className:'btn' + (s === card.status ? ' on' : ''),'aria-current':s === card.status ? 'true' : undefined,disabled:busy || (s !== card.status && ['running','review'].includes(s)),title:['running','review'].includes(s) && s !== card.status ? t('sheetLocked') : '',onClick:()=>move(s)},stateIcon(s),text(CARD_STATUS[s] || s))));
     const modelLabel = task && [task.model_override,task.provider_override,task.reasoning_effort].filter(Boolean).join(' · ') || t('sheetProfileDefault');
     return h('div',Object.assign({className:'comms-overlay'},backdrop(close)),
@@ -4547,14 +4615,12 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
             meta('sheetPriority',task.priority),task.status === 'blocked' && meta('sheetBlockReason',task.block_kind),task.block_recurrences > 0 && meta('sheetRecurrences','×' + task.block_recurrences),task.consecutive_failures > 0 && meta('sheetFailures',task.consecutive_failures),
             meta('queueFailure',task.last_failure_error && h('span',{className:'sheet-mono queue-pre'},...linked(task.last_failure_error))),
             meta('sheetWorkspace',task.workspace_path && h('div',{className:'sheet-ws'},h('div',null,task.workspace_kind && task.workspace_kind !== 'dir' && h('span',{className:'queue-chip sheet-badge'},text(task.workspace_kind)),h('span',{className:'sheet-mono sheet-ws-path'},text(task.workspace_path))),h(CopyButton,{value:task.workspace_path,cls:'card-id sheet-copy'}))),
-            meta('plannedModel',h('div',{onClick:e=>{const toggle=e.target.closest('button[aria-expanded]'); if (!toggle || toggle.getAttribute('aria-expanded') !== 'false' || models || modelsPending.current) return; modelsPending.current=true; setModelsLoading(true); SDK.fetchJSON(API + 'card/models').then(setModels).catch(e=>setMessage(readError(e))).finally(()=>{modelsPending.current=false;setModelsLoading(false);});}},h(Menu,{leading:task.model_override && modelMark(task.model_override),label:modelLabel + ' ▾',disabled:busy},
-              button(t('sheetProfileDefault'),()=>write('card/edit',{model_override:null,provider_override:null,reasoning_effort:null}),'btn',busy),
-              modelsLoading && loadingBox(t('sheetLoading'),'sheet-models-loading',...Array.from({length:4},(_,i)=>h('div',{className:'sheet-model-loading-row',key:i},sk('85%')))),
-              ...modelItems.flatMap(p=>(p.models || []).map(m=>{const name = typeof m === 'string' ? m : m.id || m.model || m.name; return name && h('button',{key:p.slug + name,type:'button',className:'btn',disabled:busy,onClick:()=>write('card/edit',{model_override:name,provider_override:p.slug})},modelMark(name),text(p.label + ' · ' + name));}))))),
-            Object.prototype.hasOwnProperty.call(card,'models') && meta('modelsUsed',h('details',{className:'sheet-model-runs'},h('summary',null,t('modelsByRun')),(card.runs || []).length ? card.runs.map((run,i)=>h('div',{key:i,className:'sheet-model-run'},h('div',null,[run.started_at ? when(run.started_at) : '',run.profile].filter(Boolean).join(' · ')),modelRows(run))) : h('div',null,t('modelNotMeasured')))),
+            meta('plannedModel',h('div',{onClick:e=>{const toggle=e.target.closest('button[aria-expanded]'); if (toggle?.getAttribute('aria-expanded') !== 'false' || models || modelsPending.current) return; modelsPending.current=true; setModelsLoading(true); SDK.fetchJSON(API + 'card/models').then(setModels).catch(e=>setMessage(readError(e))).finally(()=>{modelsPending.current=false;setModelsLoading(false);});}},h(Menu,{leading:task.model_override && modelMark(task.model_override),label:modelLabel + ' ▾',disabled:busy},
+              h(ModelSearch,{providers:modelItems,loaded:!!models,loading:modelsLoading,busy,write})))),
+            Object.hasOwn(card,'models') && meta('modelsUsed',h('details',{className:'sheet-model-runs'},h('summary',null,t('modelsByRun')),(card.runs || []).length ? card.runs.map((run,i)=>h('div',{key:i,className:'sheet-model-run'},h('div',null,[run.started_at ? when(run.started_at) : '',run.profile].filter(Boolean).join(' · ')),modelRows(run))) : h('div',null,t('modelNotMeasured')))),
             links.parents && links.parents.length > 0 && meta('sheetBlockedBy',chips(links.parents)),links.children && links.children.length > 0 && meta('sheetBlocks',chips(links.children)),
             meta('sheetCreatedBy',task.created_by),meta('queueCreated',task.created_at && h('span',{title:new Date(task.created_at * 1000).toLocaleString()},when(task.created_at))),task.status === 'running' && meta('sheetWorker',task.worker_pid),
-            section('sheetAttachments',h('div',null,h('ul',{className:'sheet-atts'},...(card.attachments || []).map(a=>h(SheetAttachment,{key:a.id,card,att:a,onZoom:setZoom}))),h('input',{ref:file,type:'file',hidden:true,onChange:upload}),h('div',{className:'sheet-att-actions'},button(t('sheetAttach'),()=>file.current && file.current.click(),'btn',busy))),
+            section('sheetAttachments',h('div',null,h('ul',{className:'sheet-atts'},...(card.attachments || []).map(a=>h(SheetAttachment,{key:a.id,card,att:a,onZoom:setZoom}))),h('input',{ref:file,type:'file',hidden:true,onChange:upload}),h('div',{className:'sheet-att-actions'},button(t('sheetAttach'),()=>file.current?.click(),'btn',busy))),
               (card.attachments || []).length >= 2 && h('button',{type:'button',className:'sheet-icon sheet-download-all',disabled:zipBusy,'aria-busy':zipBusy,'aria-label':zipBusy ? t('sheetPreparing') : t('sheetDownloadAllTitle',{count:card.attachments.length}),title:zipBusy ? t('sheetPreparing') : t('sheetDownloadAllTitle',{count:card.attachments.length}),onClick:downloadAll},zipBusy ? sk('18px','sheet-icon-sk') : icon('download')),true))),
         zoom && h(ZoomViewer,{zoom,close:()=>setZoom(null)})));
   }
@@ -4579,12 +4645,12 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   }
   const houseState = (item,kind) => kind === 'work' ? t(item.stale ? 'houseStale' : 'houseDo_' + (item.activity || 'think')) : kind === 'mine' ? t(item.since ? 'houseMineSince' : 'houseMine',{time:when(item.since)}) : kind === 'blocked' ? t(item.since ? 'houseBlockedSince' : 'houseBlocked',{time:when(item.since)}) + (item.reason ? ' · ' + text(item.reason) : '')
     : kind === 'scheduled' ? t(item.until ? 'houseUntil' : 'houseScheduled',{date:when(item.until)}) : item.reason ? t('houseReady',{reason:item.reason}) : t('houseReadyBare');
-  const openItem = (item, onPick) => item.anonymous ? item.project_slug && onPick && onPick(item.project_slug) : cardOpener && cardOpener({board:item.board,task_id:item.task_id,title:item.title});
+  const openItem = (item, onPick) => item.anonymous ? item.project_slug && onPick?.(item.project_slug) : cardOpener?.({board:item.board,task_id:item.task_id,title:item.title});
   const itemLabel = (item, kind, closes) => text(item.title) + ' — ' + text(item.project) + ' · ' + houseState(item,kind) + (closes ? ' · ' + t('deskCloses') : '');
   // The desks to draw: `open` take a new card, the others are dark or close after their card.
   function desksOf(data, status) {
     const max = status ? status.limit : data.limit.max, blocked = status ? status.mode === 'blocked' : data.limit.max_spawn === 0;
-    return {max, blocked, open:blocked ? 0 : max, drawn:Math.max(max || 0,(status && status.auto && status.auto.max) || 0)};
+    return {max, blocked, open:blocked ? 0 : max, drawn:Math.max(max || 0,(status?.auto?.max) || 0)};
   }
   // The running cards whose desk closes behind them: those past the open number, highest desks first.
   const closingCards = (work, open) => new Set(work.map(houseKey).sort((a,b) => houseDesks.get(b) - houseDesks.get(a)).slice(0,Math.max(0,work.length - open)));
@@ -4621,13 +4687,6 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     if (reading.load < auto.low) return limit >= auto.max ? t('slotsCalmMax') : t('slotsCalmUp',{max:auto.max});
     return t('slotsSteady');
   }
-  // Tab stays inside a dialog.
-  function keepTab(e, root) {
-    if (e.key !== 'Tab') return;
-    const stops = Array.from(root.querySelectorAll('button:not(:disabled),input,a[href]')), first = stops[0], end = stops[stops.length - 1];
-    if (e.shiftKey && (document.activeElement === first || document.activeElement === root)) { e.preventDefault(); end.focus(); }
-    else if (!e.shiftKey && document.activeElement === end) { e.preventDefault(); first.focus(); }
-  }
   // − number +. An out-of-range number never reaches the draft; `onWrong` tells the panel.
   function Stepper({name, label, value, min, max, step = 1, unit, onChange, onWrong}) {
     const [typed,setTyped] = useState(null), [left,setLeft] = useState(false), id = 'slots-' + name;
@@ -4658,9 +4717,9 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       const on = panel.current.querySelector('[role=radio][tabindex="0"]'); if (on) on.focus({preventScroll:true});
       const runs = enter([panel.current]);
       const key = e => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); closing.current(true); } };
-      const out = e => { if (e.target.isConnected && panel.current && !panel.current.contains(e.target) && !(opener.current && opener.current.contains(e.target))) closing.current(false); };
+      const out = e => { if (e.target.isConnected && panel.current && !panel.current.contains(e.target) && !(opener.current?.contains(e.target))) closing.current(false); };
       document.addEventListener('keydown',key); document.addEventListener('click',out);
-      return () => { runs && runs.forEach(r => r.cancel()); document.removeEventListener('keydown',key); document.removeEventListener('click',out); };
+      return () => { runs?.forEach(r => { r.cancel(); }); document.removeEventListener('keydown',key); document.removeEventListener('click',out); };
     },[]);
     const edit = changes => { clearError(); setDraft(d => ({...d,...changes})); };
     const choose = mode => { if (mode === selected) return; setWrong({}); edit({mode,...(mode === 'fixed' && draft.count === undefined ? {count:status.limit ?? 1} : {})}); };
@@ -4677,7 +4736,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const reading = status.mode === 'auto' && selected === 'auto' && status.reading, share = v => v == null ? t('slotsNotMeasured') : t('slotsPercent',{value:Math.round(v)});
     const describe = value => value.mode === 'fixed' ? value.count == null ? t('slotsNotMeasured') : t('slotsDesks' + plural(value.count),{count:value.count}) : value.mode === 'auto' ? t('slotsAutoSummary',{min:value.auto.min,max:value.auto.max}) : t('slotsModeBlocked');
     const onlyRules = changed && setting.mode === 'auto' && current.mode === 'auto' && setting.auto.min === current.auto.min && setting.auto.max === current.auto.max;
-    const message = busy ? t('slotsSending') : said && said.error ? said.error : changed ? onlyRules ? t('slotsNewRule') : describe(current) + ' → ' + describe(setting) : t('slotsInPlace',{setting:describe(current)});
+    const message = busy ? t('slotsSending') : said?.error ? said.error : changed ? onlyRules ? t('slotsNewRule') : describe(current) + ' → ' + describe(setting) : t('slotsInPlace',{setting:describe(current)});
     const help = selected === 'fixed' ? count != null && running != null && count < running ? t('desksClose' + plural(running-count),{count:running-count}) : limit.advised && count > limit.advised && count > status.limit ? t('houseAdvised',{count:limit.advised}) : t('slotsFixedHelp') : selected === 'auto' ? auto ? t('slotsAutoHelp') : t('slotsAutoNone') : t('slotsBlockedHelp');
     const submit = e => { e.preventDefault(); if (!unavailable) onApply(setting).then(result => { if (result === 'changed') { setDraft({}); setWrong({}); setReset(n => n + 1); } }); };
     return h('div',{className:'slots-layer'},h('form',{ref:panel,id:'slots-panel',className:'slots-panel',role:'dialog','aria-label':t('slotsTitle'),onSubmit:submit},
@@ -4690,7 +4749,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         h('details',{className:'slots-rules'},h('summary',null,h('span',null,t('slotsRules'),h('small',null,t('slotsRulesNow',{drop:auto.drop,high:Math.round(auto.high * 100),rise:auto.rise,calm:auto.calm})))),
           h('fieldset',null,h('legend',null,t('slotsClose')),share100('high','slotsHigh',Math.round(auto.low * 100) + 1,2000),rule('swap','slotsSwap',10,100,{step:5,unit:'%'}),rule('drop','slotsDrop',1,16,{unit:''})),
           h('fieldset',null,h('legend',null,t('slotsReopen')),share100('low','slotsLow',1,Math.round(auto.high * 100) - 1),rule('calm','slotsCalm',1,120,{unit:t('slotsMinutes')}),rule('rise','slotsRise',1,16,{unit:''})),h('p',null,h('small',null,t('slotsRulesHelp'))))),
-      h('div',{className:'slots-foot'},h('span',{role:said && said.error ? 'alert' : 'status',className:said && said.error ? 'slots-error' : ''},text(message)),h('button',{type:'submit',className:'btn primary','aria-disabled':unavailable},t('slotsApply')))));
+      h('div',{className:'slots-foot'},h('span',{role:said?.error ? 'alert' : 'status',className:said?.error ? 'slots-error' : ''},text(message)),h('button',{type:'submit',className:'btn primary','aria-disabled':unavailable},t('slotsApply')))));
   }
   // Blocked: what is still running, what happens next, and the way out. Always in sight while it lasts.
   function SlotsBlock({status, running, sending, editable, onResume}) {
@@ -4704,13 +4763,13 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   const lineAct = item => item.stale ? 'stale' : item.activity || 'think';
   // Model and turns, in words: the bubble and the button's label say the same.
   function modelWords(item, kind) {
-    const read = (modelCache.get(item.board + ':' + item.task_id) || {}).value, {turns} = modelLook(item), models = read && read.models || [];
+    const read = modelCache.get(item.board + ':' + item.task_id)?.value, {turns} = modelLook(item), models = read?.models || [];
     const level = models.length && thinkingKey(models[0].thinking), tokens = models.length && !read.unmeasured && models.every(m => m.tokens != null) && models.reduce((sum,m) => sum + m.tokens,0);
     return [modelName(item),turns != null && modelTurns(turns),!thinkingWords(item,kind) && level && t(level).toLowerCase(),tokens && t('modelTokens',{count:indValue(tokens,'compact')}),kind === 'work' && read && !models.length && !read.unmeasured && t('modelNotMeasured')].filter(Boolean);
   }
   // How hard a card at work thinks, as measured, then the setting it runs with.
   function thinkingWords(item, kind) {
-    const read = (modelCache.get(item.board + ':' + item.task_id) || {}).value, thinking = read && read.thinking, key = thinking && thinkingKey(thinking.level);
+    const read = modelCache.get(item.board + ':' + item.task_id)?.value, thinking = read?.thinking, key = thinking && thinkingKey(thinking.level);
     return kind === 'work' && key ? [t(key),thinking.effort && t('thinkingSetting',{effort:thinking.effort})].filter(Boolean).join(' · ') : '';
   }
   function LineTip({item, kind, closes, button, onGone}) {
@@ -4771,11 +4830,11 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     return h('div',{className:'line-view'},big ? h(Fragment,null,work,...['mine','blocked','ready','scheduled'].filter(k => k !== 'blocked' || house[k].length).map(room)) : h('div',{className:'line-rail'},room('scheduled'),room('ready'),work,h('div',{className:'line-column'},room('mine'),house.blocked.length > 0 && room('blocked'))));
   }
   const MODEL_FAMILIES = ['haiku','sonnet','opus','gpt'];
-  const modelRaw = item => { const read = (modelCache.get(item.board + ':' + item.task_id) || {}).value, models = read && read.models || []; return models.length ? models[0].model : item.planned_model; };
+  const modelRaw = item => { const read = modelCache.get(item.board + ':' + item.task_id)?.value, models = read?.models || []; return models.length ? models[0].model : item.planned_model; };
   const modelName = item => { const name = modelRaw(item); if (!name) return ''; const family = MODEL_FAMILIES.find(f => name.toLowerCase().includes(f)); return family ? family === 'gpt' ? 'GPT' : family[0].toUpperCase() + family.slice(1) : name; };
   // A card's model family, its turns once read, and how long it has worked, 0 to 3: 20, 50 then 100 turns.
   function modelLook(item) {
-    const read = (modelCache.get(item.board + ':' + item.task_id) || {}).value, known = read || {}, models = known.models || [], name = modelRaw(item);
+    const read = modelCache.get(item.board + ':' + item.task_id)?.value, known = read || {}, models = known.models || [], name = modelRaw(item);
     const turns = models.reduce((sum,m) => sum + m.turns,known.unmeasured || 0);
     return {model:name ? MODEL_FAMILIES.find(f => name.toLowerCase().includes(f)) || 'other' : undefined, turns:read && turns, aura:[20,50,100].filter(n => turns >= n).length, thinking:known.thinking && [1,2,3].includes(known.thinking.level) ? known.thinking.level : undefined};
   }
@@ -4784,7 +4843,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     useEffect(() => {
       if (!keys) return;
       let mounted = true; const seen = () => { if (mounted) redraw(n => n + 1); };
-      const ask = force => { if (!document.hidden) keys.split(',').forEach(key => queueCardModels(...key.split(' '),seen,force)); };
+      const ask = force => { if (!document.hidden) keys.split(',').forEach(key => { queueCardModels(...key.split(' '),seen,force); }); };
       ask(false); const timer = setInterval(() => ask(true),60000), shown = () => ask(false); document.addEventListener('visibilitychange',shown);
       return () => { mounted = false; clearInterval(timer); document.removeEventListener('visibilitychange',shown); };
     },[keys]);
@@ -4793,14 +4852,14 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   function Scene({factory, data, onPick, big, onEnlarge, onError}) {
     useLogo();
     const house = houseOf(data), {max,open,drawn} = data.desks, models = factory.capabilities.includes('model'), projects = {}, cards = [];
-    HOUSE_KINDS.forEach(room => house[room].forEach(item => {
+    HOUSE_KINDS.forEach(room => { house[room].forEach(item => {
       const project = item.project_slug || item.project, logo = logoStore.get(item.project_slug);
-      if (project) projects[project] = {name:text(item.project),logo:logo && logo.src};
+      if (project) projects[project] = {name:text(item.project),logo:logo?.src};
       // The title goes to the bubble alone: the scene adds the bubble's name to what a screen reader says, and would read it twice.
       const words = models && thinkingWords(item,room);
       const look = models && modelLook(item);
       cards.push({id:houseKey(item),room,project,about:{name:text(item.title) + (words ? '\n' + words : '')},activity:item.activity,stale:item.stale,status:houseState(item,room),item,...(look && {model:look.model,turns:look.turns,thinking:look.thinking})});
-    }));
+    }); });
     useModelLooks(cards.map(card => card.item),models);
     // The bubble name already includes the level for screen readers.
     const labels = {thinkingLight:'',thinkingNormal:'',thinkingIntense:'',ready:t('houseLabelReady'),scheduled:t('houseLabelScheduled'),work:t('houseLabelWorkOpen'),workOf:t('houseLabelWork',{max:'{slots}'}),mine:t('houseLabelMine'),blocked:t('houseLabelBlocked'),
@@ -4822,10 +4881,9 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   const House = props => { const factory = factoryNamed(config.queue_view); return factory ? h(SceneOrLine,{key:factory.id,factory,...props}) : h(Line,props); };
   function HouseDialog({data, onPick, close}) {
     const panel = useRef(null);
-    useEffect(() => { const before = document.activeElement; panel.current.focus(); return () => { if (before && before.isConnected) before.focus(); }; },[]);
+    useEffect(() => focusDialog(panel.current), []);
     const key = e => {
       if (e.key === 'Escape') { e.stopPropagation(); close(); }
-      keepTab(e,panel.current);
     };
     return h('div',Object.assign({className:'comms-overlay house-overlay'},backdrop(close)),h('div',{ref:panel,className:'house-dialog',role:'dialog','aria-modal':'true','aria-label':t('queueTitle'),tabIndex:-1,onKeyDown:key},
       h('div',{className:'house-head'},h('h2',null,t('queueTitle')),h('button',{type:'button',className:'btn house-size',onClick:close},t('houseReduce'))),
@@ -4833,15 +4891,15 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   }
   const queueHeadline = (data, desks) => t(desks.blocked ? 'queueBlocked' : desks.max == null ? 'queueUnknownLimit' : data.running.total >= desks.max ? 'queueFull' : 'queueHeadline',{max:desks.max,agents:t('queueAgents' + plural(data.running.total),{running:data.running.total}),queued:t('queueQueued' + (data.counts.ready === 0 ? 'Zero' : plural(data.counts.ready)),{ready:data.counts.ready})});
   function Queue({onPick, refresh, onWorkChange, overviewRunning, overviewPending, fresh}) {
-    const [data,setData] = useState(() => { const d = snapshot.get('queue'); return d && d.limit && d.running && d.counts && Array.isArray(d.running.by_project) && ['ready','stale','quota'].every(k=>Array.isArray(d[k])) ? d : null; }), [error,setError] = useState('');
+    const [data,setData] = useState(() => { const d = snapshot.get('queue'); return d?.limit && d.running && d.counts && Array.isArray(d.running.by_project) && ['ready','stale','quota'].every(k=>Array.isArray(d[k])) ? d : null; }), [error,setError] = useState('');
     const [sending,setSending] = useState(false), [said,setSaid] = useState(null), fade = useRef(null), opener = useRef(null), saving = useRef(false), known = useRef(null), viewRef = useRef('');
     // The open panel or the enlarged drawing sits in the address, so « Back » closes it and a link opens it.
-    const [view,setView] = useState(() => (readAddress() || {}).file || '');
+    const [view,setView] = useState(() => readAddress()?.file || '');
     viewRef.current = view;
     const go = next => { viewRef.current = next; setView(next); const address = readAddress(); if (address && address.file !== next) writeAddress({...address,file:next}); };
     useEffect(() => { const apply = () => { const address = readAddress(); if (address) setView(address.file); }; window.addEventListener('hashchange',apply); window.addEventListener('popstate',apply); return () => { window.removeEventListener('hashchange',apply); window.removeEventListener('popstate',apply); }; },[]);
     useEffect(() => () => clearTimeout(fade.current),[]);
-    const status = data && data.slots;
+    const status = data?.slots;
     if (!saving.current) known.current = status;
     const lastLoad = useRef(0), alive = useRef(false), flight = useRef(false), sequence = useRef(0), work = useRef(null), changed = useRef(onWorkChange), mismatch = useRef(null), deferred = useRef(false), ready = useRef(false);
     changed.current = onWorkChange;
@@ -4865,16 +4923,16 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     useEffect(() => { if (Date.now() - lastLoad.current >= 10000) load(); }, [refresh]);
     useEffect(() => {
       if (!fresh || overviewPending || work.current === null || !data) return;
-      if (deferred.current) { deferred.current = false; mismatch.current = JSON.stringify([work.current,data.running.total,overviewRunning]); onWorkChange && onWorkChange(); return; }
+      if (deferred.current) { deferred.current = false; mismatch.current = JSON.stringify([work.current,data.running.total,overviewRunning]); onWorkChange?.(); return; }
       if (overviewRunning == null) return;
       if (data.running.total === overviewRunning) { mismatch.current = null; return; }
       const state = JSON.stringify([work.current,data.running.total,overviewRunning]);
-      if (mismatch.current !== state) { mismatch.current = state; onWorkChange && onWorkChange(); }
+      if (mismatch.current !== state) { mismatch.current = state; onWorkChange?.(); }
     }, [data, overviewRunning, overviewPending, fresh, onWorkChange]);
-    const limit = data && data.limit, running = data ? data.running.total : null, desks = data && desksOf(data,status);
+    const limit = data?.limit, running = data ? data.running.total : null, desks = data && desksOf(data,status);
     const notes = !limit || limit.max == null ? [] : [limit.per_profile && limit.per_profile < limit.max && t('housePerProfile',{cap:limit.per_profile,max:limit.max})].filter(Boolean);
     const say = value => { clearTimeout(fade.current); setSaid(value); if (value && !value.error) fade.current = setTimeout(() => setSaid(null),8000); };
-    const close = back => { go(''); if (said && said.error) say(null); if (back && opener.current) opener.current.focus({preventScroll:true}); };
+    const close = back => { go(''); if (said?.error) say(null); if (back && opener.current) opener.current.focus({preventScroll:true}); };
     const apply = async (params, undone = false) => {
       if (saving.current || !known.current) return 'busy';
       const before = known.current, back = undone ? null : slotsBefore(before), action = params ? 'set' : 'resume', was = JSON.stringify(slotsSetting(before));
@@ -4890,28 +4948,28 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         if (viewRef.current === 'desks') close(true);
         if (params && params.mode === 'blocked') say(null);
         else {
-          const sameBounds = params && params.auto && before.mode === 'auto' && params.auto.min === before.auto.min && params.auto.max === before.auto.max;
+          const sameBounds = params?.auto && before.mode === 'auto' && params.auto.min === before.auto.min && params.auto.max === before.auto.max;
           say({back,text:undone ? t('slotsBack') : !params ? t('slotsResumed',{seconds:limit.interval}) : params.auto ? sameBounds ? t('slotsRuleSet') : t('slotsSetAuto',{min:params.auto.min,max:params.auto.max}) : t('slotsSetFixed' + plural(params.count),{count:params.count,seconds:limit.interval})});
         }
         return 'ok';
       } catch (_) { if (alive.current) say({error:t('slotsErrFailed')}); return 'failed'; }
       finally { saving.current = false; if (alive.current) { setSending(false); lastLoad.current = 0; flight.current = false; load(); } }
     };
-    const undo = () => { if (said && said.back) apply(said.back,true); if (opener.current) opener.current.focus({preventScroll:true}); };
+    const undo = () => { if (said?.back) apply(said.back,true); if (opener.current) opener.current.focus({preventScroll:true}); };
     const editable = !!status && limit && limit.editable, open = view === 'desks' && editable, big = view === 'large';
     useEffect(() => { if (!open && said && said.error && !sending) say(null); },[open]);
     const scene = data && Object.assign({},data,{desks}), blocked = data && houseOf(data).blocked || [];
     const rows = (items,kind) => items.map(i=>h('div',{className:'queue-row',key:kind+i.board+i.task_id},
-      h('button',{type:'button',className:'queue-row-button',onClick:()=>cardOpener && cardOpener(i)},icon(kind==='ready'?'ready':kind==='stale'?'manque':'blocked','st st-' + (kind==='ready'?'ready':'blocked')),h('span',null,h('b',null,text(i.title),' ',kind==='ready' && !i.assignee && h('span',{className:'queue-unassigned-warning',role:'img','aria-label':t('queueUnassignedWarning'),title:t('queueUnassignedWarning')},icon('manque'))),h(CardModels,{board:i.board,task_id:i.task_id}),h('small',null,text(kind==='ready'?i.reason:kind==='stale'?t('queueSeen',{hours:Math.max(1,Math.round(i.hours))}):[kind==='blocked' && i.reason,i.model,i.provider,i.project,i.since?t('queueSince',{time:when(i.since)}):''].filter(Boolean).join(' · '))))),
+      h('button',{type:'button',className:'queue-row-button',onClick:()=>cardOpener?.(i)},icon(kind==='ready'?'ready':kind==='stale'?'manque':'blocked','st st-' + (kind==='ready'?'ready':'blocked')),h('span',null,h('b',null,text(i.title),' ',kind==='ready' && !i.assignee && h('span',{className:'queue-unassigned-warning',role:'img','aria-label':t('queueUnassignedWarning'),title:t('queueUnassignedWarning')},icon('manque'))),h(CardModels,{board:i.board,task_id:i.task_id}),h('small',null,text(kind==='ready'?i.reason:kind==='stale'?t('queueSeen',{hours:Math.max(1,Math.round(i.hours))}):[kind==='blocked' && i.reason,i.model,i.provider,i.project,i.since?t('queueSince',{time:when(i.since)}):''].filter(Boolean).join(' · '))))),
       kind==='quota' && h('div',{className:'queue-command'},i.alias && h('small',null,t('queueOther',{alias:i.alias})),h('code',null,i.command),h(CopyButton,{value:i.command,cls:'btn',label:t('copyCommand')}))));
     return h('section',{className:'section queue-section'},
       h('div',{className:'house-head'},h('h2',null,icon('running','sec-ico'),t('queueTitle')),
         data ? h('p',null,queueHeadline(data,desks)) : !error && h('p',null,sk('220px','house-head-sk')),
         editable && h('button',{type:'button',ref:opener,className:'btn slots-open' + (status.mode === 'blocked' ? ' blocked' : ''),'aria-haspopup':'dialog','aria-expanded':open,'aria-controls':open ? 'slots-panel' : undefined,onClick:() => open ? close(true) : go('desks')},slotsButton(status),icon(open ? 'up' : 'down')),
         data && h('button',{type:'button',className:'btn house-size','aria-haspopup':'dialog',title:t('houseEnlarge'),'aria-label':t('houseEnlarge'),onClick:() => go('large')},icon('enlarge'),h('span',null,t('houseEnlarge'))),
-        open && h(SlotsPanel,{status,limit,running,busy:sending,said,opener,onApply:apply,onClose:close,clearError:() => { if (said && said.error) say(null); }})),
+        open && h(SlotsPanel,{status,limit,running,busy:sending,said,opener,onApply:apply,onClose:close,clearError:() => { if (said?.error) say(null); }})),
       !open && (sending || said) && h('div',{className:'reply-toasts','aria-live':'polite'},h('div',{className:'undo-toast'},h(SlotsSaid,{busy:sending,said,onUndo:undo,onDismiss:() => say(null)}))),
-      data && status && status.block && h(SlotsBlock,{status,running,sending,editable,onResume:() => apply(null)}),
+      data && status?.block && h(SlotsBlock,{status,running,sending,editable,onResume:() => apply(null)}),
       error && h('p',{role:'alert'},error), !data && !error && loadingBox(t('sheetLoading'),'queue-loading',config.queue_view === 'Line' ? h(LineSkeleton) : sk('100%','house-wait')),data && h('div',null,
         ...notes.map(note => h('p',{key:note,className:'house-note'},text(note))),
         h(House,{data:scene,onPick,onEnlarge:() => go('large')}),
@@ -4943,7 +5001,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const [index,setIndex] = useState(0), [all,setAll] = useState(false), listRef = useRef(null);
     const next = data ? data.a_toi : [], at = Math.min(index,Math.max(0,next.length-1)), parked = data?.de_cote || [];
     useEffect(() => {
-      const list = listRef.current, row = list && list.querySelector('[aria-current="true"]');
+      const list = listRef.current, row = list?.querySelector('[aria-current="true"]');
       if (!row) return;
       const show = () => {
         const top = row.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop, bottom = top + row.offsetHeight;
@@ -4963,12 +5021,12 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         h('div',{className:'next-up-list',ref:listRef},...next.map((i, n) => h('button',{key:i.board + i.task_id,type:'button','aria-current':n === at ? 'true' : undefined,onClick:() => setIndex(n)},
           h('small',null,projectName(i.project)),h('span',null,text(i.title || i.question)),h(CardModels,{board:i.board,task_id:i.task_id}),i.title && i.question !== i.title && h('em',null,...linked(i.question))))))) : error && !overviewPending ? h(LoadError,{error,reload}) : h(DeckSkeleton);
     const queue = h(Queue,{onPick,refresh:data?.generated_at,onWorkChange:reload,overviewRunning:data?.counts?.running,overviewPending,fresh});
-    if (part === 'deck') return h('div',{className:'overview'},pulse,deck,queue);
+    if (part === 'deck') return h('div',{className:'overview'},pulse,queue,deck);
     return h('div',{className:'overview'},
       part === 'rest' ? null : pulse,
+      part === 'rest' ? null : queue,
       part === 'rest' ? h('header',{className:'pane-bar'},
         h('button',{type:'button',className:'pane-back','aria-label':t('historyProjects'),onClick:onBack},'←'),h('h1',null,t('rackOverview'))) : deck,
-      part === 'rest' ? null : queue,
       config.modules.products && h(Board,{products,loading,error:productError,onPick,onRefresh,parked}),
       h('section',{className:'section news-section'},h('h2',null,icon('readme','sec-ico'),t('overviewNews')),
         data ? h(Timeline,{projects:[...data.projets.filter(p => !parked.some(x => x.slug === p.slug)),{slug:'',name:t('rackUnassigned'),frise:data.hors_projet_frise}],onPick}) : !error && h(TimelineSkeleton,{rows:5,projects:true}),data && button(t('overviewHistory'),() => onHistory(''),'btn history-open')));
@@ -5004,7 +5062,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       SDK.fetchJSON(API + 'projects/' + encodeURIComponent(slug)).then(r => { if (live) setGoal(r.objective || null); }, () => { if (live) setFailed(true); });
       return () => { live = false; };
     }, [slug,attempt]);
-    const target = goal && goal.target, vision = goal && goal.vision;
+    const target = goal?.target, vision = goal?.vision;
     return h('section',{className:'goal' + (target ? '' : ' goal-none')},
       h('h2',null,icon('strategie','sec-ico'),t('goal')),
       failed ? h(ReadFailed,{what:t('goalReadFailed'),retry:() => setAttempt(n => n+1)}) : goal === undefined ? loadingBox(t('goalReading'),'goal-reading',sk('70%','goal-target-sk'),sk('50%','goal-vision-sk')) : h('p',{className:'goal-target'},target ? text(target) : t('goalUndefined')),
@@ -5028,7 +5086,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       if (!projectId || !canOpenSessions()) return undefined;
       let live = true; setRows(null); setError('');
       host.request('projects.project_sessions', {project_id:projectId, limit:20})
-        .then(r => live && setRows(sessionRows(r && r.project).slice(0, 5)), e => { if (live) { if (/\b404\b/.test(String(e && e.message))) setRows(false); else setError(readError(e)); } });
+        .then(r => live && setRows(sessionRows(r?.project).slice(0, 5)), e => { if (live) { if (/\b404\b/.test(String(e?.message))) setRows(false); else setError(readError(e)); } });
       return () => { live = false; };
     }, [projectId,attempt]);
     if (!projectId || !canOpenSessions()) return null;
@@ -5069,6 +5127,51 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   // GET /search answers projects and cards by title or t_ number (20 at most, no card body read);
   // the current project's New thread / New card come first. Arrows, Enter, Escape; same picker look as History.
   const SEARCH_KEYS = () => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '') ? '\u2325\u2318K' : 'Ctrl+Alt+K';
+  // Sidebar, under each agent's name: its cards at work and those waiting on the owner. One reading of
+  // /queue shared by every agent's line, refreshed every 30 s while the window is visible.
+  const agentCards = (data, profile) => {
+    const house = data?.house || {}, own = list => (Array.isArray(list) ? list : []).filter(i => i.assignee === profile);
+    return {work:own(house.work), mine:own(house.mine)};
+  };
+  const activity = {data:null, subs:new Set(), timer:null};
+  function activityLoad() {
+    if (document.hidden) return;
+    // shortcut: a failed reading keeps the last counts on screen, upgrade if stale counts ever mislead
+    SDK.fetchJSON(API + 'queue').then(value => { activity.data = value; activity.subs.forEach(set => { set(value); }); }).catch(() => {});
+  }
+  function useActivity() {
+    const [data, setData] = useState(activity.data);
+    useEffect(() => {
+      activity.subs.add(setData);
+      if (activity.subs.size === 1) { activityLoad(); activity.timer = setInterval(activityLoad, 30000); document.addEventListener('visibilitychange', activityLoad); }
+      else setData(activity.data);
+      return () => {
+        activity.subs.delete(setData);
+        if (!activity.subs.size) { clearInterval(activity.timer); document.removeEventListener('visibilitychange', activityLoad); }
+      };
+    }, []);
+    return data;
+  }
+  function openAgentCard(item) {
+    const card = {board:item.board, task_id:item.task_id, title:item.title};
+    // The page already open gets the card directly: the host's navigation fires no hashchange it could read.
+    if (cardOpener) { host.navigate('/pilotage'); const open = cardOpener; setTimeout(() => open(card), 0); }
+    else host.navigate('/pilotage?card=' + encodeURIComponent(item.board + '~' + item.task_id));
+  }
+  function AgentActivity({profile, connectionId}) {
+    const data = useActivity(), {work, mine} = agentCards(data, profile);
+    // Two connected gateways can share a profile name: only the one this API answers for gets the line.
+    const active = host && typeof host.activeConnectionId === 'function' ? host.activeConnectionId() : null;
+    if (connectionId && active && connectionId !== active || !work.length && !mine.length) return null;
+    const row = (item, kind) => h('li',{key:kind + item.board + item.task_id},
+      h('button',{type:'button',className:'pa-' + kind,title:text(item.title),'aria-label':t('sheetOpen',{title:item.title}),onClick:() => openAgentCard(item)},
+        icon(kind === 'mine' ? 'toi' : 'running'),h('span',null,text(item.title))));
+    return h('details',{className:'pilotage-activity'},
+      h('summary',{title:t('activityTitle',{profile})},
+        work.length > 0 && h('span',{className:'pa-work'},icon('running'),t('activityWork',{count:work.length})),
+        mine.length > 0 && h('span',{className:'pa-mine'},icon('toi'),t('activityMine' + plural(mine.length),{count:mine.length}))),
+      h('ul',null,...mine.map(i => row(i,'mine')),...work.map(i => row(i,'work'))));
+  }
   let searchOpener = null, searchPending = false;
   function openSearch() {
     if (searchOpener) { searchOpener(); return; }
@@ -5079,9 +5182,9 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const [query, setQuery] = useState(''), [found, setFound] = useState({q:'', results:[]}), [error, setError] = useState(''), [active, setActive] = useState(0);
     const input = useRef(null), list = useRef(null);
     useEffect(() => {
-      const previous = document.activeElement, focus = () => input.current && input.current.focus();
-      focus(); const frame = requestAnimationFrame(focus), late = setTimeout(focus, 120);
-      return () => { cancelAnimationFrame(frame); clearTimeout(late); if (previous && previous.focus && document.contains(previous)) previous.focus(); };
+      const restore = focusDialog(input.current), focus = () => input.current?.focus();
+      const frame = requestAnimationFrame(focus), late = setTimeout(focus, 120);
+      return () => { cancelAnimationFrame(frame); clearTimeout(late); restore(); };
     }, []);
     useEffect(() => {
       const q = query.trim();
@@ -5100,7 +5203,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     ].filter(a => a && fits(a.label + ' ' + (a.key === 'thread' ? 'thread' : 'card carte nouvelle new')));
     const items = actions.map(a => Object.assign({kind:'action'}, a)).concat(found.results.map(r => Object.assign({key:r.kind === 'project' ? 'p:' + r.slug : r.board + ':' + r.task_id}, r)));
     const index = Math.min(active, Math.max(0, items.length - 1));
-    useEffect(() => { const row = list.current && list.current.querySelector('[aria-selected="true"]'); if (row && row.scrollIntoView) row.scrollIntoView({block:'nearest'}); }, [index, items.length]);
+    useEffect(() => { const row = list.current?.querySelector('[aria-selected="true"]'); if (row?.scrollIntoView) row.scrollIntoView({block:'nearest'}); }, [index, items.length]);
     function run(item) {
       if (!item) return;
       if (item.kind === 'action') { item.run(); if (item.key === 'thread') close(); return; }
@@ -5112,7 +5215,6 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
       else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (items.length) setActive((index + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length); }
       else if (e.key === 'Enter') { e.preventDefault(); run(items[index]); }
-      else if (e.key === 'Tab') e.preventDefault();
     }
     const row = (item, i) => h('div',{key:item.key,id:'qs-' + i,role:'option','aria-selected':i === index,className:'qs-row is-' + item.kind,
         onMouseMove:() => { if (i !== index) setActive(i); },onMouseDown:e => e.preventDefault(),onClick:() => run(item)},
@@ -5121,7 +5223,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         h('span',{className:'qs-title'},text(item.kind === 'action' ? item.label : item.kind === 'project' ? item.name : item.title)),
         item.kind === 'card' && h(CardModels,{board:item.board,task_id:item.task_id}),
         h('small',null,item.kind === 'action' ? t('searchAction') : item.kind === 'project' ? t('searchProject')
-          : [item.project && item.project.name, CARD_STATUS[item.status] || item.status].filter(Boolean).join(' · '))));
+          : [item.project?.name, CARD_STATUS[item.status] || item.status].filter(Boolean).join(' · '))));
     const q = query.trim(), waiting = !!q && found.q !== q && !error;
     const empty = q && !error && found.q === q && !items.length;
     const placeholder = i => h('div',{className:'qs-row qs-loading-row',key:i},
@@ -5141,7 +5243,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         h('p',{className:'qs-keys','aria-hidden':true},t('searchKeys'))));
   }
   function CheckpointTabs({aspects,slug,reload,point,onPoint,outbox}) {
-    const [selected,setSelected] = useState(() => (aspects.find(a => a.key === point) || aspects.find(a => a.state === 'manque') || aspects[0] || {}).key);
+    const [selected,setSelected] = useState(() => (aspects.find(a => a.key === point) || aspects.find(a => a.state === 'manque') || aspects[0])?.key);
     useEffect(() => { if (point && aspects.some(a => a.key === point)) setSelected(point); }, [point, aspects]);
     const choose = key => { setSelected(key); onPoint(key); };
     const current = aspects.find(a => a.key === selected) || aspects.find(a => a.state === 'manque') || aspects[0];
@@ -5199,7 +5301,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         const scale=Math.min(128/w,128/ht);
         ctx.drawImage(img,(128-w*scale)/2,(128-ht*scale)/2,w*scale,ht*scale);
         await send({name:'logo.png',type:'image/png',data:canvas.toDataURL('image/png')},logo || null);
-      } catch (err) {setError(t('imageRead'));setBusy(false);}
+      } catch (_err) {setError(t('imageRead'));setBusy(false);}
     }
     const oldImage = previous => previous ? {name:'logo.png',type:previous.src.slice(5,previous.src.indexOf(';')),data:previous.src} : null;
     return h('span',{className:'logo-picker menu',ref:wrap},
@@ -5285,7 +5387,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       try { const value = await SDK.fetchJSON(url + (deliverable != null ? '?deliverable=' + encodeURIComponent(deliverable) : '')); if (n === serial.current) { setView(value); setUnread(''); } }
       catch (e) { if (n === serial.current) setUnread(readError(e)); }
     }, [url,deliverable]);
-    const pending = view && view.pending, status = pending && pending.status, returning = view && view.returning, running = status === 'publishing' || !!returning;
+    const pending = view?.pending, status = pending?.status, returning = view?.returning, running = status === 'publishing' || !!returning;
     // The key carries the agent's text: a new draft replaces what was typed over the previous one.
     const [selected,setSelected] = useState(null), [historySelection,setHistorySelection] = useState(null);
     const target = status === 'ready' && (pending.targets || []).find(x => x.sha + ':' + x.version === selected);
@@ -5295,11 +5397,11 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     useEffect(() => { if (testers || deliverable != null) load(); else { serial.current++; setView(null); setUnread(''); } return () => { serial.current++; }; }, [load,testers,deliverable]);
     useEffect(() => { if (seen.current === generatedAt) return; seen.current = generatedAt; if (status === 'drafting') load(); }, [generatedAt]);
     useEffect(() => {
-      if (!running) return undefined;
+      if (!running && !view?.refreshing) return undefined;
       let live = true, timer;
       const poll = () => { timer = setTimeout(async () => { await load(); if (live) poll(); }, 2000); };
       poll(); return () => { live = false; clearTimeout(timer); };
-    }, [running, load]);
+    }, [running, view?.refreshing, load]);
     async function post(action, body, done) {
       if (sending.current) return;
       sending.current = true; setBusy(true); setFailure('');
@@ -5313,15 +5415,15 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const adopt = value => { serial.current++; setView(value); setUnread(''); };
     const activeTesters = deliverable != null ? view?.stage === 'testers' : testers;
     const control = (deliverable == null || view) && h(ProjectStage,{slug,deliverable,testers:activeTesters,pending,running,language:view?.language,adopt,reload,refresh:load,active});
-    const block = (...kids) => h(Fragment,null,control,kids.length > 0 && h('section',{className:'section release','aria-live':'polite','aria-label':t('relTitle')},...kids));
+    const block = (...kids) => h(Fragment,null,control,kids.length > 0 && h('section',{className:'section release','aria-live':'polite','aria-label':t('relTitle')},view?.refreshing && h('p',{className:'release-soft'},t('relLoading')),...kids));
     if ((!testers && deliverable == null) || view && view.stage !== 'testers') return block();
     if (!view) return block(unread ? h(ReadFailed,{what:t('relReadFailed'),retry:load}) : loadingBox(t('relLoading'),'release-loading',
       sk('60%','sk-title'),h('div',{className:'release-track'},sk('48px','release-version-sk'),sk('100%','release-line-sk'),sk('48px','release-version-sk')),
       sk('100%','release-log-sk'),h('div',{className:'release-actions'},sk('200px','release-button-sk'),sk('110px','release-button-sk'))));
     const {back, published, site, back_error} = view;
     const unpublished = view.unpublished || [];
-    const version = returning ? returning.version : target ? target.version : pending ? pending.version : '', steps = (returning || pending || {}).steps || [];
-    const drift = site && site.drift && (site.online ? t('siteDrift',site) : t('siteUnknown'));
+    const version = returning ? returning.version : target ? target.version : pending ? pending.version : '', steps = (returning || pending)?.steps || [];
+    const drift = site?.drift && (site.online ? t('siteDrift',site) : t('siteUnknown'));
     const recorded = view.history || [];
     const older = recorded.slice(-4);
     const mainNotes = view.main_sha && [pending, ...(pending?.targets || [])].find(item => item && item.sha === view.main_sha);
@@ -5363,14 +5465,14 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         h('textarea',{key:'t',id:'release-log-' + slug,className:'release-log',value:log,'data-clean':log === initialLog || undefined,onChange:e => setLog(e.target.value)}),
         !target && (pending.tries || []).length > 0 && h('h3',{key:'h'},t(site ? 'siteTries' : 'relTries')),
         !target && (pending.tries || []).length > 0 && h('ul',{key:'u'},...pending.tries.map((item, i) => h('li',{key:i},text(item))))];
-      actions = [act(t(site ? 'sitePublish' : 'relPublish',{version}), publish, true, !log.trim()), notYet()];
+      actions = [act(t(site ? 'sitePublish' : 'relPublish',{version}), publish, true, !log.trim() || !view.remote_verified), notYet()];
     } else if (running) { top = head(t(site ? 'sitePublishing' : 'relPublishing')); body = stepList; }
     else if (status === 'failed') {
       top = head(t(site ? 'siteFailed' : 'relFailed'), site ? (drift || t('siteStill',site)) : t('relStill'), !!drift);
       body = [pending.error && h('p',{key:'e',className:'release-error'},text(pending.error)),
         pending.detail && h('details',{key:'d'},h('summary',null,t('relDetail')),h('pre',null,pending.detail)),
         h(Fragment,{key:'s'},stepList),h('p',{key:'help',className:'release-next'},t('relFailedHelp'))];
-      actions = [act(t('readRetry'), publish, true), notYet()];
+      actions = [act(t('readRetry'), publish, true, !view.remote_verified), notYet()];
     } else {
       top = drift ? [] : back ? head(t(site ? 'siteReverted' : 'relReverted',{version:back.to}), (!site || back.from != null) && t('relRevertedHelp',{from:back.from,branch:view.branch}))
         : published ? head(t(site ? 'sitePublished' : 'relPublished',{version:published.version}), t(site ? 'siteReceive' : 'relReceive')) : [];
@@ -5409,9 +5511,9 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       catch (e) { setError(readError(e)); }
     }, [slug]);
     useEffect(() => { setDetail(null); if (isProduct) load(); }, [isProduct, load]);
-    const name = (p && p.name) || (parked && parked.name) || (detail && detail.name) || slug, status = (p && p.status) || 'rien';
-    const waiting = data.a_toi.filter(i => i.project === name), others = ((p && p.attend) || []).filter(a => !a.me);
-    const release = (data.releases || {})[slug];
+    const name = (p?.name) || (parked?.name) || (detail?.name) || slug, status = (p?.status) || 'rien';
+    const waiting = data.a_toi.filter(i => i.project === name), others = ((p?.attend) || []).filter(a => !a.me);
+    const release = data.releases?.[slug];
     const native = (data.projects || []).find(x => x.slug === slug) || {}, [cardOpen, setCardOpen] = useState(() => !!(draftRead(profileScope() + 'card-title:' + slug) || draftRead(profileScope() + 'card-text:' + slug)));
     useEffect(() => { const open = () => setCardOpen(true); window.addEventListener('pilotage-new-card', open); return () => window.removeEventListener('pilotage-new-card', open); }, []);
     // One column of the project's work: its state picto and count, then the same picto on each card.
@@ -5432,11 +5534,11 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       h(ProjectGoal,{slug}),
       // A backend not yet restarted sends no `releases`: offer nothing rather than a control that fails.
       data.releases && h(Release,{key:slug, slug, name, testers:!!release, generatedAt:data.generated_at, reload}),
-      p && p.objective && h('p',{className:'op-objective'},...linked(p.objective)),
+      p?.objective && h('p',{className:'op-objective'},...linked(p.objective)),
       h(RecentThreads,{projectId:native.id}),
       isProduct && !detail && !error && loadingBox(t('sheetLoading'),'op-links op-links-loading',...LINKS.map(([key]) => h('span',{key,className:'btn op-link-sk'},sk('64px')))),
       detail && h('div',{className:'op-links'},...LINKS.map(([key, label]) => {
-        const link = (detail.links && detail.links[key]) || {}, picto = ICONS[key] ? icon(key) : null;
+        const link = (detail.links?.[key]) || {}, picto = ICONS[key] ? icon(key) : null;
         const reason = link.missing && link.missing !== I18N.fr.projectMissingSentinel ? link.missing : OFF[key];
         return webUrl(link.url) ? h('a',{key,className:'btn',href:link.url,target:'_blank',rel:'noopener'},picto,label)
           : h('button',{key,type:'button',className:'btn op-muted','aria-disabled':'true',title:reason,'aria-label':t('projectUnavailable',{label,reason}),
@@ -5652,10 +5754,10 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const choosePoint = key => { setPoint(key); const address = readAddress(); if (address) writeAddress({...address,point:key},{replace:true}); };
     useEffect(() => {
       const onClick = e => {
-        const a = e.target.closest && e.target.closest('.pilotage a[href]');
+        const a = e.target.closest?.('.pilotage a[href]');
         if (!a) return;
         const href = a.getAttribute('href');
-        if (href.startsWith('#aspect-')) { e.preventDefault(); const target = document.getElementById(href.slice(1)); target && target.scrollIntoView({behavior:reduced() ? 'auto' : 'smooth',block:'start'}); }
+        if (href.startsWith('#aspect-')) { e.preventDefault(); const target = document.getElementById(href.slice(1)); target?.scrollIntoView({behavior:reduced() ? 'auto' : 'smooth',block:'start'}); }
         else openOutside(e, a);
       };
       document.addEventListener('click', onClick, true);
@@ -5668,9 +5770,9 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       const fit = () => { const root = scroller(); outer.style.setProperty('--pane-h', (root ? root.clientHeight : innerHeight) + 'px'); };
       fit();
       const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
-      watch && watch.observe(outer);
+      watch?.observe(outer);
       window.addEventListener('resize', fit);
-      return () => { watch && watch.disconnect(); window.removeEventListener('resize', fit); };
+      return () => { watch?.disconnect(); window.removeEventListener('resize', fit); };
     }, []);
     const overviewSequence = useRef(0);
     const reload = useCallback(async () => {
@@ -5689,31 +5791,31 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         metricsLatest.current = result; setMetrics(result); snapshot.set('metrics',{days:metricDays,value:result}); setMetricError('');
       } catch (e) {
         if (sequence !== metricsSequence.current) return;
-        const missing = !metricsLatest.current && /\b404\b/.test(String(e && e.message)); if (missing) setMetrics(null);
+        const missing = !metricsLatest.current && /\b404\b/.test(String(e?.message)); if (missing) setMetrics(null);
         setMetricError(missing ? '' : readError(e));
       } finally { if (sequence === metricsSequence.current) setMetricPending(false); }
     }, [metricDays]);
     useEffect(() => { if (!configReady) return; loadMetrics(); const timer = setInterval(loadMetrics, 300000); return () => { clearInterval(timer); metricsSequence.current++; }; }, [configReady, loadMetrics]);
     const savedIndicators = () => { const d = !range && periodSnapshot('indicators',metricDays); return d?.window != null ? d : null; };
-    const [indicators,setIndicators] = useState(() => { const saved = savedIndicators(); if (saved) return saved; const prior = snapshot.get('indicators')?.value, rows = snapshot.get('indicator-days'); return pendingIndicators(prior,new Map([...(Array.isArray(rows) ? rows : []),...(Array.isArray(prior?.daily) ? prior.daily : [])].filter(row=>row && row.day).map(row=>[row.day,row])),metricDays,range,dayKey(new Date())); }), [indicatorError,setIndicatorError] = useState(false), [indicatorAttempt,setIndicatorAttempt] = useState(0);
+    const [indicators,setIndicators] = useState(() => { const saved = savedIndicators(); if (saved) return saved; const prior = snapshot.get('indicators')?.value, rows = snapshot.get('indicator-days'); return pendingIndicators(prior,new Map([...(Array.isArray(rows) ? rows : []),...(Array.isArray(prior?.daily) ? prior.daily : [])].filter(row=>row?.day).map(row=>[row.day,row])),metricDays,range,dayKey(new Date())); }), [indicatorError,setIndicatorError] = useState(false), [indicatorAttempt,setIndicatorAttempt] = useState(0);
     const indicatorSnapshot = snapshot.get('indicators')?.value, savedDays = snapshot.get('indicator-days');
     const indicatorQuery = useRef(''), indicatorLatest = useRef(indicators || indicatorSnapshot || null), indicatorKnown = useRef(new Map([...(Array.isArray(savedDays) ? savedDays : []),...(Array.isArray(indicatorSnapshot?.daily) ? indicatorSnapshot.daily : [])].filter(row=>row && typeof row.day === 'string').map(row=>[row.day,row])));
     useEffect(() => {
       if (!configReady) return undefined;
       let live = true, timer;
       const query = JSON.stringify([metricDays,range?.start,range?.end]);
-      if (indicatorQuery.current !== query) { const kept = savedIndicators(); if (kept) (kept.daily || []).forEach(row=>indicatorKnown.current.set(row.day,row)); const next = kept || pendingIndicators(indicatorLatest.current,indicatorKnown.current,metricDays,range,dayKey(new Date())); indicatorLatest.current = next; setIndicators(next); indicatorQuery.current = query; }
+      if (indicatorQuery.current !== query) { const kept = savedIndicators(); if (kept) (kept.daily || []).forEach(row=>{ indicatorKnown.current.set(row.day,row); }); const next = kept || pendingIndicators(indicatorLatest.current,indicatorKnown.current,metricDays,range,dayKey(new Date())); indicatorLatest.current = next; setIndicators(next); indicatorQuery.current = query; }
       setIndicatorError(false);
       const load = async () => {
         try {
           const result = await SDK.fetchJSON(API + 'indicators?days=' + metricDays + (range ? '&start_date=' + encodeURIComponent(range.start) + '&end_date=' + encodeURIComponent(range.end) : ''));
           if (!live) return;
-          (result.daily || []).forEach(row=>indicatorKnown.current.set(row.day,row)); snapshot.set('indicator-days',[...indicatorKnown.current.values()]);
+          (result.daily || []).forEach(row=>{ indicatorKnown.current.set(row.day,row); }); snapshot.set('indicator-days',[...indicatorKnown.current.values()]);
           if (result.window == null && result.warming && !result.failed) { const prior=indicatorLatest.current || {}; const next=pendingIndicators({...prior,...result,goals:result.goals ?? prior.goals,missed:result.missed ?? prior.missed},indicatorKnown.current,metricDays,range,dayKey(new Date())); indicatorLatest.current=next; setIndicators(next); } else { const next=result.failed ? {...result,warming:false,pending:false} : result; indicatorLatest.current = next; setIndicators(next); } if (!range && result.window != null) snapshot.set('indicators',{days:metricDays,value:result}); setIndicatorError(false);
           timer = setTimeout(load, result.warming ? (result.window == null ? 4000 : 15000) : 300000);
         } catch (e) {
           if (!live) return;
-          const missing = /\b404\b/.test(String(e && e.message));
+          const missing = /\b404\b/.test(String(e?.message));
           setIndicators(current => missing || current?.pending ? null : current);
           setIndicatorError(missing ? '' : readError(e));
           if (!missing) timer = setTimeout(load, 300000);
@@ -5745,11 +5847,11 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         select('', true); setSheet(null); setHistory(null); setPoint(''); writeAddress({}, {replace:true});
       }
     }, [rawData, fresh, settings.modules.communications]);
-    useEffect(() => { const runs = enter(pane.current ? pane.current.children : []); return () => runs && runs.forEach(r => r.cancel()); }, [sel]);
+    useEffect(() => { const runs = enter(pane.current ? pane.current.children : []); return () => runs?.forEach(r => { r.cancel(); }); }, [sel]);
     boardNames = data?.boards || {};
     projectSlugs = Object.fromEntries([...(data?.projects || []),...(data?.projets || []),...(data?.de_cote || [])].map(p => [p.name,p.slug]));
     const today = data && dayKey(new Date(data.generated_at * 1000)), delivered = data ? [...data.projets,{frise:data.hors_projet_frise}].reduce((n, p) => n + (p.frise || []).filter(d => d.day === today).reduce((m, d) => m + d.items.length, 0), 0) : 0;
-    const counts = data ? [[data.a_trier.length,t('countRackSort'),t('countSort')],[data.counts?.ready ?? '—',t('countQueued')],[data.counts ? data.counts.running : data.projets.reduce((n, p) => n + p.en_cours.length, 0),t('countRackRunning'),t('rackRunningOther')],...(data.counts && data.counts.review ? [[data.counts.review,t('countRackReview'),t('rackReviewOther')]] : []),[data.a_toi.length,t('countRackWaiting'),t('countWaiting')],[delivered,t('countRackDelivered'),t('countDelivered' + plural(delivered))]] : [];
+    const counts = data ? [[data.a_trier.length,t('countRackSort'),t('countSort')],[data.counts?.ready ?? '—',t('countQueued')],[data.counts ? data.counts.running : data.projets.reduce((n, p) => n + p.en_cours.length, 0),t('countRackRunning'),t('rackRunningOther')],...(data.counts?.review ? [[data.counts.review,t('countRackReview'),t('rackReviewOther')]] : []),[data.a_toi.length,t('countRackWaiting'),t('countWaiting')],[delivered,t('countRackDelivered'),t('countDelivered' + plural(delivered))]] : [];
     const asked = sel.startsWith('#projet/') ? sel.slice(8) : '';
     const slug = data && asked && (data.projets.some(p => p.slug === asked) || (data.de_cote || []).some(p => p.slug === asked) || (data.projects || []).some(p => p.slug === asked)) ? asked : '';
     const list = sel.startsWith('#liste/') && (sel !== '#liste/communications' || settings.modules.communications) ? sel.slice(7) : '', indOpen = sel === '#indicateurs', open = slug || list || (indOpen ? 'indicateurs' : '') || (narrow && sel === '#ensemble' ? 'ensemble' : '');
@@ -5770,8 +5872,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       settings.modules.requests && h(Ask,{projects:data?.projects || [],reload,loading:!data && !error}),
       history && h(HistoryPanel,{key:history.project,initialProject:history.project,projects:data?.projects || [],loading:!data && !error,close:closeHistory,onPick:common.onPick}),
       searchOpen && h(QuickSearch,{project:slug ? {slug, name:((data?.projects || []).find(x => x.slug === slug) || data?.projets.find(x => x.slug === slug) || {name:slug}).name} : null,
-        folder:slug ? ((data?.projects || []).find(x => x.slug === slug) || {}).path : null,
-        onProject:common.onPick,onCard:item => cardOpener && cardOpener(item),close:() => setSearchOpen(false)}),
+        folder:slug ? (data?.projects || []).find(x => x.slug === slug)?.path : null,
+        onProject:common.onPick,onCard:item => cardOpener?.(item),close:() => setSearchOpen(false)}),
       sheet && h(CardSheet,{key:sheet.board + sheet.task_id,item:sheet,close:closeSheet,onChanged:reload,onOpen:cardOpener,focusReply,outbox,profiles:data?.profiles || [],onMissing:() => { setSheet(null); setHistory(null); setPoint(''); select('',true); writeAddress({}, {replace:true}); }}));
   }
   // The Webapp page is a pane, not the document: Pilotage scrolls inside it.
@@ -5783,7 +5885,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     useEffect(() => host?.state?.profile?.subscribe(() => setAt(profileScope())), []);
     if (at !== shownScope) {
       shownScope = at; config = cachedConfig(); comLast = null; modelCache.clear();
-      logoStore.clear(); Object.entries(snapshot.get('logos') || {}).forEach(([slug,value]) => logoStore.set(slug,value));
+      logoStore.clear(); Object.entries(snapshot.get('logos') || {}).forEach(([slug,value]) => { logoStore.set(slug,value); });
       logoRevision++; logoPending = null; logoWaiting.clear();
     }
     return at;
@@ -5795,6 +5897,11 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
 
   const CSS_COMMS = `
 .pilotage .rack-counts{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:auto;gap:4px}.pilotage .rack-counts small{font-size:12px;overflow-wrap:normal}
+.pilotage{--status-triage:light-dark(#625e68,#a7a3ad);--status-ready:light-dark(#285c91,#83b4e9);--status-blocked:light-dark(#a12e40,#e28d96);--status-done:light-dark(#236b43,#83c6a0)}
+.pilotage .rack-counts span:first-child b,.pilotage .rack-lists .strip-list:first-child .ico{color:var(--status-triage)}
+.pilotage .rack-counts span:nth-child(2) b,.pilotage .sc-ready .ico{color:var(--status-ready)}
+.pilotage .rack-counts span:nth-last-child(2) b,.pilotage .sc-blocked .ico,.pilotage .rack-group.rack-toi .ico.sec-ico{color:var(--status-blocked)}
+.pilotage .rack-counts span:last-child b,.pilotage .sc-done .ico,.pilotage .rack-group.rack-livre .ico.sec-ico{color:var(--status-done)}
 .pilotage .pulse-title{display:inline-flex;align-items:center;gap:6px;min-width:0}.pilotage .metric-error{position:relative;display:inline-flex}.pilotage .metric-error-trigger{display:inline-flex;align-items:center;justify-content:center;border:0;background:transparent;color:var(--red-text);padding:4px;cursor:pointer;border-radius:var(--r-control)}.pilotage .metric-error-trigger .ico{width:16px;height:16px;margin:0}.pilotage .metric-error-popover{position:absolute;z-index:20;top:calc(100% + 6px);left:0;width:min(280px,calc(100vw - 64px));display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:12px;border:1px solid var(--line);border-radius:var(--r-control);background:var(--raised);color:var(--ink);font-size:13px;box-shadow:var(--shadow)}.pilotage .metric-error-popover span{overflow-wrap:anywhere}
 .pilotage .read-failed{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 14px;border:1px solid var(--red);border-left-width:3px;border-radius:var(--r-control);background:var(--panel);color:var(--ink);font-size:14px}
 .pilotage .read-failed-text{flex:1;min-width:0}.pilotage .read-failed small{display:block;color:var(--muted);font-size:12px}.pilotage .goal-reading{margin:0;color:var(--muted);font-size:14px}
@@ -6127,8 +6234,27 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
 .pilotage .section.pane-waiting.is-empty{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;padding:8px 14px;background:none;border-color:var(--line-soft)}.pilotage .pane-waiting.is-empty>h2{margin:0;font-size:13px;color:var(--muted)}.pilotage .pane-waiting.is-empty .ico.sec-ico{width:14px;height:14px;color:var(--muted)}.pilotage .pane-waiting.is-empty>.none{margin:0;font-size:12px}
 .pilotage .flap-missing+.board-prev{color:var(--muted)}.pilotage .flap-missing .flap-digit{background:transparent}
 .pilotage .sheet-aside .menu-list{left:0;right:0;min-width:0}.pilotage .sheet-aside .menu-list .btn{white-space:normal;overflow-wrap:anywhere}
+.pilotage .sheet-aside .menu-list:has(.sheet-model-options){max-height:min(60vh,480px);overflow:auto}.pilotage .sheet-model-search{display:flex;align-items:center;gap:8px;position:sticky;top:-5px;z-index:1;background:var(--raised);border-bottom:1px solid var(--amber);padding:0 6px;color:var(--muted)}.pilotage .sheet-model-search .ico{flex:none}.pilotage .sheet-model-search input{width:100%;min-width:0;min-height:44px;padding:0;border:0;outline:0;background:transparent;color:var(--ink);font:inherit}.pilotage .sheet-model-search:focus-within{box-shadow:0 1px var(--amber)}.pilotage .sheet-model-clear{flex:none;display:grid;place-items:center;min-width:36px;min-height:44px;padding:0;border:0;background:transparent;color:var(--ink);cursor:pointer}.pilotage .sheet-model-empty{padding:8px;color:var(--muted);white-space:normal}
 .pilotage .comms-project{max-width:160px}.pilotage .comms-hook .ico{display:inline-block;margin-right:6px;vertical-align:-2px}
 .pilotage .overview .deck-layout{margin:0 0 12px}.pilotage .overview .queue-section{margin-top:0}.pilotage .overview>.pulse{margin:0 0 20px}
+`;
+  // The agent line lives in the host's sidebar, outside .pilotage: it takes the host's own colours.
+  const CSS_ACTIVITY = `
+.pilotage-activity{font-size:12px;line-height:1.4;color:var(--ui-text-secondary,CanvasText)}
+.pilotage-activity summary{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;min-height:28px;cursor:pointer;list-style:none}
+.pilotage-activity summary::-webkit-details-marker{display:none}
+.pilotage-activity summary::after{content:'▸';margin-left:auto}
+.pilotage-activity[open] summary::after{content:'▾'}
+.pilotage-activity summary>span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.pilotage-activity .ico{flex:none;width:14px;height:14px}
+.pilotage-activity .pa-work .ico{color:var(--ui-accent,LinkText)}
+.pilotage-activity .pa-mine,.pilotage-activity .pa-mine .ico{color:color-mix(in srgb,var(--ui-red,crimson) 80%,var(--ui-text-primary,CanvasText))}
+.pilotage-activity ul{list-style:none;margin:0;padding:0}
+.pilotage-activity li button{display:flex;align-items:center;gap:6px;width:100%;min-height:28px;padding:0;border:0;background:none;color:var(--ui-text-secondary,CanvasText);font:inherit;text-align:left;cursor:pointer}
+.pilotage-activity li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pilotage-activity summary:hover,.pilotage-activity li button:hover{color:var(--ui-text-primary,CanvasText)}
+.pilotage-activity :is(summary,button):focus-visible{outline:2px solid var(--ui-accent,LinkText);outline-offset:1px}
+@media(pointer:coarse){.pilotage-activity summary,.pilotage-activity li button{min-height:44px}}
 `;
   const CSS_TOUCH = `
 @media (pointer:coarse),(max-width:760px){
@@ -6176,11 +6302,11 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 @media(max-width:720px){.pilotage .sheet-head-row{flex-direction:column}.pilotage .sheet-head-row h2{order:2;width:100%}.pilotage .sheet-tools{order:1;width:100%}.pilotage .sheet-tools .sheet-id{margin-right:auto}.pilotage .sheet-status-mobile{display:flex;align-items:center;gap:12px}.pilotage .sheet-status-mobile .menu{flex:1;min-width:0}.pilotage .sheet-status-aside{display:none}.pilotage .card-sheet{width:100vw;max-width:none;height:100dvh;max-height:none;border:0;border-radius:0}.pilotage .sheet-columns{display:block;overflow-y:auto}.pilotage .sheet-main,.pilotage .sheet-aside{width:auto;overflow:visible;padding:16px}.pilotage .sheet-aside{border-left:0;border-top:1px solid var(--line)}}
 .pilotage .queue-section{min-width:0}.pilotage .queue-section h3{margin:18px 0 8px}.pilotage .queue-row{min-width:0;border-top:1px solid var(--line);padding:10px 0}.pilotage .queue-row-button{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;color:inherit;cursor:pointer}.pilotage .queue-row-button span{min-width:0}.pilotage .queue-row-button b,.pilotage .queue-row-button small{display:block;overflow-wrap:anywhere}.pilotage .queue-command{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0 0 28px}.pilotage .queue-command code{min-width:0;flex:1 1 100%;overflow-wrap:anywhere}.pilotage .queue-chip{display:inline-flex;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-chip)}.pilotage .queue-sheet{border-radius:var(--r-card);overflow-wrap:anywhere}.pilotage .queue-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pilotage .queue-status>*{margin:0}.pilotage .queue-pre{white-space:pre-wrap;overflow-wrap:anywhere}
 
-.pilotage .overview .pulse-tiles{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:0}.pilotage .overview .pulse-tile{min-height:0;padding:8px;gap:3px}.pilotage .overview .pulse-sub{display:none}.pilotage .overview .pulse-label{min-height:30px;font-size:12px;overflow-wrap:anywhere}.pilotage .overview .pulse-value{font-size:18px;white-space:normal;overflow-wrap:anywhere}.pilotage .pulse-tile .pulse-value.pulse-none{font-size:12px;line-height:1.4;font-weight:500;white-space:normal}.pilotage .overview .pulse-curve{height:20px}.pilotage .overview .pulse-head{display:flex;align-items:center;gap:8px}.pilotage .overview .compact-autonomy{margin-left:auto}.pilotage .overview .section{margin-top:12px}.pilotage .overview .queue-section{padding:10px 14px}.pilotage .queue-details summary{cursor:pointer;color:var(--muted)}
+.pilotage .overview .pulse-tiles{grid-template-columns:repeat(8,minmax(0,1fr));gap:0}.pilotage .overview .pulse-tile{min-height:0;padding:8px;gap:3px}.pilotage .overview .pulse-sub{display:none}.pilotage .overview .pulse-label{min-height:30px;font-size:12px;overflow-wrap:anywhere}.pilotage .overview .pulse-value{font-size:18px;white-space:normal;overflow-wrap:anywhere}.pilotage .pulse-tile .pulse-value.pulse-none{font-size:12px;line-height:1.4;font-weight:500;white-space:normal}.pilotage .overview .pulse-curve{height:20px}.pilotage .overview .pulse-head{display:flex;align-items:center;gap:8px}.pilotage .overview .compact-autonomy{margin-left:auto}.pilotage .overview .section{margin-top:12px}.pilotage .overview .queue-section{padding:10px 14px}.pilotage .queue-details summary{cursor:pointer;color:var(--muted)}.pilotage .pulse-toggle{display:none}
 .pilotage .overview .deck{height:230px}.pilotage .overview .deck-body{padding:10px 16px 4px}.pilotage .overview .deck .q{font-size:20px;margin:4px 0}.pilotage .overview .deck-ask>.acts{padding:4px 16px}.pilotage .overview .deck-nav{padding:4px 16px}.pilotage .overview .pulse-label{white-space:normal;line-height:1.2}.pilotage .overview .pulse{margin-bottom:0}
 @media(min-width:900px){.pilotage .overview .deck{height:260px}}
 .pilotage .overview .deck-layout{margin-top:12px}.pilotage .overview .deck-layout .deck-section{margin:0}.pilotage .next-up{height:0;min-height:100%}.pilotage .next-up-list{display:flex;flex-direction:column;overflow:auto;min-height:0;position:relative}.pilotage .next-up button{flex:0 0 auto;min-height:44px;align-content:start;cursor:pointer}.pilotage .next-up button[aria-current=true]{background:var(--accent-soft);box-shadow:inset 4px 0 var(--amber)}
-@media(max-width:899px){.pilotage .overview .deck{height:390px}.pilotage .overview .pulse-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.pilotage .overview .pulse-tile{min-height:44px}.pilotage .overview .pulse-label{min-height:0}.pilotage .overview .compact-autonomy{display:none}}
+@media(max-width:899px){.pilotage .overview .deck{height:390px}.pilotage .overview .pulse-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.pilotage .overview .pulse-tiles:not(.pulse-more)>.pulse-tile:nth-child(n+5){display:none}.pilotage .overview .pulse-toggle{display:block;min-height:44px;margin-top:4px}.pilotage .overview .pulse-tile{min-height:44px}.pilotage .overview .pulse-label{min-height:0}.pilotage .overview .compact-autonomy{display:none}}
 @media(max-width:720px){.pilotage .comms-overlay:has(.card-sheet){padding:0}.pilotage .comms-dialog.card-sheet{width:100%;height:100dvh;max-height:none;border:0;border-radius:0}}
 .pilotage .card-sheet .sheet-id{align-self:stretch;min-height:36px;height:auto;padding:0 10px;color:var(--ink)}.pilotage .sheet-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;min-height:36px;padding:0;border:0;border-radius:var(--r-control);background:none;color:var(--muted);cursor:pointer}.pilotage .sheet-icon:hover{background:var(--hover);color:var(--ink)}.pilotage .sheet-icon:disabled{opacity:.45;cursor:default}.pilotage .sheet-icon .ico{display:block;width:18px;height:18px;margin:0}.pilotage .sheet-part-title{display:flex;align-items:center;gap:4px}.pilotage .sheet-part-title .sheet-icon{margin:-8px 0}
 .pilotage .sheet-main{gap:0;padding-top:4px}.pilotage .sheet-main>*+*{margin-top:28px}.pilotage .sheet-part-head{margin-bottom:14px}
@@ -6220,13 +6346,15 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 .pilotage.pilotage-request .ask-open{display:inline-flex}
 .pilotage.pilotage-request .ask-fab{pointer-events:auto}
 :has(+.pilotage-request){padding-bottom:140px !important}
-` + CSS_MARKS + CSS_LOADING + CSS_RELEASE + CSS_TOUCH;
+` + CSS_MARKS + CSS_LOADING + CSS_RELEASE + CSS_ACTIVITY + CSS_TOUCH;
     document.head.appendChild(style);
     ctx.onDispose(() => style.remove());
     ctx.registerMany([
       {id:'page', area:ROUTES_AREA, title:'Pilotage', data:{path:'/pilotage'}, render:() => h(Page)},
       {id:'nav', area:SIDEBAR_NAV_AREA, order:40, data:{codicon:'pulse', label:'Pilotage', path:'/pilotage'}}
     ]);
+    // Each agent's cards under its name in the chat sidebar; a host without that slot shows nothing.
+    if (sdk.SIDEBAR_PROFILE_GROUP_HEADER_AREA) ctx.registerMany([{id:'activity', area:sdk.SIDEBAR_PROFILE_GROUP_HEADER_AREA, data:{render:route => h(AgentActivity, route)}}]);
     // Quick search: ⌥⌘K / Ctrl+Alt+K through the host's shortcut registry (rebindable in its Shortcuts
     // panel) and one line in its Cmd+K palette. Older clients without the registry get a plain listener.
     const search = [];

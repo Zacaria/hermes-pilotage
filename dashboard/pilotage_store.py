@@ -2,11 +2,12 @@
 import contextlib
 import json
 import os
-import sys
 import subprocess
-import pilotage_lock
+import sys
 import tempfile
 from pathlib import Path
+
+import pilotage_lock
 
 
 @contextlib.contextmanager

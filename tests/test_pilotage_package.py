@@ -14,8 +14,22 @@ def test_shipped_text_has_no_restart_commands():
             assert not forbidden.search(path.read_text(encoding='utf-8')), str(path)
 
 
+def test_modal_focus_browser():
+    import os
+    import shutil
+    import subprocess
+
+    import pytest
+    if not os.environ.get('REACT_ESM_DIR') or not (os.environ.get('NODE_PATH') or os.environ.get('PW_MODULE')) or not shutil.which('node'):
+        pytest.skip('set REACT_ESM_DIR and NODE_PATH or PW_MODULE to run the browser check')
+    subprocess.run(['node', str(PKG / 'tests/modal_focus_browser.cjs')], check=True, timeout=120)
+
+
 def test_queue_house_browser():
-    import os, shutil, subprocess
+    import os
+    import shutil
+    import subprocess
+
     import pytest
     if not os.environ.get('REACT_ESM_DIR') or not (os.environ.get('NODE_PATH') or os.environ.get('PW_MODULE')) or not shutil.which('node'):
         pytest.skip('set REACT_ESM_DIR and NODE_PATH or PW_MODULE to run the browser check')
@@ -23,7 +37,10 @@ def test_queue_house_browser():
 
 
 def test_rack_header_browser():
-    import os, shutil, subprocess
+    import os
+    import shutil
+    import subprocess
+
     import pytest
     if not os.environ.get('REACT_ESM_DIR') or not (os.environ.get('NODE_PATH') or os.environ.get('PW_MODULE')) or not shutil.which('node'):
         pytest.skip('set REACT_ESM_DIR and NODE_PATH or PW_MODULE to run the browser check')
@@ -31,7 +48,10 @@ def test_rack_header_browser():
 
 
 def test_card_code_browser():
-    import os, shutil, subprocess
+    import os
+    import shutil
+    import subprocess
+
     import pytest
     if not os.environ.get('REACT_ESM_DIR') or not (os.environ.get('NODE_PATH') or os.environ.get('PW_MODULE')) or not shutil.which('node'):
         pytest.skip('set REACT_ESM_DIR and NODE_PATH or PW_MODULE to run the browser check')
@@ -103,10 +123,10 @@ def test_queue_unknown_limit_is_not_rendered_as_full():
 
 def test_package_has_both_halves_and_one_version():
     yaml = (PKG / "plugin.yaml").read_text()
-    assert re.search(r"^name: pilotage$", yaml, re.M)
-    version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
+    assert re.search(r"^name: pilotage$", yaml, re.MULTILINE)
+    version = re.search(r"^version: (\S+)$", yaml, re.MULTILINE).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.80.1'
+    assert version == '3.81.5'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -115,14 +135,15 @@ def test_package_has_both_halves_and_one_version():
 
 
 def test_release_needs_readme_visuals_checked(tmp_path):
-    import subprocess, sys
+    import subprocess
+    import sys
     release = json.loads((PKG / 'pilotage.json').read_text())['release']
     assert 'tests/check_release_visuals.py' in release['test']
     (tmp_path / 'docs/img').mkdir(parents=True)
     (tmp_path / 'plugin.yaml').write_text('version: 1.2.0\n')
     (tmp_path / 'README.md').write_text('![v](https://img.shields.io/badge/version-1.2.0-blue)')
     check = lambda: subprocess.run([sys.executable, str(PKG / 'tests/check_release_visuals.py'), str(tmp_path)],
-                                   capture_output=True, text=True)
+                                   capture_output=True, check=False, text=True)
     (tmp_path / 'docs/img/VERSION').write_text('1.1.0\n')
     assert 'not checked for 1.2.0' in check().stderr
     (tmp_path / 'docs/img/VERSION').write_text('1.2.0\n')
@@ -131,6 +152,7 @@ def test_release_needs_readme_visuals_checked(tmp_path):
 
 def test_package_declares_sdk_plugin():
     import importlib.util
+
     from hermes_sdk import Plugin
     spec = importlib.util.spec_from_file_location('pilotage_package_test', PKG / '__init__.py')
     module = importlib.util.module_from_spec(spec)
@@ -143,7 +165,7 @@ def test_package_declares_sdk_plugin():
 
 def test_touch_targets_have_44px_minimum_on_coarse_or_narrow_screens():
     js = (PKG / 'desktop' / 'plugin.js').read_text()
-    css = re.search(r'const CSS_TOUCH = `(.*?)`;', js, re.S).group(1)
+    css = re.search(r'const CSS_TOUCH = `(.*?)`;', js, re.DOTALL).group(1)
     assert '@media (pointer:coarse),(max-width:760px)' in css
     selector, declarations = css.split('{', 2)[1:]
     for control in ('button', 'a[href]', 'select', 'input', 'textarea', '[role=button]', 'summary', '[tabindex="0"]'):
@@ -169,14 +191,14 @@ def test_text_is_never_under_12px_nor_dimmed_by_opacity():
         assert re.search(r'\.ico|:disabled', selector), selector
 
 
-def test_page_uses_the_host_theme_only():
-    # Colours and fonts come from the Hermes client theme (light and dark): no literal colour,
-    # no bundled typeface, no third-party font request.
+def test_page_uses_host_theme_with_status_palette():
+    # The overview status palette is the sole fixed-colour exception to the host theme.
     js = (PKG / "desktop" / "plugin.js").read_text()
     page = js.split("// Pilotage, ", 1)[1]
     assert "fonts.googleapis" not in page
     assert not re.search(r"Fraunces|JetBrains Mono", page)
     css = page.split("const CSS", 1)[1]
+    css = re.sub(r'\.pilotage\{--status-triage:[^}]+\}', '', css, count=1)
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b", css)
     assert "var(--ui-text-primary" in css
     assert '.pilotage .release-dot.is-live{background:var(--ok);border-color:var(--ok)}' in css
@@ -203,7 +225,7 @@ def test_page_icons_use_available_host_mappings():
     if not icons.is_file() or not registry.is_file():
         pytest.skip('Hermes desktop icon sources unavailable')
     for mapping, file in (('HOST', icons), ('PIXEL', registry)):
-        block = re.search(rf'const {mapping} = \{{(.*?)\}};', js, re.S).group(1)
+        block = re.search(rf'const {mapping} = \{{(.*?)\}};', js, re.DOTALL).group(1)
         values = re.findall(r":\s*'([^']+)'", block)
         assert values
         source = file.read_text()
@@ -215,6 +237,7 @@ def test_page_icons_use_available_host_mappings():
 def test_icon_rendering_and_live_shell_switch():
     import shutil
     import subprocess
+
     import pytest
     if not shutil.which('node'):
         pytest.skip('node unavailable')
@@ -247,7 +270,7 @@ cleanup(); assert(disconnected);
 def test_quick_search_hides_internal_card_and_board_labels():
     js = (PKG / 'desktop' / 'plugin.js').read_text()
     search = js.split('function QuickSearch(', 1)[1].split('\n  function ProjectPane(', 1)[0]
-    assert '[item.project && item.project.name, CARD_STATUS[item.status] || item.status]' in search
+    assert '[item.project?.name, CARD_STATUS[item.status] || item.status]' in search
     assert "searchPlaceholder:'Projet ou titre de carte'" in js
 
 
@@ -303,13 +326,15 @@ def test_french_dictionary_uses_consistent_queue_words():
     fr = js.split('\n    fr: {', 1)[1].split('\n    }', 1)[0]
     for old in ("T'attendent", 'T’attendent', 'Ce qui t', 'Attend ta réponse'):
         assert old.lower() not in fr.lower()
-    assert not re.search(r'\bworkers?\b', fr, re.I)
+    assert not re.search(r'\bworkers?\b', fr, re.IGNORECASE)
 
 
 def test_linkedin_and_x_show_their_text_marks():
     # Owner, 16/12: « ceux de linkedin et X étaient bien, remets les » — the 3.0.1 bold « in » / « 𝕏 »
     # on the channel chip, the twin-post chip and the « + LinkedIn / + X » button; other networks keep a picto.
-    import shutil, subprocess
+    import shutil
+    import subprocess
+
     import pytest
     if not shutil.which('node'):
         pytest.skip('node unavailable')
@@ -378,7 +403,9 @@ def test_since_last_visit_lives_in_local_storage():
     # 3.6: the last visit is kept by the page (plugin storage), moves on after 60 s on the page or
     # when it closes (never at opening), is sent as /overview?since=, and « Tout marquer comme vu »
     # moves it to the data on screen. The banner and the pills say only the kinds that changed.
-    import shutil, subprocess
+    import shutil
+    import subprocess
+
     import pytest
     js = (PKG / "desktop" / "plugin.js").read_text()
     body = js.split("function Body(", 1)[1].split("function Page(", 1)[0]
@@ -470,7 +497,7 @@ def test_no_shipped_python_reads_credential_files():
 def test_catalog_platforms_match_the_locking_code():
     # Locking imports the platform-specific implementation only on that platform.
     yaml = (PKG / "plugin.yaml").read_text()
-    assert re.search(r"^platforms: \[linux, macos, windows\]$", yaml, re.M)
+    assert re.search(r"^platforms: \[linux, macos, windows\]$", yaml, re.MULTILINE)
     lock = (PKG / "dashboard" / "pilotage_lock.py").read_text()
     assert "import fcntl" in lock and "import msvcrt" in lock
 
@@ -479,7 +506,9 @@ def test_discard_asks_for_confirmation_first():
     # Owner, 16/12 on 3.6.1: « OK mais il faudrait une pop up de confirmation ». Both « Écarter »
     # buttons (list row and post window) open the box; only its « Écarter » calls the API.
     # Escape / Annuler / a click outside close the box alone. « Remettre » stays one click.
-    import shutil, subprocess
+    import shutil
+    import subprocess
+
     import pytest
     js = (PKG / "desktop" / "plugin.js").read_text()
     comms = js.split("function Communications(", 1)[1].split("\n  function ", 1)[0]
@@ -516,7 +545,13 @@ assert(JSON.stringify(tree).includes('Trois sacs, un voyage') && JSON.stringify(
 const buttons = []; (function walk(n){ if (n && typeof n === 'object') { if (n.type === 'button') buttons.push(n); (n.kids || []).forEach(walk); } })(tree);
 assert.deepEqual(buttons.map(b => b.kids.filter(k => typeof k === 'string').join('')), ['cancel', 'comDiscard']);
 // The cancel button takes the focus, so Enter right after opening does not discard.
-buttons[0].props.ref.current = {focus:() => { focused = true; }};
+const tabListeners = new Set();
+let restored = false;
+box.ownerDocument = {
+  activeElement:{isConnected:true, focus:() => { restored = true; }},
+  addEventListener:(_, fn) => tabListeners.add(fn), removeEventListener:(_, fn) => tabListeners.delete(fn)
+};
+buttons[0].props.ref.current = {closest:() => box, focus:() => { focused = true; }};
 const cleanup = effect();
 assert(focused);
 const esc = listeners.find(l => l.type === 'keydown');
@@ -531,7 +566,9 @@ tree.props.onPointerDown(outside); tree.props.onClick(outside); assert.deepEqual
 tree.props.onPointerDown({target:'box', currentTarget:'overlay'}); tree.props.onClick(outside); assert.equal(calls.length, 3);
 tree.props.onClick({stopPropagation(){}, target:'box', currentTarget:'overlay'}); assert.equal(calls.length, 3);
 buttons[1].props.onClick(); assert.deepEqual(calls, ['cancel', 'cancel', 'cancel', 'confirm']);
+assert.equal(tabListeners.size, 1);
 cleanup(); assert.equal(listeners.length, 0);
+assert.equal(tabListeners.size, 0); assert(restored);
 """
     subprocess.run(['node', '-e', script, str(PKG / "desktop" / "plugin.js")], check=True)
 
@@ -563,7 +600,9 @@ def test_waiting_here_puts_the_card_number_beside_the_title():
 def test_empty_reply_field_answers_ok_in_one_click():
     # Owner, 18/12 (choice A): the reply field stays visible; empty and without an image, its send button
     # reads « OK » and one click comments « OK » and unblocks the card. Text or an image brings the arrow back.
-    import shutil, subprocess
+    import shutil
+    import subprocess
+
     import pytest
     if not shutil.which('node'):
         pytest.skip('node unavailable')
@@ -647,7 +686,9 @@ def test_web_addresses_in_card_texts_are_links():
     # Owner, 19/12 on 3.9.0: « Les liens qui s'affichent dans Pilotage devraient être cliquables, même dans
     # la pop up de ticket kanban ». A URL becomes a link (trailing punctuation stays text); inside a card
     # title that opens the sheet, a click on the link opens the link, not the sheet.
-    import shutil, subprocess
+    import shutil
+    import subprocess
+
     import pytest
     js = (PKG / "desktop" / "plugin.js").read_text()
     sheet = js.split("function CardSheet(", 1)[1].split("\n  function ", 1)[0]
@@ -736,7 +777,9 @@ def test_fields_keep_their_draft_across_a_reload():
     # Possible de garder le contenu des input en cours sans impacter les perfs ? » Each text field keeps its
     # draft in localStorage (written 300 ms after the last keystroke or when the page hides), restored at
     # mount, removed once sent; a value equal to its starting text (a post) is no draft.
-    import shutil, subprocess
+    import shutil
+    import subprocess
+
     import pytest
     js = (PKG / 'desktop' / 'plugin.js').read_text()
     for wired in ("useDraft(cardDraft('abandon',item))", "key = cardDraft('reply',item)", "useDraft('request' + suffix)",
@@ -813,7 +856,9 @@ def test_text_can_be_highlighted_and_copied():
     # Owner, 19/12 on 3.11.0: « J'arrive pas à surligner du texte pour copier tes propositions dans la pop up
     # de kanban ». The Hermes app sets user-select:none on its body; Pilotage opts its own text back in, and a
     # selection dragged out of a popup and released on the backdrop does not close that popup.
-    import shutil, subprocess
+    import shutil
+    import subprocess
+
     import pytest
     js = (PKG / "desktop" / "plugin.js").read_text()
     assert ".pilotage-scroll,.pilotage-scroll *{-webkit-user-select:text;user-select:text}" in js
@@ -837,7 +882,7 @@ press(overlay); click(overlay); assert.equal(closed, 1, 'a click outside no long
 press(overlay); click(panel); assert.equal(closed, 1);
 click(overlay); assert.equal(closed, 1, 'a click with no press on the backdrop closed it');
 """
-    out = subprocess.run(['node', '-e', script, str(PKG / "desktop" / "plugin.js")], capture_output=True, text=True)
+    out = subprocess.run(['node', '-e', script, str(PKG / "desktop" / "plugin.js")], capture_output=True, check=False, text=True)
     assert out.returncode == 0, out.stderr
 
 
@@ -910,7 +955,9 @@ def test_shipped_python_stays_on_the_public_plugin_api():
 
 
 def test_page_asks_for_a_sync_through_the_plugin_request():
-    import shutil, subprocess
+    import shutil
+    import subprocess
+
     import pytest
     js = (PKG / 'desktop' / 'plugin.js').read_text()
     assert "communications/sync'" not in js

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Follow the load of the machine with the number of desks; without --apply, only print the plan.
 
 Runs every minute from a cron job when `queue.auto` is on (docs/configuration.md)."""

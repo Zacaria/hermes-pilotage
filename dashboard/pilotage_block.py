@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Block new cards and notify when all cards have been idle for 90 seconds."""
 import argparse
 import contextlib
@@ -17,6 +16,8 @@ from pilotage_messages import MESSAGES
 from pilotage_store import exec_api, lock, write, write_kanban
 
 ERRORS = (OSError, subprocess.SubprocessError)
+# Bound by plugin_api.py.
+boards_root = kanban_home = None
 
 
 def _t(key, **values):

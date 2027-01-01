@@ -1,12 +1,13 @@
 """Configuration controls the public API without relying on live services."""
-from hermes_cli import kanban_db as kb, kanban_db_connect as kbc
+from hermes_cli import kanban_db as kb
+from hermes_cli import kanban_db_connect as kbc
 from hermes_cli.kanban_db_boards import create_board
-from test_pilotage_api import env, create
+from test_pilotage_api import create
 
 
 def test_config_and_data_follow_context_home(tmp_path, monkeypatch):
     import plugin_api
-    from hermes_constants import set_hermes_home_override, reset_hermes_home_override
+    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
     monkeypatch.delenv('PILOTAGE_CONFIG', raising=False)
     monkeypatch.delenv('PILOTAGE_DATA_DIR', raising=False)
     config = plugin_api.pilotage_config
@@ -33,14 +34,14 @@ def test_fresh_install(env, monkeypatch, tmp_path):
         conn.execute('DELETE FROM projects')
     import sys
     api = sys.modules['pilotage_test_api']
-    monkeypatch.setattr(api, '_products_data', lambda: (_ for _ in ()).throw(AssertionError('products touched')))
+    monkeypatch.setattr(api, '_products_data', lambda token: (_ for _ in ()).throw(AssertionError('products touched')))
     monkeypatch.setattr(api, 'communications', lambda: (_ for _ in ()).throw(AssertionError('communications touched')))
     client = env[0]
     result = client.get('/config')
     assert result.status_code == 200
     data = result.json()
     assert data['language'] == 'en'
-    assert data['modules'] == dict(requests=False, products=False, communications=False)
+    assert data['modules'] == {'requests': False, 'products': False, 'communications': False}
     assert data['steward'] is None
     for path in ('/overview', '/metrics', '/history'):
         assert client.get(path).status_code == 200

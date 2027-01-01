@@ -2,6 +2,8 @@
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 
 def load_module():
     path = Path(__file__).resolve().parents[1] / 'dashboard' / 'pilotage_config.py'
@@ -9,6 +11,22 @@ def load_module():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+@pytest.mark.parametrize('value, expected', [
+    ('1.5', 1.5), ('3', 3), ('0', None), ('-1', None), ('true', None),
+    ('.inf', None), ('.nan', None), ('"3"', None),
+])
+def test_stale_hours_requires_a_positive_finite_number(tmp_path, value, expected):
+    path = tmp_path / 'pilotage.yaml'
+    path.write_text(f'queue:\n  stale_hours: {value}\n', encoding='utf-8')
+    config, warnings = load_module()._read(path)
+    if expected is None:
+        assert config['queue']['stale_hours'] == 2
+        assert len(warnings) == 1 and 'queue.stale_hours' in warnings[0]
+    else:
+        assert config['queue']['stale_hours'] == expected
+        assert not warnings
 
 
 def test_windows_disables_linux_settings(tmp_path, monkeypatch):
@@ -101,3 +119,39 @@ def test_edits_apply_and_warnings_are_independent(monkeypatch, tmp_path):
     path.write_text('language: fr\n', encoding='utf-8')
     os.utime(path, ns=(1, 1))
     assert module.load_config()[0]['language'] == 'fr'
+
+
+def test_communications_slots_are_local_times(tmp_path):
+    module = load_module()
+    path = tmp_path / 'pilotage.yaml'
+    for value in ('9h', '25:99', '07:45+01:00', '07:45Z', '07:45'):
+        path.write_text(f'communications:\n  slots:\n    x: "{value}"\n    linkedin: "10:30"\n', encoding='utf-8')
+        config, warnings = module._read(path)
+        slots = config['communications']['slots']
+        assert slots['linkedin'] == '10:30'
+        if value == '07:45':
+            assert slots['x'] == value
+            assert not warnings
+        else:
+            assert slots['x'] == '18:30'
+            assert len(warnings) == 1 and 'communications.slots.x' in warnings[0]
+
+
+def test_empty_sections_use_defaults_without_warning(tmp_path):
+    module = load_module()
+    path = tmp_path / 'pilotage.yaml'
+    path.write_text('owner:\n  # name: alex\nqueue:\ncommunications:\n  channels:\n', encoding='utf-8')
+    config, warnings = module._read(path)
+    assert warnings == []
+    assert config['owner'] == module.DEFAULTS['owner']
+    assert config['queue'] == module.DEFAULTS['queue']
+    assert config['communications']['channels'] == {}
+
+
+def test_non_mapping_section_still_warns(tmp_path):
+    module = load_module()
+    path = tmp_path / 'pilotage.yaml'
+    path.write_text('queue: 3\n', encoding='utf-8')
+    config, warnings = module._read(path)
+    assert config['queue'] == module.DEFAULTS['queue']
+    assert warnings == ['queue: expected mapping']

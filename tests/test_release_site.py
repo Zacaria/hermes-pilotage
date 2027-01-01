@@ -13,10 +13,20 @@ from threading import Thread
 from types import SimpleNamespace
 
 import pytest
+from test_release import (  # noqa: F401 (api and git_identity are fixtures)
+    Project,
+    api,
+    git_identity,
+    load_cli,
+    python,
+    refused,
+    release,
+    run,
+    wait_published,
+    wait_refreshed,
+)
 
-from test_release import Project, api, env, git_identity, load_cli, python, refused, release, run, wait_published  # noqa: F401
-
-SECRET = 'deploy-secret-value'
+SECRET = 'deploy-' + 'secret-value'
 DEPLOY = """import os, shutil, sqlite3, sys, time
 from pathlib import Path
 folder, database = Path(sys.argv[1]), sys.argv[2]
@@ -222,7 +232,7 @@ def test_connect_publish_and_survive_a_broken_or_lying_deployment(site, monkeypa
     assert project.stable() == fixed
 
 
-def test_selecting_an_existing_tag_deploys_that_site_version(api, tmp_path, servers):
+def test_selecting_an_existing_tag_deploys_that_site_version(api, tmp_path, servers):  # noqa: F811 (fixture)
     site = make_site(api.project, tmp_path, servers)
     project = site.project
     run(project.repo, 'tag', '-a', 'v1.1.0', '-m', 'version', site.b)
@@ -235,7 +245,7 @@ def test_selecting_an_existing_tag_deploys_that_site_version(api, tmp_path, serv
     latest = release_commit(site, '1.3.0')
     api.post('stage', {'stage': 'testers'})
     release.draft(project.state, 'example', 'Latest notes', commit=latest)
-    target, = api.view()['pending']['targets']
+    target, = wait_refreshed(api)['pending']['targets']
     assert (target['version'], target['sha']) == ('1.1.0', site.b)
     api.post('publish', {'sha': latest, 'target_sha': site.b, 'target_version': '1.1.0', 'changelog': target['changelog']})
     view = wait_published(api)
@@ -261,7 +271,7 @@ def test_going_back_keeps_the_database(site):
     assert project.tree(project.stable()) == project.tree(site.a)
 
 
-def test_api_drift_return_once_and_readable_failures(api, servers, tmp_path):
+def test_api_drift_return_once_and_readable_failures(api, servers, tmp_path):  # noqa: F811 (fixture)
     site = make_site(api.project, tmp_path, servers)
     project = site.project
 

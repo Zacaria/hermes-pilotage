@@ -1,7 +1,6 @@
 import importlib.util
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -21,10 +20,11 @@ import sqlite3
 import sys
 import time
 
-import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from hermes_cli import kanban_db as kb, kanban_db_connect as kbc, projects_db
+from hermes_cli import kanban_db as kb
+from hermes_cli import kanban_db_connect as kbc
+from hermes_cli import projects_db
 
 HOUR, DAY = 3600, 86400
 NOW = 1_790_000_000
@@ -38,25 +38,6 @@ def load_api():
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
-
-
-@pytest.fixture
-def home(tmp_path, monkeypatch):
-    home = tmp_path / '.hermes'
-    home.mkdir()
-    (home / 'config.yaml').write_text('{}')
-    (home / 'pilotage.yaml').write_text('owner: {name: alex, authors: [alex]}\ngoals: {parallelism: 3, tokens_per_card: 100}\n')
-    monkeypatch.setenv('HERMES_HOME', str(home))
-    monkeypatch.setenv('PILOTAGE_CONFIG', str(home / 'pilotage.yaml'))
-    for name in ('HERMES_KANBAN_DB', 'HERMES_KANBAN_HOME', 'HERMES_KANBAN_BOARD', 'PILOTAGE_DATA_DIR'):
-        monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr(Path, 'home', lambda: tmp_path)
-    monkeypatch.setenv('HOME', str(tmp_path))  # the calculation runs in a child process
-    from agent import delegation_context
-    fenced = delegation_context.kanban_path_is_fenced
-    monkeypatch.setattr(delegation_context, 'kanban_path_is_fenced',
-                        lambda path: False if path and Path(path).resolve().is_relative_to(home.resolve()) else fenced(path))
-    return home
 
 
 def store(home, sessions, messages=(), usage=()):
@@ -221,8 +202,9 @@ def test_explicit_single_day_filters_cards_including_today(home, monkeypatch):
 def test_cost_uses_the_api_price(home, monkeypatch):
     api = load_api()
     kb.init_db(board='default')
-    from agent import usage_pricing
     from types import SimpleNamespace
+
+    from agent import usage_pricing
     monkeypatch.setattr(usage_pricing, 'get_pricing_entry', lambda model, provider=None: SimpleNamespace(
         input_cost_per_million=2, output_cost_per_million=10, cache_read_cost_per_million=1, cache_write_cost_per_million=4) if model == 'gpt-x' and provider == 'openai' else None)
     t0 = NOW - DAY

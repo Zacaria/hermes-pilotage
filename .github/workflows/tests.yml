@@ -1,0 +1,46 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: hermes-pilotage
+          persist-credentials: false
+      # The plugin runs inside Hermes: test against the current stable release.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: NousResearch/hermes-agent
+          ref: d8778557d325ba4ad5c7da02ec9717c7e7b72e66 # v1.1.2
+          path: hermes-agent
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: uv sync --frozen --group dev --extra web
+        working-directory: hermes-agent
+      # Only the tests use PyYAML; the plugin itself must not.
+      - run: uv pip install pyyaml==6.0.4
+        working-directory: hermes-agent
+      # Same browser dependencies as CONTRIBUTING.md.
+      - run: |
+          mkdir -p browser-deps/react-esm && cd browser-deps
+          npm init -y >/dev/null
+          npm install --ignore-scripts react@19.2.0 react-dom@19.2.0 playwright@1.61.1 esbuild@0.28.2
+          node -p "\`import React from 'react'; export default React; export const {\${Object.keys(require('react'))}} = React; export {createRoot} from 'react-dom/client';\`" > entry.js
+          npx esbuild entry.js --bundle --format=esm --outfile=react-esm/react.js
+          echo "export {createRoot} from './react.js';" > react-esm/react-dom.js
+      - run: ../hermes-agent/.venv/bin/python -m pytest -q -rs tests
+        working-directory: hermes-pilotage
+        env:
+          HERMES_AGENT_DIR: ${{ github.workspace }}/hermes-agent
+          REACT_ESM_DIR: ${{ github.workspace }}/browser-deps/react-esm
+          NODE_PATH: ${{ github.workspace }}/browser-deps/node_modules

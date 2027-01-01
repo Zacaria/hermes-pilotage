@@ -1,5 +1,4 @@
 """Pilotage API against isolated native Hermes databases."""
-import importlib.util
 import base64
 import json
 import os
@@ -12,61 +11,22 @@ from zoneinfo import ZoneInfo
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from hermes_cli import kanban_db as kb, kanban_db_connect as kbc, projects_db
+from hermes_cli import kanban_db as kb
+from hermes_cli import kanban_db_connect as kbc
+from hermes_cli import projects_db
 
 PARIS = ZoneInfo('Europe/Paris')
 
-@pytest.fixture
-def env(tmp_path, monkeypatch):
-    home = tmp_path / '.hermes'
-    home.mkdir()
-    monkeypatch.setenv('HERMES_HOME', str(home))
-    import yaml
-    config = {'language': 'fr', 'timezone': 'Europe/Paris',
-              'owner': {'name': 'Alex', 'authors': ['alex', 'desktop', 'user']},
-              'requests': {'enabled': True, 'board': 'work', 'assignee': 'builder',
-                           'workspace_root': str(tmp_path / 'workspaces'), 'repos_root': str(tmp_path / 'repos'), 'default_repo': 'example-repo'},
-              'products': {'enabled': True, 'board': 'work', 'assignee': 'builder', 'marketing_assignee': 'marketing', 'strategy_assignee': 'planner',
-                           'feedback': {'name': 'feedback-db'}, 'gatus': {'url': 'https://status.example.test'},
-                           'crm': {'board': 'work', 'card': 't_crm00001'}},
-              'communications': {'enabled': True, 'organization_id': 'fake-org', 'channels': {'x': 'fake-channel'}}}
-    config_path = tmp_path / 'pilotage.yaml'
-    config_path.write_text(yaml.safe_dump(config), encoding='utf-8')
-    monkeypatch.setenv('PILOTAGE_CONFIG', str(config_path))
-    for name in ('HERMES_KANBAN_DB', 'HERMES_KANBAN_HOME', 'HERMES_KANBAN_BOARD'):
-        monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr(Path, 'home', lambda: tmp_path)
-    # The delegated-process fence also covers TMPDIR under ~/.hermes. Permit
-    # only this test's isolated home, retaining the real fence everywhere else.
-    from agent import delegation_context
-    original_fence = delegation_context.kanban_path_is_fenced
-    def isolated_fence(path):
-        if path and Path(path).resolve().is_relative_to(home.resolve()):
-            return False
-        return original_fence(path)
-    monkeypatch.setattr(delegation_context, 'kanban_path_is_fenced', isolated_fence)
-    kb.init_db(board='default')
-    with projects_db.connect_closing() as conn:
-        pid = projects_db.create_project(conn, name='Recipe Box', slug='recipe-box', description='Un objectif')
-    path = Path(__file__).resolve().parents[1] / 'dashboard/plugin_api.py'
-    spec = importlib.util.spec_from_file_location('pilotage_test_api', path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    app = FastAPI()
-    from types import SimpleNamespace
-    services = SimpleNamespace(services=SimpleNamespace(secrets=SimpleNamespace(get=lambda name: None)))
-    app.include_router(module.dashboard_backend.build_router(services))
-    return TestClient(app), pid
 
 
 def test_sdk_cloudflare_secret_is_bound_per_router(env, monkeypatch, tmp_path):
     from types import SimpleNamespace
+
     import yaml
     api = sys.modules['pilotage_test_api']
     calls = []
     requested_names = []
-    monkeypatch.setattr(api, 'native_projects', lambda: [])
+    monkeypatch.setattr(api, 'native_projects', list)
     monkeypatch.setattr(api, 'product_rows', lambda token: calls.append(token) or [])
     monkeypatch.setattr(api, 'd1_query', lambda *args: [])
     monkeypatch.setattr(api, 'database_names', lambda token: {})
@@ -335,6 +295,7 @@ def test_card_attachments_zip(env):
 def test_card_attachments_zip_limits_and_unsafe_paths(env, tmp_path, monkeypatch):
     import io
     import zipfile
+
     import pilotage_queue as queue
     client, _ = env
     tid = create()
@@ -463,7 +424,7 @@ def test_quota_card_keeps_quota_reason_after_cooldown(env, monkeypatch):
     # The respawn guard waits only 5 min; the next try usually hits the same quota, so the reason stays quota.
     import pilotage_queue as queue
     monkeypatch.setattr(queue, 'list_profile_names', lambda: ['builder'])
-    client, pid = env
+    client, _pid = env
     now = int(time.time())
     quota = create(title='Quota ancien', assignee='builder')
     with kbc.connect_closing(board='default') as conn:
@@ -549,7 +510,7 @@ def test_queue_paused_and_unknown_global_cap(env, monkeypatch):
     data = client.get('/queue').json()
     assert data['limit']['max'] is None
     assert next(x for x in data['ready'] if x['task_id'] == waiting)['reason_key'] == 'slots_blocked'
-    monkeypatch.setattr(queue, 'load_config_readonly', lambda: {})
+    monkeypatch.setattr(queue, 'load_config_readonly', dict)
     item = next(x for x in client.get('/queue').json()['ready'] if x['task_id'] == waiting)
     assert item['reason_key'] == 'unknown'
     assert '1 min' not in item['reason']
@@ -603,8 +564,8 @@ def test_project_lines_carry_card_ids(env):
 
 def test_project_mapping_id_and_tenant(env):
     client, pid = env
-    direct = create(project_id=pid, initial_status='ready')
-    tenant = create(tenant='recipe box campaign', initial_status='ready')
+    create(project_id=pid, initial_status='ready')
+    create(tenant='recipe box campaign', initial_status='ready')
     data = client.get('/overview').json()
     assert len(data['projets']) == 1
     assert len(data['projets'][0]['ensuite']) == 2
@@ -729,6 +690,15 @@ def test_past_parked_in_triage(env):
     tid = create(initial_status='ready')
     with kbc.connect_closing(board='default') as conn:
         assert kb.schedule_task(conn, tid, reason="Mis de côté jusqu'au 2020-01-01")
+    assert any(x['task_id'] == tid and x['origin'] == 'parked' for x in client.get('/overview').json()['a_trier'])
+
+
+@pytest.mark.parametrize('reason', ["Mis de côté jusqu'au 2020-01-01", 'Parked until 2020-01-01', 'Zurückgestellt bis 2020-01-01'])
+def test_past_parked_in_triage_any_language(env, reason):
+    client, _ = env
+    tid = create(initial_status='ready')
+    with kbc.connect_closing(board='default') as conn:
+        assert kb.schedule_task(conn, tid, reason=reason)
     assert any(x['task_id'] == tid and x['origin'] == 'parked' for x in client.get('/overview').json()['a_trier'])
 
 
@@ -941,7 +911,7 @@ def public_fixture(env, monkeypatch):
     monkeypatch.setattr(api, 'database_names', lambda token:{'lumen':'db'})
     monkeypatch.setattr(api, 'wa_query', lambda *args:{'week':9,'before':6,'source':'Web Analytics'})
     monkeypatch.setattr(api, 'http_fetch', lambda url: (404,'',{}) if url.endswith('/legal') else (200,'<script src="cloudflareinsights.com/beacon" data-project="bebe"></script>',{}))
-    monkeypatch.setattr(api, 'gatus_fetch', lambda:[])
+    monkeypatch.setattr(api, 'gatus_fetch', list)
     return api
 
 
@@ -1113,7 +1083,7 @@ def test_shared_request_card_idempotence_and_source(env):
     from hermes_cli.kanban_db_boards import create_board
     create_board('work')
     api = sys.modules['pilotage_test_api']
-    kwargs = dict(project='recipe-box', source='CRM intake form', idempotency_key='crm-request:synthetic')
+    kwargs = {'project': 'recipe-box', 'source': 'CRM intake form', 'idempotency_key': 'crm-request:synthetic'}
     tid = api.create_request_card('Une demande fictive', **kwargs)
     assert api.create_request_card('Une demande fictive', **kwargs) == tid
     with kbc.connect_closing(board='work') as conn:
@@ -1193,7 +1163,7 @@ def test_product_extra_queries_select_only_counts(env, monkeypatch):
     assert aspects['prospects']['summary'].startswith('1 inscrit confirmé ;')
     assert any('json_each' in s for s in sqls)
     import re
-    assert not any(re.search(r'\b(email|text|need|ip_hash)\b',s,re.I) for s in sqls)
+    assert not any(re.search(r'\b(email|text|need|ip_hash)\b',s,re.IGNORECASE) for s in sqls)
 
 
 def test_summaries_state_real_facts_in_french(env, monkeypatch):
@@ -1325,8 +1295,8 @@ def test_overview_changes_since_last_visit(env):
     with kbc.connect_closing(board='default') as conn:
         ids = {name: kb.create_task(conn, title=name, project_id=pid) for name in
                ('shipped', 'asked', 'dep', 'fresh', 'oldask', 'olddone', 'running')}
-        for name in ids:
-            conn.execute("UPDATE tasks SET created_at=? WHERE id=?", (now - 86400, ids[name]))
+        for task_id in ids.values():
+            conn.execute("UPDATE tasks SET created_at=? WHERE id=?", (now - 86400, task_id))
         conn.execute("UPDATE tasks SET created_at=? WHERE id=?", (now - 60, ids['fresh']))
         conn.execute("UPDATE tasks SET status='running' WHERE id=?", (ids['running'],))
         conn.execute("UPDATE tasks SET status='done', completed_at=? WHERE id=?", (now - 600, ids['shipped']))
@@ -1493,8 +1463,9 @@ def test_english_park_round_trip_and_abandon(env, tmp_path):
 
 
 def test_english_aspect_labels_and_optional_launch_skill(env, tmp_path, monkeypatch):
-    import yaml
     from types import SimpleNamespace
+
+    import yaml
     api = sys.modules['pilotage_test_api']
     path = tmp_path / 'pilotage.yaml'
     cfg = yaml.safe_load(path.read_text()); cfg['language'] = 'en'; cfg['products']['board'] = 'default'
@@ -1536,8 +1507,8 @@ def test_projects_carry_the_folder_a_new_thread_opens_in(env, tmp_path):
 
 
 GOALS = {
-    'vision_then_stage': ("# X\n\n## Objectif\n\nLumen fait comprendre l'IA aux grands débutants.\n\n"
-                          "**Palier en cours — avant le 31/03/2027 :** 50 personnes terminent un cours. Mesure : `npm run stats`.\n\n## Stack\nTanStack 1",
+    'vision_then_stage': (("# X\n\n## Objectif\n\nLumen fait comprendre l'IA aux grands débutants.\n\n"
+                          "**Palier en cours — avant le 31/03/2027 :** 50 personnes terminent un cours. Mesure : `npm run stats`.\n\n## Stack\nTanStack 1"),
                           {'target': 'Palier en cours — avant le 31/03/2027 : 50 personnes terminent un cours.', 'vision': "Lumen fait comprendre l'IA aux grands débutants."}),
     'wrapped_first_line': ("## Objective\nGrow it: by the end of\nDecember 2026, three friends answer.\n",
                            {'target': 'Grow it: by the end of December 2026, three friends answer.', 'vision': None}),

@@ -1,15 +1,14 @@
-from datetime import datetime
 import sqlite3
-from zoneinfo import ZoneInfo
-
 import time
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from hermes_cli import kanban_db as kb, projects_db
-
-from test_indicators import home, load_api, store, events, finished_card, HOUR
+from hermes_cli import kanban_db as kb
+from hermes_cli import projects_db
+from test_indicators import HOUR, events, finished_card, load_api, store
 
 
 def test_historical_overlap_tokens_and_dst(home, tmp_path, monkeypatch):

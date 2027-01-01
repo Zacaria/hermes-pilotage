@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 import yaml
-from test_pilotage_api import env, create
 from hermes_cli import kanban_db_connect as kbc
+from test_pilotage_api import create
 
 
 def config():
@@ -47,7 +47,10 @@ def test_fixed_writes_the_limit_and_the_cap_that_exists(env, spawn, written):
 
 
 def test_the_running_dispatcher_takes_the_new_number(env):
-    from gateway.kanban_watchers_dispatcher import _KanbanDispatcher, _resolve_dispatcher_settings
+    from gateway.kanban_watchers_dispatcher import (
+        _KanbanDispatcher,
+        _resolve_dispatcher_settings,
+    )
     from hermes_cli import kanban_db as kb
     from hermes_cli.config import load_config
     client, _ = env
@@ -77,7 +80,9 @@ def test_blocked_survives_a_restart_and_resume_gives_back_the_same(env, monkeypa
     with kbc.connect_closing(board='default') as conn:
         assert conn.execute('SELECT status FROM tasks WHERE id=?', (tid,)).fetchone()[0] == 'running'
     # Nothing is kept in memory: the module of a new process answers the same.
-    import importlib, pilotage_slots
+    import importlib
+
+    import pilotage_slots
     importlib.reload(pilotage_slots)
     queue = client.get('/queue').json()
     assert queue['slots'] == status

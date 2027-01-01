@@ -1,0 +1,3 @@
+[lint.per-file-ignores]
+# The module name comes from the checkout folder, which users and CI choose.
+"__init__.py" = ["N999"]

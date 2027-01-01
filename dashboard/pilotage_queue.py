@@ -2,20 +2,26 @@
 import base64
 import io
 import json
-import sqlite3
-import zipfile
 import mimetypes
 import re
 import shlex
+import sqlite3
 import time
+import zipfile
 from collections import Counter
 from contextlib import closing
 from pathlib import Path
 
+import pilotage_slots
+from pilotage_config import home as active_home
+from pilotage_config import read_yaml
 from ruamel.yaml.error import YAMLError
 
-import pilotage_slots
-from pilotage_config import home as active_home, read_yaml
+# Bound by plugin_api.py; config_module and config_store stay None on a Hermes without them.
+kb = native_projects = list_profile_names = get_profile_dir = load_config_readonly = None
+dispatch = check_respawn_guard = ATTACHMENT_MAX = None
+config_module = config_store = None
+
 
 def editable(kanban):
     try:
@@ -23,7 +29,7 @@ def editable(kanban):
             return False
         config_store.check_key_write_locks(config_module.get_config_path().parent, sets=('kanban.max_in_progress', 'kanban.max_spawn'))
         return True
-    except Exception:
+    except Exception:  # noqa: BLE001 (Hermes refuses in many ways; the page then shows the setting read-only)
         return False
 
 
@@ -34,13 +40,13 @@ def settings():
         can_edit = editable(kanban)
         if not isinstance(kanban, dict):
             kanban = {}
-    except Exception:
+    except Exception:  # noqa: BLE001 (the queue must show without a readable Hermes config)
         cfg, kanban, can_edit = {}, {}, False
     explicit = kanban.get('max_in_progress')
     explicit = explicit if type(explicit) is int and explicit > 0 else None
     try:
         maximum = dispatch.resolve_max_in_progress(explicit) if dispatch else None
-    except Exception:
+    except Exception:  # noqa: BLE001 (Hermes internals: unknown when they fail)
         maximum = None
     if type(maximum) is not int or maximum < 1:
         maximum = None
@@ -51,7 +57,7 @@ def settings():
     spawn = spawn if type(spawn) is int else None
     try:
         advised = dispatch.derive_default_max_in_progress() if dispatch else None
-    except Exception:
+    except Exception:  # noqa: BLE001 (Hermes internals: unknown when they fail)
         advised = None
     interval = kanban.get('dispatch_interval_seconds', 60)
     if type(interval) not in (int, float) or interval <= 0:
@@ -87,11 +93,7 @@ def board_path(slug):
 
 
 def get_projects(ro):
-    path = projects_db.projects_db_path()
-    if not path.exists():
-        return []
-    with closing(ro(path)) as conn:
-        return projects_db.list_projects(conn, include_archived=False)
+    return native_projects()
 
 
 def parents(conn, task):
@@ -126,7 +128,7 @@ def activities(sessions, ro, now):
     try:
         from pilotage_indicators import session_stores
         stores = {path.resolve() for _, path in session_stores(active_home())}
-    except Exception:
+    except Exception:  # noqa: BLE001 (a Hermes without the storage interface: no activity shown)
         return result
     for key, payload in sessions.items():
         try:
@@ -238,7 +240,7 @@ def build(ro, mapping, readable, tr, config, is_me, aside, event_map, block_reas
     board_profile = Counter((base['board'], t.assignee) for t, base, *_ in running if t.assignee)
     try:
         pressure = dispatch._memory_pressure_level() if dispatch else 'unknown'
-    except Exception:
+    except Exception:  # noqa: BLE001 (Hermes internals: unknown when they fail)
         pressure = 'unknown'
     project_icons = {p.slug: getattr(p, 'icon', None) for p in projects}
     by_project = Counter((base['project'], base['project_slug']) for _, base, *_ in running)

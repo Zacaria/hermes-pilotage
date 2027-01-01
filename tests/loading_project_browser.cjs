@@ -20,6 +20,18 @@ window.sync=syncLogos;window.logoStore=logoStore;window.render('Board',{products
   await page.evaluate(()=>render('Board',{products:null,only:'example',loading:false,error:'offline'})); await page.locator('.departure-board [role=alert]').waitFor(); assert.equal(await page.locator('.board-loading').count(),0);
   await page.evaluate(()=>render('Board',{products:[{project:'example',name:'Example',kpis:{visits:{week:3}}}],only:'example',loading:true,error:''})); await page.locator('.board-refresh').waitFor(); assert.equal(await page.locator('.board-loading').count(),0);
   await page.evaluate(()=>render('Board',{products:[],only:'example',loading:false,error:''})); await page.locator('.departure-board').waitFor({state:'detached'});
+  await page.evaluate(()=>{window.items=Array.from({length:8},(_,i)=>({slug:'p'+i,project:'p'+i,name:'Project '+i,kpis:{visites:{week:i,before:2}}}));window.picked=[];render('Board',{products:items,parked:[{slug:'p1'}],onPick:p=>picked.push(p),onRefresh:()=>{}})});
+  const rows=page.locator('.departure-board .board-row'), toggle=page.locator('.departure-board button[aria-expanded]').filter({hasText:/projects|projets|Projekte/});
+  await toggle.waitFor(); assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+  const slugs=()=>rows.evaluateAll(ns=>ns.map(n=>n.dataset.slug));
+  assert.deepEqual(await slugs(),['p0','p2','p3','p4','p5','p6']);
+  assert.equal(await rows.first().locator('[data-metric=visites] [role=img]').getAttribute('aria-label'),'0');
+  await toggle.focus(); await page.keyboard.press('Enter'); assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+  assert.deepEqual(await slugs(),['p0','p2','p3','p4','p5','p6','p7','p1']);
+  await rows.nth(6).locator('.board-name button').click(); assert.deepEqual(await page.evaluate(()=>picked),['p7']);
+  await toggle.focus(); await page.keyboard.press('Space'); assert.equal(await toggle.getAttribute('aria-expanded'),'false'); assert.equal(await rows.count(),6);
+  await page.evaluate(()=>render('Board',{products:items.slice(0,6),onPick:()=>{},onRefresh:()=>{}})); await page.waitForFunction(()=>document.querySelectorAll('.departure-board .board-row').length===6); assert.equal(await toggle.count(),0);
+  await page.evaluate(()=>render('Board',{products:items.slice(0,1),onPick:()=>{},onRefresh:()=>{}})); await page.waitForFunction(()=>document.querySelectorAll('.departure-board .board-row').length===1); assert.equal(await toggle.count(),0);
   await page.evaluate(()=>{sync([{slug:'example',logo:'v1'}]);render('ProjectLogo',{slug:'example',name:'Example',size:28})}); await page.locator('.logo-loading').waitFor();
   await page.evaluate(()=>settle('logos',{logos:{example:{v:'v1',src:'data:image/png;base64,AA=='}}})); await page.locator('.project-logo img').waitFor(); assert.equal(await page.locator('.logo-loading').count(),0);
   await page.evaluate(()=>{sync([{slug:'example',logo:'v2'}])}); await page.waitForFunction(()=>pending.some(x=>x.path.includes('logos'))); assert.equal(await page.locator('.project-logo img').count(),1); await page.evaluate(()=>settle('logos',null,false)); assert.equal(await page.locator('.project-logo img').count(),1);
@@ -39,7 +51,9 @@ window.sync=syncLogos;window.logoStore=logoStore;window.render('Board',{products
   const pendingHeights=await page.locator('.pulse-tile').evaluateAll(ns=>ns.map(n=>n.getBoundingClientRect().height));
   await page.evaluate(()=>render('Pulse',{metrics:{days:7,window:{livraisons:3,idee_livraison_h:2,attente_h:1,attentes:1,reprise:0,essais:1,reprises:0},curve:[{livraisons:1,idee_livraison_h:2,attente_h:1,reprise:0}],projects:[]},metricPending:false,days:7,indicators:{window:{without_owner:1,deliveries:2,autonomy_pct:50,requests:2,parallelism:1,tokens_per_card:100},daily:[{without_owner_pct:50,autonomy_pct:50,parallelism:1,tokens_per_card:100}]}},true));
   await page.locator('.pulse-value .sk').first().waitFor({state:'detached'}); const loadedHeights=await page.locator('.pulse-tile').evaluateAll(ns=>ns.map(n=>n.getBoundingClientRect().height));
-  assert(pendingHeights.every((v,i)=>Math.abs(v-loadedHeights[i])<=1),JSON.stringify({pendingHeights,loadedHeights}));
+  assert.equal(pendingHeights.filter(h=>h>0).length,width<900?4:8);
+  // Allow the small mobile height change when loading resolves.
+  assert(pendingHeights.every((v,i)=>v===0 ? loadedHeights[i]===0 : loadedHeights[i]>0 && Math.abs(v-loadedHeights[i])<=(width<900?5:1)),JSON.stringify({pendingHeights,loadedHeights}));
   assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(errors,[]); await context.close(); console.log('ok board and logos '+width);
  }}finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

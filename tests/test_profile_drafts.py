@@ -10,5 +10,5 @@ import pytest
 def test_profile_drafts_browser():
     if not shutil.which('node') or not os.environ.get('REACT_ESM_DIR'):
         pytest.skip('set REACT_ESM_DIR and NODE_PATH')
-    run = subprocess.run(['node', str(Path(__file__).with_name('profile_drafts_browser.cjs'))], capture_output=True, text=True, timeout=180)
+    run = subprocess.run(['node', str(Path(__file__).with_name('profile_drafts_browser.cjs'))], capture_output=True, check=False, text=True, timeout=180)
     assert run.returncode == 0, run.stdout + run.stderr

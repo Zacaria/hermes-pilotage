@@ -12,8 +12,8 @@ import sys
 import threading
 import time
 
-import pilotage_load as load
 import pilotage_block as blocker
+import pilotage_load as load
 from pilotage_store import lock, write_kanban
 
 BOUNDS = ('min', 'max')

@@ -9,7 +9,9 @@ from unittest import mock
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'dashboard'))
-import plugin_api
+import plugin_api  # noqa: F401 (binds Hermes into the pilotage_* modules, which it reloads: import it first)
+
+# isort: split
 import pilotage_load as mod
 
 
@@ -45,7 +47,7 @@ def test_script_dry_apply_and_corrupt_record_from_root(tmp_path):
     env.update(HOME=str(home), HERMES_HOME=str(home))
     script = str(Path(mod.__file__).resolve())
     def run(*args):
-        return subprocess.run([sys.executable, script, *args], env=env, cwd='/', capture_output=True, text=True, timeout=60)
+        return subprocess.run([sys.executable, script, *args], env=env, cwd='/', capture_output=True, check=False, text=True, timeout=60)
     dry = run()
     assert dry.returncode == 0, dry.stderr
     assert config.read_text() == original and record.read_bytes() == before
@@ -71,7 +73,6 @@ class LoadLimit(unittest.TestCase):
 
     def test_pending_failed_drop_retries_next_pass(self):
 
-        from unittest import mock
         with tempfile.TemporaryDirectory() as tmp:
             record = Path(tmp) / 'record.json'
             record.write_text(json.dumps({'settings': dict(mod.DEFAULTS, active=True), 'state': {'limit': 16}}))
@@ -80,7 +81,7 @@ class LoadLimit(unittest.TestCase):
                  mock.patch.object(mod, 'patch_limit', side_effect=OSError('conflict')):
                 self.assertEqual(mod.run(True), 1)
             pending = json.loads(record.read_text())['state']
-            settings, value, state = mod.decide(dict(mod.DEFAULTS, active=True), pending, 16, (2, 0), 1060)
+            settings, value, _ = mod.decide(dict(mod.DEFAULTS, active=True), pending, 16, (2, 0), 1060)
             self.assertEqual(value, 14)
             self.assertEqual(settings['max'], 16)
 

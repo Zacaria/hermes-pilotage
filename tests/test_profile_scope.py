@@ -7,9 +7,10 @@ from types import SimpleNamespace
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from hermes_cli import kanban_db as kb, kanban_db_connect as kbc, projects_db
-
-from test_indicators import DAY, HOUR, home, load_api, store  # noqa: F401 (home is a fixture)
+from hermes_cli import kanban_db as kb
+from hermes_cli import kanban_db_connect as kbc
+from hermes_cli import projects_db
+from test_indicators import DAY, HOUR, load_api, store
 from test_release import load_cli
 
 TOKENS = {'default': 111, 'alex': 222}
@@ -180,6 +181,43 @@ def test_the_old_shared_events_stay_unread_and_untouched(install):
     recorder.close()
     assert seen(install, 'default')['rules'] == ['Rule of default', 'Rule recorded now']
     assert old.read_bytes() == before
+
+
+def test_projects_follow_shared_profile_setting(install):
+    with projects_db.connect_closing() as conn:
+        projects_db.create_project(conn, name='Root project', slug='root-project', agents=['default'])
+        other = projects_db.create_project(conn, name='Other project', slug='other-project', agents=['alex'], profile='alex')
+        archived = projects_db.create_project(conn, name='Archived project', slug='archived-project', agents=['alex'], profile='alex')
+        projects_db.archive_project(conn, archived, profile='alex')
+    install.use('alex')
+    with kbc.connect_closing(board='default') as conn:
+        card = kb.create_task(conn, title='Other card', project_id=other)
+
+    for name, own in [('default', 'root-project'), ('alex', 'other-project')]:
+        install.use(name)
+        assert {p['slug'] for p in install.client.get('/projects').json()['projects']} == {own}
+    install.share('true')
+    for name in ('default', 'alex'):
+        install.use(name)
+        assert {p['slug'] for p in install.client.get('/projects').json()['projects']} == {'root-project', 'other-project'}
+        assert install.client.get('/projects/other-project').status_code == 200
+        assert install.client.get('/projects/archived-project').status_code == 404
+        assert any(p.get('slug') == 'other-project' for p in install.client.get('/search', params={'q': 'Other'}).json()['results'])
+        sheet = install.client.get('/card', params={'board': 'default', 'task_id': card}).json()
+        assert sheet['project'] == 'Other project'
+
+
+def test_shared_foreign_project_card_does_not_lose_project(install):
+    with projects_db.connect_closing() as conn:
+        projects_db.create_project(conn, name='Other project', slug='other-project', agents=['alex'], profile='alex')
+    install.share('true')
+    install.use('default')
+    with kbc.connect_closing(board='default') as conn:
+        before = len(kb.list_tasks(conn, include_archived=True))
+    response = install.client.post('/projects/other-project/card', json={'title': 'New card'})
+    assert response.status_code == 400
+    with kbc.connect_closing(board='default') as conn:
+        assert len(kb.list_tasks(conn, include_archived=True)) == before
 
 
 def test_milestone_drafts_follow_the_profile(install):

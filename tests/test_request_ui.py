@@ -47,5 +47,5 @@ def test_request_images_browser():
     if not shutil.which('node') or not os.environ.get('REACT_ESM_DIR') or not (os.environ.get('NODE_PATH') or os.environ.get('PW_MODULE')):
         pytest.skip('set REACT_ESM_DIR and NODE_PATH or PW_MODULE to run the browser check')
     script = Path(__file__).with_name('request_images_browser.mjs')
-    run = subprocess.run(['node', str(script)], capture_output=True, text=True, timeout=180)
+    run = subprocess.run(['node', str(script)], capture_output=True, check=False, text=True, timeout=180)
     assert run.returncode == 0, run.stdout + run.stderr

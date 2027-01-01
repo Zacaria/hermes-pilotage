@@ -1,16 +1,18 @@
 """Observed worker model responses, read without changing Kanban or session stores."""
 import collections
-from contextlib import closing
 import hashlib
 import json
-from pathlib import Path
 import re
 import sqlite3
 import uuid
+from contextlib import closing
+from pathlib import Path
 
 import pilotage_config
 import pilotage_indicators as indicators
 import pilotage_queue as queue
+
+kb = None  # Bound by plugin_api.py.
 
 # Reasoning tokens per call. Set from 92 sessions of one model: first decile 143, median 395, last decile 775.
 THINKING_NORMAL = 150
@@ -58,7 +60,7 @@ def _receipts(filename):
 
 
 def _name(value):
-    return re.sub(r'\[1m\]$', '', value.strip(), flags=re.I).strip() if isinstance(value, str) else ''
+    return re.sub(r'\[1m\]$', '', value.strip(), flags=re.IGNORECASE).strip() if isinstance(value, str) else ''
 
 
 def _add_measure(measures, model, tokens, reasoning):
@@ -153,12 +155,12 @@ def read(cards, ro, home, settings):
                 columns = [b + '_tokens' for b in indicators.BUCKETS] + ['reasoning_tokens']
                 fields = ', '.join(f'CASE WHEN COUNT({c}) = COUNT(*) THEN SUM({c}) END AS {c}' if c in have else f'NULL AS {c}' for c in columns)
                 query = f'SELECT session_id, model, billing_provider, SUM(api_call_count) AS calls, {fields} FROM session_model_usage WHERE session_id IN ({marks}){condition} GROUP BY session_id, model, billing_provider'
-                for row in indicators.retry(lambda: list(db.execute(query, ids))):
+                for row in indicators.retry(lambda: list(db.execute(query, ids))):  # noqa: B023 (called at once)
                     usage[row['session_id']].append(row)
                 sessions = {}
                 if 'id' in session_cols:
                     fields = ','.join(c if c in session_cols else f'NULL AS {c}' for c in ('id', 'source', 'session_key', 'model_config', 'reasoning_tokens', 'api_call_count'))
-                    sessions = {r['id']: r for r in indicators.retry(lambda: list(db.execute(f'SELECT {fields} FROM sessions WHERE id IN ({marks})', ids)))}
+                    sessions = {r['id']: r for r in indicators.retry(lambda: list(db.execute(f'SELECT {fields} FROM sessions WHERE id IN ({marks})', ids)))}  # noqa: B023 (called at once)
                 for run in runs:
                     sid = run['_session']
                     session = sessions.get(sid)

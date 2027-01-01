@@ -1,5 +1,4 @@
 """Desk settings with the real config writer and isolated external effects."""
-import importlib.util
 import os
 import sys
 import threading
@@ -10,9 +9,11 @@ from unittest import mock
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'dashboard'))
-import plugin_api
-import pilotage_load as load_limit
+import plugin_api  # noqa: F401 (binds Hermes into the pilotage_* modules, which it reloads: import it first)
+
+# isort: split
 import pilotage_block as restart_window
+import pilotage_load as load_limit
 import pilotage_slots as slots
 
 AUTO = {'min': 4, 'max': 16, 'drop': 2, 'high': 1.5, 'swap': 85, 'rise': 1, 'calm': 10, 'low': 1.0}
@@ -118,8 +119,8 @@ class Slots(unittest.TestCase):
         self.ok(self.set(mode='auto', auto=AUTO)); before = self.block()
         self.assertEqual((before['mode'], before['block']['before']), ('blocked', {'mode': 'auto', 'limit': 12}))
         self.load = (3, 0)
-        for minute in (1, 6, 12): 
-            with mock.patch.object(load_limit.time, 'time', lambda: self.now + 60 * minute): load_limit.run(True)
+        for minute in (1, 6, 12):
+            with mock.patch.object(load_limit.time, 'time', lambda: self.now + 60 * minute): load_limit.run(True)  # noqa: B023 (called in this turn)
         self.assertEqual(self.kanban(), {'max_spawn': 0, 'max_in_progress': 6})
         status = self.ok(self.resume(self.status()['revision']))
         self.assertEqual((status['mode'], self.kanban()), ('auto', {'max_spawn': 6, 'max_in_progress': 6}))

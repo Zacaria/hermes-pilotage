@@ -67,7 +67,7 @@ window.mountRequest=()=>createRoot(document.getElementById('elsewhere')).render(
   assert.equal(await page.locator('#root .ask-fab').count(),0,'default config shown under alex');
   assert.equal(await draft(page,'reply:default:t_1'),'default reply, late');assert.equal(await draft(page,'request'),'default request, late');
   assert(!(await keys(page)).some(k=>k.includes('@alex')),'nothing of default written under alex');
-  await page.evaluate(()=>{window.hold=false;window.held.splice(0).forEach(f=>f());});
+  await page.evaluate(()=>{window.hold=false;window.held.splice(0).forEach(f=>{f();});});
   await shows(page,'alex-notes').waitFor();
   assert.equal(await reply(page).inputValue(),'');assert.equal(await page.locator('#root .composer-thumb').count(),0,'default image shown under alex');
   assert.equal(await (await request(page)).inputValue(),'');
@@ -90,7 +90,7 @@ window.mountRequest=()=>createRoot(document.getElementById('elsewhere')).render(
   await page.waitForFunction(()=>window.held.length>0);
   await page.evaluate(()=>window.stale=window.held.splice(0));
   await page.evaluate(()=>switchProfile('alex'));await page.locator('#root .deck-skeleton').waitFor();
-  await page.evaluate(()=>window.stale.forEach(f=>f()));await page.waitForTimeout(200);
+  await page.evaluate(()=>window.stale.forEach(f=>{f();}));await page.waitForTimeout(200);
   assert.equal(await stored(page,'pilotage:snapshot:@alex:overview'),null);assert.equal(await stored(page,'pilotage:@alex:config'),null);
   assert.equal(await page.getByText('Example/drive').count(),0);
   // Back to default, backend silent: its own cache is still there.

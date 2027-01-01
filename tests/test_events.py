@@ -2,7 +2,6 @@ import importlib.util
 import sqlite3
 from pathlib import Path
 
-
 PATH = Path(__file__).resolve().parents[1] / 'dashboard' / 'pilotage_events.py'
 
 

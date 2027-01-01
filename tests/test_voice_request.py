@@ -8,8 +8,6 @@ from pathlib import Path
 import pytest
 import yaml
 
-from test_pilotage_api import env
-
 
 def test_transcribe(env, monkeypatch):
     client, _ = env

@@ -17,19 +17,19 @@ Unknown keys are silently ignored; invalid values are ignored and produce a warn
 
 ## Queue view
 
-The one setting kept in Hermes rather than in `pilotage.yaml`. In the Hermes app, open Settings → Plugins → pilotage (the gear on Pilotage's page in the plugin list leads there too), choose **Line** (default), **Queue**, **Forge** or **Workshop**, and save: open pages follow at once. In a terminal, `hermes plugins config pilotage` edits the same setting.
+The one setting kept in Hermes rather than in `pilotage.yaml`. In the Hermes app, open Settings → Plugins → pilotage (the gear on Pilotage's page in the plugin list leads there too), choose **Line** (default), **Queue**, **Forge**, **Trattoria**, **Bistrot** or **Workshop**, and save: open pages follow at once. In a terminal, `hermes plugins config pilotage` edits the same setting.
 
 ## Profiles: private by default, shared on request
 
-Each Hermes profile sees its own data: the sessions read for the indicators, card models and what a running worker does, the recorded questions and approvals, milestone drafts, and the text drafts and last figures kept in the browser. Kanban boards and projects are shared by all profiles in Hermes itself, so every profile sees the same cards.
+Each Hermes profile sees its own data: the sessions read for the indicators, card models and what a running worker does, the recorded questions and approvals, milestone drafts, and the text drafts and last figures kept in the browser. Kanban boards are shared by all profiles, so every profile sees the same cards. By default, Pilotage shows only non-archived projects attached to the active profile.
 
-With several profiles, tokens and cost per card are then « not measured »: a card's runs may belong to another profile. To make indicators, session reads, events and milestone drafts cover the whole install, set this in the `pilotage.yaml` of the Hermes root (the default profile):
+With several profiles, tokens and cost per card are then « not measured »: a card's runs may belong to another profile. To show non-archived projects attached to any installed profile and make indicators, session reads, events and milestone drafts cover the whole install, set this in the `pilotage.yaml` of the Hermes root (the default profile):
 
 ```yaml
 share_profiles: true
 ```
 
-The same line in a named profile's own file changes nothing and gives a warning. Text drafts and figures kept in the browser are never shared.
+The same line in a named profile's own file changes nothing and gives a warning. Shared visibility does not attach a project to the active profile: attach it in Hermes before creating a card for it, or Hermes cannot link the card to that project. Text drafts and figures kept in the browser are never shared.
 
 Each mode has its own files, so switching never mixes them and deletes nothing: `events-<profile>.db` and `indicators-<profile>.db` in the profile's `plugin-data/pilotage/`, `events.db` and `indicators.db` in the root's when shared. `releases.json` (milestone stages, drafts and history) is the profile's own, or the root's when shared. Versions before 3.70 always shared: `share_profiles: true` finds that history again, and without it a named profile starts with no milestone history while the default profile keeps the old `releases.json`.
 
@@ -155,6 +155,8 @@ A project that publishes [milestones](features.md#milestones) names its test com
 ```
 
 Pilotage runs it through the shell (`cmd.exe` on Windows) in a fresh clone of the published commit, so it must install what it needs. It fails on a non-zero exit or after 30 minutes. It does not receive `HERMES_*`, `PILOTAGE_*` or variables whose name contains `KEY`, `TOKEN`, `SECRET`, `PASSWORD` or `CREDENTIAL`, and gets a temporary `HERMES_HOME`. The last 20 lines of its output are shown on the page when it fails.
+
+On GitHub, `"generate_notes": true` next to `test` (per deliverable when you declare several) appends GitHub's generated notes, the merged pull requests and their authors, below the changelog you reviewed. They are not part of that review. Off by default.
 
 ### Independent deliverables
 

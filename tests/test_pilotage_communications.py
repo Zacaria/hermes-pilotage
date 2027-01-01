@@ -2,10 +2,9 @@
 import json
 import os
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
-from test_pilotage_api import env
 
 
 def test_missing_snapshot_is_empty(env):
@@ -17,8 +16,8 @@ def test_missing_snapshot_is_empty(env):
 
 def test_move_selects_same_channel_and_project(env, monkeypatch):
     api = sys.modules['pilotage_test_api']
-    now = datetime.now(timezone.utc)
-    posts = [dict(id=id, channel=channel, project=project, due_at=(now + timedelta(days=day)).isoformat())
+    now = datetime.now(UTC)
+    posts = [{'id': id, 'channel': channel, 'project': project, 'due_at': (now + timedelta(days=day)).isoformat()}
              for id, channel, project, day in [('a','x','recipe-box',1), ('b','linkedin','recipe-box',2), ('c','x','other',3), ('d','x','recipe-box',4)]]
     api.data_dir().mkdir(parents=True, exist_ok=True)
     (api.data_dir() / 'communications.json').write_text(json.dumps({'posts': posts}))
@@ -41,12 +40,12 @@ def comm(env, monkeypatch, tmp_path):
 
 
 def post_item(id, day, channel='x', project='p', pair=None):
-    return dict(id=id, channel=channel, project=project, pair=pair,
-                due_at=(datetime.now(timezone.utc) + timedelta(days=day)).isoformat() if day is not None else None)
+    return {'id': id, 'channel': channel, 'project': project, 'pair': pair,
+            'due_at': (datetime.now(UTC) + timedelta(days=day)).isoformat() if day is not None else None}
 
 
 def test_move_order_and_queue_permissions(comm):
-    client, api, calls, snapshot = comm
+    client, api, _calls, snapshot = comm
     snapshot([post_item('past', -1), post_item('a', 1), post_item('other', 2, 'linkedin'),
               post_item('b', 3), post_item('c', 4, project='q')])
     r = client.post('/communications/move', json={'post_id':'a','direction':'down','scope':'all'})
@@ -83,7 +82,7 @@ def test_move_missing_unscheduled_and_past(comm):
 
 
 def test_channel_add_remove_pair(comm):
-    client, api, calls, snapshot = comm
+    client, _api, _calls, snapshot = comm
     snapshot([post_item('a', 1, pair='b'), post_item('b', 1, 'linkedin', pair='a'), post_item('solo', 1)])
     r = client.post('/communications/channel', json={'post_id':'solo','channel':'linkedin','action':'add'})
     assert r.status_code == 200 and r.json()['kind'] == 'add_channel'
@@ -103,9 +102,9 @@ def test_get_recent_completed_and_project_names(comm):
     import time
     snapshot([post_item('a', 1, project='recipe-box')])
     now = time.time()
-    items = [dict(id=s, state=s) for s in ('pending','creating','failed','uncertain')]
-    items += [dict(id='new',state='done',completed_at=now-20), dict(id='old',state='done',completed_at=now-700),
-              dict(id='legacy',state='done',created_at=now-30)]
+    items = [{'id': s, 'state': s} for s in ('pending','creating','failed','uncertain')]
+    items += [{'id': 'new','state': 'done','completed_at': now-20}, {'id': 'old','state': 'done','completed_at': now-700},
+              {'id': 'legacy','state': 'done','created_at': now-30}]
     (api.data_dir() / 'communications-queue.json').write_text(json.dumps({'items':items}))
     data = client.get('/communications').json()
     assert data['posts'][0]['project_name'] == 'Recipe Box'
@@ -113,7 +112,7 @@ def test_get_recent_completed_and_project_names(comm):
 
 
 def test_review_only_queues(comm):
-    client, api, calls, snapshot = comm
+    client, _api, calls, snapshot = comm
     snapshot([dict(post_item('a', 1), status='draft', validated=False, text='old'), dict(post_item('s', 1), status='scheduled', validated=False, text='s')])
     assert client.post('/communications/review', json={'post_id':'missing','expected':'x','validate':True}).status_code == 404
     assert client.post('/communications/review', json={'post_id':'a','expected':'old'}).status_code == 400
@@ -151,14 +150,14 @@ def test_discard_hides_a_draft_until_restored(comm):
 
 
 def test_discard_refused_while_a_change_is_pending(comm):
-    client, api, calls, snapshot = comm
+    client, api, _calls, snapshot = comm
     snapshot([dict(post_item('a', 1), status='draft', validated=False, text='a')])
     (api.data_dir() / 'communications-queue.json').write_text(json.dumps({'items':[{'state':'pending','args':{'post_id':'a'}}]}))
     assert client.post('/communications/discard', json={'post_id':'a'}).status_code == 409
 
 
 def test_move_skips_discarded_neighbours(comm):
-    client, api, calls, snapshot = comm
+    client, _api, _calls, snapshot = comm
     snapshot([dict(post_item('a', 1), status='draft'), dict(post_item('gone', 2), status='draft'), dict(post_item('b', 3), status='draft')])
     assert client.post('/communications/discard', json={'post_id':'gone'}).status_code == 200
     r = client.post('/communications/move', json={'post_id':'a','direction':'down','scope':'all'})

@@ -4,8 +4,9 @@ import sqlite3
 import time
 
 import pytest
-from hermes_cli import kanban_db as kb, kanban_db_connect as kbc
-from test_pilotage_api import env, create
+from hermes_cli import kanban_db as kb
+from hermes_cli import kanban_db_connect as kbc
+from test_pilotage_api import create
 
 
 @pytest.mark.parametrize('tool,expected', [

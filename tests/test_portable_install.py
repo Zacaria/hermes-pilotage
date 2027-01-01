@@ -10,31 +10,32 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from hermes_cli import kanban_db as kb, kanban_db_connect as kbc
+from hermes_cli import kanban_db as kb
+from hermes_cli import kanban_db_connect as kbc
 
 ROOT = Path(__file__).resolve().parents[1]
-FORBIDDEN = set('''
-e7c8cfe5e73757e5fd09d133894f02f1f95ce89f76ed0e7796f2516976deee28
-a77d6ba3c19abd2fd88e49b66435ec5105d99aac63b359f3b65c859ddc7f6e92
-d2efaa6dd6ae6136c19944fae329efd3fb2babe1e6eec26982a422aa60d222b8
-f7070d57bbe5496e29249421e91572f46ac4c2b62953b7ea046fa3707b9e6b2a
-e22a8e21863489a04c6360c33e18caeab15a047cdfca563a321d413a9481a63c
-6d0ac600e6da5631e29a5fee380c993c90f40e6a048e212c49c6d1fd6929a089
-df402e03a43ace3d90b6d0bc3b4195e2b25eb9224cfc370a67235170fc30d6da
-1949380d3ca769456dccbdfe8b0970a0ed555530e71574223f3c2c6c70d2bc7d
-75b34b1a83b85d9243317f86a99965571d2f7e4e3449d27cc93228deecd2569b
-7ff7776113d29e0ac91fb1cdb8530c4a5839273027d6e55f43ee93c69f598b24
-2322faf222ec526ec597d7dc6b039f5813de6991003c0f6b65ab3b4b8a84d76a
-719052e61944530bd1fbb751db70c62dd773d282d1425b3964fd6e3c664b8db5
-e20808c18396beee18f59084920f7ec4a0ee30bc2cbf6d6451b4016915d26af2
-7f3f0dac3fc7dbb90eba72cd21593fca3929fb0cb7ceccb5d08ab3308d033b59
-dfda7d5397605b7012eac89ea339554ddeed62e2310d7cac76bbb46f36b99f18
-9376a4f3fdd56078495abf7c0c58b0f5c0f36e9298e2d406690fc6bb7a908098
-'''.split())
-IDENTITY = set(list('''
-e7c8cfe5e73757e5fd09d133894f02f1f95ce89f76ed0e7796f2516976deee28
-a77d6ba3c19abd2fd88e49b66435ec5105d99aac63b359f3b65c859ddc7f6e92
-'''.split()))
+FORBIDDEN = {
+    'e7c8cfe5e73757e5fd09d133894f02f1f95ce89f76ed0e7796f2516976deee28',
+    'a77d6ba3c19abd2fd88e49b66435ec5105d99aac63b359f3b65c859ddc7f6e92',
+    'd2efaa6dd6ae6136c19944fae329efd3fb2babe1e6eec26982a422aa60d222b8',
+    'f7070d57bbe5496e29249421e91572f46ac4c2b62953b7ea046fa3707b9e6b2a',
+    'e22a8e21863489a04c6360c33e18caeab15a047cdfca563a321d413a9481a63c',
+    '6d0ac600e6da5631e29a5fee380c993c90f40e6a048e212c49c6d1fd6929a089',
+    'df402e03a43ace3d90b6d0bc3b4195e2b25eb9224cfc370a67235170fc30d6da',
+    '1949380d3ca769456dccbdfe8b0970a0ed555530e71574223f3c2c6c70d2bc7d',
+    '75b34b1a83b85d9243317f86a99965571d2f7e4e3449d27cc93228deecd2569b',
+    '7ff7776113d29e0ac91fb1cdb8530c4a5839273027d6e55f43ee93c69f598b24',
+    '2322faf222ec526ec597d7dc6b039f5813de6991003c0f6b65ab3b4b8a84d76a',
+    '719052e61944530bd1fbb751db70c62dd773d282d1425b3964fd6e3c664b8db5',
+    'e20808c18396beee18f59084920f7ec4a0ee30bc2cbf6d6451b4016915d26af2',
+    '7f3f0dac3fc7dbb90eba72cd21593fca3929fb0cb7ceccb5d08ab3308d033b59',
+    'dfda7d5397605b7012eac89ea339554ddeed62e2310d7cac76bbb46f36b99f18',
+    '9376a4f3fdd56078495abf7c0c58b0f5c0f36e9298e2d406690fc6bb7a908098',
+}
+IDENTITY = {
+    'e7c8cfe5e73757e5fd09d133894f02f1f95ce89f76ed0e7796f2516976deee28',
+    'a77d6ba3c19abd2fd88e49b66435ec5105d99aac63b359f3b65c859ddc7f6e92',
+}
 
 
 # The address of the public module of scenes holds two of these words: its owner and its name.
@@ -109,6 +110,6 @@ def test_fresh_home_copied_plugin(tmp_path, monkeypatch):
         if relative == 'README.md':
             lines = text.splitlines()
             for line in lines:
-                check_text(line, IDENTITY if line.startswith('hermes plugins install ') else frozenset())
+                check_text(line, IDENTITY if line.startswith(('hermes plugins install ', '[![Contributors](')) else frozenset())
         else:
             check_text(text, IDENTITY if relative in ('LICENSE', 'plugin.yaml') else frozenset())

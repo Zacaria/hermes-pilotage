@@ -1,1 +1,1 @@
-{"release": {"test": "\"$HOME/.hermes/hermes-agent/venv/bin/python\" -m pytest -q tests && \"$HOME/.hermes/hermes-agent/venv/bin/python\" tests/check_release_visuals.py"}}
+{"release": {"generate_notes": true, "test": "\"$HOME/.hermes/hermes-agent/venv/bin/python\" -m pytest -q tests && \"$HOME/.hermes/hermes-agent/venv/bin/python\" tests/check_release_visuals.py"}}

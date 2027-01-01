@@ -9,7 +9,7 @@ const ctx = {config:{language:'en'}, API:'/api/', SDK:{fetchJSON:async url => {
   if (fail) throw new Error('offline');
   const keys = decodeURIComponent(url.split('cards=')[1]).split(',');
   return {cards:Object.fromEntries(keys.map(key => [key,{models:[{model:'example',turns:1}]}]))};
-}}, setTimeout:fn => (timers.push(fn), timers.length), Map, Set, Date, Object, Array, Number, String, Promise};
+}}, setTimeout:fn => timers.push(fn), Map, Set, Date, Object, Array, Number, String, Promise};
 const indValue = src.slice(src.indexOf('  const indValue = '), src.indexOf('  const indRead = '));
 const marks = src.slice(src.indexOf('  const PROVIDERS = '), src.indexOf('  // The provider\'s logo'));
 vm.runInNewContext(i18n + indValue + marks + models + '\nthis.pretty=prettyModel; this.provider=id => (PROVIDERS.find(([re]) => re.test(id)) || [])[1]; this.summary=modelSummary; this.queue=queueCardModels; this.config=config;',ctx);
@@ -24,7 +24,7 @@ assert.equal(ctx.summary({models:[{model:'alpha',turns:1,thinking:3,efforts:['hi
 assert.equal(ctx.summary({models:[{model:'alpha',turns:1,efforts:['high']},{model:'beta',turns:2}]}), 'alpha · 1 tour (effort high)\nbeta · 2 tours');
 assert.equal(ctx.summary({models:[]}), 'Modèle non mesuré');
 (async()=>{
- let values=[];
+ const values=[];
  for(let n=0;n<101;n++) ctx.queue('default','t_'+n,v=>values.push(v));
  assert.equal(timers.length,1);
  while(timers.length) { timers.shift()(); await new Promise(resolve=>setImmediate(resolve)); }
