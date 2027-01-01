@@ -14,6 +14,17 @@ def test_shipped_text_has_no_restart_commands():
             assert not forbidden.search(path.read_text(encoding='utf-8')), str(path)
 
 
+def test_modal_focus_browser():
+    import os
+    import shutil
+    import subprocess
+
+    import pytest
+    if not os.environ.get('REACT_ESM_DIR') or not (os.environ.get('NODE_PATH') or os.environ.get('PW_MODULE')) or not shutil.which('node'):
+        pytest.skip('set REACT_ESM_DIR and NODE_PATH or PW_MODULE to run the browser check')
+    subprocess.run(['node', str(PKG / 'tests/modal_focus_browser.cjs')], check=True, timeout=120)
+
+
 def test_queue_house_browser():
     import os
     import shutil
@@ -534,7 +545,13 @@ assert(JSON.stringify(tree).includes('Trois sacs, un voyage') && JSON.stringify(
 const buttons = []; (function walk(n){ if (n && typeof n === 'object') { if (n.type === 'button') buttons.push(n); (n.kids || []).forEach(walk); } })(tree);
 assert.deepEqual(buttons.map(b => b.kids.filter(k => typeof k === 'string').join('')), ['cancel', 'comDiscard']);
 // The cancel button takes the focus, so Enter right after opening does not discard.
-buttons[0].props.ref.current = {focus:() => { focused = true; }};
+const tabListeners = new Set();
+let restored = false;
+box.ownerDocument = {
+  activeElement:{isConnected:true, focus:() => { restored = true; }},
+  addEventListener:(_, fn) => tabListeners.add(fn), removeEventListener:(_, fn) => tabListeners.delete(fn)
+};
+buttons[0].props.ref.current = {closest:() => box, focus:() => { focused = true; }};
 const cleanup = effect();
 assert(focused);
 const esc = listeners.find(l => l.type === 'keydown');
@@ -549,7 +566,9 @@ tree.props.onPointerDown(outside); tree.props.onClick(outside); assert.deepEqual
 tree.props.onPointerDown({target:'box', currentTarget:'overlay'}); tree.props.onClick(outside); assert.equal(calls.length, 3);
 tree.props.onClick({stopPropagation(){}, target:'box', currentTarget:'overlay'}); assert.equal(calls.length, 3);
 buttons[1].props.onClick(); assert.deepEqual(calls, ['cancel', 'cancel', 'cancel', 'confirm']);
+assert.equal(tabListeners.size, 1);
 cleanup(); assert.equal(listeners.length, 0);
+assert.equal(tabListeners.size, 0); assert(restored);
 """
     subprocess.run(['node', '-e', script, str(PKG / "desktop" / "plugin.js")], check=True)
 
