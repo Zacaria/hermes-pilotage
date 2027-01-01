@@ -3285,7 +3285,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   const DRAFT = 'pilotage:draft:', DRAFT_DAYS = 14;
   // Browser storage is kept per Hermes profile. `default` keeps the old keys; none of those starts with '@'.
   function profileScope() {
-    const name = host?.state?.profile?.get();
+    // biome-ignore lint/complexity/useOptionalChain: `host` can be undeclared (tests run this slice alone)
+    const name = typeof host !== 'undefined' && host?.state?.profile?.get();
     return name && name !== 'default' ? '@' + encodeURIComponent(name) + ':' : '';
   }
   function draftRead(key, initial = '') {
