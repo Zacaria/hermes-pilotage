@@ -192,8 +192,12 @@ PARKED_REASON = re.compile('|'.join(re.escape(m['park_until']).replace(re.escape
 
 @lru_cache(maxsize=8192)
 def norm(s):
-    s = ''.join(c for c in unicodedata.normalize('NFKD', (s or '').lower()) if not unicodedata.combining(c))
-    return ' '.join(re.sub(r'[^a-z0-9]+', ' ', s).split())
+    s = ''.join(c for c in unicodedata.normalize('NFKD', (s or '').casefold()) if not unicodedata.combining(c))
+    return ' '.join(re.sub(r'[\W_]+', ' ', s).split())
+
+
+def slugify(s):
+    return ' '.join(re.sub(r'[^a-z0-9]+', ' ', norm(s)).split()).replace(' ', '-')
 
 
 def mapping(t, board, projects):
@@ -1280,7 +1284,7 @@ def new_card(slug: str, b: NewCard):
     folder = Path(primary_folder(p)) if primary_folder(p) else None
     repos = Path(settings['repos_root']).expanduser() if settings['repos_root'] else None
     repo = repo_name(folder, repos)
-    worktree = (str(Path(settings['workspace_root']).expanduser() / repo / f"{norm(title).replace(' ', '-')[:40].strip('-') or 'carte'}-{secrets.token_hex(3)}")
+    worktree = (str(Path(settings['workspace_root']).expanduser() / repo / f"{slugify(title)[:40].strip('-') or 'carte'}-{secrets.token_hex(3)}")
                 if repo and settings['workspace_root'] else None)
     key = 'pilotage-card:' + p.slug + ':' + hashlib.sha1((title + '\n' + text).encode()).hexdigest()[:16]
     with kbc.connect_closing(board=board) as conn:
@@ -1572,7 +1576,7 @@ def create_request_card(text, project=None, source=None, idempotency_key=None, i
         require_card_project(project)
     first = re.sub(r'\s+', ' ', text.splitlines()[0]).strip()
     short = first if len(first) <= 70 else first[:69].rsplit(' ', 1)[0] + '…'
-    slug = norm(first).replace(' ', '-')[:40].strip('-') or 'demande'
+    slug = slugify(first)[:40].strip('-') or 'demande'
     quote = '\n'.join('> ' + s for s in text.splitlines())
     settings = config()
     board = settings['requests']['board']

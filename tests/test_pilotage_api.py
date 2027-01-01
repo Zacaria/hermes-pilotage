@@ -1527,6 +1527,14 @@ def test_new_card_without_project_board_or_repo(env, tmp_path):
     assert (t.status, t.assignee, t.project_id, t.workspace_kind) == ('triage', None, pid, 'scratch')
 
 
+@pytest.mark.parametrize('title,query', [('Исправить вход', 'вход'), ('修复登录页面', '登录'), ('Straße reparieren', 'strasse')])
+def test_search_non_latin_titles(env, title, query):
+    client, _ = env
+    task = create(title=title)
+    found = client.get('/search', params={'q': query}).json()['results']
+    assert task in {r.get('task_id') for r in found}
+
+
 def test_search_projects_cards_by_title_and_number_bounded(env):
     client, pid = env
     kb.create_board('other')
